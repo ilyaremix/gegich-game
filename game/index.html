@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#120d1c">
+<title>Гегич: Пакетный режим 3D</title>
+<script src="https://telegram.org/js/telegram-web-app.js" async onload="window.__tgLoaded && window.__tgLoaded()"></script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="flash"></div><div id="ketchup"></div><div id="hurt"></div>
+<div id="hud" class="ui">
+  <div id="pCoins" class="panel"><div id="coinIcon"></div><div><div class="lbl" id="coinLbl">ПАКЕТИКИ</div><div class="num" id="coins">0</div></div></div>
+  <div id="vsBar" class="panel hidden"><div id="vsGapTxt">ОТРЫВ</div><div class="vsbar"><div id="vsGapFill"></div></div></div>
+  <div id="pTime" class="panel"><div class="lbl">ВРЕМЯ</div><div class="num" id="time">00:00</div></div>
+  <div id="pDist" class="panel"><div class="lbl" id="distLbl">МЕТРОВ</div><div class="num" id="dist">0</div></div>
+  <div id="pyshCount" class="panel lbl" style="position:absolute;left:16px;top:92px;padding:6px 12px;color:#ff8fa3;font-weight:800">ПЫШКИ ×0</div>
+  <div id="fatBar"><div id="fatFill"></div><span>ПУХЛОСТЬ</span></div>
+  <div id="powers"></div>
+  <div id="banner" class="panel"><div class="lbl" style="color:#ffd23f" id="bannerLbl">РАЙОН</div><div class="num" id="bannerTxt"></div></div>
+  <div id="toasts"></div>
+  <div id="deathTitle"></div>
+  <div id="hint" class="panel"></div>
+  <div id="bubble"></div>
+  <div id="abil" class="hidden"><button type="button"></button><button type="button"></button><button type="button"></button></div>
+  <div id="radar" class="hidden"><div class="rl"></div><div class="rl" style="left:50%"></div><div id="radMe" class="rd me"></div><div id="radThem" class="rd them"></div><div id="radTxt">0 м</div></div>
+  <div id="chal" class="panel hidden"><div class="lbl" style="color:#ffd23f">СОСТЯЗАНИЕ</div><div id="chalT"></div><div id="chalS"></div></div>
+  <div id="netWarn">⚠ СЕТКА СЗАДИ В ТВОЕЙ ПОЛОСЕ! МЕНЯЙ ПОЛОСУ ИЛИ ПОДКАТ</div>
+</div>
+
+<div id="menu" class="overlay">
+  <div class="kicker">САНКТ-ПЕТЕРБУРГ · 3D</div>
+  <h1>ГЕГИЧ: <br>ПАКЕТНЫЙ РЕЖИМ</h1>
+  <p class="lead">Одна жизнь, как в Subway. Задел боком - спотыкаешься и охрана бежит следом, второй раз - поймали. Лобовой удар - конец. Пышки позволяют воскреснуть.</p>
+  <div class="cards">
+    <div class="card"><b>Магнит</b> - пакетики летят сами</div>
+    <div class="card"><b>Бонусная карта</b> - пакетики x2</div>
+    <div class="card"><b>Каска</b> - выдержит удар</div>
+    <div class="card"><b>Дрон доставки</b> - полёт над всеми</div>
+    <div class="card"><b>Энергетик</b> - сносишь всё на пути</div>
+    <div class="card"><b>Кроссовки</b> - суперпрыжок</div>
+    <div class="card"><b>Пышка</b> - воскрешение после смерти</div>
+    <div class="card"><b>Ключи от 2104</b> - Гегич-мобиль</div>
+    <div class="card"><b>День → закат → ночь → белые ночи</b></div>
+  </div>
+  <div class="ctrl"><kbd>←</kbd> <kbd>→</kbd> / <kbd>A</kbd> <kbd>D</kbd> - полосы · <kbd>↑</kbd> / <kbd>Пробел</kbd> - прыжок · <kbd>↓</kbd> - подкат · <kbd>E</kbd> / двойной клик - Гегич-мобиль · <kbd>M</kbd> - музыка<br>На телефоне: свайпы, двойной тап - Гегич-мобиль</div>
+  <div id="missions"></div>
+  <button class="btn" id="startBtn" type="button">ЖРАТЬ</button>
+  <button class="btn btnb" id="onlineBtn" type="button">ОНЛАЙН С ДРУЗЬЯМИ</button>
+  <button class="btn btnb" id="raceBtn" type="button" style="background:#ff8c42;box-shadow:0 6px 0 #a34a10">ГОНКА: ЖИГА vs ПОЛИЦИЯ</button>
+  <p class="small">«Я люблю наркотики»* - Гегич<br>* под наркотиками Гегич имеет в виду кетчуп. Он так сказал.</p>
+</div>
+
+<div id="over" class="overlay hidden">
+  <div class="dead">ГЕГИЧ ВСЁ</div>
+  <p class="reason" id="reason"></p>
+  <div class="stats">
+    <div class="stat"><b id="sPackets">0</b><span>пакетиков</span></div>
+    <div class="stat"><b id="sTime">00:00</b><span>время</span></div>
+    <div class="stat"><b id="sMeters">0</b><span>метров</span></div>
+  </div>
+  <div id="newrec" class="hidden">НОВЫЙ РЕКОРД!</div>
+  <p style="margin: 0; font-size: 15px; color: #d6d9e0">Это примерно <span id="sBelaz">0</span> БелАЗа еды · Рекорд: <span id="sBest">0</span></p>
+  <div id="missions2"></div>
+  <button class="btn" id="reviveBtn" type="button" style="background:#ff8fa3;box-shadow:0 6px 0 #c2566b">ВОСКРЕСНУТЬ</button>
+  <button class="btn" id="againBtn" type="button">ЕЩЁ ПАКЕТИК</button>
+</div>
+
+<div id="lobby" class="overlay hidden">
+  <div class="kicker" id="lobbyKick">ОНЛАЙН · С ДРУЗЬЯМИ</div>
+  <h1 id="lobbyH" style="font-size:clamp(28px,4.4vw,52px)">ГЕГИЧ <span style="color:#7bdff2">против</span> ОХРАНЫ</h1>
+  <p class="lead" id="lobbyLead">Один убегает, второй догоняет, трасса одна на двоих. У Гегича: ловушка, кетчуп в лицо, рывок. У Охраны: рывок, сетка, рация с постом. По ходу матча - состязания с наградой. Гегич побеждает, если продержится 2:30 или оторвётся на 80 м.</p>
+  <div id="lobbyMain">
+    <div class="roles">Режим: <button class="msel on" data-mode="run" type="button">БЕГ</button><button class="msel" data-mode="race" type="button">ГОНКА НА ТАЧКАХ</button></div>
+    <div class="roles">Ник: <input id="nickIn" maxlength="14" placeholder="Твоё имя" autocomplete="off" spellcheck="false"></div>
+    <div class="roles">Я буду: <button class="rsel on" data-role="gegich" type="button">ГЕГИЧ</button><button class="rsel" data-role="guard" type="button">ОХРАНА</button></div>
+    <button class="btn" id="createBtn" type="button">СОЗДАТЬ КОМНАТУ</button>
+    <div class="or">или войди по коду друга</div>
+    <div class="joinrow"><input id="codeIn" maxlength="5" placeholder="КОД" autocomplete="off" spellcheck="false"><button class="btn btnb" id="joinBtn" type="button">ВОЙТИ</button></div>
+    <button class="linkbtn hidden" id="soloRaceBtn" type="button">🚓 или погонять одному против бота</button>
+  </div>
+  <div id="lobbyRoom" class="hidden">
+    <div id="roomMode"></div>
+    <div class="small">Код комнаты</div>
+    <div id="roomCode" class="code">-----</div>
+    <button id="copyBtn" class="linkbtn" type="button">скопировать код</button>
+    <div id="players"></div>
+    <div id="lobbyStatus"></div>
+    <div id="chanInfo" class="small"></div>
+    <button class="btn" id="vsStart" type="button">СТАРТ</button>
+    <button class="linkbtn" id="vsSwapLobby" type="button">поменяться ролями</button>
+  </div>
+  <div class="small" id="lobbyRec"></div>
+  <button class="linkbtn" id="lobbyBack" type="button">← назад в меню</button>
+  <p class="small">Нужен интернет. Соединение идёт напрямую между вами. Если долго не соединяется, попробуйте другую сеть, например раздачу с телефона.</p>
+</div>
+<div id="rHud" class="ui hidden">
+  <div id="rPk" class="panel"><div class="lbl" id="rPkL">ПАКЕТЫ</div><div class="num"><span id="rPkN">0</span>/<span id="rPkM">8</span></div></div>
+  <div id="rRadar"><div id="rRadarIn"></div></div><div id="rCross"></div><div id="rAmmo"></div>
+  <div id="rTime" class="panel"><div class="lbl">ДО ПОБЕГА</div><div class="num" id="rTimeN">03:00</div></div>
+  <canvas id="rMap" width="256" height="256"></canvas>
+  <div id="rDist" class="panel"></div>
+  <div id="rHp" class="panel"><span id="rHpL">МАШИНА</span> <span id="rHpN">100</span><div class="vsbar"><div id="rHpF"></div></div></div>
+  <div id="rPts" class="panel">⚡ <b>0</b>/10</div>
+  <div id="rTasks" class="panel"></div>
+  <div id="rStatus"></div>
+  <button id="rCam" type="button" aria-label="Камера">🎥</button>
+  <div id="rArrest" class="panel"><div id="rArrestT">ЗАДЕРЖАНИЕ</div><div class="vsbar"><div id="rArrestF"></div></div></div>
+  <div id="rPoint">▲</div>
+  <div id="rSpeed"><b id="rSpdN">0</b><span>КМ/Ч</span><div id="rNit"><i id="rNitF"></i></div></div>
+  <div id="rToasts"></div>
+  <div id="rHint" class="panel"></div>
+  <div id="rAb"></div>
+  <div id="rPads">
+    <div class="pad" id="pJoy"><i id="pKnob"></i></div>
+    <div class="pad" id="pBrk" data-k="brake">ТОРМОЗ</div><div class="pad" id="pGas" data-k="gas">ГАЗ</div>
+    <div class="pad" id="pFire" data-k="fire">🔫</div><div class="pad" id="pDoor">🚪 ВЫЙТИ</div>
+  </div>
+</div>
+<div id="rUlt"></div><div id="rNuke"></div><div id="rWasted">ПОТРАЧЕНО</div><div id="rDiscoFx"></div><div id="rDmg"></div><div id="rSmoke"></div><div id="rEmp"></div><div id="rHalu"></div>
+<div id="vasBubble" class="free"><b>ВАСЯ НАРКОМАН</b><span id="vasTxt"></span></div>
+<div id="countdown" class="overlay hidden"><div id="cdRole"></div><div id="cdNum">3</div></div>
+<div id="vsOver" class="overlay hidden">
+  <div id="vsTitle" class="dead">ПОБЕДА!</div>
+  <p class="reason" id="vsSub"></p>
+  <div class="small" id="vsRole"></div>
+  <div class="small" id="vsRec"></div>
+  <div class="stats">
+    <div class="stat"><b id="vsT">00:00</b><span>время</span></div>
+    <div class="stat"><b id="vsP">0</b><span>пакетиков</span></div>
+    <div class="stat"><b id="vsG">0</b><span>отрыв</span></div>
+  </div>
+  <button class="btn" id="vsAgain" type="button">РЕВАНШ</button>
+  <button class="btn btnb" id="vsSwap" type="button">РЕВАНШ, ПОМЕНЯВШИСЬ РОЛЯМИ</button>
+  <div id="vsWait" class="small">Ждём, пока друг запустит реванш...</div>
+  <button class="linkbtn" id="vsMenu" type="button">выйти в меню</button>
+</div>
+<button id="snd" class="rbtn" type="button" aria-label="Музыка">♪ МУЗЫКА</button>
+<button id="fsBtn" type="button" aria-label="На весь экран">⛶</button>
+<button id="carBtn" class="rbtn hidden" type="button" aria-label="Гегич-мобиль"></button>
+<div id="loading">ЗАГРУЗКА...</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

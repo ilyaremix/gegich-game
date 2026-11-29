@@ -1,13 +1,13 @@
 """Замер производительности игры в headless Chrome с эмуляцией телефона.
 
 Запуск (из корня репозитория):
-    python3 -I tools/perf/measure.py index.html docs/audit/run-YYYY-MM-DD
+    python3 -I tools/perf/measure.py index.html docs/audit/run-YYYY-MM-DD [seed]
 
 Что делает:
   1. Делает копию игры с отладочным хуком window.__G (renderer, RACE, raceSolo),
      если в сборке его ещё нет, и раздаёт её локальным HTTP-сервером.
-  2. Открывает игру как Android-телефон 412x915 @2.625 (портрет).
-  3. Снимает время старта, запускает соло-гонку, 9 секунд едет вперёд.
+  2. Открывает игру как Android-телефон 915x412 @2.625 (ландшафт, гонка горизонтальная).
+  3. Снимает время старта, запускает соло-гонку с фиксированным seed (по умолчанию 12345), 9 секунд едет вперёд.
   4. Пишет draw calls, треугольники, число мешей/материалов/шейдеров, память JS.
   5. Повторяет запуск с замедлением CPU в 4 раза (грубая модель среднего Android)
      и меряет время главного потока на кадр.
@@ -32,16 +32,22 @@ from playwright.sync_api import sync_playwright
 SRC = Path(sys.argv[1]).resolve()
 OUT = Path(sys.argv[2]).resolve()
 OUT.mkdir(parents=True, exist_ok=True)
+SEED = int(sys.argv[3]) if len(sys.argv) > 3 else 12345
 CHROME = "/usr/bin/google-chrome"
 GL_ARGS = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
-PHONE = dict(viewport={"width": 412, "height": 915}, device_scale_factor=2.625, is_mobile=True, has_touch=True,
+PHONE = dict(viewport={"width": 915, "height": 412}, device_scale_factor=2.625, is_mobile=True, has_touch=True,
              user_agent="Mozilla/5.0 (Linux; Android 13; SM-A346B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36")
-HOOK = "window.__G = { renderer: renderer, RACE: RACE, raceSolo: raceSolo };"
+HOOK = "window.__G = { THREE: THREE, renderer: renderer, RACE: RACE, raceSolo: raceSolo, raceCountdown: raceCountdown };"
 
 
 def prepare_copy() -> Path:
     tmp = Path(tempfile.mkdtemp(prefix="gegich-perf-"))
     html = SRC.read_text(encoding="utf-8")
+    if 'type="module"' in html:
+        # новая сборка (Vite): хук уже встроен и включается через #debug
+        shutil.rmtree(tmp)
+        shutil.copytree(SRC.parent, tmp)
+        return tmp
     if "window.__G" not in html:
         anchor = "renderMissions();\n\n})();"
         if html.count(anchor) != 1:
@@ -120,21 +126,21 @@ def run(browser, url, cpu_rate, shots):
         page.screenshot(path=str(OUT / "01_menu.png"))
     page.evaluate(PROBE)
     t1 = time.time()
-    page.evaluate("window.__G.raceSolo('gegich')")
+    page.evaluate(f"window.__G.raceCountdown({SEED}, 'gegich', true)")
     first_race = round(time.time() - t1, 2)
     page.wait_for_timeout(4500)
     page.evaluate("window.__p.calls.length = window.__p.tris.length = window.__p.loop.length = 0")
     page.keyboard.down("ArrowUp")
     page.wait_for_timeout(9000)
     if shots:
-        page.screenshot(path=str(OUT / "02_race_portrait.png"))
+        page.screenshot(path=str(OUT / "02_race_landscape.png"))
     page.keyboard.up("ArrowUp")
     p = page.evaluate("window.__p")
     scene = page.evaluate(SCENE)
     if shots:
-        page.set_viewport_size({"width": 915, "height": 412})
+        page.set_viewport_size({"width": 412, "height": 915})
         page.wait_for_timeout(1500)
-        page.screenshot(path=str(OUT / "03_race_landscape.png"))
+        page.screenshot(path=str(OUT / "03_race_portrait.png"))
     ctx.close()
     return {"cpu_slowdown": cpu_rate, "wall_load_s": round(t1 - t0, 2), "navigation_ms": nav, "first_race_start_s": first_race,
             "draw_calls": stats(p["calls"]), "triangles": stats(p["tris"]), "main_thread_ms_per_frame": stats(p["loop"]), "scene": scene}
@@ -143,14 +149,15 @@ def run(browser, url, cpu_rate, shots):
 def main():
     root = prepare_copy()
     port = serve(root)
-    url = f"http://127.0.0.1:{port}/index.html"
-    size = SRC.stat().st_size
+    url = f"http://127.0.0.1:{port}/index.html#debug"
     import gzip
-    gz = len(gzip.compress(SRC.read_bytes(), 9))
+    files = [SRC] if 'type="module"' not in SRC.read_text(encoding="utf-8") else [f for f in SRC.parent.rglob("*") if f.is_file() and f.suffix in (".html", ".js", ".css")]
+    size = sum(f.stat().st_size for f in files)
+    gz = sum(len(gzip.compress(f.read_bytes(), 9)) for f in files)
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=CHROME, args=GL_ARGS)
         result = {"file": SRC.name, "bytes": size, "gzip_bytes": gz, "date": time.strftime("%Y-%m-%d %H:%M"),
-                  "phone": "412x915 @2.625, Android UA, SwiftShader",
+                  "phone": "915x412 (landscape) @2.625, Android UA, SwiftShader", "seed": SEED,
                   "runs": [run(browser, url, 1, True), run(browser, url, 4, False)]}
         browser.close()
     (OUT / "metrics.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
