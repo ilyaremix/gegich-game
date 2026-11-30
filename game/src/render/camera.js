@@ -303,19 +303,19 @@ export class Cine {
     if (!this.on) return null;
     return this.start('wreck', { car: car, ang: ang, r: r || 8, h: 3, spd: 0.45, cut: false, bin: 0.5, fov: 56, slowK: this.solo ? 0.35 : 1, slowT: 0.9 });
   }
-  /** ядерка: общий план - машина на переднем плане, гриб и волна за ней */
+  /** ядерка: общий план - огненный шар, ударная волна по земле и машина; камера дальше от взрыва, над крышами, если дома мешают */
   nuke(bx, bz, me) {
     if (!this.on) return null;
     const W = this.W, d = Math.hypot(me.x - bx, me.z - bz);
     if (d > 260 || (!this.solo && d > 60)) return null;
-    const ux = d > 1 ? (me.x - bx) / d : Math.sin(me.a || 0), uz = d > 1 ? (me.z - bz) / d : Math.cos(me.a || 0), P = this._v;
+    const ux = d > 1 ? (me.x - bx) / d : Math.sin(me.a || 0), uz = d > 1 ? (me.z - bz) / d : Math.cos(me.a || 0), P = this._v, by = W.ground(bx, bz, 0);
     let ok = false;
-    spots: for (const back of [24, 16, 10]) for (const hy of [9, 16, 26]) {
-      P.set(me.x + ux * back, me.y + hy, me.z + uz * back);
-      if (this.free(P.x, P.y, P.z) && this.see(P.x, P.y, P.z, me.x, me.y + 1, me.z)) { ok = true; break spots; }
+    spots: for (const D of [Math.max(d + 18, 95), Math.max(d + 32, 130)]) for (const hy of [12, 26, 45, 70]) {
+      P.set(bx + ux * D, by + hy, bz + uz * D);
+      if (this.free(P.x, P.y, P.z) && this.see(P.x, P.y, P.z, bx, by + 16, bz)) { ok = true; break spots; }
     }
-    if (!ok) { P.set(me.x + ux * 4, me.y + 34, me.z + uz * 4); if (!this.free(P.x, P.y, P.z)) return null; }
-    const sh = this.start('nuke', { car: me, bx: bx, bz: bz, dur: this.solo ? 2.7 : 1.8, fov: 70, slowK: this.solo ? 0.3 : 1, slowT: 1.5 });
+    if (!ok) { P.set(bx + ux * 120, by + 95, bz + uz * 120); if (!this.free(P.x, P.y, P.z)) return null; }
+    const sh = this.start('nuke', { car: me, bx: bx, bz: bz, by: by, dur: this.solo ? 2.8 : 1.8, fov: 62, slowK: this.solo ? 0.3 : 1, slowT: 1.6 });
     if (sh) sh.pos.copy(P);
     return sh;
   }
@@ -358,7 +358,7 @@ export class Cine {
         }
         case 'td': L.set(c.x, c.y + 0.7, c.z); if (s.t > s.dur) s.end = true; break;
         case 'nuke': {
-          const k = smooth01(s.t / 2.2); L.set(s.bx + (c.x - s.bx) * 0.15, 12 + 22 * k, s.bz + (c.z - s.bz) * 0.15);
+          const k = smooth01(s.t / 2.4); L.set(s.bx + (c.x - s.bx) * 0.12, (s.by || 0) + 14 + 16 * k, s.bz + (c.z - s.bz) * 0.12);
           if (s.t > s.dur) s.end = true; break;
         }
         case 'wreck': case 'fin': {

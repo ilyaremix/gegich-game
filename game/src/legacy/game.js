@@ -4,6 +4,8 @@ import trackUrl from '../assets/track.mp3?url';
 import * as QL from '../core/quality.js';
 import { setupPost, renderFrame, resizePost, punch as postPunch, bloomTune, precompile, POST, slowLook } from '../render/post.js';
 import { ChaseRig, FootRig, Shaker, Cine, smooth01 } from '../render/camera.js';
+import { GpuFx } from '../render/particles.js';
+import { NukeFx } from '../render/nuke.js';
 import { bakeEnv } from '../render/env.js';
 import { GU, noiseTex, groundMat, copyPatch, facadePatch, waterMat, makeStreaks, SKY_STARS, groundTexture, facadeTexture, FAC_U } from '../render/ground.js';
 import { loadTextures, TEX } from '../render/textures.js';
@@ -4569,48 +4571,35 @@ function buildBeacon() {
 
 /* ---------- частицы, следы, обломки ---------- */
 function RFx(sc) {
-  function pts(n, size, op, add) {
-    var geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
-    var p = new THREE.Points(geo, new THREE.PointsMaterial({ size: size, map: GLOW, vertexColors: true, transparent: true, opacity: op, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending }));
-    p.frustumCulled = false; sc.add(p); return { pts: p, n: n, list: [] };
-  }
-  this.S = { spark: pts(600, 0.35, 1, true), smoke: pts(320, 2.2, 0.32, false), splash: pts(200, 0.6, 0.9, false), fire: pts(240, 1.5, 0.9, true), dark: pts(220, 2.6, 0.5, false) };
+  // этап 4.3: частицы на видеокарте (render/particles.js) - процессор только записывает рождение частицы
+  var q = QL.Q.p.particles, cap = q >= 1.5 ? 2560 : (q >= 1 ? 1536 : (q >= 0.5 ? 1024 : 512));
+  this.gpu = new GpuFx({ scene: sc, noise: noiseTex(), cap: cap, q: q, pbr: PBR, debris: q >= 1 ? 320 : 160, casings: q >= 1 ? 96 : 48, ground: function (x, z, y) { var b = rwBaseY(x, z); return y - b > 2.5 ? rwGroundH(x, z, y) : b; } }); // земля для отскока: растр (быстро), высоко над ним (мост) - точно
+  this.q = q;
   var sk = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.28, 0.9), new THREE.MeshBasicMaterial({ color: '#111111', transparent: true, opacity: 0.45, depthWrite: false }), 360);
   var M = new THREE.Matrix4(); M.makeScale(0, 0, 0); for (var i = 0; i < 360; i++) sk.setMatrixAt(i, M); sc.add(sk); this.sk = sk; this.skI = 0; sk.frustumCulled = false;
   this.debris = []; this.sc = sc;
 }
-RFx.prototype.emit = function (sys, x, y, z, col, n, spd, life, up, vx, vz) {
-  var S = this.S[sys], c = new THREE.Color(col);
-  if (n > 2) n = Math.max(2, Math.round(n * QL.Q.p.particles));
-  for (var i = 0; i < n; i++) {
-    if (S.list.length >= S.n) S.list.shift();
-    var a = Math.random() * 6.283;
-    S.list.push({ x: x, y: y, z: z, vx: Math.cos(a) * spd * (0.3 + Math.random() * 0.7) + (vx || 0), vy: (up || 0) + Math.random() * spd * 0.7, vz: Math.sin(a) * spd * (0.3 + Math.random() * 0.7) + (vz || 0), t: life * (0.6 + Math.random() * 0.4), max: life, c: c });
-  }
+/* как раньше: облако частиц вида sys (spark, smoke, splash, fire, dark, ember, dust, steam, spray, flash) - теперь на GPU */
+var RFX_COL = { dark: '#3a3431', steam: '#e8e8e8', dust: '#8c8276', fire: '#ffffff' }; // огонь красит шкала жара, цвет вызова не нужен
+RFx.prototype.emit = function (sys, x, y, z, col, n, spd, life, up, vx, vz, o) {
+  if (n > 2) n = Math.max(2, Math.round(n * this.q));
+  else if (this.q < 1 && Math.random() > this.q * 1.6) return; // поштучные (каждый кадр) - реже на слабых пресетах
+  this.gpu.burst(sys, x, y, z, RFX_COL[sys] && (sys !== 'dust' || !col) ? RFX_COL[sys] : col, n, spd, life, up, vx, vz, o);
+};
+/* сколько частиц на пресете (для составных эффектов) */
+RFx.prototype.n = function (v) { return Math.max(1, Math.round(v * this.q)); };
+/* попадание пули или осколка в стену/землю: искры, пыль, крошка */
+RFx.prototype.impact = function (x, y, z, col) {
+  var G = this.gpu; G.burst('spark', x, y, z, '#ffd9a0', this.n(3), 3, 0.3, 1);
+  G.burst('dust', x, y, z, col || '#9a9086', 1 + (Math.random() < this.q ? 1 : 0), 0.6, 0.9, 0.5, 0, 0, { size: 0.5 });
+  if (Math.random() < this.q) G.debris(x, y, z, col || '#8a8580', 2, 2.2, 2, 0.035, 0, 0, 2.5);
 };
 RFx.prototype.skid = function (x, z, a, y) {
   var M = new THREE.Matrix4(), R = new THREE.Matrix4(); M.makeRotationY(a); R.makeRotationX(-Math.PI / 2); M.multiply(R); M.setPosition(x, (y || 0) + 0.035, z);
   this.sk.setMatrixAt(this.skI, M); this.skI = (this.skI + 1) % 360; this.sk.instanceMatrix.needsUpdate = true;
 };
 RFx.prototype.update = function (dt) {
-  for (var k in this.S) {
-    var S = this.S[k], pos = S.pts.geometry.attributes.position.array, col = S.pts.geometry.attributes.color.array, gas = k === 'smoke' || k === 'fire' || k === 'dark';
-    S.list = S.list.filter(function (p) { return p.t > 0; });
-    for (var i = 0; i < S.n; i++) {
-      var p = S.list[i];
-      if (p) {
-        p.t -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
-        if (gas) { p.vy += (k === 'fire' ? 4 : 2) * dt; p.vx *= 0.97; p.vz *= 0.97; } else p.vy -= 14 * dt;
-        if (p.y < 0.05 && !gas) { p.y = 0.05; p.vy *= -0.3; }
-        var f = clamp(p.t / p.max, 0, 1);
-        pos[i * 3] = p.x; pos[i * 3 + 1] = p.y; pos[i * 3 + 2] = p.z;
-        if (k === 'smoke') { col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = 0.6 * f; } else if (k === 'dark') { col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = 0.12 + 0.1 * f; }
-        else { col[i * 3] = p.c.r * f; col[i * 3 + 1] = p.c.g * f; col[i * 3 + 2] = p.c.b * f; }
-      } else pos[i * 3 + 1] = -100;
-    }
-    S.pts.geometry.attributes.position.needsUpdate = true; S.pts.geometry.attributes.color.needsUpdate = true;
-  }
+  this.gpu.update(dt);
   for (var d = this.debris.length - 1; d >= 0; d--) {
     var D = this.debris[d]; D.t -= dt;
     if (!D.rest) { D.vy -= 20 * dt; D.o.position.x += D.vx * dt; D.o.position.y += D.vy * dt; D.o.position.z += D.vz * dt; D.o.rotation.x += D.wx * dt; D.o.rotation.z += D.wz * dt; if (D.o.position.y < 0.1) { D.o.position.y = 0.1; D.vy *= -0.3; D.vx *= 0.6; D.vz *= 0.6; D.wx *= 0.5; D.wz *= 0.5; if (Math.abs(D.vy) < 1) D.rest = true; } }
@@ -4672,7 +4661,7 @@ var RACE = {
     var sc = this.scene;
     this.G = buildGegCar(); sc.add(this.G.root); this.Cs = []; for (var ci = 0; ci < 4; ci++) { var cm = buildCopCar(ci); cm.root.visible = false; sc.add(cm.root); this.Cs.push(cm); } this.C = this.Cs[0];
     carPrep(this.G); this.Cs.forEach(carPrep);
-    this.fx = new RFx(sc);
+    this.fx = new RFx(sc); this.nukeFx = new NukeFx(sc, noiseTex()); // этап 4.3
     this.beacon = buildBeacon(); sc.add(this.beacon);
     this.vasya = { m: buildVasya(), on: false, t: 0, next: 14 }; this.vasya.m.scale.setScalar(1.3); this.vasya.m.visible = false; sc.add(this.vasya.m);
     var nn = RW.nitroSpots.length;
@@ -4736,7 +4725,9 @@ var RACE = {
   },
   prepGpu: function () {
     pruneShadowCasters(this.scene); raceDrawDistance();
+    if (this.nukeFx) this.nukeFx.warm(true);
     precompile(renderer, this.scene, this.cam);
+    if (this.nukeFx) this.nukeFx.warm(false);
     if (this.warmP) { var sc = this.scene; this.warmP.forEach(function (h) { sc.remove(h.root); }); this.warmP = null; }
     if (this.vasya && this.vasya.h) this.vasya.h.root.visible = false;
     if (this.crowd) this.crowd.list.forEach(function (im) { im.count = 0; im.visible = false; });
@@ -4873,7 +4864,8 @@ var RACE = {
       var T = this.traffic[n]; if (T.stolen) continue;
       if (T.wreck > 0) {
         T.wreck -= dt; T.vx = T.vz = 0;
-        if (Math.random() < 0.5) this.fx.emit(T.wreck > 6 ? 'fire' : 'dark', T.x, 1.2, T.z, '#ff7a1a', 1, 1, 1.2, 1.5);
+        if (T.wreck > 6) { if (Math.random() < 0.7) this.fx.emit('fire', T.x, 1.1, T.z, '#ffffff', 1, 0.8, 0.9, 1.8, 0, 0, { size: 0.85, spread: 2.2 }); if (Math.random() < 0.12) this.fx.emit('ember', T.x, 1.6, T.z, '#ff9a3a', 1, 1, 2, 2.5, 0, 0, { spread: 1.5 }); }
+        if (Math.random() < (T.wreck > 6 ? 0.22 : 0.4)) this.fx.emit('dark', T.x, 2.2, T.z, '#3a3431', 1, 0.6, 3, 1.8, 0, 0, { size: 1.6, spread: 1.2 });
         if (T.wreck <= 0) { setBurnt(T.m, false); T.hp = 60; T.m.scale.set(1, 1, 1); } else continue;
       }
       if (RW.vgrid && this.me && (T.rc -= dt) <= 0) { T.rc = 1.2 + Math.random(); if (Math.hypot(T.x - this.me.x, T.z - this.me.z) > Math.max(260, this.cam.far - 60)) this.trafRespawn(T, this.me); }
@@ -4890,9 +4882,15 @@ var RACE = {
     if (T.hp <= 0) { T.wreck = 14; setBurnt(T.m, true); T.m.scale.set(1.04, 0.82, 0.96); this.boom(T.x, 1, T.z, 0.6); this.stat('wreckT', 1); this.toast(pick(['ТАЧКА ВСМЯТКУ!', 'МИНУС ЛАДА!', 'СТРАХОВАЯ ПЛАЧЕТ!']), '#ff8c42'); }
   },
   boom: function (x, y, z, k) {
-    this.fx.emit('fire', x, y, z, '#ff8a2a', Math.round(40 * k), 7 * k, 0.8, 4);
-    this.fx.emit('spark', x, y, z, '#ffd27a', Math.round(50 * k), 12 * k, 0.9, 6);
-    this.fx.emit('dark', x, y + 1, z, '#222', Math.round(26 * k), 3, 2.2, 2);
+    var F = this.fx, G = F.gpu, gy = rwGroundH(x, z, y);
+    G.one('flash', x, y + 0.6, z, 0, 0, 0, 0.25, '#ffc880', 3.5 * k + 2);
+    G.burst('fire', x, y, z, '#ffffff', F.n(16 * k + 4), 5.5 * k, 1.05, 3, 0, 0, { size: 1.5 * k + 0.7, spread: 1.4 });
+    G.burst('spark', x, y, z, '#ffd27a', F.n(44 * k), 15 * k, 1.1, 5);
+    G.burst('ember', x, y + 0.5, z, '#ff9a3a', F.n(14 * k), 4, 2.6, 3, 0, 0, { spread: 1.5 });
+    G.burst('dark', x, y + 1, z, '#3a3431', F.n(12 * k + 2), 2.2, 3.6, 2.2, 0, 0, { size: 1.8 * k + 0.9, spread: 2 });
+    G.debris(x, y + 0.4, z, '#2e2e33', F.n(9 * k + 2), 9 * k, 6, 0.15);
+    for (var di = 0, dn = F.n(10 * k + 2); di < dn; di++) { var da = di / dn * 6.283, ds = 7 + Math.random() * 5; G.one('dust', x + Math.cos(da) * 1.5, gy + 0.8, z + Math.sin(da) * 1.5, Math.cos(da) * ds, 0.8, Math.sin(da) * ds, 2.2 + Math.random(), '#857b70', 1.3 + k * 0.8, 0.8); }
+    this.boomL = Math.max(this.boomL || 0, Math.min(1.2, k + 0.2)); this.boomP = [x, y + 2, z]; // отсвет взрыва на домах и асфальте (placeModels)
     var d = Math.hypot(x - this.me.x, z - this.me.z); if (d < 120) { RA.boom(clamp(1 - d / 120, 0.1, 1)); this.shake = Math.max(this.shake, clamp(1 - d / 40, 0, 1)); }
     if (d < 60) this.shk.kick(this.me.x - x, 0.5, this.me.z - z, (1 - d / 60) * 0.4 * Math.min(1, k + 0.3), { f: 3.2, d: 5, rp: (1 - d / 60) * 0.03, dur: 1.1 }); // взрывная волна толкает камеру от взрыва
   },
@@ -4933,13 +4931,13 @@ var RACE = {
       var hh = rwGroundH(car.x, car.z, car.y + 0.5);
       if (car.y <= hh) {
         var imp = -car.vy; car.y = hh; car.air = false; car.vy = 0; car.slopeV = 0;
-        if (imp > 5) { if (car.local) { Snd.land(); this.shake = Math.max(this.shake, Math.min(0.6, imp / 32)); this.shk.kick(0, -1, 0, Math.min(0.55, imp * 0.03), { f: 2.4, d: 4.2, rp: -Math.min(0.05, imp * 0.0026), dur: 1.5 }); } this.fx.emit('smoke', car.x, hh + 0.3, car.z, '#999', 8, 3, 0.9, 1); car.bounce = Math.min(0.5, imp / 30); if (imp > 14) this.damage(car, (imp - 14) * 2, 'land'); }
+        if (imp > 5) { if (car.local) { Snd.land(); this.shake = Math.max(this.shake, Math.min(0.6, imp / 32)); this.shk.kick(0, -1, 0, Math.min(0.55, imp * 0.03), { f: 2.4, d: 4.2, rp: -Math.min(0.05, imp * 0.0026), dur: 1.5 }); } this.fx.emit('dust', car.x, hh + 0.25, car.z, '#8c8276', Math.round(6 + Math.min(10, imp * 0.6)), 3 + imp * 0.2, 1.6, 0.5, car.vx * 0.3, car.vz * 0.3, { size: 1.3 }); car.bounce = Math.min(0.5, imp / 30); if (imp > 14) this.damage(car, (imp - 14) * 2, 'land'); }
         if (car.local) raceOnLand(this, car);
       }
     }
     if (car.y < -0.6 && rwInWater(car.x, car.z) && !car.sunk) this.sink(car);
     if (car.sunk) { car.sunk -= dt; car.vx = car.vz = 0; if (car.sunk <= 0) this.respawn(car); }
-    if (car.wreck > 0) { car.wreck -= dt; if (Math.random() < 0.6) this.fx.emit('fire', car.x, car.y + 1, car.z, '#ff7a1a', 1, 1, 0.9, 1.5); if (car.wreck <= 0) this.respawn(car); }
+    if (car.wreck > 0) { car.wreck -= dt; if (Math.random() < 0.7) this.fx.emit('fire', car.x, car.y + 1, car.z, '#ffffff', 1, 0.8, 0.9, 1.8, 0, 0, { size: 0.85, spread: 2 }); if (Math.random() < 0.25) this.fx.emit('dark', car.x, car.y + 2, car.z, '#3a3431', 1, 0.6, 3, 1.8, 0, 0, { size: 1.5, spread: 1 }); if (car.wreck <= 0) this.respawn(car); }
   },
   collide: function (car, dt) {
     var S = car.spec || car.spec0, CC = S && S.circ ? S.circ : CIRC1, sa = Math.sin(car.a), ca = Math.cos(car.a);
@@ -4987,6 +4985,7 @@ var RACE = {
     x = x === undefined ? car.x : x; z = z === undefined ? car.z : z;
     if ((car.local || car.bot) && !this.frozen && !this.ended) { carImpact(this, car, x, z, imp); car.w = (car.w || 0) + (Math.random() - 0.5) * Math.min(imp, 25) * 0.05; }
     this.fx.emit('spark', x, car.y + 0.7, z, '#ffd27a', Math.min(30, imp * 1.5), 6, 0.5, 2);
+    if (imp > 9) { this.fx.gpu.debris(x, car.y + 0.6, z, imp > 15 ? '#cfd8e0' : '#2c2c30', this.fx.n(imp > 15 ? 6 : 3), 3.5, 2.5, 0.06, (car.vx || 0) * 0.3, (car.vz || 0) * 0.3, 4); this.fx.gpu.burst('dust', x, car.y + 0.5, z, '#9a9086', this.fx.n(2), 1.5, 1.2, 0.6, 0, 0, { size: 0.8, alpha: 0.7 }); }
     if (car.local) { if (imp > 11) Snd.crash(); else Snd.hit(); this.shake = Math.max(this.shake, Math.min(1, imp / 30)); var sg = Math.random() < 0.5 ? -1 : 1; this.shk.kick(x - car.x, 0.2, z - car.z, Math.min(0.4, imp * 0.017), { f: 4.5, d: 7, ry: Math.min(0.035, imp * 0.0016) * sg, rr: -Math.min(0.045, imp * 0.002) * sg, dur: 0.9 }); hap(imp > 11 ? 'heavy' : 'medium'); }
     else if (Math.hypot(car.x - this.me.x, car.z - this.me.z) < 40) Snd.smash();
   },
@@ -5008,7 +5007,7 @@ var RACE = {
   },
   sink: function (car) {
     car.sunk = 1.8; RA.splash();
-    this.fx.emit('splash', car.x, 0, car.z, '#bfe3ff', 60, 7, 1.2, 7);
+    this.fx.emit('splash', car.x, 0, car.z, '#bfe3ff', 60, 7, 1.2, 7); this.fx.emit('spray', car.x, 0.4, car.z, '#dcefff', 10, 4, 1.8, 2.5, 0, 0, { size: 1.3, spread: 3 });
     if (car.local || car.bot) this.toast(car.role === 'gegich' ? 'ГЕГИЧ ИСКУПАЛСЯ В КАНАЛЕ!' : 'ПОЛИЦИЯ НЫРНУЛА В КАНАЛ!', '#2453FF', car.local ? 'b' : '');
   },
   respawn: function (car) {
@@ -5362,7 +5361,7 @@ var RACE = {
     raceExtrasTick(this, dt); race3Tick(this, dt);
     this.updProps(dt);
     this.placeModels(dt); race3Visual(this, dt);
-    this.fx.update(dt);
+    this.fx.update(dt); this.nukeFx.update(dt);
     RA.update(this);
     this.camera(dt, rdt);
     if (this.crowd) racePeopleDraw(this);
@@ -5456,7 +5455,7 @@ var RACE = {
         this.propMat(p);
       } else if (p.st === 2) {
         p.wr += 7 * dt; p.rx = Math.min(D.lie || 1.48, p.rx + p.wr * dt); p.x += p.vx * dt; p.z += p.vz * dt; p.vx *= 0.96; p.vz *= 0.96;
-        if (p.rx >= (D.lie || 1.48)) { p.st = 3; p.t = 40; this.fx.emit('smoke', p.x + Math.sin(p.ry) * 3, 0.5, p.z + Math.cos(p.ry) * 3, '#b8a890', 6, 2, 0.8, 1); }
+        if (p.rx >= (D.lie || 1.48)) { p.st = 3; p.t = 40; this.fx.emit('dust', p.x + Math.sin(p.ry) * 3, (p.by || 0) + 0.4, p.z + Math.cos(p.ry) * 3, '#9a8d7e', 8, 2.5, 1.4, 0.6, 0, 0, { size: 1.4 }); }
         this.propMat(p);
       } else if (p.st === 3) {
         p.t -= dt;
@@ -5508,14 +5507,14 @@ var RACE = {
       // следы и дым шин: занос, ручник, торможение в пол (этап 3.3); след - вдоль скорости, а не кузова
       if (!car.air && car.fly <= 0 && Math.abs(car.vF) > 3 && !car.sunk && (car.slip > 4.5 || (car.hb && Math.abs(car.vF) > 6) || (car.brake > 0.5 && car.vF > 14))) {
         var trk = M.trackR || 0.8, rzz = M.rearZ || 1.3, va = Math.atan2(-car.vx, -car.vz);
-        for (var s = -1; s <= 1; s += 2) { var wx = car.x + Math.cos(car.a) * trk * s + Math.sin(car.a) * rzz, wz = car.z - Math.sin(car.a) * trk * s + Math.cos(car.a) * rzz; self.fx.skid(wx, wz, va, car.y); }
-        if (Math.random() < clamp(car.slip / 12, 0.2, 0.8)) self.fx.emit('smoke', car.x + Math.sin(car.a) * 1.6, car.y + 0.4, car.z + Math.cos(car.a) * 1.6, '#aaa', 1, 1, 1.0, 0.5);
+        for (var s = -1; s <= 1; s += 2) { var wx = car.x + Math.cos(car.a) * trk * s + Math.sin(car.a) * rzz, wz = car.z - Math.sin(car.a) * trk * s + Math.cos(car.a) * rzz; self.fx.skid(wx, wz, va, car.y);
+          if (Math.random() < clamp(car.slip / 11, 0.2, 0.75)) self.fx.emit('smoke', wx, car.y + 0.3, wz, '#c9c9c9', 1, 0.7, 1.5, 0.45, car.vx * 0.3, car.vz * 0.3, { size: 1.1 }); }
       }
       // мотор по уровню повреждений: пар из радиатора -> серый дым -> чёрный дым и огонь под капотом
       var eng = (M.L || 4.1) / 2 - 0.55, ey = (M.H || 1.45) * 0.72, ex = car.x - Math.sin(car.a) * eng, ez = car.z - Math.cos(car.a) * eng;
-      if (car.hp < 72 && car.hp >= 50 && Math.random() < 0.14) self.fx.emit('smoke', ex, car.y + ey, ez, '#dddddd', 1, 0.5, 1.1, 1.3);
+      if (car.hp < 72 && car.hp >= 50 && Math.random() < 0.2) self.fx.emit('steam', ex, car.y + ey, ez, '#ffffff', 1, 0.5, 1.1, 1.3, car.vx * 0.5, car.vz * 0.5);
       if (car.hp < 50 && Math.random() < (car.hp < 30 ? 0.75 : 0.35)) self.fx.emit('dark', ex, car.y + ey + 0.1, ez, '#333', 1, 0.8, 1.4, 1.5);
-      if (car.hp < 25 && Math.random() < (car.hp < 12 ? 0.9 : 0.55)) self.fx.emit('fire', car.x - Math.sin(car.a) * (eng + 0.1), car.y + ey, car.z - Math.cos(car.a) * (eng + 0.1), '#ff7a1a', car.hp < 12 ? 2 : 1, 0.6, 0.5, 1.5);
+      if (car.hp < 25 && Math.random() < (car.hp < 12 ? 0.9 : 0.55)) self.fx.emit('fire', car.x - Math.sin(car.a) * (eng + 0.1), car.y + ey, car.z - Math.cos(car.a) * (eng + 0.1), '#ffffff', car.hp < 12 ? 2 : 1, 0.6, 0.55, 1.5, car.vx * 0.6, car.vz * 0.6, { size: 0.6, spread: 0.6 });
       if (car.flat > 0 && Math.random() < 0.2) self.fx.emit('spark', car.x, car.y + 0.2, car.z, '#ffd27a', 2, 2, 0.3, 1);
       if (car.spin > 0 && Math.random() < 0.5) self.fx.emit('smoke', car.x, car.y + 0.4, car.z, '#999', 1, 1, 0.8, 0.4);
       if (car.armor > 0 && Math.random() < 0.3) self.fx.emit('spark', car.x + rnd(-1, 1), car.y + 1, car.z + rnd(-2, 2), '#7bdff2', 1, 0.5, 0.5, 0.5);
@@ -5530,6 +5529,8 @@ var RACE = {
       if (cop === cn) { self.siren.position.set(cop.x, cop.y + 2.5, cop.z); self.siren.color.set(redOn ? '#ff2030' : '#2a5bff'); self.siren.intensity = ((redOn || bluOn) ? 1.5 : 0.2) * POINT_K; lit = true; }
     });
     if (!lit) this.siren.intensity = 0;
+    if (this.boomL > 0) { var bp = this.boomP; this.siren.position.set(bp[0], bp[1], bp[2]); this.siren.color.set('#ff9a40'); this.siren.intensity = this.boomL * this.boomL * 26 * POINT_K; this.siren.distance = 55; this.boomL -= dt * 2.6; }
+    else if (this.siren.distance !== 18) this.siren.distance = 18;
     var s0 = this.pkSpot(); this.beacon.position.set(s0[0], s0[2] || 0, s0[1]); this.beacon.visible = !this.ended;
     var bu = this.beacon.userData; bu.bag.rotation.y = t * 2; bu.bag.position.y = 2 + Math.sin(t * 3) * 0.3; bu.ring.scale.setScalar(1 + Math.sin(t * 4) * 0.08);
     var Mx = new THREE.Matrix4(), Rm4 = new THREE.Matrix4(), Zm = new THREE.Matrix4().makeScale(0, 0, 0), gp = this.nitroG.geometry.attributes.position.array;
@@ -5994,7 +5995,7 @@ function raceUseItem(R) {
 function raceSurface(R, car) {
   car.mud = 0; if (car.y > 0.6 || car.fly > 0) return;
   for (var i = 0; i < RW.pits.length; i++) { var p = RW.pits[i]; if (Math.hypot(car.x - p.x, car.z - p.z) < p.r) { car.mud = 1; if (Math.random() < 0.4) R.fx.emit('spark', car.x, 0.3, car.z, '#6b4f33', 2, 3, 0.5, 2); if (car.local && !(R.cd.mudMsg > 0)) { R.cd.mudMsg = 4; R.toast('ГРЯЗЬ! РЕМОНТ ДОРОГИ', '#c8a070'); } } }
-  for (i = 0; i < RW.puddles.length; i++) { var q = RW.puddles[i]; if (Math.hypot(car.x - q.x, car.z - q.z) < q.r) { car.slick = 0.8; if (Math.random() < 0.5) R.fx.emit('splash', car.x, 0.2, car.z, '#9fc6ff', 2, 3, 0.5, 2); if (car.local && !(R.cd.slickMsg > 0)) { R.cd.slickMsg = 4; R.toast('СКОЛЬЗКО!', '#9fc6ff'); } } }
+  for (i = 0; i < RW.puddles.length; i++) { var q = RW.puddles[i]; if (Math.hypot(car.x - q.x, car.z - q.z) < q.r) { car.slick = 0.8; if (Math.random() < 0.5) R.fx.emit('splash', car.x, 0.2, car.z, '#9fc6ff', 2, 3, 0.5, 2); if (Math.hypot(car.vx, car.vz) > 8 && Math.random() < 0.6) R.fx.emit('spray', car.x + Math.sin(car.a) * 1.5, car.y + 0.3, car.z + Math.cos(car.a) * 1.5, '#d8e8f2', 1, 1.2, 0.9, 0.8, car.vx * 0.35, car.vz * 0.35); if (car.local && !(R.cd.slickMsg > 0)) { R.cd.slickMsg = 4; R.toast('СКОЛЬЗКО!', '#9fc6ff'); } } }
 }
 function raceOnLand(R, car) {
   if (car.airT > 0.6) R.stat('jump', 1);
@@ -6105,6 +6106,7 @@ function raceShoot(R, s, tgt) {
   if (R.bul.length > 150) R.bul.shift();
   R.bul.push({ x: mp.x, y: mp.y, z: mp.z, vx: vx / l * 58, vy: vy / l * 58, vz: vz / l * 58, life: 1.5 });
   s.M.flash.material.opacity = 1; s.M.flash.scale.setScalar(1.2 + Math.random());
+  if (Math.hypot(R.me.x - s.x, R.me.z - s.z) < 90) { var bry = s.yaw || 0; R.fx.gpu.casing(mp.x - Math.sin(bry) * 0.3, mp.y, mp.z - Math.cos(bry) * 0.3, -Math.cos(bry), Math.sin(bry)); }
   RA.shot(clamp(1 - Math.hypot(R.me.x - s.x, R.me.z - s.z) / 95, 0, 1));
 }
 function raceBullets(R, dt) {
@@ -6122,7 +6124,7 @@ function raceBullets(R, dt) {
         if (car === me) { RA.ping(); R.shake = Math.max(R.shake, 0.12); }
       }
     }
-    if (!dead && (b.y < 0.05 || b.life <= 0 || rwInBuilding(b.x, b.z, b.y))) { dead = true; if (b.life > 0) R.fx.emit('spark', b.x, Math.max(0.1, b.y), b.z, '#c8b48e', 3, 2, 0.3, 1); }
+    if (!dead && (b.y < 0.05 || b.life <= 0 || rwInBuilding(b.x, b.z, b.y))) { dead = true; if (b.life > 0 && Math.hypot(b.x - me.x, b.z - me.z) < 120) R.fx.impact(ox, Math.max(0.15, oy), oz, '#a89f92'); }
     if (dead) { R.bul.splice(i, 1); continue; }
     if (n < 160) { var l = Math.hypot(b.vx, b.vy, b.vz) || 1; pos[n * 6] = b.x; pos[n * 6 + 1] = b.y; pos[n * 6 + 2] = b.z; pos[n * 6 + 3] = b.x - b.vx / l * 2.4; pos[n * 6 + 4] = b.y - b.vy / l * 2.4; pos[n * 6 + 5] = b.z - b.vz / l * 2.4; n++; }
   }
@@ -6483,7 +6485,7 @@ function race3Start(R) {
   for (var k in R.civPool) R.civPool[k].forEach(function (M) { raceFreeModel(M); });
   for (k in R.person) R.person[k].root.visible = false;
   R.parkedCars.forEach(function (P) { P.m.visible = true; P.box.h = 1.6; P.taken = false; });
-  R.nukes.forEach(function (N) { R.scene.remove(N.g); }); R.nukes = []; R.clouds.forEach(function (c) { R.scene.remove(c.g); }); R.clouds = []; R.fakes = [];
+  R.nukes.forEach(function (N) { R.scene.remove(N.g); }); R.nukes = []; if (R.nukeFx) R.nukeFx.reset(); R.clouds.forEach(function (c) { R.scene.remove(c.g); }); R.clouds = []; R.fakes = [];
   R.gun = { mag: 24, max: 24, rel: 0, cd: 0 }; R.firing = false; R.mouseFire = false; R.footYaw = 0; R.footPitch = 0; R.trBuf = []; R.trT = 0; R.discoT = 0; R.discoPts = 0;
   R.drop = { k: -1, on: false, taken: {} }; R.dropM.visible = false; R.sayT = 0; R.wastedT = 0;
   R.npcs = []; for (var i = 0; i < (R.crowd ? R.npcCap : NPC_N); i++) R.npcs.push({ st: 'off', x: 0, y: 0, z: 0, yaw: 0, ph: Math.random() * 6, fall: 0, sayCd: 0, look: R.crowd ? npcLook(i) : null, clip: 'walk', at: Math.random() * 3, w2: 0 });
@@ -6620,7 +6622,8 @@ function raceFire(R, dt) {
   G.cd = 0.11; G.mag--; if (G.mag <= 0) { G.rel = 1.7; R.toast('ПЕРЕЗАРЯДКА...', '#aab0bc'); }
   var cam = R.cam, dir = new THREE.Vector3(); cam.getWorldDirection(dir);
   var ox = me.x, oy = me.y + (me.foot ? 1.45 : 1.35), oz = me.z, Pm = R.person[me.id];
-  if (me.foot && R.camMode !== 2 && Pm && Pm.hero) { var mw = Pm.hero.muzzle.getWorldPosition(new THREE.Vector3()); ox = mw.x; oy = mw.y; oz = mw.z; Pm.hero.shot(); } R.gunT = 0.9;
+  var gunHero = me.foot && R.camMode !== 2 && Pm && Pm.hero;
+  if (gunHero) { var mw = Pm.hero.muzzle.getWorldPosition(new THREE.Vector3()); ox = mw.x; oy = mw.y; oz = mw.z; Pm.hero.shot(); } R.gunT = 0.9;
   if (!me.foot && R.camMode !== 2) dir.set(-Math.sin(me.a), 0.02, -Math.cos(me.a));
   if (!me.foot) { ox += -Math.sin(me.a) * 1.2; oz += -Math.cos(me.a) * 1.2; }
   var T = [];
@@ -6642,7 +6645,11 @@ function raceFire(R, dt) {
     else if (hit.k === 'traf') { R.trafficHit(o, 7); R.fx.emit('spark', ex, ey, ez, '#ffd27a', 5, 4, 0.3, 2); }
     else if (hit.k === 'npc') raceNpcHit(R, o, dir.x * 7, dir.z * 7, true);
     else if (hit.k === 'band') { o.st = 'down'; o.fall = 9; o.fly = 0.5; o.vy = 5; o.vx = dir.x * 6; o.vz = dir.z * 6; R.stat('knock', 1); R.addPts(1); R.toast(pick(['БАНДИТ ОТДЫХАЕТ!', 'В ЯБЛОЧКО!', 'МИНУС ПУЛЕМЁТЧИК!']), '#9be564'); }
-  } else if (ht < range) R.fx.emit('spark', ex, ey, ez, '#c8c8c8', 4, 3, 0.3, 1);
+  } else if (ht < range) R.fx.impact(ex - dir.x * 0.2, ey - dir.y * 0.2, ez - dir.z * 0.2);
+  // гильза вылетает вправо от затвора, у дула - вспышка
+  var hl = Math.hypot(dir.x, dir.z) || 1, grx = -dir.z / hl, grz = dir.x / hl;
+  if (gunHero) R.fx.gpu.casing(ox - dir.x * 0.35, oy, oz - dir.z * 0.35, grx, grz, me.vx, me.vz);
+  R.fx.gpu.one('flash', ox + dir.x * 0.25, oy + dir.y * 0.25, oz + dir.z * 0.25, 0, 0, 0, 0.06, '#ffcf80', 0.8);
   raceTracer(R, ox, oy, oz, ex, ey, ez); R.trBuf.push([ox, oy, oz, ex, ey, ez].map(function (v) { return Math.round(v * 10) / 10; }));
   R.muz.position.set(ox + dir.x * 0.8, oy + dir.y * 0.8, oz + dir.z * 0.8); R.muz.material.opacity = 1;
   RA.shot(0.55); R.shk.kick(0, 0, 0, 0, { rp: 0.011, ry: (Math.random() - 0.5) * 0.006, f: 7, d: 16, dur: 0.3 }); // отдача
@@ -6835,28 +6842,23 @@ function raceNukes(R, dt) {
       if (N.t >= 4) raceNukeBoom(R, N);
       return;
     }
-    var k = N.t - 4;
-    N.fire.scale.setScalar(Math.min(42, 6 + k * 60)); N.fire.material.opacity = Math.max(0, 1 - k * 0.5);
-    N.wave.scale.setScalar(1 + k * 120); N.wave.material.opacity = Math.max(0, 0.9 - k * 0.6);
-    var gh = Math.min(1, k / 3); N.stem.scale.set(1 + gh * 0.4, Math.max(0.01, gh * 55), 1 + gh * 0.4); N.stem.position.y = gh * 27;
-    N.cap.scale.set(gh * 26, gh * 15, gh * 26); N.cap.position.y = gh * 58; N.ring2.scale.setScalar(gh * 30); N.ring2.position.y = gh * 34;
-    var fade = k > 10 ? Math.max(0, 1 - (k - 10) / 4) : 1; [N.stem, N.cap, N.ring2].forEach(function (o) { o.material.opacity = 0.95 * fade; o.material.emissiveIntensity = Math.max(0.15, 1.4 - k * 0.25); });
-    N.scorch.material.opacity = k > 30 ? Math.max(0, 0.8 - (k - 30) * 0.1) : 0.8;
-    if (k < 6 && Math.random() < 0.8) R.fx.emit(Math.random() < 0.5 ? 'fire' : 'dark', N.x + rnd(-20, 20), rnd(2, 50 * gh), N.z + rnd(-20, 20), '#ff7a1a', 2, 3, 2, 3);
+    var k = N.t - 4, gy = N.gy || 0;
+    if (k < 9 && Math.random() < 0.6) R.fx.gpu.burst('fire', N.x + rnd(-26, 26), gy + 0.6, N.z + rnd(-26, 26), '#ffffff', 1, 1, 1.3, 1.6, 0, 0, { size: 2.2 });
+    if (k < 16 && Math.random() < 0.15) R.fx.gpu.burst('dark', N.x + rnd(-22, 22), gy + 1.5, N.z + rnd(-22, 22), '#3a3431', 1, 1, 4.5, 2.5, 0, 0, { size: 3 });
     if (k > 40) { R.scene.remove(N.g); R.nukes.splice(R.nukes.indexOf(N), 1); }
   });
 }
 function raceNukeBoom(R, N) {
   N.boom = true; N.g.remove(N.bomb); N.g.remove(N.ring); N.g.remove(N.disc); if (Math.hypot(R.me.x - N.x, R.me.z - N.z) < 220) postPunch(1);
-  var x = N.x, z = N.z, me = R.me;
-  N.fire = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.MeshBasicMaterial({ color: '#fff1b0', transparent: true, depthWrite: false })); N.fire.position.set(x, 4, z); N.g.add(N.fire);
-  N.wave = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 64), new THREE.MeshBasicMaterial({ color: '#ffd27a', transparent: true, depthWrite: false, side: THREE.DoubleSide })); N.wave.rotation.x = -Math.PI / 2; N.wave.position.set(x, 1, z); N.g.add(N.wave);
-  var cm = function (c) { return new THREE.MeshLambertMaterial({ color: c, emissive: '#ff6a1a', emissiveIntensity: 1.4, transparent: true }); };
-  N.stem = new THREE.Mesh(new THREE.CylinderGeometry(5, 8, 1, 16), cm('#8a6a5a')); N.stem.position.set(x, 0, z); N.stem.position.x = x; N.g.add(N.stem); N.stem.position.z = z;
-  N.cap = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), cm('#9a7a6a')); N.cap.position.set(x, 0, z); N.g.add(N.cap); N.cap.position.x = x; N.cap.position.z = z;
-  N.ring2 = new THREE.Mesh(new THREE.TorusGeometry(1, 0.25, 10, 28), cm('#8a6a5a')); N.ring2.rotation.x = Math.PI / 2; N.g.add(N.ring2); N.ring2.position.set(x, 0, z);
-  N.scorch = new THREE.Mesh(new THREE.CircleGeometry(48, 40), new THREE.MeshBasicMaterial({ color: '#15120f', transparent: true, opacity: 0.8, depthWrite: false })); N.scorch.rotation.x = -Math.PI / 2; N.scorch.position.set(x, 0.07, z); N.g.add(N.scorch);
-  var dm = Math.hypot(me.x - x, me.z - z); R.flashN = clamp(1.2 - dm / 500, 0.25, 1);
+  var x = N.x, z = N.z, me = R.me, gy = rwBaseY(x, z), F = R.fx, G = F.gpu; N.gy = gy;
+  N.fxB = R.nukeFx.boom(x, gy, z);
+  // пыльная стена: кольцо больших клубов несётся от центра и оседает
+  for (var di = 0, dn = F.n(64); di < dn; di++) { var da = di / dn * 6.283 + Math.random() * 0.15, ds = 34 + Math.random() * 28, dr = 8 + Math.random() * 10; G.one('dust', x + Math.cos(da) * dr, gy + 1.5 + Math.random() * 4, z + Math.sin(da) * dr, Math.cos(da) * ds, 1.5 + Math.random() * 4, Math.sin(da) * ds, 5.5 + Math.random() * 3, '#7b7066', 9 + Math.random() * 7, 0.85); }
+  G.burst('spark', x, gy + 4, z, '#ffd27a', F.n(90), 32, 2.4, 14);
+  G.burst('ember', x, gy + 10, z, '#ff8a2a', F.n(70), 9, 6.5, 9, 0, 0, { spread: 18 });
+  G.debris(x, gy + 1, z, '#3b3a38', F.n(42), 26, 15, 0.32, 0, 0, 8);
+  G.one('flash', x, gy + 14, z, 0, 0, 0, 0.55, '#fff3d0', 110);
+  var dm = Math.hypot(me.x - x, me.z - z); R.flashN = clamp(0.85 - dm / 600, 0.2, 0.75);
   R.shake = Math.max(R.shake, clamp(1.8 - dm / 250, 0.3, 1.8)); hap('heavy');
   // земля гудит несколько секунд, ударная волна доходит до камеры позже (120 м/с), общий план с грибом
   var nk = clamp(1 - dm / 400, 0.15, 1); R.shk.rumble(0.28 * nk, 3.4, { f: 6, rot: 0.028 * nk, att: 0.2 }); R.shk.kick(me.x - x, 0.35, me.z - z, 0.55 * nk, { f: 2.6, d: 3.5, rp: 0.045 * nk, delay: dm / 120, dur: 1.6 });
@@ -7007,7 +7009,7 @@ function race3Tick(R, dt) {
   R.trc.forEach(function (T) { if (T.t > 0) { T.t -= dt; if (T.t <= 0) { T.l.material.opacity = 0; T.l.visible = false; } } });
   R.muz.material.opacity = Math.max(0, R.muz.material.opacity - dt * 18);
   raceNpcs(R, dt); raceNukes(R, dt); raceZones(R, dt);
-  if (R.flashN > 0 || R.flashN0) { R.flashN = Math.max(0, (R.flashN || 0) - (R.rdt || dt) * 0.75); /* вспышка - в настоящем времени (не тянется в замедлении) */ R.flashN0 = R.flashN > 0; $('rNuke').style.opacity = R.flashN.toFixed(3); }
+  if (R.flashN > 0 || R.flashN0) { R.flashN = Math.max(0, (R.flashN || 0) - (R.rdt || dt) * 1.1); /* вспышка - в настоящем времени (не тянется в замедлении) */ R.flashN0 = R.flashN > 0; $('rNuke').style.opacity = R.flashN.toFixed(3); }
 }
 function race3Visual(R, dt) {
   var me = R.me;
