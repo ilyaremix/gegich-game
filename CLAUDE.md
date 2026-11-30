@@ -62,6 +62,24 @@
     Мелочь (фонари, деревья) - `propCull` (в буфере только ячейки у камеры), удары - по сетке `pgrid`;
     трафик держится у игрока (`trafRespawn`). Старая выдуманная карта - `#map=old` (её код в `rwBuild` не удалён).
     Онлайн: у карты Петербурга свои комнаты (`topicName`, `netPeerId`, BroadcastChannel) - со старой версией не смешиваются.
+  - Машины (этап 3) - `src/vehicles/`, моделей-файлов нет, всё строится кодом при загрузке:
+    `geo.js` - генератор: кузов по сечениям `hull` (ключи профиля `[s от переднего торца, линия капота/окон, крыша|null, ширинаK]`,
+    подъём порога у бамперов, арки колёс, полосы ливреи, зазоры дверей, стёкла и стойки по участкам `ws/sw/rw/pillars`), детали
+    `box/cyl/sph/tor/plate/prism`, колесо `wheelGeo` (шина + штампованный/литой/грузовой диск), `Q.lite` - облегчённо для трафика;
+    у каждой вершины номер детали `PART` (капот, двери, бамперы, зеркала, багажник, стёкла, фары...). Цвет, шероховатость,
+    металл и признак краски - в вершинах (`pbr.z`: 1 - основная краска, 0,5 - прочая краска с лаком).
+    `models.js` - 11 рецептов: zhiga (2104, герой, багажник с пакетом), vesta и uaz (ДПС: ливрея, «люстра»), taxi, priora,
+    nine (2109), gazel (тент), paz, merc (90-х, без звезды), sport, kamaz (+ гражданские vestaC/uazC); атлас надписей
+    `decalAtlas` (номера, «ПОЛИЦИЯ», «ДПС», шашечки, маршрут, тент). Логотипов марок нет.
+    `mats.js` - материалы: кузов один на всех (цвет экземпляра батча красит только основную краску, альфа - обгорание),
+    огни (`uBrake` - стоп-сигналы ярче при торможении), стёкла, надписи; `cloneMat` - копия со своим onBeforeCompile.
+    `specs.js` - характеристики `VEH` (max/acc/turn/grip/arm как раньше у гонки, км/ч, л.с., масса), круги столкновений
+    длинных машин `circ`, трафик по номеру `vehType/vehCol` (0-19 - трафик, 100+ - парковки, без автобусов и КамАЗов).
+    В game.js: `makeCarModel` (игрок, полиция, угнанные, гараж: кузов, огни, стёкла, надписи - 4 меша, колёса - один
+    InstancedMesh с «держателями» `M.wheels`), отрыв детали `carPartSet` (её вершины схлопываются, обломок собирается из её
+    треугольников), `carRestore`; трафик - `trafGeo` (одна облегчённая геометрия на тип, колёса вклеены) в `CarBatch`;
+    столкновения кругами `collideC`; гараж - `GAR3D/garShow`. Просмотр моделей без игры: `cd game && npx vite`,
+    открыть `/dev/carview.html#only=zhiga,vesta&brake=1` (папка `dev/` в сборку не входит).
   - `src/core/prefs.js` - настройки игрока (подсказки, автогаз, наклон, вибрация, громкость).
   - `src/ui/` - интерфейс «Протокол» (этап 1, вариант B из макетов): `ui.css` - все экраны и HUD,
     `hud.js` - HUD гонки (читает объект RACE, пишет в DOM), `notify.js` - надписи во время игры,
@@ -89,6 +107,8 @@ python3 -I tools/test/look.py next/index.html /tmp/look high       # карти�
 python3 -I tools/map/osm_spb.py fetch /tmp/spb && python3 -I tools/map/osm_spb.py build /tmp/spb game/src/assets/map/spb.json  # обновить карту из OSM (fetch /tmp/spb m - только памятники)
 python3 -I tools/perf/gpucost.py index.html high && python3 -I tools/perf/gpucost.py next/index.html high  # цена кадра: прод против новой
 python3 -I tools/test/webkit.py next/index.html /tmp/wk high   # движок Safari/iPhone (один раз: python3 -m playwright install webkit)
+python3 -I tools/test/cars.py next/index.html /tmp/cars high   # машины: Жига, патрульные, трафик, парковка, гараж (скриншоты)
+python3 -I tools/test/carfunc.py next/index.html high          # машины: урон и отрыв деталей, угон автобуса/КамАЗа/спорткара, обгорание
 ```
 Для тестов: `cd tools/test && npm ci` (локальный брокер aedes). Хром: `/usr/bin/google-chrome`.
 

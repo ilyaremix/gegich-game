@@ -140,8 +140,9 @@ body.touch .mn-ctrl { display: none; }
 /* ---------- гараж ---------- */
 #garage .topbar .gar-h { font-size: 18px; padding: 2px 10px; background: var(--ink); color: var(--yel); }
 #garage .topbar .cash { margin-left: auto; }
-.gar-list { position: absolute; left: var(--sl); top: calc(var(--st) + 48px); width: 214px; display: flex; flex-direction: column; gap: 8px; }
-.gtag { display: flex; justify-content: space-between; align-items: center; min-height: 42px; padding: 4px 12px; border: 2px solid var(--ink); background: var(--paper); color: var(--ink);
+.gar-list { position: absolute; left: var(--sl); top: calc(var(--st) + 48px); bottom: max(var(--sb), 14px); width: 214px; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; overscroll-behavior: contain; padding: 2px 6px 6px 2px; scrollbar-width: none; }
+.gar-list::-webkit-scrollbar { display: none; }
+.gtag { display: flex; flex: 0 0 auto; justify-content: space-between; align-items: center; min-height: 40px; padding: 3px 12px; border: 2px solid var(--ink); background: var(--paper); color: var(--ink);
   font: 700 13px var(--f-mono); text-align: left; cursor: pointer; box-sizing: border-box; gap: 8px; }
 .gtag:nth-child(odd) { transform: rotate(-1deg); } .gtag:nth-child(3n) { transform: rotate(1deg); }
 .gtag.on { background: var(--yel); box-shadow: 3px 3px 0 var(--ink); }
@@ -435,7 +436,7 @@ body.port .set-card { overflow: visible; }
 body.port .set-card .grid2 { grid-template-columns: 1fr; gap: 12px; }
 body.port .res-l { width: auto; }
 body.port #vsOver .cols { margin-top: calc(var(--st) + 24px); }
-body.port .gar-list { position: relative; left: auto; top: auto; width: auto; margin: calc(var(--st) + 52px) var(--sr) 0 var(--sl); display: grid; grid-template-columns: 1fr 1fr; }
+body.port .gar-list { position: relative; left: auto; top: auto; bottom: auto; width: auto; margin: calc(var(--st) + 52px) var(--sr) 0 var(--sl); display: grid; grid-template-columns: 1fr 1fr; overflow: visible; }
 body.port .gar-card { position: relative; right: auto; top: auto; bottom: auto; width: auto; margin: 16px var(--sr) 24px var(--sl); min-height: 330px; }
 body.port .bench-card { width: calc(100% - 32px); }
 

@@ -47,11 +47,3 @@ export function reasonLine(r, w, pk, limit, tasksWin) {
   })[r] || String(r || '');
 }
 
-// гараж: что будет дальше (покупка - в следующем обновлении)
-export const CARS = [
-  { id: 'zhiga', n: 'Жига-2104', mine: true, cls: 'ВАЗ-2104 · кл. Б' },
-  { id: 'nine', n: 'Девятка', price: 18000, cls: 'ВАЗ-2109 · кл. Б' },
-  { id: 'priora', n: 'Приора', price: 25000, cls: 'ВАЗ-2170 · кл. В' },
-  { id: 'gazel', n: 'Газель', price: 32000, note: '2 заказа сразу', cls: 'ГАЗ-3302 · кл. Г' },
-  { id: 'merc', n: 'Мерс 90-х', price: 60000, note: 'с 10 уровня', cls: 'W124 · кл. А' },
-];

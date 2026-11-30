@@ -11,8 +11,12 @@ import { P as PREF } from '../core/prefs.js';
 import * as Notify from '../ui/notify.js';
 import * as HUD from '../ui/hud.js';
 import * as PROFILE from '../ui/profile.js';
-import { Load, menuRefresh, tasksRender, garageRender, settingsBind, settingsRender, resultsFill, share, BOT_URL } from '../ui/screens.js';
+import { Load, menuRefresh, tasksRender, garageRender, garageSel, settingsBind, settingsRender, resultsFill, share, BOT_URL } from '../ui/screens.js';
 import { VERDICT, CASE_LINES, reasonLine } from '../ui/flavor.js';
+import { buildVehicle, decalAtlas } from '../vehicles/models.js';
+import { carMats, cloneMat } from '../vehicles/mats.js';
+import { PART, PART_NAME } from '../vehicles/geo.js';
+import { VEH, vehType, vehCol } from '../vehicles/specs.js';
 Load.set('code', 'ok'); Load.set('city', 'run'); Load.tip();
 /* этап 2.5: карта - центр Петербурга по OpenStreetMap (1:1); старая выдуманная карта - #map=old */
 var MAPID = /[#&]map=old\b/.test(location.hash) ? 'old' : 'spb', SPB = { data: null, err: null };
@@ -2190,7 +2194,7 @@ var Game = {
         applyTOD(0.3 + Math.sin(t * 0.05) * 0.02);
         GUARD.visible = false;
         this.menuIdle(dt, t);
-        if (UI.garage) { GEG.root.visible = false; CAR.visible = true; CAR.position.set(0, 0, -6); CAR.rotation.set(0, t * 0.45, 0); }
+        if (UI.garage) { GEG.root.visible = false; CAR.visible = false; if (!GAR3D.cur) garShow('zhiga'); var G3 = GAR3D.cur.root; G3.visible = true; G3.position.set(0, 0, -6); G3.rotation.set(0, t * 0.45, 0); }
         updateFx(dt, 0);
         this.updateCam(null, dt, true);
       } else {
@@ -2236,9 +2240,10 @@ var Game = {
       this.menuCam = Math.min(1, this.menuCam + dt);
       menuView();
       if (UI.garage) {
-        camera.position.lerp(new THREE.Vector3(1.1, 2.1, 1.6), Math.min(1, dt * 4));
+        var gm = GAR3D.cur, gk = gm ? Math.max(1, gm.L / 4.3) : 1, gh = gm ? Math.max(0, gm.H - 1.45) : 0;
+        camera.position.lerp(new THREE.Vector3(1.1 * gk, 1.0 + 1.1 * gk + gh * 0.7, -6 + 7.6 * gk), Math.min(1, dt * 4));
         camera.fov = camera.userData.baseFov; camera.updateProjectionMatrix();
-        camera.lookAt(0, 0.55, -6);
+        camera.lookAt(0, 0.45 + 0.1 * gk + gh * 0.45, -6);
         LIGHT.position.set(-10, 20, 4); LIGHT.target.position.set(0, 0, -6);
         return;
       }
@@ -3952,7 +3957,7 @@ function racePropKinds() {
 /* =====================================================================
    ГОНКА v2: ЖИГА 2104 против ПОЛИЦИИ - ядро (машины, физика, урон, сеть)
    ===================================================================== */
-var RACE_LIMIT = 180, RACE_PK = 8, CAR_R = 1.5, TASKS_WIN = 5, ULT_COST = 10;
+var RACE_LIMIT = 180, RACE_PK = 8, CAR_R = 1.5, TASKS_WIN = 5, ULT_COST = 10, CIRC1 = [[0, 1.5]], TCIRC1 = [[0, 1.6]];
 var RSPEC = { gegich: { max: 33, acc: 17, turn: 2.35, grip: 7.5, arm: 1 }, guard: { max: 34.5, acc: 18, turn: 2.2, grip: 8, arm: 0.8 } };
 var RABIL = {
   gegich: [{ id: 'oil', name: 'МАСЛО', ico: '🛢️', cd: 9, key: 'E' }, { id: 'ketchup', name: 'КЕТЧУП', ico: '🍅', cd: 15, key: 'Q' }, { id: 'smoke', name: 'ДЫМ', ico: '💨', cd: 18, key: 'X' }],
@@ -4123,43 +4128,148 @@ function hlConeTex() {
     c.putImageData(im, 0, 0);
   });
 }
-function buildGegCar() { return rcFinish(buildCar(true), '#8e1616'); }
-function buildCopCar() {
-  var g = buildCar(true), white = paintMat('#f2f4f7'), blue = paintMat('#1f4fd1');
-  rcBodyRecolor(g, white, mat('#c9ced6', { roughness: 0.4, metalness: 0.3 }));
-  g.traverse(function (o) { if (o.isMesh && o.material === PLATE) o.material = new THREE.MeshStandardMaterial({ map: textTex(['А 001 78'], '#ffffff', '#111111', 256, 64, 38), roughness: 0.4 }); });
-  for (var s = -1; s <= 1; s += 2) {
-    rbox(0.04, 0.22, 4.0, 0.02, blue, s * 0.93, 0.6, 0, g);
-    var lbl = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.34), new THREE.MeshBasicMaterial({ map: textTex(['ПОЛИЦИЯ'], null, '#1f4fd1', 512, 80, 60), transparent: true }));
-    lbl.position.set(s * 0.94, 1.06, 0.2); lbl.rotation.y = s * Math.PI / 2; g.add(lbl);
-  }
-  rbox(1.3, 0.12, 0.5, 0.05, mat('#20232b'), 0, 1.74, 0.0, g);
-  var red = litMat({ color: '#ff2030', emissive: '#ff2030', emissiveIntensity: 2 }), bl = litMat({ color: '#2a5bff', emissive: '#2a5bff', emissiveIntensity: 2 });
-  red.userData.anim = true; bl.userData.anim = true;
-  rbox(0.55, 0.2, 0.42, 0.08, red, -0.33, 1.88, 0.0, g); rbox(0.55, 0.2, 0.42, 0.08, bl, 0.33, 1.88, 0.0, g);
-  rbox(1.9, 0.35, 0.2, 0.08, mat('#20232b'), 0, 0.5, -2.32, g);
-  mesh(SphG(0.26, 16, 10, 0, Math.PI / 2), mat('#1d2a4a'), -0.36, 1.42, 0.3, g); mesh(CylG(0.3, 0.3, 0.05, 16), mat('#1d2a4a'), -0.36, 1.45, 0.18, g);
-  var C = rcFinish(g, '#f2f4f7');
-  C.body.traverse(function (o) { if (o.isMesh && o.material && o.material.emissive && o.material.emissiveIntensity === 2) { if (o.material.color.r > 0.8) C.redM = o.material; else if (o.material.color.b > 0.8) C.bluM = o.material; } });
-  C.redM = C.redM || red; C.bluM = C.bluM || bl;
-  var hood = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.3), new THREE.MeshBasicMaterial({ map: textTex(['ДПС'], null, '#1f4fd1', 256, 64, 52), transparent: true })); hood.rotation.x = -Math.PI / 2; hood.position.set(0, 0.035, 0);
-  if (C.parts.hood) C.parts.hood[0].o.add(hood);
-  C.lr = glow('#ff2030', 2.6, C.body, 0.9, null, true); C.lr.position.set(-0.45, 2.0, 0);
-  C.lb = glow('#2a5bff', 2.6, C.body, 0.9, null, true); C.lb.position.set(0.45, 2.0, 0);
+/* ================= МАШИНЫ (этап 3): модели из src/vehicles =================
+   Кузов машины игрока и полиции - один меш (детали отрываются схлопыванием своих вершин, вмятины продавливают
+   их же), огни - второй (стоп-сигналы ярче при торможении), стёкла - третий, номера и надписи - четвёртый,
+   колёса - один InstancedMesh. Было 20-35 вызовов отрисовки на машину, стало 6-8. */
+var CM = null;
+function carM() {
+  if (CM) return CM;
+  CM = carMats(PBR, CLEARCOAT, 1); CM.dec.map = decalAtlas();
+  CM.sh = new THREE.MeshBasicMaterial({ map: cachedTex('carsh', function () { return canvasTex(64, 128, function (c) { var gr = c.createRadialGradient(32, 64, 4, 32, 64, 60); gr.addColorStop(0, 'rgba(0,0,0,0.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(0, 0, 64, 128); }); }), transparent: true, depthWrite: false });
+  return CM;
+}
+/* склейка геометрий машины (кузов + колёса для трафика): позиции, нормали, цвет, PBR, номер детали */
+function vcMerge(list) {
+  var nV = 0, nI = 0; list.forEach(function (p) { nV += p.g.attributes.position.count; nI += p.g.index.count; });
+  var pos = new Float32Array(nV * 3), nor = new Float32Array(nV * 3), col = new Float32Array(nV * 3), pb = new Float32Array(nV * 3), part = new Uint8Array(nV), idx = new Uint32Array(nI), vo = 0, io = 0, v = new THREE.Vector3(), nm = new THREE.Matrix3();
+  list.forEach(function (p) {
+    var g = p.g, P = g.attributes.position, N = g.attributes.normal, C = g.attributes.color, B = g.attributes.pbr, I = g.index, pa = g.userData.part, i;
+    if (p.m) nm.getNormalMatrix(p.m);
+    for (i = 0; i < P.count; i++) {
+      v.fromBufferAttribute(P, i); if (p.m) v.applyMatrix4(p.m); v.toArray(pos, (vo + i) * 3);
+      v.fromBufferAttribute(N, i); if (p.m) v.applyMatrix3(nm).normalize(); v.toArray(nor, (vo + i) * 3);
+      col[(vo + i) * 3] = C.getX(i); col[(vo + i) * 3 + 1] = C.getY(i); col[(vo + i) * 3 + 2] = C.getZ(i);
+      pb[(vo + i) * 3] = B.getX(i); pb[(vo + i) * 3 + 1] = B.getY(i); pb[(vo + i) * 3 + 2] = B.getZ(i);
+      part[vo + i] = pa ? pa[i] : 0;
+    }
+    for (i = 0; i < I.count; i++) idx[io + i] = I.getX(i) + vo;
+    vo += P.count; io += I.count;
+  });
+  var out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  out.setAttribute('color', new THREE.BufferAttribute(col, 3)); out.setAttribute('pbr', new THREE.BufferAttribute(pb, 3));
+  out.setIndex(new THREE.BufferAttribute(idx, 1)); out.computeBoundingSphere(); out.userData.part = part;
+  return out;
+}
+/* модель для гонки: интерфейс как у прежней (root, body, wheels, hl, br, nf, jets, cone, shadow, mats, off) */
+function makeCarModel(type, o) {
+  o = o || {};
+  var V = buildVehicle(type, Object.assign({ glass: true }, o)), C = carM(), i;
+  var root = new THREE.Group(), out = new THREE.Group(); out.rotation.order = 'YXZ'; root.add(out);
+  var bodyM = cloneMat(C.body), emM = cloneMat(C.em);
+  var body = new THREE.Mesh(V.body, bodyM); body.castShadow = true; body.receiveShadow = true; out.add(body);
+  var em = null; if (V.em) { em = new THREE.Mesh(V.em, emM); out.add(em); }
+  var gm = null; if (V.glass) { var glM = C.glass.clone(); glM.opacity = V.glassOp; if (V.tint) glM.color.set(V.tint); gm = new THREE.Mesh(V.glass, glM); gm.renderOrder = 2; out.add(gm); }
+  var dec = null; if (V.dec) { dec = new THREE.Mesh(V.dec, C.dec); dec.receiveShadow = true; out.add(dec); }
+  var M = { v3: true, root: root, body: out, V: V, type: type, L: V.L, W: V.W, H: V.H, bodyMesh: body, emMesh: em, glassMesh: gm, decMesh: dec, emM: emM,
+    wheels: [], wim: [], hl: [], br: [], nf: [], jets: [], parts: {}, glass: gm ? [gm] : [], mats: [{ m: bodyM, base: bodyM.color.clone() }], off: {}, hpShown: 100 };
+  // колёса: невидимые «держатели» (крутит логика) -> матрицы экземпляров
+  var byG = new Map();
+  V.wheels.forEach(function (w) { var g = V.wheelGeos[w.g]; if (!byG.has(g)) byG.set(g, []); byG.get(g).push(w); });
+  byG.forEach(function (ws, g) {
+    var im = new THREE.InstancedMesh(g, C.body, ws.length); im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; root.add(im); M.wim.push(im);
+    ws.forEach(function (w, k) {
+      var p = new THREE.Object3D(); p.name = 'wheel'; p.position.set(w.x, w.y, w.z); p.rotation.order = 'YZX'; p.rotation.y = w.side < 0 ? Math.PI : 0;
+      p.userData = { side: w.side, steer: w.steer, y0: w.y, r: w.r, im: im, k: k, rear: w.rear }; p.updateMatrix(); im.setMatrixAt(k, p.matrix); M.wheels.push(p);
+    });
+  });
+  var rw = M.wheels.filter(function (w) { return w.userData.rear; }); M.rearZ = rw.length ? rw[rw.length - 1].position.z : V.L * 0.3; M.trackR = rw.length ? Math.abs(rw[0].position.x) : 0.75;
+  V.hl.forEach(function (p) { var h = glow('#fff1c4', 1.5, out, 0.9, null, true); h.position.set(p[0], p[1], p[2]); M.hl.push(h); });
+  V.tl.forEach(function (p) { var b = glow('#ff2a2a', 1.0, out, 0.35, null, true); b.position.set(p[0], p[1], p[2]); M.br.push(b); });
+  var ex = V.ex[0] || [0.45, 0.3, V.L / 2 + 0.2];
+  for (i = 0; i < 2; i++) { var f = glow(i ? '#ffd23f' : '#3bb4ff', 1.2 - i * 0.4, out, 0, null, true); f.position.set(ex[0], ex[1], ex[2] + i * 0.25); M.nf.push(f); }
+  M.wheels.slice(0, 4).forEach(function (w) { var j = glow('#5cc8ff', 2.2, out, 0, null, true); j.position.set(w.position.x, -0.1, w.position.z); M.jets.push(j); });
+  var cone = new THREE.Mesh(new THREE.PlaneGeometry(6, 13), new THREE.MeshBasicMaterial({ map: cachedTex('hlcone2', hlConeTex), color: LOOK.hlPool, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  cone.rotation.x = -Math.PI / 2; cone.position.set(0, 0.05, -V.L / 2 - 6.5); out.add(cone); M.cone = cone;
+  var shadow = new THREE.Mesh(new THREE.PlaneGeometry(V.W * 1.45, V.L * 1.2), C.sh); shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.04; root.add(shadow); M.shadow = shadow;
+  if (V.red) { M.redM = C.lamp('#ff1a26'); M.bluM = C.lamp('#1e52ff'); M.redM.userData.anim = M.bluM.userData.anim = true; out.add(new THREE.Mesh(V.red, M.redM)); out.add(new THREE.Mesh(V.blue, M.bluM)); }
+  var pa = V.body.userData.part, seen = {}; for (i = 0; i < pa.length; i++) seen[pa[i]] = 1; for (var k in seen) if (PART_NAME[k]) M.parts[PART_NAME[k]] = true;
+  if (gm) M.parts.glass = true;
+  return M;
+}
+function buildGegCar() { return makeCarModel('zhiga', { driver: 'gegich' }); }
+function buildCopCar(ci) {
+  var C = makeCarModel(ci % 2 ? 'uaz' : 'vesta', { police: true, driver: 'cop' }), V = C.V, B = V.bar;
+  C.lr = glow('#ff2030', 2.6, C.body, 0.9, null, true); C.lb = glow('#2a5bff', 2.6, C.body, 0.9, null, true);
+  if (B) { C.lr.position.set(B.red[0], B.red[1] + 0.1, B.red[2]); C.lb.position.set(B.blue[0], B.blue[1] + 0.1, B.blue[2]); } else { C.lr.position.set(-0.45, 2.0, 0); C.lb.position.set(0.45, 2.0, 0); }
   var pool = cachedTex('sirpool', function () { return canvasTex(128, 128, function (c) { var gr = c.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,0.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(0, 0, 128, 128); }); });
   C.pr = new THREE.Mesh(new THREE.PlaneGeometry(9, 9), new THREE.MeshBasicMaterial({ map: pool, color: '#ff2030', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); C.pr.rotation.x = -Math.PI / 2; C.pr.position.set(-2.5, 0.06, 0); C.root.add(C.pr);
   C.pb = C.pr.clone(); C.pb.material = C.pr.material.clone(); C.pb.material.color.set('#2a5bff'); C.pb.position.x = 2.5; C.root.add(C.pb);
   return C;
 }
-var TRAFFIC_COL = ['#2a9d8f', '#e9c46a', '#577590', '#f4f1de', '#3d405b', '#81b29a', '#bc6c25', '#6d597a', '#e07a5f', '#1d3557'];
-var BURNT = null;
-function buildTrafficCar(n) {
-  var g = buildCar(false); rcBodyRecolor(g, paintMat(vehCol(n)), mat('#2b2d35', { roughness: 0.5, metalness: 0.3 }));
-  var m = mergeModelVC(g, null); addOutline(m, 0.03);
-  var orig = []; m.traverse(function (o) { if (o.isMesh && !o.userData.noOutline) orig.push([o, o.material]); }); m.userData.orig = orig;
-  return m;
+/* трафик и парковки: на тип машины - одна облегчённая геометрия с белой краской (цвет - у экземпляра батча) */
+var TRAF_GEO = {};
+function trafGeo(type, paint) {
+  var key = type + (paint || ''); if (TRAF_GEO[key]) return TRAF_GEO[key];
+  var V = buildVehicle(type, { paint: paint || null, lite: true, glass: false, police: false, packet: false }), list = [{ g: V.body }];
+  V.wheels.forEach(function (w) { var m = new THREE.Matrix4().makeRotationY(w.side < 0 ? Math.PI : 0); m.setPosition(w.x, w.y, w.z); list.push({ g: V.wheelGeos[w.g], m: m }); });
+  V.bodyAll = vcMerge(list); V.body.dispose();
+  return TRAF_GEO[key] = V;
 }
+var HAS_MD = null;
+function buildTrafficCar(n) {
+  if (HAS_MD === null) HAS_MD = renderer.extensions.has('WEBGL_multi_draw');
+  var type = vehType(n), col = vehCol(n), C = carM(), g = new THREE.Group(), V = trafGeo(type, HAS_MD ? null : col);
+  var b = new THREE.Mesh(V.bodyAll, C.body); b.castShadow = true; b.receiveShadow = true; b.userData.tint = new THREE.Color(col); g.add(b);
+  if (V.em) g.add(new THREE.Mesh(V.em, C.em));
+  if (V.dec) g.add(new THREE.Mesh(V.dec, C.dec));
+  V.hl.forEach(function (p) { var h = glow('#fff1c4', 1.3, g, 0.75, null, true); h.position.set(p[0], p[1], p[2]); });
+  V.tl.forEach(function (p) { var h = glow('#ff2a2a', 0.9, g, 0.35, null, true); h.position.set(p[0], p[1], p[2]); });
+  var orig = []; g.traverse(function (o) { if (o.isMesh) orig.push([o, o.material]); }); g.userData.orig = orig; g.userData.type = type; g.userData.L = V.L; g.userData.W = V.W;
+  return g;
+}
+var BURNT = null;
 function setBurnt(m, on) { if (!BURNT) BURNT = mat('#2a2522'); m.userData.burnt = !!on; (m.userData.orig || []).forEach(function (p) { p[0].material = on ? (p[1].transparent ? p[1] : BURNT) : p[1]; }); }
+/* отрыв детали: треугольники детали -> обломок (с вмятинами как есть), её вершины в кузове схлопываются */
+function carPartGeo(g, pid) {
+  var I = g.index.array, pa = g.userData.part, A = g.attributes, map = new Map(), n = 0, sel = [];
+  for (var t = 0; t < I.length; t += 3) if (pa[I[t]] === pid && pa[I[t + 1]] === pid && pa[I[t + 2]] === pid) sel.push(I[t], I[t + 1], I[t + 2]);
+  if (!sel.length) return null;
+  var idx = new Uint32Array(sel.length); sel.forEach(function (v, k) { var m = map.get(v); if (m === undefined) { m = n++; map.set(v, m); } idx[k] = m; });
+  var out = new THREE.BufferGeometry();
+  ['position', 'normal', 'color', 'pbr', 'uv'].forEach(function (nm) { var a = A[nm]; if (!a) return; var s = a.itemSize, arr = new Float32Array(n * s); map.forEach(function (m, v) { for (var q = 0; q < s; q++) arr[m * s + q] = a.array[v * s + q]; }); out.setAttribute(nm, new THREE.BufferAttribute(arr, s)); });
+  out.setIndex(new THREE.BufferAttribute(idx, 1)); out.computeBoundingSphere();
+  return out;
+}
+function carPartSet(R, M, name, off, car) {
+  if (name === 'glass') {
+    if (M.glassMesh) M.glassMesh.visible = !off;
+    if (off && R) { var gp = new THREE.Vector3(0, 1.3, 0); M.body.localToWorld(gp); R.fx.emit('spark', gp.x, gp.y, gp.z, '#cfe8ff', 26, 5, 0.6, 3); }
+    return;
+  }
+  var pid = PART[name]; if (pid === undefined) return;
+  var pieces = [];
+  [M.bodyMesh, M.emMesh, M.decMesh, M.glassMesh].forEach(function (ms) {
+    if (!ms) return; var g = ms.geometry, P = g.attributes.position, pa = g.userData.part; if (!pa) return;
+    var o = g.userData.orig, arr = P.array, hit = false, cx = 0, cy = 0, cz = 0, cnt = 0, v;
+    for (v = 0; v < pa.length; v++) if (pa[v] === pid) { hit = true; break; }
+    if (!hit) return;
+    if (!o) o = g.userData.orig = arr.slice();
+    if (off) {
+      if (R && ms !== M.glassMesh) { var pg = carPartGeo(g, pid); if (pg) pieces.push(new THREE.Mesh(pg, ms.material)); }
+      for (v = 0; v < pa.length; v++) if (pa[v] === pid) { cx += arr[v * 3]; cy += arr[v * 3 + 1]; cz += arr[v * 3 + 2]; cnt++; }
+      cx /= cnt; cy /= cnt; cz /= cnt;
+      for (v = 0; v < pa.length; v++) if (pa[v] === pid) { arr[v * 3] = cx; arr[v * 3 + 1] = cy; arr[v * 3 + 2] = cz; }
+    } else for (v = 0; v < pa.length; v++) if (pa[v] === pid) { arr[v * 3] = o[v * 3]; arr[v * 3 + 1] = o[v * 3 + 1]; arr[v * 3 + 2] = o[v * 3 + 2]; }
+    P.needsUpdate = true;
+  });
+  if (pieces.length && R) R.fx.flingPieces(pieces, M.body, car);
+}
+function carRestore(M) {
+  [M.bodyMesh, M.emMesh, M.decMesh, M.glassMesh].forEach(function (ms) { if (!ms) return; var g = ms.geometry, o = g.userData.orig; if (o) { g.attributes.position.array.set(o); g.attributes.position.needsUpdate = true; if (g.userData.dented) { g.computeVertexNormals(); g.userData.dented = false; } } });
+  if (M.glassMesh) M.glassMesh.visible = true;
+}
 /*
  * Этап 2.2: машины трафика и припаркованные рисуются через BatchedMesh - по одному вызову на материал на все машины
  * (было ~2-3 вызова на каждую). Логика игры по-прежнему двигает модель машины (T.m), а её непрозрачные меши
@@ -4172,7 +4282,7 @@ CarBatch.prototype.add = function (root) {
   root.traverse(function (o) {
     if (!o.isMesh || o.isInstancedMesh || o.isBatchedMesh || Array.isArray(o.material) || o.material.transparent || !o.visible) return;
     var B = self.byMat.get(o.material); if (!B) { B = { mat: o.material, parts: [] }; self.byMat.set(o.material, B); }
-    var part = { o: o, B: B, local: new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld), id: -1 };
+    var part = { o: o, B: B, local: new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld), id: -1, tint: o.userData.tint ? new THREE.Vector4(o.userData.tint.r, o.userData.tint.g, o.userData.tint.b, 1) : null };
     B.parts.push(part); rec.parts.push(part);
   });
   this.items.push(rec);
@@ -4186,15 +4296,14 @@ CarBatch.prototype.build = function (sc) {
     var m = batchMat(B.mat), bm = new THREE.BatchedMesh(B.parts.length, vC, iC, m);
     bm.sortObjects = false; bm.perObjectFrustumCulled = true; bm.castShadow = true; bm.receiveShadow = true;
     bm.boundingSphere = self.bs; // общая сфера всех машин - пересчитывается каждый кадр (иначе батч отсекался по старым местам машин, и машины пропадали)
-    var white = new THREE.Color(1, 1, 1);
-    B.parts.forEach(function (p) { var g = p.o.geometry, gid = geos.get(g); if (gid < 0) { gid = bm.addGeometry(g); geos.set(g, gid); } p.id = bm.addInstance(gid); bm.setColorAt(p.id, white); p.o.visible = false; p.bm = bm; });
+    B.parts.forEach(function (p) { var g = p.o.geometry, gid = geos.get(g); if (gid < 0) { gid = bm.addGeometry(g); geos.set(g, gid); } p.id = bm.addInstance(gid); bm.setColorAt(p.id, p.tint || CB_WHITE); p.o.visible = false; p.bm = bm; });
     sc.add(bm); self.batches.push(bm);
   });
   // исходные геометрии моделей теперь лежат в батчах - у скрытых мешей их убираем (память телефона: ~1 МБ на машину)
   this.items.forEach(function (R) { R.parts.forEach(function (p) { if (p.bm) p.o.geometry = CB_EMPTY; }); });
 };
 var CB_EMPTY = new THREE.BufferGeometry();
-var CB_M = new THREE.Matrix4(), CB_DARK = new THREE.Color('#2a2522'), CB_WHITE = new THREE.Color(1, 1, 1);
+var CB_M = new THREE.Matrix4(), CB_DARK = new THREE.Vector4(0.3, 0.28, 0.27, 1), CB_DARKP = new THREE.Vector4(0.1, 0.09, 0.08, 0.35), CB_WHITE = new THREE.Vector4(1, 1, 1, 1);
 /*
  * Этап 2.2: ореолы фар, стопов, нитро и мигалок всех машин - одним вызовом отрисовки (было по спрайту на огонёк).
  * Спрайты остаются в моделях (игра включает/гасит их как раньше), но рисуются не сами - их переводят в слой 1,
@@ -4259,7 +4368,7 @@ CarBatch.prototype.update = function (cam) {
       var p = R.parts[j]; if (!p.bm) continue;
       p.bm.setVisibleAt(p.id, vis);
       if (vis) p.bm.setMatrixAt(p.id, CB_M.multiplyMatrices(root.matrix, p.local));
-      if (burnt !== R.burnt) p.bm.setColorAt(p.id, burnt ? CB_DARK : CB_WHITE);
+      if (burnt !== R.burnt) p.bm.setColorAt(p.id, burnt ? (p.tint ? CB_DARKP : CB_DARK) : (p.tint || CB_WHITE));
     }
     R.burnt = burnt;
   }
@@ -4343,8 +4452,17 @@ RFx.prototype.update = function (dt) {
     var D = this.debris[d]; D.t -= dt;
     if (!D.rest) { D.vy -= 20 * dt; D.o.position.x += D.vx * dt; D.o.position.y += D.vy * dt; D.o.position.z += D.vz * dt; D.o.rotation.x += D.wx * dt; D.o.rotation.z += D.wz * dt; if (D.o.position.y < 0.1) { D.o.position.y = 0.1; D.vy *= -0.3; D.vx *= 0.6; D.vz *= 0.6; D.wx *= 0.5; D.wz *= 0.5; if (Math.abs(D.vy) < 1) D.rest = true; } }
     if (D.t < 1) D.o.scale.setScalar(Math.max(0.01, D.t));
-    if (D.t <= 0) { this.sc.remove(D.o); this.debris.splice(d, 1); }
+    if (D.t <= 0) { this.sc.remove(D.o); if (D.own) D.own.forEach(function (gg) { gg.dispose(); }); this.debris.splice(d, 1); }
   }
+};
+RFx.prototype.flingPieces = function (pieces, body, car) {
+  body.updateMatrixWorld(true);
+  var g = new THREE.Group(), bb = new THREE.Box3(), c = new THREE.Vector3();
+  pieces.forEach(function (m) { m.geometry.computeBoundingBox(); bb.union(m.geometry.boundingBox); });
+  bb.getCenter(c); pieces.forEach(function (m) { m.geometry.translate(-c.x, -c.y, -c.z); m.castShadow = true; g.add(m); });
+  body.matrixWorld.decompose(g.position, g.quaternion, g.scale); g.position.copy(c.applyMatrix4(body.matrixWorld));
+  this.sc.add(g);
+  this.debris.push({ o: g, vx: (car.vx || 0) * 0.6 + rnd(-4, 4), vy: rnd(4, 8), vz: (car.vz || 0) * 0.6 + rnd(-4, 4), wx: rnd(-9, 9), wz: rnd(-9, 9), t: 9, own: pieces.map(function (m) { return m.geometry; }) });
 };
 RFx.prototype.fling = function (src, car) {
   src.updateMatrixWorld(true);
@@ -4388,7 +4506,7 @@ var RACE = {
   },
   prepCars: function () {
     var sc = this.scene;
-    this.G = buildGegCar(); sc.add(this.G.root); this.Cs = []; for (var ci = 0; ci < 4; ci++) { var cm = buildCopCar(); cm.root.visible = false; sc.add(cm.root); this.Cs.push(cm); } this.C = this.Cs[0];
+    this.G = buildGegCar(); sc.add(this.G.root); this.Cs = []; for (var ci = 0; ci < 4; ci++) { var cm = buildCopCar(ci); cm.root.visible = false; sc.add(cm.root); this.Cs.push(cm); } this.C = this.Cs[0];
     this.fx = new RFx(sc);
     this.beacon = buildBeacon(); sc.add(this.beacon);
     this.vasya = { m: buildVasya(), on: false, t: 0, next: 14 }; this.vasya.m.scale.setScalar(1.3); this.vasya.m.visible = false; sc.add(this.vasya.m);
@@ -4400,8 +4518,9 @@ var RACE = {
     this.nitroG = new THREE.Points(gp, new THREE.PointsMaterial({ size: 3.2, map: GLOW, color: '#ff6a3d', transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending })); sc.add(this.nitroG);
     this.buildProps(sc);
     this.traffic = [];
-    for (var i = 0; i < QL.Q.p.traffic; i++) { var tm = buildTrafficCar(i), vsc = VSPEC[vehType(i)].sc; if (vsc) tm.scale.set(vsc[0], vsc[1], vsc[2]); sc.add(tm); this.traffic.push({ m: tm, n: i }); }
-    var self0 = this; this.parkedCars = []; RW.parkedSpots.forEach(function (p, n) { var pc = buildTrafficCar(n + 3), vsc = VSPEC[vehType(n + 3)].sc; if (vsc) pc.scale.set(vsc[0], vsc[1], vsc[2]); pc.position.set(p[0], RW.spb ? spbBase(RW, p[0], p[1]) : 0, p[1]); pc.rotation.y = p[2]; sc.add(pc); var bx = p[2] ? rwSeg(p[0] + Math.sin(p[2]) * 1.2, p[1] + Math.cos(p[2]) * 1.2, p[0] - Math.sin(p[2]) * 1.2, p[1] - Math.cos(p[2]) * 1.2, 1.05, 'parked', 1.6) : rwBox(p[0] - 1.1, p[1] - 2.2, p[0] + 1.1, p[1] + 2.2, 'parked', 1.6); self0.parkedCars.push({ m: pc, box: bx, x: p[0], z: p[1], a: p[2], n: n + 3 }); });
+    for (var i = 0; i < QL.Q.p.traffic; i++) { var tm = buildTrafficCar(i); sc.add(tm); this.traffic.push({ m: tm, n: i, sp0: VSPEC[vehType(i)] }); }
+    // припаркованные: номера 100+ (свой список без автобусов и КамАЗов), отрезок столкновения - по длине машины
+    var self0 = this; this.parkedCars = []; RW.parkedSpots.forEach(function (p, n) { var pn = 100 + n, pc = buildTrafficCar(pn), hl = Math.max(1.2, (pc.userData.L || 4.2) / 2 - 1.05); pc.position.set(p[0], RW.spb ? spbBase(RW, p[0], p[1]) : 0, p[1]); pc.rotation.y = p[2]; sc.add(pc); var bx = p[2] ? rwSeg(p[0] + Math.sin(p[2]) * hl, p[1] + Math.cos(p[2]) * hl, p[0] - Math.sin(p[2]) * hl, p[1] - Math.cos(p[2]) * hl, 1.05, 'parked', 1.6) : rwBox(p[0] - 1.1, p[1] - hl - 1, p[0] + 1.1, p[1] + hl + 1, 'parked', 1.6); self0.parkedCars.push({ m: pc, box: bx, x: p[0], z: p[1], a: p[2], n: pn }); });
     // трафик и припаркованные машины - батчами (нужен WEBGL_multi_draw; без него - как раньше)
     if (renderer.extensions.has('WEBGL_multi_draw')) {
       var CBt = this.carBatch = new CarBatch();
@@ -4409,7 +4528,7 @@ var RACE = {
       CBt.build(sc);
     }
     if (PBR && QL.Q.p.post >= 2) {
-      var hs = new THREE.SpotLight(LOOK.hlSpot[0], LOOK.hlSpot[1], 46, 0.62, 0.7, 1.6); hs.position.set(0, 0.75, -2.3); hs.target.position.set(0, -0.3, -16);
+      var hs = new THREE.SpotLight(LOOK.hlSpot[0], LOOK.hlSpot[1], 46, 0.62, 0.7, 1.6), hz = -this.G.L / 2 - 0.25; hs.position.set(0, 0.75, hz); hs.target.position.set(0, -0.3, hz - 14);
       this.G.body.add(hs); this.G.body.add(hs.target); this.G.spot = hs; this.G.cone.material.visible = false;
     }
     // ореолы всех машин - одним вызовом
@@ -4440,7 +4559,7 @@ var RACE = {
     roster.forEach(function (p) {
       var car;
       if (p.role === 'gegich' && !self.list.some(function (c) { return c.role === 'gegich'; })) { car = self.mkCar('gegich', RW.spawnG[0], RW.spawnG[1], RW.spawnG[2]); car.M = self.G; }
-      else { if (ci >= 4) return; var sp = COPSP[ci]; car = self.mkCar('guard', sp[0], sp[1], sp[2]); car.ci = ci; car.M = self.Cs[ci]; ci++; }
+      else { if (ci >= 4) return; var sp = COPSP[ci]; car = self.mkCar('guard', sp[0], sp[1], sp[2]); car.ci = ci; car.M = self.Cs[ci]; car.spec0 = ci % 2 ? VSPEC.uaz : VSPEC.vesta; ci++; }
       car.id = p.id; car.nick = p.nick || 'Игрок'; car.local = p.id === myId; car.bot = !!solo && p.id === 'bot'; car.remote = !car.local && !car.bot; car.heard = performance.now();
       self.list.push(car); self.byId[p.id] = car;
     });
@@ -4482,7 +4601,7 @@ var RACE = {
     var M = c.M; if (M.tag) { M.root.remove(M.tag); M.tag = null; }
     if (this.solo || c.local) return;
     var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTex([c.nick], 'rgba(14,15,22,0.7)', c.role === 'gegich' ? '#ffd23f' : '#7bdff2', 256, 56, 30), depthTest: false, transparent: true }));
-    sp.scale.set(3.2, 0.7, 1); sp.position.y = 3.4; M.root.add(sp); M.tag = sp;
+    sp.scale.set(3.2, 0.7, 1); sp.position.y = (M.H || 1.5) + 1.9; M.root.add(sp); M.tag = sp;
   },
   dropPlayer: function (id) {
     var c = this.byId[id]; if (!c || c.local) return;
@@ -4520,7 +4639,7 @@ var RACE = {
     if (RW.vgrid && RW.spawnG) { var near = rwVertsNear(RW.spawnG[0], RW.spawnG[1], 420).filter(function (i) { return ok(i) && V[i].n.length === 2; }); if (near.length > 20) starts = near; }
     this.traffic.forEach(function (T) {
       self.trafRoute(T, starts[Math.floor(rr() * starts.length)], rr);
-      T.stolen = false; T.m.visible = true; T.sp = 9 + rr() * 5; T.s0 = rr() * 30; T.ci = 0; T.x = T.pts[0][0]; T.z = T.pts[0][1]; T.vx = 0; T.vz = 0; T.honk = 0; T.hp = 60; T.wreck = 0; T.rc = Math.random() * 1.5;
+      T.stolen = false; T.m.visible = true; T.sp = T.sp0 && T.sp0.big ? 7 + rr() * 3 : 9 + rr() * 5; T.s0 = rr() * 30; T.ci = 0; T.x = T.pts[0][0]; T.z = T.pts[0][1]; T.vx = 0; T.vz = 0; T.honk = 0; T.hp = 60; T.wreck = 0; T.rc = Math.random() * 1.5;
       setBurnt(T.m, false); T.m.scale.set(1, 1, 1);
     });
   },
@@ -4583,7 +4702,7 @@ var RACE = {
   },
   step: function (car, inp, dt) {
     if (car.foot) { raceFootStep(this, car, inp, dt); return; }
-    var S = car.spec || RSPEC[car.role], a = car.a, fx = -Math.sin(a), fz = -Math.cos(a), rx = Math.cos(a), rz = -Math.sin(a);
+    var S = car.spec || car.spec0 || RSPEC[car.role], a = car.a, fx = -Math.sin(a), fz = -Math.cos(a), rx = Math.cos(a), rz = -Math.sin(a);
     var vF = car.vx * fx + car.vz * fz, vR = car.vx * rx + car.vz * rz;
     if (car.wreck > 0) inp = { gas: 0, brake: 1, steer: 0 };
     car.nOn = false;
@@ -4638,35 +4757,44 @@ var RACE = {
     if (car.wreck > 0) { car.wreck -= dt; if (Math.random() < 0.6) this.fx.emit('fire', car.x, car.y + 1, car.z, '#ff7a1a', 1, 1, 0.9, 1.5); if (car.wreck <= 0) this.respawn(car); }
   },
   collide: function (car, dt) {
-    var all = rwQuery(car.x, car.z, CAR_R + 1).concat(this.dyn), i;
+    var S = car.spec || car.spec0, CC = S && S.circ ? S.circ : CIRC1, sa = Math.sin(car.a), ca = Math.cos(car.a);
+    for (var q = 0; q < CC.length; q++) this.collideC(car, CC[q][0], CC[q][1], sa, ca);
+    this.propHit(car, true);
+  },
+  /* один круг столкновений машины: смещение oz назад от центра, радиус R0 */
+  collideC: function (car, oz, R0, sa, ca) {
+    var px = car.x + sa * oz, pz = car.z + ca * oz, CAR_R = R0;
+    var all = rwQuery(px, pz, CAR_R + 1).concat(this.dyn), i;
     for (i = 0; i < all.length; i++) {
       var c = all[i], ch = c.h || 99; if (car.y > ch - 0.4 || car.y + 1.4 < (c.y0 || 0)) continue;
       var nx, nz, pen;
       if (c.box) {
-        var qx = clamp(car.x, c.x0, c.x1), qz = clamp(car.z, c.z0, c.z1), dx = car.x - qx, dz = car.z - qz, d2 = dx * dx + dz * dz;
+        var qx = clamp(px, c.x0, c.x1), qz = clamp(pz, c.z0, c.z1), dx = px - qx, dz = pz - qz, d2 = dx * dx + dz * dz;
         if (d2 >= CAR_R * CAR_R) continue;
-        if (d2 < 1e-6) { var px0 = car.x - c.x0, px1 = c.x1 - car.x, pz0 = car.z - c.z0, pz1 = c.z1 - car.z, mn = Math.min(px0, px1, pz0, pz1); nx = mn === px0 ? -1 : (mn === px1 ? 1 : 0); nz = mn === pz0 ? -1 : (mn === pz1 ? 1 : 0); if (nx) nz = 0; pen = mn + CAR_R; }
+        if (d2 < 1e-6) { var px0 = px - c.x0, px1 = c.x1 - px, pz0 = pz - c.z0, pz1 = c.z1 - pz, mn = Math.min(px0, px1, pz0, pz1); nx = mn === px0 ? -1 : (mn === px1 ? 1 : 0); nz = mn === pz0 ? -1 : (mn === pz1 ? 1 : 0); if (nx) nz = 0; pen = mn + CAR_R; }
         else { var d = Math.sqrt(d2); nx = dx / d; nz = dz / d; pen = CAR_R - d; }
-      } else if (c.seg) { var sh = rwSegHit(c, car.x, car.z, CAR_R); if (!sh) continue; nx = sh.nx; nz = sh.nz; pen = sh.pen; } else {
-        var ddx = car.x - c.x, ddz = car.z - c.z, dd = Math.hypot(ddx, ddz), rr = CAR_R + c.r; if (dd >= rr) continue;
+      } else if (c.seg) { var sh = rwSegHit(c, px, pz, CAR_R); if (!sh) continue; nx = sh.nx; nz = sh.nz; pen = sh.pen; } else {
+        var ddx = px - c.x, ddz = pz - c.z, dd = Math.hypot(ddx, ddz), rr = CAR_R + c.r; if (dd >= rr) continue;
         if (dd < 1e-4) { ddx = 1; dd = 1; } nx = ddx / dd; nz = ddz / dd; pen = rr - dd;
       }
-      car.x += nx * pen; car.z += nz * pen;
+      car.x += nx * pen; car.z += nz * pen; px += nx * pen; pz += nz * pen;
       var vn = car.vx * nx + car.vz * nz;
-      if (vn < 0) { car.vx -= 1.3 * vn * nx; car.vz -= 1.3 * vn * nz; car.vx *= 0.92; car.vz *= 0.92; this.crashFx(car, -vn, car.x - nx * CAR_R, car.z - nz * CAR_R); if (-vn > 8) this.damage(car, (-vn - 8) * 1.1, 'wall'); }
+      if (vn < 0) { car.vx -= 1.3 * vn * nx; car.vz -= 1.3 * vn * nz; car.vx *= 0.92; car.vz *= 0.92; this.crashFx(car, -vn, px - nx * CAR_R, pz - nz * CAR_R); if (-vn > 8) this.damage(car, (-vn - 8) * 1.1, 'wall'); }
     }
     for (i = 0; i < this.traffic.length; i++) {
-      var T = this.traffic[i], tx = car.x - T.x, tz = car.z - T.z, td = Math.hypot(tx, tz), tr = CAR_R + 1.6;
-      if (td >= tr || car.y > 1.6 || T.stolen) continue;
-      var tnx = tx / td, tnz = tz / td; car.x += tnx * (tr - td); car.z += tnz * (tr - td);
+      var T = this.traffic[i]; if (car.y > 1.6 || T.stolen || Math.abs(car.x - T.x) > 12 || Math.abs(car.z - T.z) > 12) continue;
+      var TC = T.sp0 && T.sp0.circ ? T.sp0.circ : TCIRC1, ts = Math.sin(T.m.rotation.y), tc = Math.cos(T.m.rotation.y), best = null;
+      for (var k = 0; k < TC.length; k++) { var cxk = T.x + ts * TC[k][0], czk = T.z + tc * TC[k][0], dk = Math.hypot(px - cxk, pz - czk), rk = CAR_R + TC[k][1]; if (dk < rk && (!best || rk - dk > best[2])) best = [cxk, czk, rk - dk, dk]; }
+      if (!best) continue;
+      var tx = px - best[0], tz = pz - best[1], td = Math.max(1e-4, best[3]);
+      var tnx = tx / td, tnz = tz / td; car.x += tnx * best[2]; car.z += tnz * best[2]; px += tnx * best[2]; pz += tnz * best[2];
       var rvn = (car.vx - T.vx) * tnx + (car.vz - T.vz) * tnz;
       if (rvn < 0) {
-        car.vx -= 1.4 * rvn * tnx; car.vz -= 1.4 * rvn * tnz; this.crashFx(car, -rvn, T.x + tnx * 1.6, T.z + tnz * 1.6);
+        car.vx -= 1.4 * rvn * tnx; car.vz -= 1.4 * rvn * tnz; this.crashFx(car, -rvn, px - tnx * CAR_R, pz - tnz * CAR_R);
         if (-rvn > 5) { this.damage(car, (-rvn - 5) * 0.9, 'traffic'); if (car.local || car.bot) this.trafficHit(T, (-rvn - 3) * 3); }
         if (car.local && T.honk <= 0 && -rvn > 4 && T.wreck <= 0) { T.honk = 3; Snd.honk(); this.toast(pick(TRAFFIC_LINES), '#ff8c42'); }
       }
     }
-    this.propHit(car, true);
   },
   crashFx: function (car, imp, x, z) {
     if (imp < 6) return;
@@ -4679,7 +4807,7 @@ var RACE = {
     if (car.foot) { if (car.local && !this.frozen && !this.ended) raceFootHurt(this, car, amt * 4, src); return; }
     if (!(car.local || car.bot) || car.wreck > 0 || car.sunk || this.frozen || this.ended || amt <= 0) return;
     if (car.armor > 0) { if (src === 'bullet') this.fx.emit('spark', car.x, car.y + 1, car.z, '#7bdff2', 3, 3, 0.3, 1); return; }
-    car.hp = Math.max(0, car.hp - amt * (car.spec || RSPEC[car.role]).arm); car.lastDmg = this.t;
+    car.hp = Math.max(0, car.hp - amt * (car.spec || car.spec0 || RSPEC[car.role]).arm); car.lastDmg = this.t;
     if (car.local && amt > 3) { var f = $('rDmg'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
     if (car.hp <= 0) this.wreck(car);
   },
@@ -4703,6 +4831,7 @@ var RACE = {
     if (car.local) this.camPos = null;
   },
   resetModel: function (M) {
+    if (M.v3) { carRestore(M); M.off = {}; M.mats.forEach(function (m) { m.m.color.copy(m.base); }); M.hpShown = 100; M.wrShown = 0; M.body.scale.set(1, 1, 1); return; }
     for (var k in M.parts) M.parts[k].forEach(function (p) { p.o.visible = true; });
     M.glass.forEach(function (g) { g.visible = true; }); M.off = {};
     M.mats.forEach(function (m) { m.m.color.copy(m.base); }); M.hpShown = 100; M.body.scale.set(1, 1, 1);
@@ -4714,11 +4843,13 @@ var RACE = {
       var off = hp < d[0], name = d[1];
       if (off && !M.off[name]) {
         M.off[name] = 1;
-        if (name === 'glass') { M.glass.forEach(function (g) { g.visible = false; }); self.fx.emit('spark', car.x, car.y + 1.3, car.z, '#cfe8ff', 24, 5, 0.6, 3); if (car.local) RA.glass(); }
+        if (M.v3) { if (M.parts[name]) { carPartSet(self, M, name, true, car); if (name === 'glass' && car.local) RA.glass(); } }
+        else if (name === 'glass') { M.glass.forEach(function (g) { g.visible = false; }); self.fx.emit('spark', car.x, car.y + 1.3, car.z, '#cfe8ff', 24, 5, 0.6, 3); if (car.local) RA.glass(); }
         else (M.parts[name] || []).forEach(function (p) { if (p.o.visible) self.fx.fling(p.o, car); });
       } else if (!off && M.off[name]) {
         M.off[name] = 0;
-        if (name === 'glass') M.glass.forEach(function (g) { g.visible = true; }); else (M.parts[name] || []).forEach(function (p) { p.o.visible = true; });
+        if (M.v3) carPartSet(null, M, name, false, car);
+        else if (name === 'glass') M.glass.forEach(function (g) { g.visible = true; }); else (M.parts[name] || []).forEach(function (p) { p.o.visible = true; });
       }
     });
     var k = clamp(1 - hp / 100, 0, 1) * 0.6 + wr * 0.35, dark = new THREE.Color('#1c1a1a');
@@ -5149,23 +5280,29 @@ var RACE = {
       car.pitch += (tp - car.pitch) * Math.min(1, dt * 6);
       if (car.bounce > 0) car.bounce = Math.max(0, car.bounce - dt * 2);
       b.rotation.set(car.pitch, 0, car.roll + (car.flat > 0 ? Math.sin(t * 30) * 0.02 : 0) + (car.fly > 0 ? Math.sin(t * 3) * 0.08 : 0)); b.position.y = -(car.bounce || 0) * 0.4 * Math.sin((car.bounce || 0) * 20);
-      car.wr += (car.vF || 0) * dt / 0.36;
-      M.wheels.forEach(function (w) { w.rotation.x = -car.wr; if (w.position.z < 0) w.rotation.y = car.st * 0.5; w.rotation.z = car.fly > 0 ? (w.position.x < 0 ? -1.3 : 1.3) : (car.hp < 25 ? (w.position.x < 0 ? 0.15 : -0.15) : 0); });
+      car.wr += (car.vF || 0) * dt / (M.v3 ? M.wheels[0].userData.r : 0.36);
+      if (M.v3) {
+        for (var wi = 0; wi < M.wheels.length; wi++) { var w = M.wheels[wi], u = w.userData; w.rotation.y = (u.side < 0 ? Math.PI : 0) + (u.steer ? car.st * 0.5 : 0); w.rotation.x = u.side < 0 ? car.wr : -car.wr; w.rotation.z = car.fly > 0 ? 1.3 : (car.hp < 25 ? 0.15 : 0); w.updateMatrix(); u.im.setMatrixAt(u.k, w.matrix); }
+        for (wi = 0; wi < M.wim.length; wi++) M.wim[wi].instanceMatrix.needsUpdate = true;
+        var ub = M.emM.userData.uBrake; ub.value += ((car.brake ? 1 : 0) - ub.value) * Math.min(1, dt * 14);
+      } else M.wheels.forEach(function (w) { w.rotation.x = -car.wr; if (w.position.z < 0) w.rotation.y = car.st * 0.5; w.rotation.z = car.fly > 0 ? (w.position.x < 0 ? -1.3 : 1.3) : (car.hp < 25 ? (w.position.x < 0 ? 0.15 : -0.15) : 0); });
       M.br.forEach(function (s) { s.material.opacity = car.brake ? 1 : 0.35; s.scale.setScalar(car.brake ? 1.6 : 1); });
       M.nf.forEach(function (s, i) { s.material.opacity = car.nOn ? 0.6 + Math.random() * 0.4 : 0; s.visible = !!car.nOn; s.scale.setScalar((car.nOn ? 1.2 + Math.random() * 0.8 : 1) * (1 - i * 0.3)); });
       M.jets.forEach(function (s) { s.material.opacity = car.fly > 0 ? 0.7 + Math.random() * 0.3 : 0; s.visible = car.fly > 0; s.scale.setScalar(2 + Math.random()); });
-      var lit = car.hp > 30 || Math.floor(t * 9) % 3 > 0; M.hl.forEach(function (s) { s.visible = lit; }); M.cone.visible = car.hp > 30;
+      var lit = car.hp > 30 || Math.floor(t * 9) % 3 > 0; M.hl.forEach(function (s, i) { s.visible = lit && !M.off[i ? 'hlR' : 'hlL']; }); M.cone.visible = car.hp > 30;
       if (M.spot) M.spot.intensity = lit && !car.foot ? LOOK.hlSpot[1] * (car.hp > 30 ? 1 : 0.5) : 0; // свет не выключаем (иначе пересборка шейдеров), только яркость
       var gh = rwGroundH(car.x, car.z, car.y + 0.5); M.shadow.visible = car.y - gh < 30; M.shadow.position.y = gh - car.y + 0.04;
       if (car.nOn && Math.random() < 0.6) self.fx.emit('spark', car.x + Math.sin(car.a) * 2.4, car.y + 0.35, car.z + Math.cos(car.a) * 2.4, '#5cc8ff', 2, 1, 0.25, 0.5);
       if (car.boost > 0 && Math.random() < 0.7) { var hue = new THREE.Color().setHSL((t * 0.8) % 1, 1, 0.6); self.fx.emit('spark', car.x + Math.sin(car.a) * 2.2, car.y + 0.6, car.z + Math.cos(car.a) * 2.2, '#' + hue.getHexString(), 2, 1.5, 0.6, 0.6); }
       if (car.fly > 0 && Math.random() < 0.8) self.fx.emit('spark', car.x, car.y - 0.2, car.z, '#5cc8ff', 3, 2, 0.4, -4);
       if (!car.air && car.fly <= 0 && car.slip > 5 && Math.abs(car.vF) > 3) {
-        for (var s = -1; s <= 1; s += 2) { var wx = car.x + Math.cos(car.a) * 0.8 * s + Math.sin(car.a) * 1.3, wz = car.z - Math.sin(car.a) * 0.8 * s + Math.cos(car.a) * 1.3; self.fx.skid(wx, wz, car.a, car.y); }
+        var trk = M.trackR || 0.8, rzz = M.rearZ || 1.3;
+        for (var s = -1; s <= 1; s += 2) { var wx = car.x + Math.cos(car.a) * trk * s + Math.sin(car.a) * rzz, wz = car.z - Math.sin(car.a) * trk * s + Math.cos(car.a) * rzz; self.fx.skid(wx, wz, car.a, car.y); }
         if (Math.random() < 0.35) self.fx.emit('smoke', car.x + Math.sin(car.a) * 1.6, car.y + 0.4, car.z + Math.cos(car.a) * 1.6, '#aaa', 1, 1, 1.0, 0.5);
       }
-      if (car.hp < 55 && Math.random() < (car.hp < 30 ? 0.7 : 0.3)) self.fx.emit('dark', car.x - Math.sin(car.a) * 1.5, car.y + 1.1, car.z - Math.cos(car.a) * 1.5, '#333', 1, 0.8, 1.4, 1.5);
-      if (car.hp < 25 && Math.random() < 0.6) self.fx.emit('fire', car.x - Math.sin(car.a) * 1.6, car.y + 1.0, car.z - Math.cos(car.a) * 1.6, '#ff7a1a', 1, 0.6, 0.5, 1.5);
+      var eng = (M.L || 4.1) / 2 - 0.55, ey = (M.H || 1.45) * 0.72;
+      if (car.hp < 55 && Math.random() < (car.hp < 30 ? 0.7 : 0.3)) self.fx.emit('dark', car.x - Math.sin(car.a) * eng, car.y + ey + 0.1, car.z - Math.cos(car.a) * eng, '#333', 1, 0.8, 1.4, 1.5);
+      if (car.hp < 25 && Math.random() < 0.6) self.fx.emit('fire', car.x - Math.sin(car.a) * (eng + 0.1), car.y + ey, car.z - Math.cos(car.a) * (eng + 0.1), '#ff7a1a', 1, 0.6, 0.5, 1.5);
       if (car.flat > 0 && Math.random() < 0.2) self.fx.emit('spark', car.x, car.y + 0.2, car.z, '#ffd27a', 2, 2, 0.3, 1);
       if (car.spin > 0 && Math.random() < 0.5) self.fx.emit('smoke', car.x, car.y + 0.4, car.z, '#999', 1, 1, 0.8, 0.4);
       if (car.armor > 0 && Math.random() < 0.3) self.fx.emit('spark', car.x + rnd(-1, 1), car.y + 1, car.z + rnd(-2, 2), '#7bdff2', 1, 0.5, 0.5, 0.5);
@@ -5198,7 +5335,8 @@ var RACE = {
     var da = me.a - this.camA; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2;
     this.camA += da * Math.min(1, dt * (me.air ? 1.5 : 3.2));
     this.camIdle += dt; if (this.camIdle > 1.2 && !this.camDrag) { this.camYaw *= Math.exp(-dt * 2.5); this.camPitch *= Math.exp(-dt * 2.5); }
-    var far = (this.camMode ? 14 : 8.8) * this.camZoom, dist = far + sp * 0.07 + (me.nOn ? 1.8 : 0) + (me.fly > 0 ? 5 : 0), hgt = (this.camMode ? 6.5 : 3.7) * Math.sqrt(this.camZoom) + sp * 0.025 + this.camPitch * dist * 0.9;
+    var bigL = me.M && me.M.L ? Math.max(0, me.M.L - 4.3) : 0, bigH = me.M && me.M.H ? Math.max(0, me.M.H - 1.5) : 0;
+    var far = (this.camMode ? 14 : 8.8) * this.camZoom + bigL * 1.1, dist = far + sp * 0.07 + (me.nOn ? 1.8 : 0) + (me.fly > 0 ? 5 : 0), hgt = (this.camMode ? 6.5 : 3.7) * Math.sqrt(this.camZoom) + bigH * 0.9 + sp * 0.025 + this.camPitch * dist * 0.9;
     var ang = this.camA + this.camYaw, fx = -Math.sin(ang), fz = -Math.cos(ang), tx = me.x - fx * dist, tz = me.z - fz * dist;
     var ok = 1, cy = me.y + hgt; for (var s = 0.25; s <= 1.001; s += 0.25) { var px = me.x + (tx - me.x) * s, pz = me.z + (tz - me.z) * s; if (rwInBuilding(px, pz, cy) || Math.abs(px) > RW.LIMX + 1 || Math.abs(pz) > RW.LIMZ + 1) { ok = s - 0.25; break; } }
     ok = Math.max(0.12, ok); tx = me.x + (tx - me.x) * ok; tz = me.z + (tz - me.z) * ok;
@@ -5946,15 +6084,7 @@ function raceMinimap(R) {
    v4: пешком и вид от первого лица, оружие, угон машин, прохожие с фразами,
    ядерка, автомойки, грузовые дропы, дискотека, радар, джойстик, коробка передач
    ===================================================================== */
-var VSPEC = {
-  sedan: { max: 31, acc: 16, turn: 2.3, grip: 7.5, arm: 1, n: 'СЕДАН' },
-  taxi: { max: 32, acc: 17, turn: 2.5, grip: 8, arm: 1, n: 'ТАКСИ' },
-  van: { max: 27, acc: 13, turn: 1.9, grip: 7, arm: 0.6, n: 'ФУРГОН', sc: [1.12, 1.3, 1.15] },
-  sport: { max: 39, acc: 21, turn: 2.6, grip: 8.6, arm: 1.35, n: 'СПОРТКАР', sc: [1.06, 0.82, 1.06] }
-};
-var VTYPES = ['sedan', 'taxi', 'van', 'sport'];
-function vehType(n) { return VTYPES[n % 4]; }
-function vehCol(n) { var t = vehType(n); return t === 'taxi' ? '#f4c430' : (t === 'sport' ? ['#e63946', '#ff8c1a', '#1d3557'][n % 3] : TRAFFIC_COL[n % TRAFFIC_COL.length]); }
+var VSPEC = VEH; // этап 3: машины трафика и угона - src/vehicles/specs.js (тип по номеру: vehType, цвет: vehCol)
 var GEARS = [0.27, 0.45, 0.63, 0.81, 1.0], GACC = [1.05, 0.74, 0.52, 0.36, 0.26];
 function raceGearAcc(car, S, vF, max, dt, idle) {
   var g = car.gear || 0, top = GEARS[g] * max;
@@ -5971,7 +6101,7 @@ var NPC_DRIVER = ['ЭЙ! МОЯ ЛАДА!', 'ВЕРНИ ТАЧКУ!', 'Я ЕЁ �
 var NPC_N = 34;
 
 /* ---------- модели ---------- */
-function buildCivCar(n) { var col = vehCol(n), g = buildCar(false); rcBodyRecolor(g, mat(col), mat('#2b2d35')); var M = rcFinish(g, col), sc = VSPEC[vehType(n)].sc; if (sc) M.root.scale.set(sc[0], sc[1], sc[2]); M.civ = n; return M; }
+function buildCivCar(n) { var M = makeCarModel(vehType(n), { paint: vehCol(n), police: false, packet: false }); M.civ = n; return M; }
 function raceCivModel(R, n) {
   var L = R.civPool[n] = R.civPool[n] || []; for (var i = 0; i < L.length; i++) if (!L[i].used) { L[i].used = true; R.resetModel(L[i]); L[i].root.visible = true; return L[i]; }
   var M = buildCivCar(n); M.used = true; R.scene.add(M.root); L.push(M); return M;
@@ -6565,7 +6695,8 @@ function race3Camera(R, dt) {
   } else {
     yaw = me.a + R.camYaw; pit = (R.fpPitch || 0) + (me.air ? clamp(-me.vy * 0.02, -0.2, 0.2) : 0);
     var fx = -Math.sin(me.a), fz = -Math.cos(me.a), rx2 = Math.cos(me.a), rz2 = -Math.sin(me.a);
-    px = me.x + fx * 0.2 - rx2 * 0.38; pz = me.z + fz * 0.2 - rz2 * 0.38; py = me.y + 1.32;
+    var st = me.M && me.M.V && me.M.V.seat ? me.M.V.seat : [-0.38, 1.32, -0.2];
+    px = me.x + rx2 * st[0] - fx * st[2]; pz = me.z + rz2 * st[0] - fz * st[2]; py = me.y + st[1];
     R.camIdle += dt; if (R.camIdle > 1.2) { R.camYaw *= Math.exp(-dt * 2.5); R.fpPitch = (R.fpPitch || 0) * Math.exp(-dt * 2.5); }
   }
   cam.position.set(px, py, pz);
@@ -6780,10 +6911,21 @@ settingsBind({ volume: function () { Snd.applyVol(); }, tilt: tiltAsk });
 settingsRender();
 
 /* гараж и задания */
-var GAR_SPEC = (function () { var s = RSPEC.gegich, b = function (v, lo, hi) { return clamp(Math.round((v - lo) / (hi - lo) * 5), 1, 5); }; return { kmh: Math.round(s.max * 3.6), sp: b(s.max, 24, 42), acc: b(s.acc, 10, 24), turn: b(s.turn, 1.6, 3), arm: b(s.arm, 0.5, 1.6) }; })();
+/* гараж: выбранная машина на поворотном круге (модели строятся при первом показе) */
+var GAR3D = { cur: null, id: '', cache: {} };
+function garShow(id) {
+  if (GAR3D.id === id && GAR3D.cur) return;
+  if (GAR3D.cur) GAR3D.cur.root.visible = false;
+  var M = GAR3D.cache[id], pol = id === 'vesta' || id === 'uaz';
+  if (!M) { M = GAR3D.cache[id] = makeCarModel(id, { driver: id === 'zhiga' ? 'gegich' : (pol ? 'cop' : 'civ'), police: pol }); M.cone.visible = false; M.jets.concat(M.nf).forEach(function (s) { s.visible = false; }); scene.add(M.root); }
+  M.root.visible = false; GAR3D.cur = M; GAR3D.id = id;
+}
+function garSpec(id) { var s = VSPEC[id] || VSPEC.zhiga, b = function (v, lo, hi) { return clamp(Math.round((v - lo) / (hi - lo) * 5), 1, 5); }; return { kmh: s.kmh || Math.round(s.max * 3.6), sp: b(s.max, 22, 42), acc: b(s.acc, 9, 24), turn: b(s.turn, 1.4, 2.8), arm: b(1.6 - s.arm, 0.2, 1.4), hp: s.hp, kg: s.kg }; }
+var GAR_SPEC = garSpec('zhiga');
 function raceRec() { try { return JSON.parse(localStorage.getItem('gegich_race') || '{}'); } catch (e) { return {}; } }
-$('garageBtn').addEventListener('click', function () { $('menu').classList.add('hidden'); $('garage').classList.remove('hidden'); UI.garage = true; garageRender._spec = GAR_SPEC; garageRender(GAR_SPEC); });
-$('garBack').addEventListener('click', function () { $('garage').classList.add('hidden'); $('menu').classList.remove('hidden'); UI.garage = false; });
+garageRender.specOf = garSpec; garageRender.onSel = garShow;
+$('garageBtn').addEventListener('click', function () { $('menu').classList.add('hidden'); $('garage').classList.remove('hidden'); UI.garage = true; garageRender._spec = GAR_SPEC; garageRender(GAR_SPEC); garShow(garageSel()); });
+$('garBack').addEventListener('click', function () { $('garage').classList.add('hidden'); $('menu').classList.remove('hidden'); UI.garage = false; if (GAR3D.cur) GAR3D.cur.root.visible = false; });
 function openTasks() { $('menu').classList.add('hidden'); $('tasks').classList.remove('hidden'); tasksRender(raceRec()); }
 $('tasksBtn').addEventListener('click', openTasks);
 $('mnDaily').addEventListener('click', openTasks);
@@ -6801,5 +6943,5 @@ loadMissions();
 Game.init();
 renderMissions();
 // отладочный доступ для тестового стенда: открыть игру с #debug в адресе
-if (/debug/.test(location.hash)) window.__G = { THREE: THREE, renderer: renderer, RACE: RACE, RW: RW, MAP: function () { return MAPID; }, spbRoofH: spbRoofH, NET: NET, Game: Game, raceSolo: raceSolo, raceCountdown: raceCountdown, QL: QL, BENCH: BENCH, applyQualityRuntime: applyQualityRuntime, Notify: Notify, HUD: HUD, PROFILE: PROFILE, PREF: PREF, UI: UI, pauseOpen: pauseOpen, menuRefresh: menuRefresh, POST: POST, LOOK: LOOK, FMAT: FMAT, BATCH_MATS: BATCH_MATS };
+if (/debug/.test(location.hash)) window.__G = { THREE: THREE, renderer: renderer, RACE: RACE, RW: RW, MAP: function () { return MAPID; }, spbRoofH: spbRoofH, NET: NET, Game: Game, raceSolo: raceSolo, raceCountdown: raceCountdown, QL: QL, BENCH: BENCH, applyQualityRuntime: applyQualityRuntime, Notify: Notify, HUD: HUD, PROFILE: PROFILE, PREF: PREF, UI: UI, pauseOpen: pauseOpen, menuRefresh: menuRefresh, POST: POST, LOOK: LOOK, FMAT: FMAT, BATCH_MATS: BATCH_MATS, raceDoor: raceDoor, VSPEC: VSPEC, GAR3D: GAR3D };
 })();
