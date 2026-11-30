@@ -4626,8 +4626,8 @@ var RACE = {
       car.wr += (car.vF || 0) * dt / 0.36;
       M.wheels.forEach(function (w) { w.rotation.x = -car.wr; if (w.position.z < 0) w.rotation.y = car.st * 0.5; w.rotation.z = car.fly > 0 ? (w.position.x < 0 ? -1.3 : 1.3) : (car.hp < 25 ? (w.position.x < 0 ? 0.15 : -0.15) : 0); });
       M.br.forEach(function (s) { s.material.opacity = car.brake ? 1 : 0.35; s.scale.setScalar(car.brake ? 1.6 : 1); });
-      M.nf.forEach(function (s, i) { s.material.opacity = car.nOn ? 0.6 + Math.random() * 0.4 : 0; s.scale.setScalar((car.nOn ? 1.2 + Math.random() * 0.8 : 1) * (1 - i * 0.3)); });
-      M.jets.forEach(function (s) { s.material.opacity = car.fly > 0 ? 0.7 + Math.random() * 0.3 : 0; s.scale.setScalar(2 + Math.random()); });
+      M.nf.forEach(function (s, i) { s.material.opacity = car.nOn ? 0.6 + Math.random() * 0.4 : 0; s.visible = !!car.nOn; s.scale.setScalar((car.nOn ? 1.2 + Math.random() * 0.8 : 1) * (1 - i * 0.3)); });
+      M.jets.forEach(function (s) { s.material.opacity = car.fly > 0 ? 0.7 + Math.random() * 0.3 : 0; s.visible = car.fly > 0; s.scale.setScalar(2 + Math.random()); });
       var lit = car.hp > 30 || Math.floor(t * 9) % 3 > 0; M.hl.forEach(function (s) { s.visible = lit; }); M.cone.visible = car.hp > 30;
       var gh = rwGroundH(car.x, car.z, car.y + 0.5); M.shadow.visible = car.y - gh < 30; M.shadow.position.y = gh - car.y + 0.04;
       if (car.nOn && Math.random() < 0.6) self.fx.emit('spark', car.x + Math.sin(car.a) * 2.4, car.y + 0.35, car.z + Math.cos(car.a) * 2.4, '#5cc8ff', 2, 1, 0.25, 0.5);
@@ -5475,7 +5475,7 @@ function race3Prepare(R) {
   [R.npcT, R.npcH, R.npcL].forEach(function (m) { m.castShadow = true; m.frustumCulled = false; sc.add(m); });
   R.say = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false })); R.say.scale.set(5.2, 1.3, 1); R.say.visible = false; R.say.renderOrder = 10; sc.add(R.say);
   /* трассеры */
-  R.trc = []; for (i = 0; i < 24; i++) { var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3)); var l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: '#ffe08a', transparent: true, opacity: 0 })); l.frustumCulled = false; sc.add(l); R.trc.push({ l: l, t: 0 }); }
+  R.trc = []; for (i = 0; i < 24; i++) { var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3)); var l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: '#ffe08a', transparent: true, opacity: 0 })); l.frustumCulled = false; l.visible = false; sc.add(l); R.trc.push({ l: l, t: 0 }); }
   R.muz = glow('#ffd27a', 2.2, sc, 0, null, true);
   /* ствол в руках для вида от первого лица */
   R.fpGun = new THREE.Group(); rbox(0.09, 0.12, 0.55, 0.03, mat('#2b2d35'), 0, 0, -0.25, R.fpGun); rbox(0.08, 0.2, 0.12, 0.02, mat('#3a3d48'), 0, -0.13, -0.02, R.fpGun); rbox(0.12, 0.12, 0.2, 0.03, mat('#f1c27d'), 0.02, -0.17, 0.08, R.fpGun);
@@ -5674,7 +5674,7 @@ function raceFire(R, dt) {
   if (R.fpGun.visible) R.fpGun.position.z = -0.48;
 }
 function raceTracer(R, ax, ay, az, bx, by, bz) {
-  var T = R.trc.shift(); R.trc.push(T); var p = T.l.geometry.attributes.position.array; p[0] = ax; p[1] = ay; p[2] = az; p[3] = bx; p[4] = by; p[5] = bz; T.l.geometry.attributes.position.needsUpdate = true; T.l.material.opacity = 0.95; T.t = 0.09;
+  var T = R.trc.shift(); R.trc.push(T); var p = T.l.geometry.attributes.position.array; p[0] = ax; p[1] = ay; p[2] = az; p[3] = bx; p[4] = by; p[5] = bz; T.l.geometry.attributes.position.needsUpdate = true; T.l.material.opacity = 0.95; T.l.visible = true; T.t = 0.09;
 }
 
 /* ---------- прохожие ---------- */
@@ -5941,7 +5941,7 @@ function race3Tick(R, dt) {
   }
   raceFire(R, dt);
   R.trT += dt; if (R.trT > 0.25) { R.trT = 0; if (R.trBuf.length && !R.solo) netSend({ t: 'rtr', s: R.trBuf.slice(-4) }); R.trBuf = []; }
-  R.trc.forEach(function (T) { if (T.t > 0) { T.t -= dt; if (T.t <= 0) T.l.material.opacity = 0; } });
+  R.trc.forEach(function (T) { if (T.t > 0) { T.t -= dt; if (T.t <= 0) { T.l.material.opacity = 0; T.l.visible = false; } } });
   R.muz.material.opacity = Math.max(0, R.muz.material.opacity - dt * 18);
   raceNpcs(R, dt); raceNukes(R, dt); raceZones(R, dt);
   if (R.flashN > 0 || R.flashN0) { R.flashN = Math.max(0, (R.flashN || 0) - dt * 0.45); R.flashN0 = R.flashN > 0; $('rNuke').style.opacity = R.flashN.toFixed(3); }
