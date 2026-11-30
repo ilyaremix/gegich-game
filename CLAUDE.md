@@ -36,6 +36,18 @@
     отличается только цветом (цвет - у экземпляра); `CarBatch` - трафик и припаркованные машины через BatchedMesh
     (модели двигает логика, меши скрыты); `GlowBatch` - все ореолы машин одним вызовом (спрайты в слое 1) и
     отражения их огней в асфальте; тени от мелочи - только на Ультра (`detailShadows`).
+  - Карта (этап 2.5) - настоящий центр Петербурга 1:1 по OpenStreetMap: круг R = 1935 м вокруг (59.94396, 30.34082),
+    x - восток, z - юг. Данные `src/assets/map/spb.json` (скрипт `tools/map/osm_spb.py`, сырые выгрузки Overpass не в репо),
+    грузятся при старте (`loadSpb`), шаг «world» загрузки ждёт их. `src/world/spb.js` строит город в те же структуры `RW`:
+    дороги -> граф (`rwBuildGraph`), проезды и пешеходные улицы - отдельно (`RW.spb.minor/ped`, не в графе); вода и
+    высоты домов - растры 2 м (`spbInWater`, `spbRoofH`, их используют `rwInWater`, `rwGroundH`, `rwInBuilding`);
+    стены домов - односторонние отрезки `rwSeg` (нормаль наружу), парапеты, перила, граница - двусторонние;
+    дома склеены кусками 192 м (`FAC_SPB`: цвет в вершинах, номер дома x 1000 в UV.x -> зерно фасада, define `FAC_BID`).
+    `src/world/landmarks.js` - знаковые места поверх контуров (Казанский, Зингер, Спас, шпили, колонна, обелиск, кони),
+    места для надписей «где я» (`RW.spb.places`). Самолётики с Дома Зингера - `raceSpbTick` (+5000 ₽, `st.plane`).
+    Мелочь (фонари, деревья) - `propCull` (в буфере только ячейки у камеры), удары - по сетке `pgrid`;
+    трафик держится у игрока (`trafRespawn`). Старая выдуманная карта - `#map=old` (её код в `rwBuild` не удалён).
+    Онлайн: у карты Петербурга свои комнаты (`topicName`, `netPeerId`, BroadcastChannel) - со старой версией не смешиваются.
   - `src/core/prefs.js` - настройки игрока (подсказки, автогаз, наклон, вибрация, громкость).
   - `src/ui/` - интерфейс «Протокол» (этап 1, вариант B из макетов): `ui.css` - все экраны и HUD,
     `hud.js` - HUD гонки (читает объект RACE, пишет в DOM), `notify.js` - надписи во время игры,
@@ -59,7 +71,8 @@ python3 -I tools/test/smoke.py next/index.html /tmp/smoke          # грузи�
 python3 -I tools/test/online.py next/index.html /tmp/online        # 2 браузера через локальный MQTT
 python3 -I tools/test/screens.py next/index.html /tmp/screens      # скриншоты всех экранов
 python3 -I tools/perf/measure.py next/index.html docs/audit/<дата>-<название> 12345 q=high
-python3 -I tools/test/look.py next/index.html /tmp/look high       # картинка: меню + 5 ракурсов гонки
+python3 -I tools/test/look.py next/index.html /tmp/look high       # картинка: меню + ракурсы гонки (Невский, Казанский, Зингер, Спас, Нева, сверху)
+python3 -I tools/map/osm_spb.py fetch /tmp/spb && python3 -I tools/map/osm_spb.py build /tmp/spb game/src/assets/map/spb.json  # обновить карту из OSM
 python3 -I tools/perf/gpucost.py index.html high && python3 -I tools/perf/gpucost.py next/index.html high  # цена кадра: прод против новой
 python3 -I tools/test/webkit.py next/index.html /tmp/wk high   # движок Safari/iPhone (один раз: python3 -m playwright install webkit)
 ```
@@ -68,7 +81,7 @@ python3 -I tools/test/webkit.py next/index.html /tmp/wk high   # движок Sa
 Отладка в браузере: `index.html#debug` - FPS на экране и `window.__G` (renderer, RACE, NET, QL...);
 `#q=low|medium|high|ultra` - зафиксировать пресет; `#broker=ws://...` - свой MQTT-брокер;
 `#room=ABCDE` (или `startapp=ABCDE` в ссылке на бота) - сразу войти в комнату.
-`#nohdr` - конвейер без float-буферов (как на старых Android), `#noao` - без затенения N8AO. В `#debug`: `__G.Game.hold = true` останавливает
+`#nohdr` - конвейер без float-буферов (как на старых Android), `#noao` - без затенения N8AO, `#map=old` - старая карта. В `#debug`: `__G.Game.hold = true` останавливает
 цикл (кадры рисует тест), `__G.RACE.dbgCam = [x, y, z, tx, ty, tz, fov]` - камера с заданной точки.
 
 ## Правила
@@ -77,6 +90,8 @@ python3 -I tools/test/webkit.py next/index.html /tmp/wk high   # движок Sa
   пресетам в `quality.js` (Низко ≤ 120 ... Ультра ≤ 400). Каждое изменение графики - замер до/после.
 - r187 считает draw calls вместе с проходом теней (r149 - без), сравнивать только одинаково снятые замеры.
   С этапа 2 в счётчик входят и проходы пост-обработки (~10-15 на Средне+): счётчик сбрасывает `renderFrame` раз в кадр.
+- Данные карты - © участники OpenStreetMap (ODbL): подпись на загрузке и в настройках не убирать, `spb.json` - под ODbL.
+  Google 3D Tiles, Яндекс и подобное не использовать (условия запрещают выгрузку). Масштаб карты - 1:1, не сжимать.
 - Ассеты - только CC0 или свободные для коммерции, каждый записывать в `CREDITS.md`. Логотипов
   настоящих марок нет, российские машины строим сами.
 - Онлайн: комнаты по 5-символьному коду, публичные MQTT-брокеры + PeerJS + BroadcastChannel.
