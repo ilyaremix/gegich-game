@@ -11,6 +11,7 @@
 | PeerJS 1.5 | MIT | https://github.com/peers/peerjs |
 | Vite 8 (сборка) | MIT | https://vite.dev |
 | postprocessing 6.39 (bloom, сглаживание, тонмаппинг) | Zlib | https://github.com/pmndrs/postprocessing |
+| N8AO 2.1 (затенение углов и контактов, Высоко/Ультра) | ISC | https://github.com/N8python/n8ao |
 
 ## Шрифты
 | Что | Лицензия | Где |
@@ -22,6 +23,19 @@
 | Inter | SIL OFL 1.1 | https://fonts.google.com/specimen/Inter (пакет @fontsource/inter) |
 
 ## Ассеты
+| Что | Автор | Лицензия | Где в игре |
+|---|---|---|---|
+| asphalt_02 | Poly Haven | CC0 | асфальт дорог (`game/src/assets/tex/asphalt_*`) |
+| concrete_pavement_02 | Poly Haven | CC0 | плитка тротуаров (`tiles_*`) |
+| cobblestone_floor_08 | Poly Haven | CC0 | брусчатка площадей (`cobble_*`) |
+| grass_ground | Poly Haven | CC0 | газоны (`grass_*`) |
+| concrete_floor_worn_001 | Poly Haven | CC0 | бетон порта и набережных (`concrete_*`) |
+| granite_tile | Poly Haven | CC0 | гранит набережных (`granite_*`) |
+| beige_wall_001 | Poly Haven | CC0 | штукатурка фасадов, только рельеф и яркость (`plaster_*`) |
+
+Источник: https://polyhaven.com (все текстуры - CC0). Переведены в WebP 1024 и 512, нормаль и шероховатость
+упакованы в одну карту.
+
 Пока все модели, текстуры (асфальт, лужи, плитка, брусчатка, гранит, вода, окна) и звуки игры (кроме трека)
 генерируются кодом. Новые ассеты добавляются сюда
 с названием, автором, ссылкой и лицензией (только CC0 или свободные для коммерческого использования).

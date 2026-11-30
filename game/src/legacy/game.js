@@ -4,7 +4,8 @@ import trackUrl from '../assets/track.mp3?url';
 import * as QL from '../core/quality.js';
 import { setupPost, renderFrame, resizePost, punch as postPunch, bloomTune, precompile, POST } from '../render/post.js';
 import { bakeEnv } from '../render/env.js';
-import { GU, noiseTex, groundMat, copyPatch, facadePatch, waterMat, makeStreaks, SKY_STARS } from '../render/ground.js';
+import { GU, noiseTex, groundMat, copyPatch, facadePatch, waterMat, makeStreaks, SKY_STARS, groundTexture, facadeTexture } from '../render/ground.js';
+import { loadTextures, TEX } from '../render/textures.js';
 import { P as PREF } from '../core/prefs.js';
 import * as Notify from '../ui/notify.js';
 import * as HUD from '../ui/hud.js';
@@ -22,7 +23,7 @@ var LOOK = {
   raceEnv: { top: '#0b0f2c', mid: '#352a5c', bot: '#15121c', glow: '#a04878', lights: 80, lightK: 4, city: { n: 40, lit: 0.42, k: 2.2 }, moon: [-160, 120, -340], moonK: 5, seed: 2104 },
   raceSky: ['#0b0f2c', '#3c2c66', '#d0607a'], raceFog: '#2b2342', raceExp: 1.05, raceEnvK: 0.85,
   hemi: ['#8a96ff', '#3a2a3a', 1.15], moon: ['#b8c6ff', 1.7], winK: 2.4, signK: 2.2,
-  streak: ['#ffbe6a', 1.15], carStreak: 0.9, hlPool: '#a89a86', menuLit: 0.34, raceLit: 0.5,
+  streak: ['#ffbe6a', 1.0], carStreak: 0.45, glowK: 0.75, hlSpot: ['#fff0d8', 160], hlPool: '#a89a86', menuLit: 0.34, raceLit: 0.5,
 };
 GU.uLit.value = LOOK.menuLit;
 /* ================= МУЗЫКА И ЗВУКИ (всё генерируется) ================= */
@@ -186,6 +187,19 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
 setupPost(renderer, QL.Q.p);
 if (PBR) noiseTex(Math.min(QL.Q.p.post >= 2 ? 4 : 2, renderer.capabilities.getMaxAnisotropy()));
+/* этап 2.3: фото-текстуры поверхностей (Poly Haven, CC0): Высоко/Ультра - 1024, Средне - 512, Низко - без них */
+var TEX_READY = false;
+var TEXSET = { road: ['asphalt', { ts: 0.25, ns: 1.0, rk: 0.8, tint: '#d7dbe3' }], walk: ['tiles', { ts: 0.36, ns: 1.0, rk: 0.95, tint: '#e2ddd6' }],
+  cobble: ['cobble', { ts: 0.5, ns: 1.2, rk: 0.95, tint: '#e0d6c8' }], grass: ['grass', { ts: 0.33, ns: 0.9, rk: 1.0, tint: '#a9c48e' }],
+  conc: ['concrete', { ts: 0.2, ns: 0.8, rk: 0.95, tint: '#e2e2e6' }], paved: ['concrete', { ts: 0.2, ns: 0.8, rk: 0.95, tint: '#cfcfd4' }],
+  granite: ['granite', { ts: 0.45, ns: 1.0, rk: 0.95, tint: '#d8ccc4' }] };
+function applyTextures() {
+  if (!TEX_READY) return;
+  FMAT.forEach(function (m) { facadeTexture(m, TEX.plaster); });
+  if (!RW.gm) return;
+  for (var k in TEXSET) { var m = RW.gm[k], d = TEXSET[k]; if (!m) continue; groundTexture(m, TEX[d[0]], d[1]); var c = BATCH_MATS.get(m); if (c) c.color.copy(m.color); }
+}
+if (PBR) loadTextures(renderer, QL.Q.p.post >= 2 ? '1k' : '512', ['asphalt', 'tiles', 'cobble', 'grass', 'concrete', 'granite', 'plaster'], function () { TEX_READY = true; applyTextures(); });
 renderer.shadowMap.enabled = QL.Q.p.shadows; renderer.shadowMap.type = THREE.PCFShadowMap;
 var scene = new THREE.Scene();
 var FOG = new THREE.Color('#8f6c88');
@@ -3252,7 +3266,8 @@ function rwBuild(sc) {
   // PBR: узоры и лужи в шейдере (render/ground.js); Низко - плоские цвета, как раньше
   var G = PBR ? groundMat : function (c) { return mat(c); };
   var walkM = G('#8a8582', 3, 0.82), grass = G(PBR ? '#3f6b34' : '#4f8a3c', 5, 0.95), cobble = G('#ad9a82', 4, 0.72), dirt = G('#8f714e', 7, 0.95), conc = G('#8a8c90', 6, 0.86), paved = G('#77757a', 6, 0.84);
-  var granite = G('#7d6f6a', 8, 0.72), water = PBR ? waterMat(3000 / 16) : new THREE.MeshPhongMaterial({ color: '#2b5f86', emissive: '#0d2236', shininess: 90, specular: '#9fd0ff', transparent: true, opacity: 0.92 });
+  var granite = G('#7d6f6a', 8, 0.72); RW.gm = { walk: walkM, grass: grass, cobble: cobble, conc: conc, paved: paved, granite: granite };
+  var water = PBR ? waterMat(3000 / 16) : new THREE.MeshPhongMaterial({ color: '#2b5f86', emissive: '#0d2236', shininess: 90, specular: '#9fd0ff', transparent: true, opacity: 0.92 });
   var whiteM = mat('#eeeeee', { emissive: '#777777', emissiveIntensity: 0.25 });
   RW.mats = { roof: mat('#4a4458'), trim: mat('#f4e8c8'), white: whiteM };
   rwLayout(); rwBuildGraph();
@@ -3328,6 +3343,7 @@ function rwBuild(sc) {
   rwRoadStuff(bt);
   RW.staticBatched = rwStaticBatch(sc, bt, before);
   bt.flush(sc);
+  applyTextures();
   FMAT.forEach(function (m) { var c = BATCH_MATS.get(m); if (c) c.emissiveIntensity = LOOK.winK; });
   SIGNM.forEach(function (m) { var c = BATCH_MATS.get(m); if (c) c.color.setScalar(LOOK.signK); });
   rwSpots();
@@ -3375,7 +3391,7 @@ function rwRoadMeshes(sc, whiteM) {
     });
   });
   function geo(P, I) { var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g; }
-  var road = new THREE.Mesh(geo(pos, idx), PBR ? groundMat('#3e414b', 1, 0.62) : mat('#3b3e48')); road.receiveShadow = true; sc.add(road);
+  var road = new THREE.Mesh(geo(pos, idx), PBR ? groundMat('#3e414b', 1, 0.62) : mat('#3b3e48')); road.receiveShadow = true; sc.add(road); if (RW.gm) RW.gm.road = road.material;
   var marks = new THREE.Mesh(geo(mk, mi), PBR ? groundMat('#e8e8e8', 2, 0.6, { emissive: '#777777', emissiveIntensity: 0.25 }) : whiteM); marks.receiveShadow = true; sc.add(marks);
 }
 /* портальный кран на причале */
@@ -3927,7 +3943,7 @@ GlowBatch.prototype.update = function (fog) {
     s.updateWorldMatrix(true, false);
     var e = s.matrixWorld.elements; P[n * 3] = e[12]; P[n * 3 + 1] = e[13]; P[n * 3 + 2] = e[14];
     S[n] = GB_V.set(e[0], e[1], e[2]).length();
-    C[n * 3] = m.color.r * op; C[n * 3 + 1] = m.color.g * op; C[n * 3 + 2] = m.color.b * op; n++;
+    op *= LOOK.glowK; C[n * 3] = m.color.r * op; C[n * 3 + 1] = m.color.g * op; C[n * 3 + 2] = m.color.b * op; n++;
   }
   this.mesh.geometry.instanceCount = n; this.pos.needsUpdate = this.size.needsUpdate = this.col.needsUpdate = true;
   if (fog) this.mat.uniforms.uFog.value.set(fog.near, fog.far);
@@ -4100,13 +4116,17 @@ var RACE = {
       this.traffic.forEach(function (T) { CBt.add(T.m); }); this.parkedCars.forEach(function (P) { CBt.add(P.m); });
       CBt.build(sc);
     }
+    if (PBR && QL.Q.p.post >= 2) {
+      var hs = new THREE.SpotLight(LOOK.hlSpot[0], LOOK.hlSpot[1], 46, 0.62, 0.7, 1.6); hs.position.set(0, 0.75, -2.3); hs.target.position.set(0, -0.3, -16);
+      this.G.body.add(hs); this.G.body.add(hs.target); this.G.spot = hs; this.G.cone.material.visible = false;
+    }
     // ореолы всех машин - одним вызовом
     var GBr = [this.G.root].concat(this.Cs.map(function (c) { return c.root; }), this.traffic.map(function (T) { return T.m; }), this.parkedCars.map(function (P) { return P.m; }));
     this.glowB = new GlowBatch(256); this.glowB.scan(GBr); sc.add(this.glowB.mesh);
     // отражения фар, стопов и мигалок в мокром асфальте - те же полосы, что у фонарей, но низкие и цветные
     if (PBR) {
       var CS = this.carStreak = makeStreaks(96, '#ffffff', 0.8), CSU = CS.material.uniforms, wm2 = rwWetMask();
-      CSU.uK.value = LOOK.carStreak; CSU.uLen.value = 14; CSU.uW.value = 0.7; CSU.uMask.value = wm2.tex; CSU.uMaskT.value.set(wm2.x0, wm2.z0, 1 / wm2.size, 0);
+      CSU.uK.value = LOOK.carStreak; CSU.uLen.value = 7; CSU.uW.value = 0.55; CSU.uDry.value = 0; CSU.uMask.value = wm2.tex; CSU.uMaskT.value.set(wm2.x0, wm2.z0, 1 / wm2.size, 0);
       CS.setColorAt(0, new THREE.Color(1, 1, 1)); CS.count = 0; sc.add(CS); this.glowB.streak = CS;
     }
     RW.nitroSpots.length = 0;
@@ -4818,6 +4838,7 @@ var RACE = {
       M.nf.forEach(function (s, i) { s.material.opacity = car.nOn ? 0.6 + Math.random() * 0.4 : 0; s.visible = !!car.nOn; s.scale.setScalar((car.nOn ? 1.2 + Math.random() * 0.8 : 1) * (1 - i * 0.3)); });
       M.jets.forEach(function (s) { s.material.opacity = car.fly > 0 ? 0.7 + Math.random() * 0.3 : 0; s.visible = car.fly > 0; s.scale.setScalar(2 + Math.random()); });
       var lit = car.hp > 30 || Math.floor(t * 9) % 3 > 0; M.hl.forEach(function (s) { s.visible = lit; }); M.cone.visible = car.hp > 30;
+      if (M.spot) M.spot.intensity = lit && !car.foot ? LOOK.hlSpot[1] * (car.hp > 30 ? 1 : 0.5) : 0; // свет не выключаем (иначе пересборка шейдеров), только яркость
       var gh = rwGroundH(car.x, car.z, car.y + 0.5); M.shadow.visible = car.y - gh < 30; M.shadow.position.y = gh - car.y + 0.04;
       if (car.nOn && Math.random() < 0.6) self.fx.emit('spark', car.x + Math.sin(car.a) * 2.4, car.y + 0.35, car.z + Math.cos(car.a) * 2.4, '#5cc8ff', 2, 1, 0.25, 0.5);
       if (car.boost > 0 && Math.random() < 0.7) { var hue = new THREE.Color().setHSL((t * 0.8) % 1, 1, 0.6); self.fx.emit('spark', car.x + Math.sin(car.a) * 2.2, car.y + 0.6, car.z + Math.cos(car.a) * 2.2, '#' + hue.getHexString(), 2, 1.5, 0.6, 0.6); }
