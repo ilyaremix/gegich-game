@@ -3,12 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#120d1c">
+<meta name="theme-color" content="#121314">
 <title>Гегич: Пакетный режим 3D</title>
 <script src="https://telegram.org/js/telegram-web-app.js" async onload="window.__tgLoaded && window.__tgLoaded()"></script>
 </head>
 <body>
 <canvas id="gl"></canvas>
+<div id="safeProbe" aria-hidden="true"></div>
+
+<!-- ===== старый режим «бег» (раннер): в меню не выводится, код живой ===== -->
 <div id="flash"></div><div id="ketchup"></div><div id="hurt"></div>
 <div id="hud" class="ui">
   <div id="pCoins" class="panel"><div id="coinIcon"></div><div><div class="lbl" id="coinLbl">ПАКЕТИКИ</div><div class="num" id="coins">0</div></div></div>
@@ -28,21 +31,7 @@
   <div id="chal" class="panel hidden"><div class="lbl" style="color:#ffd23f">СОСТЯЗАНИЕ</div><div id="chalT"></div><div id="chalS"></div></div>
   <div id="netWarn">⚠ СЕТКА СЗАДИ В ТВОЕЙ ПОЛОСЕ! МЕНЯЙ ПОЛОСУ ИЛИ ПОДКАТ</div>
 </div>
-
-<div id="menu" class="overlay">
-  <div class="kicker">САНКТ-ПЕТЕРБУРГ · 3D</div>
-  <h1>ГЕГИЧ: <br>ПАКЕТНЫЙ РЕЖИМ</h1>
-  <p class="lead">Развези пакеты по Петербургу на Жиге и уйди от полиции. Один против бота или онлайн с друзьями - до 5 игроков.</p>
-  <div class="ctrl" id="raceCtrl"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> / стрелки - езда · <kbd>Пробел</kbd> - ручник · <kbd>E</kbd> <kbd>Q</kbd> <kbd>X</kbd> - способности · <kbd>R</kbd> - предмет · <kbd>F</kbd> - ульта · <kbd>G</kbd> - выйти/сесть · <kbd>Ctrl</kbd> - огонь · <kbd>C</kbd> - камера · <kbd>M</kbd> - музыка</div>
-  <div id="missions" class="hidden"></div>
-  <button class="btn" id="startBtn" type="button">ИГРАТЬ</button>
-  <button class="btn btnb" id="onlineBtn" type="button">ОНЛАЙН С ДРУЗЬЯМИ</button>
-  <button class="btn btnb hidden" id="raceBtn" type="button">ГОНКА</button>
-  <button class="linkbtn" id="setBtn" type="button">⚙ настройки и качество графики</button>
-  <p class="small">«Я люблю наркотики»* - Гегич<br>* под наркотиками Гегич имеет в виду кетчуп. Он так сказал.</p>
-</div>
-
-<div id="over" class="overlay hidden">
+<div id="over" class="overlay legacy hidden">
   <div class="dead">ГЕГИЧ ВСЁ</div>
   <p class="reason" id="reason"></p>
   <div class="stats">
@@ -56,101 +45,312 @@
   <button class="btn" id="reviveBtn" type="button" style="background:#ff8fa3;box-shadow:0 6px 0 #c2566b">ВОСКРЕСНУТЬ</button>
   <button class="btn" id="againBtn" type="button">ЕЩЁ ПАКЕТИК</button>
 </div>
-
-<div id="lobby" class="overlay hidden">
-  <div class="kicker" id="lobbyKick">ОНЛАЙН · С ДРУЗЬЯМИ</div>
-  <h1 id="lobbyH" style="font-size:clamp(28px,4.4vw,52px)">ГЕГИЧ <span style="color:#7bdff2">против</span> ОХРАНЫ</h1>
-  <p class="lead" id="lobbyLead">Один убегает, второй догоняет, трасса одна на двоих. У Гегича: ловушка, кетчуп в лицо, рывок. У Охраны: рывок, сетка, рация с постом. По ходу матча - состязания с наградой. Гегич побеждает, если продержится 2:30 или оторвётся на 80 м.</p>
-  <div id="lobbyMain">
-    <div class="roles" style="display:none">Режим: <button class="msel on" data-mode="run" type="button">БЕГ</button><button class="msel" data-mode="race" type="button">ГОНКА НА ТАЧКАХ</button></div>
-    <div class="roles">Ник: <input id="nickIn" maxlength="14" placeholder="Твоё имя" autocomplete="off" spellcheck="false"></div>
-    <div class="roles">Я буду: <button class="rsel on" data-role="gegich" type="button">ГЕГИЧ</button><button class="rsel" data-role="guard" type="button">ОХРАНА</button></div>
-    <button class="btn" id="createBtn" type="button">СОЗДАТЬ КОМНАТУ</button>
-    <div class="or">или войди по коду друга</div>
-    <div class="joinrow"><input id="codeIn" maxlength="5" placeholder="КОД" autocomplete="off" spellcheck="false"><button class="btn btnb" id="joinBtn" type="button">ВОЙТИ</button></div>
-    <button class="linkbtn hidden" id="soloRaceBtn" type="button">🚓 или погонять одному против бота</button>
-  </div>
-  <div id="lobbyRoom" class="hidden">
-    <div id="roomMode"></div>
-    <div class="small">Код комнаты</div>
-    <div id="roomCode" class="code">-----</div>
-    <button id="copyBtn" class="linkbtn" type="button">скопировать код</button>
-    <div id="players"></div>
-    <div id="lobbyStatus"></div>
-    <div id="chanInfo" class="small"></div>
-    <button class="btn" id="vsStart" type="button">СТАРТ</button>
-    <button class="linkbtn" id="vsSwapLobby" type="button">поменяться ролями</button>
-  </div>
-  <div class="small" id="lobbyRec"></div>
-  <button class="linkbtn" id="lobbyBack" type="button">← назад в меню</button>
-  <p class="small">Нужен интернет. Соединение идёт напрямую между вами. Если долго не соединяется, попробуйте другую сеть, например раздачу с телефона.</p>
-</div>
-<div id="rHud" class="ui hidden">
-  <div id="rPk" class="panel"><div class="lbl" id="rPkL">ПАКЕТЫ</div><div class="num"><span id="rPkN">0</span>/<span id="rPkM">8</span></div></div>
-  <div id="rRadar"><div id="rRadarIn"></div></div><div id="rCross"></div><div id="rAmmo"></div>
-  <div id="rTime" class="panel"><div class="lbl">ДО ПОБЕГА</div><div class="num" id="rTimeN">03:00</div></div>
-  <canvas id="rMap" width="256" height="256"></canvas>
-  <div id="rDist" class="panel"></div>
-  <div id="rHp" class="panel"><span id="rHpL">МАШИНА</span> <span id="rHpN">100</span><div class="vsbar"><div id="rHpF"></div></div></div>
-  <div id="rPts" class="panel">⚡ <b>0</b>/10</div>
-  <div id="rTasks" class="panel"></div>
-  <div id="rStatus"></div>
-  <button id="rCam" type="button" aria-label="Камера">🎥</button>
-  <div id="rArrest" class="panel"><div id="rArrestT">ЗАДЕРЖАНИЕ</div><div class="vsbar"><div id="rArrestF"></div></div></div>
-  <div id="rPoint">▲</div>
-  <div id="rSpeed"><b id="rSpdN">0</b><span>КМ/Ч</span><div id="rNit"><i id="rNitF"></i></div></div>
-  <div id="rToasts"></div>
-  <div id="rHint" class="panel"></div>
-  <div id="rAb"></div>
-  <div id="rPads">
-    <div class="pad" id="pJoy"><i id="pKnob"></i></div>
-    <div class="pad" id="pBrk" data-k="brake">ТОРМОЗ</div><div class="pad" id="pGas" data-k="gas">ГАЗ</div>
-    <div class="pad" id="pFire" data-k="fire">🔫</div><div class="pad" id="pDoor">🚪 ВЫЙТИ</div>
-  </div>
-</div>
-<div id="rUlt"></div><div id="rNuke"></div><div id="rWasted">ПОТРАЧЕНО</div><div id="rDiscoFx"></div><div id="rDmg"></div><div id="rSmoke"></div><div id="rEmp"></div><div id="rHalu"></div>
-<div id="vasBubble" class="free"><b>ВАСЯ НАРКОМАН</b><span id="vasTxt"></span></div>
-<div id="countdown" class="overlay hidden"><div id="cdRole"></div><div id="cdNum">3</div></div>
-<div id="vsOver" class="overlay hidden">
-  <div id="vsTitle" class="dead">ПОБЕДА!</div>
-  <p class="reason" id="vsSub"></p>
-  <div class="small" id="vsRole"></div>
-  <div class="small" id="vsRec"></div>
-  <div class="stats">
-    <div class="stat"><b id="vsT">00:00</b><span>время</span></div>
-    <div class="stat"><b id="vsP">0</b><span>пакетиков</span></div>
-    <div class="stat"><b id="vsG">0</b><span>отрыв</span></div>
-  </div>
-  <button class="btn" id="vsAgain" type="button">РЕВАНШ</button>
-  <button class="btn btnb" id="vsSwap" type="button">РЕВАНШ, ПОМЕНЯВШИСЬ РОЛЯМИ</button>
-  <div id="vsWait" class="small">Ждём, пока друг запустит реванш...</div>
-  <button class="linkbtn" id="vsMenu" type="button">выйти в меню</button>
-</div>
-<button id="snd" class="rbtn" type="button" aria-label="Музыка">♪ МУЗЫКА</button>
-<button id="fsBtn" type="button" aria-label="На весь экран">⛶</button>
+<div id="missions" class="hidden"></div>
 <button id="carBtn" class="rbtn hidden" type="button" aria-label="Гегич-мобиль"></button>
-<div id="settings" class="overlay hidden">
-  <div class="kicker">НАСТРОЙКИ</div>
-  <h1 style="font-size:clamp(24px,4vw,40px)">КАЧЕСТВО ГРАФИКИ</h1>
-  <div class="roles" id="qBtns"></div>
-  <p class="small" id="qInfo"></p>
-  <div class="roles"><button class="msel" id="fpsTgl" type="button">FPS НА ЭКРАНЕ</button></div>
-  <button class="btn btnb" id="benchBtn" type="button">ТЕСТ ПРОИЗВОДИТЕЛЬНОСТИ</button>
-  <p class="small">20 секунд облёта города. Результат можно скопировать и прислать.</p>
-  <p class="small" id="qNote"></p>
-  <button class="linkbtn" id="setBack" type="button">← назад в меню</button>
+
+<!-- ===== главное меню ===== -->
+<div id="menu" class="overlay scr">
+  <div class="mn-side"></div>
+  <div class="sc">
+    <div class="haz mn-edge"></div>
+    <div class="mn-col">
+      <div class="mn-logo"><span class="pp hd l1">ГЕГИЧ:</span><span class="hd l2">ПАКЕТНЫЙ РЕЖИМ</span></div>
+      <button class="hd b b-yel b-main" id="startBtn" type="button">ИГРАТЬ<span class="hw">погоня против бота</span></button>
+      <button class="hd b b-paper b-on" id="onlineBtn" type="button">ОНЛАЙН С ДРУЗЬЯМИ<span class="hw blue">до 5 человек</span></button>
+      <div class="mn-grid">
+        <button class="hd b b-dark" id="garageBtn" type="button">ГАРАЖ</button>
+        <button class="hd b b-dark" id="tasksBtn" type="button">ЗАДАНИЯ <span id="tasksCnt">0/3</span></button>
+      </div>
+      <button class="hidden" id="raceBtn" type="button">ГОНКА</button>
+      <span class="hw mn-quote">«Я люблю наркотики»* - Гегич. *под наркотиками Гегич имеет в виду кетчуп</span>
+    </div>
+    <div class="mn-top">
+      <span class="pp mono mn-pass" id="mnPass">ПРОПУСК: Гость · ур. 1</span>
+      <span class="hd cash" id="mnCash">0 ₽</span>
+      <button class="pp sq" id="snd" type="button" aria-label="Звук"><svg class="i-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/></svg><svg class="i-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></svg></button>
+      <button class="pp sq" id="setBtn" type="button" aria-label="Настройки"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></button>
+    </div>
+    <div class="mn-note" id="mnDaily" role="button" tabindex="0"></div>
+    <div class="mn-ctrl mono" id="raceCtrl">WASD - езда · пробел - ручник · E Q X - способности · R - предмет · F - ульта · G - выйти · ЛКМ - огонь · C - камера · Esc - пауза</div>
+  </div>
 </div>
-<div id="benchHud" class="hidden">ТЕСТ ПРОИЗВОДИТЕЛЬНОСТИ · <b id="benchLeft">20</b> с</div>
-<div id="benchRes" class="overlay hidden">
-  <div class="kicker">ТЕСТ ПРОИЗВОДИТЕЛЬНОСТИ</div>
-  <div class="dead" id="benchFps">0 FPS</div>
-  <p class="reason" id="benchTxt"></p>
-  <button class="btn" id="benchCopy" type="button">СКОПИРОВАТЬ РЕЗУЛЬТАТ</button>
-  <button class="linkbtn" id="benchBack" type="button">← назад в меню</button>
+
+<!-- ===== онлайн: лобби ===== -->
+<div id="lobby" class="overlay scr dim hidden">
+  <div class="sc">
+    <div class="topbar">
+      <button class="hw back" id="lobbyBack" type="button">← в меню</button>
+      <span class="hw st-line" id="lobbyStatus"></span>
+    </div>
+    <div class="cols" id="lobbyMain">
+      <div class="pp card lb-l">
+        <span class="tp" style="left:44%"></span>
+        <span class="hd cap" id="lobbyKick">ОНЛАЙН С ДРУЗЬЯМИ</span>
+        <label class="fld"><span class="mono">твоё имя</span><input id="nickIn" maxlength="14" placeholder="Гегич-младший" autocomplete="off" spellcheck="false"></label>
+        <div class="fld"><span class="mono">в комнате я</span>
+          <div class="chips"><button class="ck rsel on" data-role="gegich" type="button">ЖИГА</button><button class="ck rsel" data-role="guard" type="button">ПОЛИЦИЯ</button></div>
+        </div>
+        <button class="hd b b-yel" id="createBtn" type="button">СОЗДАТЬ КОМНАТУ</button>
+        <span class="hw note">1 Жига и до 4 полицейских. Код комнаты отправишь друзьям</span>
+        <div class="hidden"><button class="msel on" data-mode="race" type="button">ГОНКА</button></div>
+      </div>
+      <div class="pp card lb-r">
+        <span class="hd cap">ВОЙТИ ПО КОДУ</span>
+        <div class="joinrow"><input id="codeIn" class="hd" maxlength="5" placeholder="КОД" autocomplete="off" spellcheck="false"><button class="hd b b-dark" id="joinBtn" type="button">ВОЙТИ</button></div>
+        <span class="hw note">код из 5 символов - спроси у того, кто создал комнату</span>
+        <div class="rules"><b>ПРАВИЛА ПОГОНИ</b>
+          <span><span class="g">Жига</span>: развези 8 пакетов, продержись 3:00 или сделай 5 заданий</span>
+          <span><span class="c">Полиция</span>: прижми Жигу, разнеси её или сделай 5 заданий</span>
+          <span>По ходу: ящики «?», ульты за молнии, Вася с бустом, бандиты с пулемётами</span>
+        </div>
+        <button class="b b-paper mono solo" id="soloRaceBtn" type="button">или погонять одному против бота</button>
+        <span class="mono small-rec" id="lobbyRec"></span>
+      </div>
+    </div>
+    <div class="cols hidden" id="lobbyRoom">
+      <div class="pp card lb-l">
+        <span class="tp" style="left:44%"></span>
+        <span class="hd cap">КОД КОМНАТЫ</span>
+        <div class="coderow"><span class="hd code" id="roomCode">-----</span><button class="pp sq" id="copyBtn" type="button" aria-label="Скопировать код"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12"/><path d="M5 15V3h12"/></svg></button></div>
+        <button class="hd b b-blue" id="inviteBtn" type="button">ПОЗВАТЬ В TELEGRAM</button>
+        <span class="hd cap">РЕЖИМ</span>
+        <div class="chips" id="roomMode"><span class="ck on">ПОГОНЯ</span><span class="ck soon">ралли · скоро</span><span class="ck soon">свободный город · скоро</span></div>
+        <span class="mono chan" id="chanInfo"></span>
+      </div>
+      <div class="pp card lb-r room">
+        <div class="cap-row"><span class="hd cap" id="rosterCap">СОСТАВ</span><span class="hw" id="rosterHint"></span></div>
+        <div id="players"></div>
+        <div class="btnrow">
+          <button class="b b-paper mono" id="vsSwapLobby" type="button">передать Жигу следующему</button>
+          <button class="hd b b-yel" id="vsStart" type="button">СТАРТ</button>
+        </div>
+      </div>
+    </div>
+  </div>
 </div>
-<div id="fpsHud"></div>
-<div id="rotateHint"><div>📱↻</div><b>ПОВЕРНИ ТЕЛЕФОН</b><span>гонка играется горизонтально</span></div>
-<div id="loading">ЗАГРУЗКА...</div>
+
+<!-- ===== гараж ===== -->
+<div id="garage" class="overlay scr hidden">
+  <div class="sc">
+    <div class="topbar">
+      <button class="hw back" id="garBack" type="button">← меню</button>
+      <span class="hd gar-h">ГАРАЖ</span>
+      <span class="hd cash" id="garCash">0 ₽</span>
+    </div>
+    <div class="gar-list" id="garList"></div>
+    <div class="pp card gar-card">
+      <div class="tabs"><button class="hd on" type="button" data-tab="up">ПРОКАЧКА</button><button class="hd" type="button" data-tab="paint">ПОКРАСКА</button><button class="hd" type="button" data-tab="stick">НАКЛЕЙКИ</button></div>
+      <div id="garBody"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== задания дня ===== -->
+<div id="tasks" class="overlay scr dim hidden">
+  <div class="sc">
+    <div class="topbar"><button class="hw back" id="tasksBack" type="button">← меню</button></div>
+    <div class="cols">
+      <div class="side">
+        <span class="hd big-h">ЗАДАНИЯ</span>
+        <span class="hw note-d">обновляются каждый день. Награда падает сама после гонки</span>
+        <div class="pp mono rec" id="tasksRec"></div>
+      </div>
+      <div class="pp card tk-card"><span class="tp" style="left:46%"></span><span class="hd cap">ЗАДАНИЯ ДНЯ</span><div id="tasksList"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== пауза и настройки ===== -->
+<div id="settings" class="overlay scr dim hidden">
+  <div class="sc">
+    <div class="cols">
+      <div class="side">
+        <span class="hd big-h" id="setTitle">НАСТРОЙКИ</span>
+        <span class="hw note-d" id="setNote"></span>
+        <button class="hd b b-yel" id="pResume" type="button">ПРОДОЛЖИТЬ</button>
+        <button class="hd b b-dark" id="pQuit" type="button">ВЫЙТИ В МЕНЮ</button>
+        <button class="hd b b-dark" id="setBack" type="button">← В МЕНЮ</button>
+      </div>
+      <div class="pp card set-card">
+        <span class="tp" style="left:46%"></span>
+        <div class="sec">
+          <div class="cap-row"><span class="hd cap">ГРАФИКА</span><span class="hw" id="qInfo"></span></div>
+          <div class="chips" id="qBtns"></div>
+          <div class="row2"><button class="ck" id="fpsTgl" type="button">FPS на экране</button><button class="ck blue" id="benchBtn" type="button">тест производительности · 20 с</button></div>
+          <span class="mono small-note" id="qNote"></span>
+        </div>
+        <div class="grid2">
+          <div class="sec">
+            <span class="hd cap">ЗВУК</span>
+            <label class="sl"><span>музыка</span><input type="range" min="0" max="100" step="5" id="vMusic"><b id="vMusicN">80%</b></label>
+            <label class="sl"><span>эффекты</span><input type="range" min="0" max="100" step="5" id="vSfx"><b id="vSfxN">90%</b></label>
+            <label class="sl"><span>голоса</span><input type="range" min="0" max="100" step="5" id="vVoice"><b id="vVoiceN">100%</b></label>
+          </div>
+          <div class="sec">
+            <span class="hd cap">УПРАВЛЕНИЕ</span>
+            <label class="f"><input type="checkbox" id="cAutogas"> автогаз</label>
+            <label class="f" id="cTiltRow"><input type="checkbox" id="cTilt"> руль наклоном телефона (тест)</label>
+            <label class="f"><input type="checkbox" id="cVibro"> вибрация</label>
+          </div>
+        </div>
+        <div class="sec">
+          <span class="hd cap">ПОДСКАЗКИ ВО ВРЕМЯ ИГРЫ</span>
+          <div class="chips" id="hintBtns"><button class="ck" data-h="all" type="button">все</button><button class="ck" data-h="imp" type="button">только важные</button><button class="ck" data-h="off" type="button">выкл</button><span class="hw hint-n" id="hintNote">мелочь - в ленту слева</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== тест производительности ===== -->
+<div id="benchHud" class="dy hidden">ТЕСТ ПРОИЗВОДИТЕЛЬНОСТИ · <b id="benchLeft">20</b> с</div>
+<div id="benchRes" class="overlay scr dim hidden">
+  <div class="sc">
+    <div class="pp card bench-card">
+      <span class="tp" style="left:44%"></span>
+      <span class="hd cap">ТЕСТ ПРОИЗВОДИТЕЛЬНОСТИ</span>
+      <span class="hd bench-fps" id="benchFps">0 FPS</span>
+      <span class="mono bench-txt" id="benchTxt"></span>
+      <div class="btnrow"><button class="hd b b-yel" id="benchCopy" type="button">СКОПИРОВАТЬ РЕЗУЛЬТАТ</button><button class="hd b b-dark" id="benchBack" type="button">← В МЕНЮ</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== гонка: HUD ===== -->
+<div id="rHud" class="hidden">
+  <div class="sc">
+    <div class="h-tl">
+      <div class="pp h-card" id="hCard">
+        <span class="tp"></span>
+        <div class="hc-top"><span class="hd" id="hcTitle">НАКЛАДНАЯ</span><span class="hd hc-tag" id="hcTag">0/8</span></div>
+        <div class="hc-l1" id="hcL1"></div>
+        <div class="hc-l2" id="hcL2"><span id="hcL2a"></span><span id="hcL2b"></span></div>
+        <div class="hc-bar" id="hcBar"><b><i id="hcBarF"></i></b><span class="hd" id="hcBarT">ЗАДЕРЖ. 0%</span></div>
+        <div class="hc-hp" id="hcHp"><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+      <div class="h-feed" id="hFeed"></div>
+    </div>
+    <div class="h-top">
+      <div class="h-tape" id="rRadar"><div id="rRadarIn"></div></div>
+      <div class="h-plate" id="hPlate"></div>
+      <div class="h-stamp" id="hStamp"></div>
+    </div>
+    <div class="h-tr">
+      <div class="h-btns">
+        <button class="pp sq" id="hPause" type="button" aria-label="Пауза"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button>
+        <button class="pp sq" id="rCam" type="button" aria-label="Камера"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="13" height="11"/><path d="M16 11l5-3v9l-5-3"/></svg></button>
+        <button class="pp sq" id="fsBtn" type="button" aria-label="На весь экран"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+      </div>
+      <div class="h-trc">
+        <div class="pp h-map"><canvas id="rMap" width="200" height="200"></canvas></div>
+        <span class="hd cash" id="hCash">+0 ₽</span>
+        <button class="pp mono h-tasks" id="hTasks" type="button">задания 0/5</button>
+        <div class="pp h-tlist" id="rTasks"></div>
+      </div>
+    </div>
+    <div class="h-states" id="hStates"></div>
+    <div class="h-speedo" id="rSpeed">
+      <div class="seg" id="hSeg"></div>
+      <div class="sp-row"><b id="rSpdN">0</b><span class="sp-r"><i id="rGear">1</i><em>км/ч</em></span></div>
+      <div class="sp-ft"><span id="hNit">НИТРО ▮▮▮▮▮</span><span id="hBody">КУЗОВ 100%</span></div>
+    </div>
+    <div class="pp h-gun" id="rAmmo"><span class="hd">АВТОМАТ</span><b id="hGunN">24<small>/∞</small></b><i id="hGunF"></i></div>
+    <div id="rCross"><i></i><i></i><i></i><i></i></div>
+    <div id="rAb"></div>
+    <div id="rPads">
+      <div class="pad joy" id="pJoy"><i id="pKnob"></i></div>
+      <div class="pad pedal hd" id="pBrk" data-k="brake">ТОРМ</div>
+      <div class="pad pedal hd" id="pGas" data-k="gas">ГАЗ</div>
+      <div class="pad fire hd" id="pFire" data-k="fire">ОГОНЬ</div>
+      <div class="pad door mono" id="pDoor">ВЫЙТИ</div>
+    </div>
+  </div>
+</div>
+<div id="rUlt"></div><div id="rNuke"></div><div id="rWasted" class="hd">ПОТРАЧЕНО</div><div id="rDiscoFx"></div><div id="rDmg"></div><div id="rSmoke"></div><div id="rEmp"></div><div id="rHalu"></div>
+<div id="vasBubble" class="free"><b>ВАСЯ НАРКОМАН</b><span id="vasTxt"></span></div>
+
+<!-- ===== отсчёт ===== -->
+<div id="countdown" class="overlay scr hidden">
+  <div class="sc"><div class="cd-wrap"><div class="pp hd" id="cdRole"></div><div class="hd" id="cdNum">3</div></div></div>
+</div>
+
+<!-- ===== итог гонки ===== -->
+<div id="vsOver" class="overlay scr dim hidden">
+  <div class="sc">
+    <div class="haz res-top"></div>
+    <div class="cols">
+      <div class="side res-l">
+        <span class="hw res-who" id="vsRole"></span>
+        <span class="hd res-stamp" id="vsTitle">ЖИГА СБЕЖАЛА</span>
+        <span class="mono res-sub" id="vsSub"></span>
+        <div class="res-pay"><span class="hd cash big" id="resMoney">+0 ₽</span><span class="pp hd xp" id="resXp">+0 ОПЫТА</span></div>
+        <div class="lvl"><div class="lvl-t mono"><span id="resLvl">уровень 1</span><span id="resNext"></span></div><div class="lvl-b"><i id="resLvlF" class="haz"></i></div></div>
+        <div class="mono res-daily" id="resDaily"></div>
+        <div class="btnrow res-btns">
+          <button class="b b-yel res-again" id="vsAgain" type="button"><span class="hd">РЕВАНШ</span><span class="hw">те же роли</span></button>
+          <button class="b b-paper res-swap" id="vsSwap" type="button"><span class="hd">СМЕНИТЬ РОЛЬ</span><span class="hw" id="vsSwapSub">поменяться</span></button>
+        </div>
+        <div class="btnrow res-btns">
+          <button class="hd b b-blue" id="shareBtn" type="button">ПОДЕЛИТЬСЯ</button>
+          <button class="hd b b-dark" id="vsMenu" type="button">МЕНЮ</button>
+        </div>
+        <span class="hw res-wait" id="vsWait">ждём, пока хост запустит реванш...</span>
+      </div>
+      <div class="pp card res-card">
+        <span class="tp" style="right:40px;left:auto"></span>
+        <div class="cap-row"><span class="hd cap">РАПОРТ</span><span class="mono muted">дело № 2104</span></div>
+        <div id="vsRec"></div>
+        <span class="hd cap sub">ФИГУРАНТЫ</span>
+        <div id="resPlayers"></div>
+        <span class="hw res-case" id="resCase"></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="fpsHud" class="dy"></div>
+<div id="rotateHint"><div class="haz rh-t"></div><b class="hd">ПОВЕРНИ ТЕЛЕФОН</b><span class="hw">гонка играется горизонтально</span><div class="haz rh-b"></div></div>
+
+<!-- ===== загрузка (видна сразу, до скриптов) ===== -->
+<div id="loading">
+  <div class="haz ld-hz t"></div><div class="haz ld-hz b"></div>
+  <div class="ld-title">ГЕГИЧ: ПАКЕТНЫЙ РЕЖИМ</div>
+  <div class="ld-card">
+    <span class="ld-tape"></span>
+    <div class="ld-head"><span>ПРОТОКОЛ ЗАГРУЗКИ</span><span class="ld-no">№ 2104</span></div>
+    <div class="ld-ln" data-s="code"><span>Код игры</span><i></i><em>в работе…</em></div>
+    <div class="ld-ln" data-s="city"><span>Улица и Гегич</span><i></i><em>в очереди</em></div>
+    <div class="ld-ln" data-s="world"><span>Дома и дворы</span><i></i><em>в очереди</em></div>
+    <div class="ld-ln" data-s="cars"><span>Машины, полиция, трафик</span><i></i><em>в очереди</em></div>
+    <div class="ld-ln" data-s="gpu"><span>Шейдеры для видеокарты</span><i></i><em>в очереди</em></div>
+    <div class="ld-bar"><i id="ldBar"></i></div>
+    <div class="ld-pct" id="ldPct">5%</div>
+    <div class="ld-stamp" id="ldStamp">ПРИНЯТО</div>
+  </div>
+  <div class="ld-tip" id="ldTip">совет: ящики «?» дают предметы</div>
+</div>
+<style>
+  /* загрузка рисуется до основной таблицы стилей */
+  #loading { position: fixed; inset: 0; z-index: 100; background: #121314; color: #F3EEE2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4vh; font-family: 'PT Mono', ui-monospace, monospace; overflow: hidden; }
+  #loading.done { opacity: 0; transition: opacity .35s; pointer-events: none; }
+  .ld-hz { position: absolute; left: 0; right: 0; height: 10px; background: repeating-linear-gradient(-45deg, #FFD400 0 10px, #15171A 10px 20px); }
+  .ld-hz.t { top: 0; } .ld-hz.b { bottom: 0; }
+  .ld-title { font: 400 clamp(18px, 4.4vmin, 30px)/1.1 'Rubik Mono One', 'Arial Black', sans-serif; color: #FFD400; text-shadow: 3px 3px 0 #15171A; text-align: center; padding: 0 16px; }
+  .ld-card { position: relative; width: min(400px, 86vw); box-sizing: border-box; padding: 16px 20px; background: #F3EEE2; color: #15171A; border: 2px solid #15171A; box-shadow: 4px 4px 0 #15171A; transform: rotate(-1.5deg); display: flex; flex-direction: column; gap: 8px; }
+  .ld-tape { position: absolute; left: 40%; top: -11px; width: 80px; height: 20px; background: rgba(255, 212, 0, .8); transform: rotate(3deg); }
+  .ld-head { display: flex; justify-content: space-between; align-items: baseline; font: 400 13px 'Rubik Mono One', 'Arial Black', sans-serif; }
+  .ld-no { font: 400 12px 'PT Mono', monospace; color: #5b574d; }
+  .ld-ln { display: flex; gap: 6px; font-size: 13px; white-space: nowrap; color: #8a8578; }
+  .ld-ln i { flex: 1; border-bottom: 2px dotted #8a8578; transform: translateY(-4px); }
+  .ld-ln em { font-style: normal; }
+  .ld-ln.run { color: #15171A; } .ld-ln.ok { color: #15171A; } .ld-ln.ok em { color: #12A150; }
+  .ld-bar { height: 14px; border: 2px solid #15171A; margin-top: 6px; background: #fff; position: relative; }
+  .ld-bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 5%; background: repeating-linear-gradient(-45deg, #FFD400 0 10px, #15171A 10px 20px); transition: width .3s; }
+  .ld-pct { font-size: 12px; text-align: right; }
+  .ld-stamp { position: absolute; right: -14px; bottom: -16px; padding: 4px 10px; border: 3px solid #D9261C; color: #D9261C; font: 400 12px 'Rubik Mono One', 'Arial Black', sans-serif; transform: rotate(-9deg) scale(1.6); background: rgba(243, 238, 226, .6); opacity: 0; transition: opacity .15s, transform .2s; }
+  .ld-stamp.on { opacity: 1; transform: rotate(-9deg) scale(1); }
+  .ld-tip { font: 700 clamp(16px, 4vmin, 22px) 'Caveat', cursive; color: #FFD400; text-align: center; padding: 0 20px; min-height: 1.2em; }
+</style>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>

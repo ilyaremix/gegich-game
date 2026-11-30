@@ -39,6 +39,7 @@ try:
         host.wait_for_function("window.__G.NET.connected && window.__G.NET.roster.length >= 2", timeout=30000)
         guest.wait_for_function("window.__G.NET.inRoom && window.__G.NET.connected", timeout=30000)
         res['host_status'] = host.inner_text('#lobbyStatus'); res['chan'] = host.inner_text('#chanInfo')
+        host.screenshot(path=str(OUT / 'lobby_host.png')); guest.screenshot(path=str(OUT / 'lobby_guest.png'))
         logs = []
         host.on("console", lambda m: logs.append('H ' + m.type + ' ' + m.text))
         guest.on("console", lambda m: logs.append('G ' + m.type + ' ' + m.text))
@@ -65,13 +66,18 @@ try:
             dy = ((sg['me'][0] - sh['other'][0]) ** 2 + (sg['me'][1] - sh['other'][1]) ** 2) ** 0.5
             res['sync_error_m'] = [round(dx, 2), round(dy, 2)]
         host.screenshot(path=str(OUT / 'online_host.png')); guest.screenshot(path=str(OUT / 'online_guest.png'))
+        # конец гонки у хоста: итог должен прийти и гостю
+        host.evaluate("window.__G.RACE.end('gegich', 'time', true)")
+        for pg in pages: pg.wait_for_function("!document.getElementById('vsOver').classList.contains('hidden')", timeout=30000)
+        res['results'] = [pg.evaluate("document.getElementById('vsTitle').textContent + ' | ' + document.getElementById('resPlayers').innerText.replace(/\\s+/g, ' ')") for pg in pages]
+        host.screenshot(path=str(OUT / 'results_host.png')); guest.screenshot(path=str(OUT / 'results_guest.png'))
         b.close()
 finally:
     broker.terminate()
     out = broker.communicate(timeout=5)[0]
 res['broker_log'] = out.strip().splitlines()[-3:]
 res['errors'] = errs
-ok = bool(res.get('host') and res.get('guest') and res['host']['seed'] == res['guest']['seed'] and res.get('sync_error_m') and max(res['sync_error_m']) < 6)
+ok = bool(res.get('host') and res.get('guest') and res['host']['seed'] == res['guest']['seed'] and res.get('sync_error_m') and max(res['sync_error_m']) < 6 and len(res.get('results') or []) == 2)
 res['ok'] = ok
 print(json.dumps(res, ensure_ascii=False, indent=1))
 sys.exit(0 if ok else 1)

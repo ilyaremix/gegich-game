@@ -16,11 +16,18 @@
   - `src/core/quality.js` - пресеты качества, автоопределение, динамическое разрешение.
   - `src/core/legacy-look.js` - картинка как в r149 (выключено управление цветом, свет x PI).
     Удалить при переходе на PBR (этап 2).
+  - `src/core/prefs.js` - настройки игрока (подсказки, автогаз, наклон, вибрация, громкость).
+  - `src/ui/` - интерфейс «Протокол» (этап 1, вариант B из макетов): `ui.css` - все экраны и HUD,
+    `hud.js` - HUD гонки (читает объект RACE, пишет в DOM), `notify.js` - надписи во время игры,
+    `screens.js` - загрузка, меню, гараж, задания, настройки, итог, «поделиться», `profile.js` -
+    деньги, опыт, уровень, задания дня (localStorage), `flavor.js` - тексты (получатели пакетов,
+    советы, строчки рапорта).
   - `src/assets/track.mp3` - трек (грузится отдельным файлом, не base64).
 - `next/` - сборка-превью, `index.html` + `assets/` в корне - прод (его открывает бот).
 - `classic/index.html` - исходная версия одним файлом, запасной вариант.
 - `tools/perf/measure.py` - замер в эмуляции телефона (draw calls, треугольники, время кадра).
-- `tools/test/smoke.py`, `tools/test/online.py` (+ `broker.mjs`) - проверки.
+- `tools/test/smoke.py`, `tools/test/online.py` (+ `broker.mjs`) - проверки; `tools/test/screens.py` -
+  скриншоты всех экранов (телефон горизонтально и вертикально, ПК).
 - `docs/audit/` - замеры по датам.
 
 ## Команды
@@ -30,12 +37,14 @@ cd game && npm ci && npx vite build          # сборка в ../next
 sh tools/deploy.sh prod                       # выложить сборку в корень (прод)
 python3 -I tools/test/smoke.py next/index.html /tmp/smoke          # грузится, гонка стартует, без ошибок
 python3 -I tools/test/online.py next/index.html /tmp/online        # 2 браузера через локальный MQTT
+python3 -I tools/test/screens.py next/index.html /tmp/screens      # скриншоты всех экранов
 python3 -I tools/perf/measure.py next/index.html docs/audit/<дата>-<название> 12345 q=high
 ```
 Для тестов: `cd tools/test && npm ci` (локальный брокер aedes). Хром: `/usr/bin/google-chrome`.
 
 Отладка в браузере: `index.html#debug` - FPS на экране и `window.__G` (renderer, RACE, NET, QL...);
-`#q=low|medium|high|ultra` - зафиксировать пресет; `#broker=ws://...` - свой MQTT-брокер.
+`#q=low|medium|high|ultra` - зафиксировать пресет; `#broker=ws://...` - свой MQTT-брокер;
+`#room=ABCDE` (или `startapp=ABCDE` в ссылке на бота) - сразу войти в комнату.
 
 ## Правила
 
@@ -47,3 +56,7 @@ python3 -I tools/perf/measure.py next/index.html docs/audit/<дата>-<назв
 - Онлайн: комнаты по 5-символьному коду, публичные MQTT-брокеры + PeerJS + BroadcastChannel.
   Не ломать совместимость сообщений без нужды: у друзей может быть открыта старая версия.
 - Тексты для игрока - по-русски, внутри предложений дефис «-», а не длинное тире.
+- Интерфейс рисуется в пикселях макета 956×440 и масштабируется через `--k` (в портрете - ширина 400).
+  Отступы от выреза и кнопок Telegram - `--sl/--sr/--st/--sb`. Центр экрана в гонке - только для дороги.
+- Надписи в гонке - только через `RACE.toast(text, color, kind)`: по умолчанию строка в ленте слева,
+  `'b'` - штамп под табло (только важное, коротко), `'big'` - итог гонки. Крупный текст по центру не делаем.

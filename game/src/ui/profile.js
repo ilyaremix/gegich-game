@@ -1,0 +1,93 @@
+// Профиль игрока: деньги, опыт, уровень, задания дня. Всё в localStorage, сервера нет.
+const KEY = 'gegich_profile';
+
+export const PROF = { v: 1, money: 0, xp: 0, races: 0, wins: 0, daily: null };
+try { Object.assign(PROF, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* приватный режим */ }
+export function save() { try { localStorage.setItem(KEY, JSON.stringify(PROF)); } catch (e) { /* ничего */ } }
+
+let tgName = '';
+export function setTgName(n) { tgName = String(n || '').slice(0, 14); }
+export function name() {
+  let n = '';
+  try { n = localStorage.getItem('gegich_nick') || ''; } catch (e) { /* ничего */ }
+  return n || tgName || 'Гость';
+}
+
+/* ---------- уровни ---------- */
+function need(l) { return 400 + 120 * (l - 1); }
+export function level(xp) {
+  let l = 1, rest = Math.max(0, Math.floor(xp || 0));
+  while (rest >= need(l) && l < 99) { rest -= need(l); l++; }
+  return { lvl: l, cur: rest, need: need(l) };
+}
+
+/* ---------- деньги прописью ---------- */
+export function rub(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ₽'; }
+
+/* ---------- награды за гонку ---------- */
+export const PK_PAY = 300, TASK_PAY = 200, WIN_PAY = 800;
+// res: { role, win, solo, pk, tasks, kmh, st, reason, t }
+export function raceReward(res) {
+  let money = 100, xp = 50;
+  if (res.role === 'gegich') { money += res.pk * PK_PAY; xp += res.pk * 25; }
+  money += res.tasks * TASK_PAY; xp += res.tasks * 40;
+  if (res.win) { money += res.reason === 'disconnect' ? WIN_PAY / 2 : WIN_PAY; xp += res.reason === 'disconnect' ? 60 : 150; }
+  if (!res.solo) { money += 200; xp += 40; }
+  return { money: money, xp: xp };
+}
+
+/* ---------- задания дня ---------- */
+const POOL = [
+  { k: 'pk', t: 'Развези {n} пакетов', ns: [10, 14], pay: 600, f: function (r) { return r.role === 'gegich' ? r.pk : 0; } },
+  { k: 'pk1', t: 'Развези {n} пакетов за одну гонку', ns: [5], pay: 700, max: true, f: function (r) { return r.role === 'gegich' ? r.pk : 0; } },
+  { k: 'winG', t: 'Выиграй за Жигу', ns: [1], pay: 800, f: function (r) { return r.role === 'gegich' && r.win ? 1 : 0; } },
+  { k: 'winC', t: 'Выиграй за полицию', ns: [1], pay: 800, f: function (r) { return r.role === 'guard' && r.win ? 1 : 0; } },
+  { k: 'tasks', t: 'Выполни {n} заданий в гонках', ns: [6, 8], pay: 500, f: function (r) { return r.tasks; } },
+  { k: 'speed', t: 'Разгонись до {n} км/ч', ns: [120], pay: 400, max: true, f: function (r) { return r.kmh; } },
+  { k: 'steal', t: 'Угони {n} машины', ns: [2, 3], pay: 500, f: function (r) { return r.st.steal || 0; } },
+  { k: 'smash', t: 'Снеси {n} фонарей, знаков и урн', ns: [40, 60], pay: 400, f: function (r) { return r.st.smash || 0; } },
+  { k: 'canal', t: 'Перелети канал {n} раза', ns: [2], pay: 500, f: function (r) { return r.st.canal || 0; } },
+  { k: 'knock', t: 'Сбей {n} бандитов с пулемётами', ns: [3], pay: 500, f: function (r) { return r.st.knock || 0; } },
+  { k: 'vasya', t: 'Возьми буст у Васи {n} раза', ns: [2], pay: 400, f: function (r) { return r.st.vasya || 0; } },
+  { k: 'jump', t: 'Прыгни с трамплина {n} раз', ns: [6, 8], pay: 400, f: function (r) { return r.st.jump || 0; } },
+  { k: 'online', t: 'Сыграй {n} гонки с друзьями', ns: [2], pay: 700, f: function (r) { return r.solo ? 0 : 1; } },
+  { k: 'races', t: 'Сыграй {n} гонки', ns: [3], pay: 300, f: function () { return 1; } },
+];
+
+function today() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+function seeded(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return function () { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return ((h >>> 0) % 100000) / 100000; }; }
+
+export function daily() {
+  const d = today();
+  if (!PROF.daily || PROF.daily.date !== d || !Array.isArray(PROF.daily.list)) {
+    const rnd = seeded('gegich' + d), pool = POOL.slice(), list = [];
+    while (list.length < 3 && pool.length) {
+      const p = pool.splice(Math.floor(rnd() * pool.length), 1)[0];
+      if (list.some(function (x) { return (x.k === 'winG' || x.k === 'winC') && (p.k === 'winG' || p.k === 'winC'); })) continue;
+      const n = p.ns[Math.floor(rnd() * p.ns.length)];
+      list.push({ k: p.k, n: n, p: 0, done: false });
+    }
+    PROF.daily = { date: d, list: list }; save();
+  }
+  return PROF.daily.list.map(function (x) {
+    const p = POOL.filter(function (q) { return q.k === x.k; })[0];
+    return { k: x.k, n: x.n, p: Math.min(x.p, x.n), done: x.done, pay: p ? p.pay : 300, text: p ? p.t.replace('{n}', x.n) : x.k };
+  });
+}
+
+// итог гонки: деньги, опыт, задания дня. Возвращает, что изменилось, для экрана результатов.
+export function applyRace(res) {
+  const lv0 = level(PROF.xp).lvl, rw = raceReward(res), done = [];
+  daily();
+  PROF.daily.list.forEach(function (x) {
+    if (x.done) return;
+    const p = POOL.filter(function (q) { return q.k === x.k; })[0]; if (!p) return;
+    const v = p.f(res) || 0;
+    x.p = p.max ? Math.max(x.p, v) : x.p + v;
+    if (x.p >= x.n) { x.p = x.n; x.done = true; rw.money += p.pay; rw.xp += 100; done.push({ text: p.t.replace('{n}', x.n), pay: p.pay }); }
+  });
+  PROF.money += rw.money; PROF.xp += rw.xp; PROF.races++; if (res.win) PROF.wins++;
+  save();
+  const lv = level(PROF.xp);
+  return { money: rw.money, xp: rw.xp, daily: done, lvl: lv, up: lv.lvl > lv0 };
+}

@@ -1,0 +1,236 @@
+// HUD гонки в стиле «Протокол»: накладная/ориентировка, рулетка-радар, табло,
+// карта, деньги за гонку, спидометр «четвёрки», наклейки способностей.
+// Модуль только читает состояние гонки (объект RACE из legacy) и пишет в DOM.
+import * as Notify from './notify.js';
+import { recipient } from './flavor.js';
+import { PK_PAY, TASK_PAY, rub } from './profile.js';
+
+let C = null;            // контекст из legacy: константы и колбэки
+const E = {};            // кэш элементов
+const $ = function (id) { return document.getElementById(id); };
+let arrWas = 0, arrStampT = 0, tasksOpenT = 0, lastRole = '', lastFoot = null;
+
+const SHORT = { 'ДЫМОВУХА': 'ДЫМ', 'РЕМКОМПЛЕКТ': 'РЕМКА', 'ДРОН-ШИПЫ': 'ДРОН', 'ЛЕТАЮЩАЯ ЖИГА': 'ПОЛЁТ', 'ЛЕТАЮЩАЯ ПАТРУЛЬКА': 'ПОЛЁТ' };
+function shortName(n) { return SHORT[n] || n; }
+function fit(el, txt, w, max) { const n = Math.max(1, txt.length); el.style.fontSize = Math.min(max, w / (n * 0.86)).toFixed(1) + 'px'; }
+function setT(el, t) { if (el && el.textContent !== t) el.textContent = t; }
+
+export function init(ctx) {
+  C = ctx;
+  ['hCard', 'hcTitle', 'hcTag', 'hcL1', 'hcL2a', 'hcL2b', 'hcBarF', 'hcBarT', 'hcHp', 'hPlate', 'hCash', 'hTasks', 'rTasks', 'hStates', 'hSeg', 'rSpdN', 'rGear', 'hNit', 'hBody',
+    'hGunN', 'hGunF', 'rAb', 'pDoor', 'rRadarIn', 'hFeed', 'hStamp'].forEach(function (id) { E[id] = $(id); });
+  let h = ''; for (let i = 0; i < 18; i++) h += '<i class="' + (i >= 16 ? 'rd' : (i >= 12 ? 'hi0' : '')) + '"></i>';
+  E.hSeg.innerHTML = h; E.segs = Array.prototype.slice.call(E.hSeg.children);
+  E.hp = Array.prototype.slice.call(E.hcHp.children);
+  Notify.bind(E.hFeed, E.hStamp);
+  E.hTasks.addEventListener('pointerdown', function (e) { e.stopPropagation(); e.preventDefault(); const o = !E.rTasks.classList.contains('open'); E.rTasks.classList.toggle('open', o); tasksOpenT = o ? 6 : 0; });
+}
+
+/* ---------- старт гонки: роль, табло, кнопки ---------- */
+export function start(R) {
+  const cop = R.role === 'guard';
+  lastRole = R.role; lastFoot = null; arrWas = 0; arrStampT = 0;
+  Notify.clear();
+  E.hCard.className = 'pp h-card' + (cop ? ' cop' : '');
+  E.hPlate.className = 'h-plate' + (cop ? ' cop' : '');
+  E.hPlate.innerHTML = cop
+    ? '<span class="pc b" id="hpA">ПОЛИЦИЯ 1</span><span class="pc d" id="hpT">03:00</span><span class="pc y" id="hpB">ЖИГА</span>'
+    : '<span class="hz haz"></span><span class="pc y" id="hpA">ПОЛИЦИЯ</span><span class="pc d" id="hpT">03:00</span>';
+  E.hpA = $('hpA'); E.hpT = $('hpT'); E.hpB = $('hpB');
+  renderAbil(R);
+  E.rTasks.classList.toggle('open', !C.isTouch && window.innerWidth >= 1100);
+  tasksOpenT = 0;
+  slow(R);
+  if (!C.isTouch) {
+    Notify.feed('WASD - езда, пробел - ручник', '#d6d9e0', 7000);
+    Notify.feed('E Q X - способности, R - предмет, F - ульта', '#d6d9e0', 7000);
+    Notify.feed('G - выйти, ЛКМ - огонь, C - камера, Esc - пауза', '#d6d9e0', 7000);
+  }
+}
+
+/* ---------- наклейки способностей ---------- */
+function stBtn(cls, name, key, w) {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'st ' + cls;
+  const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = name; fit(nm, name, w, cls.indexOf('ult') >= 0 ? 9 : 8); b.appendChild(nm);
+  const k = document.createElement('span'); k.className = 'k'; k.textContent = C.isTouch ? '' : key; b.appendChild(k);
+  b._nm = nm; b._k = k; b._key = key; b._w = w;
+  return b;
+}
+export function renderAbil(R) {
+  const defs = C.RABIL[R.role], box = E.rAb, cop = R.role === 'guard';
+  box.innerHTML = '';
+  const btns = [];
+  defs.forEach(function (d, i) { btns.push(stBtn('ab' + i, d.name, d.key, 42)); });
+  btns.push(stBtn('item empty', 'ПУСТО', 'R', 34));
+  btns.push(stBtn('ult' + (cop ? ' cop' : ''), 'УЛЬТА', 'F', 50));
+  btns.push(stBtn('horn', cop ? 'СИРЕНА' : 'ГУДОК', 'H', 32));
+  btns.forEach(function (b, i) {
+    box.appendChild(b);
+    b.addEventListener('pointerdown', function (e) {
+      e.stopPropagation(); e.preventDefault(); b.classList.add('press');
+      const n = defs.length;
+      if (i < n) C.onAbility(i); else if (i === n) C.onItem(); else if (i === n + 1) C.onUlt(); else C.onHorn();
+      C.hap('light');
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) { b.addEventListener(ev, function () { b.classList.remove('press'); }); });
+    b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  });
+  E.ab = btns; E.nAb = defs.length;
+}
+function updAbil(R) {
+  const me = R.me, defs = C.RABIL[R.role], b = E.ab; if (!b) return;
+  const emp = me.emp > 0;
+  for (let i = 0; i < E.nAb; i++) {
+    const c = R.cd['me' + defs[i].id] || 0, el = b[i];
+    el.classList.toggle('cd', c > 0 || emp);
+    setT(el._k, emp ? 'ЭМИ' : (c > 0 ? Math.ceil(c) + ' с' : (C.isTouch ? '' : el._key)));
+  }
+  const ib = b[E.nAb], it = R.item, iname = it ? shortName(it.n) : 'ПУСТО';
+  if (ib._nm.textContent !== iname) { ib._nm.textContent = iname; fit(ib._nm, iname, ib._w, 8); }
+  ib.classList.toggle('empty', !it); setT(ib._k, it && !C.isTouch ? 'R' : '');
+  const ub = b[E.nAb + 1], ready = R.pts >= C.ULT_COST;
+  ub.classList.toggle('ready', ready); ub.classList.toggle('cd', !ready && R.pts < C.ULT_COST * 0.5);
+  setT(ub._k, ready ? (C.isTouch ? 'ГОТОВО' : 'F') : R.pts + '/' + C.ULT_COST);
+  const hb = b[E.nAb + 2]; hb.classList.toggle('cd', (R.cd.mehorn || 0) > 0);
+}
+
+/* ---------- рядом машина? (для кнопки «угнать») ---------- */
+function nearCar(R) {
+  const me = R.me; let bd = 5.2, own = false, hit = false;
+  (R.parked || []).forEach(function (P) { const d = Math.hypot(P.x - me.x, P.z - me.z); if (d < bd) { bd = d; hit = true; own = !!P.own; } });
+  (R.traffic || []).forEach(function (T) { if (T.stolen || T.wreck > 0) return; const d = Math.hypot(T.x - me.x, T.z - me.z); if (d < bd) { bd = d; hit = true; own = false; } });
+  (R.parkedCars || []).forEach(function (P) { if (P.taken) return; const d = Math.hypot(P.x - me.x, P.z - me.z); if (d < bd) { bd = d; hit = true; own = false; } });
+  return hit ? (own ? 'own' : 'steal') : '';
+}
+
+/* ---------- 10 раз в секунду ---------- */
+export function slow(R) {
+  if (!C || !R.me) return;
+  const me = R.me, cop = R.role === 'guard', foot = !!me.foot, t = R.t;
+  const left = Math.max(0, C.RACE_LIMIT - t);
+  // карточка слева
+  const card = E.hCard;
+  if (lastFoot !== foot) { lastFoot = foot; card.classList.toggle('foot', foot); }
+  const g = R.geg, ot = R.ot || me;
+  if (!cop) {
+    const s = R.pkSpot ? R.pkSpot() : null, dpk = s ? Math.round(Math.hypot(s[0] - me.x, s[1] - me.z)) : 0;
+    const who = R.pkSeq ? recipient(R.pkSeq[R.pkPtr % R.pkSeq.length]) : '';
+    setT(E.hcTitle, foot ? 'ГЕГИЧ' : 'НАКЛАДНАЯ № ' + Math.min(C.RACE_PK, R.pk + 1));
+    setT(E.hcTag, foot ? 'ПЕШКОМ' : R.pk + '/' + C.RACE_PK);
+    setT(E.hcL1, (foot ? 'заказ: ' : '') + who);
+    setT(E.hcL2a, dpk + ' м' + (foot ? ' · пакеты ' + R.pk + '/' + C.RACE_PK : ''));
+    setT(E.hcL2b, '+' + rub(PK_PAY));
+  } else {
+    const dg = g ? Math.round(Math.hypot(g.x - me.x, g.z - me.z)) : 0;
+    setT(E.hcTitle, foot ? 'ПАТРУЛЬНЫЙ' : 'ОРИЕНТИРОВКА');
+    setT(E.hcTag, dg + ' м');
+    setT(E.hcL1, !g ? '' : (g.foot ? 'Гегич пешком' : (g.spec ? 'угнал: ' + String(g.spec.n).toLowerCase() : 'ВАЗ-2104, вишнёвая')));
+    let st = '● видно', bad = false;
+    if (g && g.ghost > 0) { st = '● невидимка'; bad = true; } else if (R.decoyT > 0) { st = '● двоится на радаре'; bad = true; } else if (dg < 40) st = '● сидишь на хвосте';
+    setT(E.hcL2a, st); E.hcL2a.className = bad ? 'bad' : 'ok';
+    setT(E.hcL2b, 'пакеты ' + R.pk + '/' + C.RACE_PK);
+  }
+  // задержание
+  const ar = R.ar || 0, arr = ar > 0.02;
+  card.classList.toggle('arr', arr && !cop);
+  if (cop || arr) {
+    E.hcBarF.style.width = Math.round(ar * 100) + '%';
+    setT(E.hcBarT, (cop ? 'ЗАДЕРЖ. ' : 'ТЕБЯ ЗАДЕРЖИВАЮТ ') + Math.round(ar * 100) + '%');
+  }
+  if (ar > 0.06 && arrWas <= 0.06 && t - arrStampT > 4 && !R.ended) { arrStampT = t; Notify.stamp(cop ? 'ЗАДЕРЖАНИЕ!' : 'ТЕБЯ ЗАДЕРЖИВАЮТ!', cop ? '#2453FF' : '#D9261C'); C.hap('heavy'); }
+  arrWas = ar;
+  // здоровье пешком
+  if (foot) { const n = Math.ceil(Math.max(0, me.hp) / 20); E.hp.forEach(function (el, i) { el.classList.toggle('x', i < n); }); E.hcHp.classList.toggle('low', n <= 1); }
+  // табло
+  setT(E.hpT, C.fmt(left));
+  if (!cop) {
+    const d = Math.round(Math.hypot(me.x - ot.x, me.z - ot.z)), n = R.cops.length;
+    setT(E.hpA, 'ПОЛИЦИЯ ' + d + ' м' + (n > 1 ? ' ×' + n : ''));
+    E.hpA.className = 'pc ' + (d < 25 ? 'r' : 'y');
+  } else {
+    setT(E.hpA, 'ПОЛИЦИЯ ' + R.cops.length);
+    const dg = g ? Math.round(Math.hypot(g.x - me.x, g.z - me.z)) : 0;
+    setT(E.hpB, 'ЖИГА ' + dg + ' м');
+    E.hpB.className = 'pc ' + (dg < 25 ? 'r' : 'y');
+  }
+  // деньги и задания
+  setT(E.hCash, '+' + rub(R.earn || 0));
+  let otk = 0; R.list.forEach(function (c) { if (c.role !== me.role) otk = Math.max(otk, c.tk || 0); });
+  setT(E.hTasks, 'задания ' + R.tasksDone + '/' + C.TASKS_WIN);
+  if (tasksOpenT > 0) { tasksOpenT -= 0.1; if (tasksOpenT <= 0) E.rTasks.classList.remove('open'); }
+  let th = '<div class="th">ЗАДАНИЯ ' + R.tasksDone + '/' + C.TASKS_WIN + (R.solo ? '' : ' · соперник ' + otk + '/' + C.TASKS_WIN) + ' · +' + rub(TASK_PAY) + '</div>';
+  (R.tasks || []).forEach(function (tk) { const df = C.TASKDEF[tk.k], p = C.taskProg(R, tk); th += '<div class="tk2"><span>' + df.t + '</span><b>' + Math.min(Math.floor(p), df.g) + '/' + df.g + (df.u || '') + '</b></div>'; });
+  if (E.rTasks._h !== th) { E.rTasks._h = th; E.rTasks.innerHTML = th; }
+  // спидометр
+  if (!foot) {
+    const kmh = Math.round(Math.abs(me.vF || 0) * 3.6), max = (me.spec ? me.spec.max : 34) * 3.6;
+    setT(E.rSpdN, String(kmh));
+    let fr = me.rpm !== undefined ? me.rpm : Math.min(1, kmh / max);
+    fr = Math.max(0, Math.min(1, fr)); const lit = Math.round(fr * 18);
+    E.segs.forEach(function (el, i) { const on = i < lit; if (el._on !== on) { el._on = on; el.classList.toggle('on', on); el.classList.toggle('hi', on && i >= 12 && i < 16); } });
+    setT(E.rGear, (me.vF || 0) < -0.8 ? 'R' : String((me.gear || 0) + 1));
+    const nb = Math.round(Math.max(0, Math.min(1, me.nitro || 0)) * 5);
+    setT(E.hNit, me.emp > 0 || me.nonitro > 0 ? 'НИТРО --' : 'НИТРО ' + '▮▮▮▮▮'.slice(0, nb) + '▯▯▯▯▯'.slice(0, 5 - nb));
+    setT(E.hBody, me.wreck > 0 ? 'КУЗОВ В ХЛАМ' : 'КУЗОВ ' + Math.max(0, Math.round(me.hp)) + '%');
+    E.hBody.className = me.hp < 30 || me.wreck > 0 ? 'lo' : '';
+  } else {
+    const G = R.gun;
+    if (G) {
+      if (G.rel > 0) { setT(E.hGunN, 'ПЕРЕЗАР.'); E.hGunF.style.width = Math.round((1 - G.rel / 1.7) * 100) + '%'; }
+      else { if (E.hGunN._m !== G.mag) { E.hGunN._m = G.mag; E.hGunN.innerHTML = G.mag + '<small>/∞</small>'; } E.hGunF.style.width = '0'; }
+    }
+  }
+  // кнопка двери
+  if (E.pDoor) {
+    const nc = foot ? nearCar(R) : '';
+    setT(E.pDoor, foot ? (nc === 'steal' ? 'УГНАТЬ' + (C.isTouch ? '' : ' · G') : (nc === 'own' ? 'СЕСТЬ' : 'СЕСТЬ?')) : 'ВЫЙТИ');
+    E.pDoor.style.opacity = foot && !nc ? '.55' : '';
+  }
+  states(R);
+  updAbil(R);
+}
+
+/* ---------- плашки состояний у спидометра ---------- */
+function states(R) {
+  const me = R.me, s = [];
+  function add(cls, txt, v) { s.push('<span class="dy ' + cls + '">' + txt + (v !== undefined ? ' · ' + Math.ceil(v) + ' с' : '') + '</span>'); }
+  if (me.boost > 0) add('g', 'буст васи', me.boost);
+  if (me.halu > 0) add('v', 'глюки', me.halu);
+  if (me.fly > 0) add('b', 'полёт', me.fly);
+  if (me.ghost > 0) add('v', 'невидимка', me.ghost);
+  if (me.armor > 0) add('g', 'броня', me.armor);
+  if (me.emp > 0) add('r', 'ЭМИ', me.emp);
+  if (me.heliSlow > 0) add('r', 'вертолёт', me.heliSlow);
+  if (me.stall > 0) add('r', 'мотор заглох');
+  if (R.heliT > 0 && R.role === 'guard') add('b', 'вертолёт', R.heliT);
+  if (R.reveal > 0 && R.role === 'guard') add('b', 'жига на карте', R.reveal);
+  const h = s.slice(0, 4).join('');
+  if (E.hStates._h !== h) { E.hStates._h = h; E.hStates.innerHTML = h; }
+}
+
+/* ---------- рулетка-радар сверху ---------- */
+export function radar(R) {
+  const box = E.rRadarIn; if (!box || !R.cam) return;
+  const me = R.me, m = R.cam.matrixWorld.elements, cy = Math.atan2(m[8], m[10]), W = box.clientWidth || 326;
+  let html = '';
+  function bearing(x, z) { let b = Math.atan2(-(x - me.x), -(z - me.z)) - cy; while (b > Math.PI) b -= Math.PI * 2; while (b < -Math.PI) b += Math.PI * 2; return b; }
+  function add(x, z, cls, lbl, big) {
+    const b = bearing(x, z), edge = Math.abs(b) > Math.PI / 2, px = Math.max(0.03, Math.min(0.97, 0.5 - b / Math.PI)) * W;
+    html += '<span class="rm ' + cls + (big ? ' big' : '') + (edge ? ' edge' : '') + '" style="left:' + px.toFixed(0) + 'px">' + (edge ? (b > 0 ? '◀' : '▶') : '') + lbl + '</span>';
+  }
+  const dirs = ['С', 'В', 'Ю', 'З'], ang = [0, -Math.PI / 2, Math.PI, Math.PI / 2];
+  for (let i = 0; i < 4; i++) { let b = ang[i] - cy; while (b > Math.PI) b -= Math.PI * 2; while (b < -Math.PI) b += Math.PI * 2; if (Math.abs(b) < Math.PI / 2) html += '<i style="left:' + ((0.5 - b / Math.PI) * W).toFixed(0) + 'px">' + dirs[i] + '</i>'; }
+  const s0 = R.pkSpot(); add(s0[0], s0[1], 'pk', Math.round(Math.hypot(s0[0] - me.x, s0[1] - me.z)) + 'м', R.role !== 'guard');
+  if (R.drop && R.drop.on) add(R.drop.x, R.drop.z, 'dr', 'ДРОП');
+  (R.nukes || []).forEach(function (N) { if (!N.boom) add(N.x, N.z, 'nk', 'БОМБА', true); });
+  if (R.vasya && R.vasya.on && Math.hypot(R.vasya.x - me.x, R.vasya.z - me.z) < 160) add(R.vasya.x, R.vasya.z, 'vs', 'ВАСЯ');
+  if (me.role === 'guard') {
+    const g = R.geg; if (g) add(g.x, g.z, 'gg', 'ЖИГА ' + Math.round(Math.hypot(g.x - me.x, g.z - me.z)), true);
+    (R.fakes || []).forEach(function (f) { add(f.x, f.z, 'gg', 'ЖИГА?', true); });
+    R.cops.forEach(function (c) { if (c !== me) add(c.x, c.z, 'cp', 'ДПС'); });
+  } else {
+    const near = R.copNear(me.x, me.z);
+    R.cops.forEach(function (c) { add(c.x, c.z, 'cp', c === near ? 'ДПС ' + Math.round(Math.hypot(c.x - me.x, c.z - me.z)) : 'ДПС', c === near); });
+  }
+  if (box._h !== html) { box._h = html; box.innerHTML = html; }
+}

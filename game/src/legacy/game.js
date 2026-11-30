@@ -3,7 +3,14 @@ import { Peer } from 'peerjs';
 import trackUrl from '../assets/track.mp3?url';
 import { applyLegacyLook, LIGHT_K, POINT_K } from '../core/legacy-look.js';
 import * as QL from '../core/quality.js';
+import { P as PREF } from '../core/prefs.js';
+import * as Notify from '../ui/notify.js';
+import * as HUD from '../ui/hud.js';
+import * as PROFILE from '../ui/profile.js';
+import { Load, menuRefresh, tasksRender, garageRender, settingsBind, settingsRender, resultsFill, share, BOT_URL } from '../ui/screens.js';
+import { VERDICT, CASE_LINES, reasonLine } from '../ui/flavor.js';
 applyLegacyLook(THREE);
+Load.set('code', 'ok'); Load.set('city', 'run'); Load.tip();
 QL.init(); // пресет качества выбираем до создания рендера: от него зависит сглаживание
 
 (function () {
@@ -28,8 +35,10 @@ var Snd = {
     var c = this.ctx = new AC();
     var comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4; comp.connect(c.destination);
     this.master = c.createGain(); this.master.gain.value = this.on ? 0.85 : 0; this.master.connect(comp);
-    this.music = c.createGain(); this.music.gain.value = 0.55; this.music.connect(this.master);
-    this.sfx = c.createGain(); this.sfx.gain.value = 0.7; this.sfx.connect(this.master);
+    this.uMusic = c.createGain(); this.uMusic.connect(this.master); this.uSfx = c.createGain(); this.uSfx.connect(this.master);
+    this.music = c.createGain(); this.music.gain.value = 0.55; this.music.connect(this.uMusic);
+    this.sfx = c.createGain(); this.sfx.gain.value = 0.7; this.sfx.connect(this.uSfx);
+    this.uMusic.gain.value = PREF.music; this.uSfx.gain.value = PREF.sfx;
     var len = Math.floor(c.sampleRate * 2.4), ir = c.createBuffer(2, len, c.sampleRate);
     for (var ch = 0; ch < 2; ch++) { var d = ir.getChannelData(ch); for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
     this.rev = c.createConvolver(); this.rev.buffer = ir;
@@ -46,6 +55,11 @@ var Snd = {
       this.timer = setInterval(function () { self.schedule(); }, 25);
     }
   },
+  applyVol: function () {
+    if (this.ctx) { this.uMusic.gain.setTargetAtTime(PREF.music, this.ctx.currentTime, 0.05); this.uSfx.gain.setTargetAtTime(PREF.sfx, this.ctx.currentTime, 0.05); }
+    if (raceTrack.el && raceTrack.playing) raceTrack.el.volume = 0.9 * PREF.music;
+  },
+  duck: function (on) { if (this.ctx) this.sfx.gain.setTargetAtTime(on ? 0 : 0.7, this.ctx.currentTime, 0.05); },
   toggle: function () {
     this.on = !this.on;
     if (this.ctx) this.master.gain.setTargetAtTime(this.on ? 0.85 : 0, this.ctx.currentTime, 0.05);
@@ -1179,7 +1193,8 @@ var BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/m
 (function () { var m = location.hash.match(/broker=([^&]+)/); if (m) BROKERS = [decodeURIComponent(m[1])]; })();
 var CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 function genCode() { var s = ''; for (var i = 0; i < 5; i++) s += CODE_ABC[Math.floor(Math.random() * CODE_ABC.length)]; return s; }
-function lobbyStatus(t, col) { var e = $('lobbyStatus'); e.textContent = t; e.style.color = col || '#d6d9e0'; }
+var LOBBY_COL = { '#9be564': '#7ee08a', '#ff5a5f': '#ff6b5e', '#ff8c42': '#ffb067', '#ffd23f': '#FFD400' };
+function lobbyStatus(t, col) { var e = $('lobbyStatus'); e.textContent = t; e.style.color = LOBBY_COL[col] || '#c9c3b4'; }
 function roleName(r) { return NET.mode === 'race' ? (r === 'gegich' ? 'ЖИГА' : 'ПОЛИЦИЯ') : (r === 'gegich' ? 'ГЕГИЧ' : 'ОХРАНА'); }
 function otherRole(r) { return r === 'gegich' ? 'guard' : 'gegich'; }
 function topicName() { return 'gegichpr/v2/' + NET.code; }
@@ -1315,16 +1330,17 @@ function rotateRoles() {
 }
 function roleLabel(role) { return NET.mode === 'race' ? (role === 'gegich' ? '🚗 ЖИГА' : '🚓 ПОЛИЦИЯ') : (role === 'gegich' ? '🏃 ГЕГИЧ' : '💂 ОХРАНА'); }
 function renderPlayers() {
-  var kk = $('lobbyKick'); if (kk) kk.textContent = NET.mode === 'race' ? 'ОНЛАЙН · 1 ЖИГА + ДО 4 ПОЛИЦЕЙСКИХ' : 'ОНЛАЙН · ВДВОЁМ'; var rm = $('roomMode'); if (rm) rm.textContent = NET.mode === 'race' ? 'РЕЖИМ: ГОНКА НА ТАЧКАХ · ДО 5 ИГРОКОВ' : 'РЕЖИМ: БЕГ · ВДВОЁМ';
   var r = NET.roster, max = netMax(), html = '', pick = NET.host && NET.mode === 'race' && r.length > 1;
-  if (!r.length && !NET.host) html = '<div class="pl wait"><b>ИЩУ КОМНАТУ</b>...</div>';
+  $('rosterCap').textContent = 'СОСТАВ · ' + r.length + ' ИЗ ' + max;
+  $('rosterHint').textContent = pick ? 'нажми на игрока - он будет Жигой' : '';
+  if (!r.length && !NET.host) html = '<div class="prow free"><span>-</span><span class="nm">ищу комнату...</span><span class="wt">ждём…</span></div>';
   for (var i = 0; i < max && (r.length || NET.host); i++) {
     var p = r[i];
-    if (p) html += '<div class="pl ' + (p.id === NET.id ? 'me' : 'on') + (pick ? ' pick' : '') + (p.role === 'gegich' ? ' geg' : '') + '" data-id="' + escH(p.id) + '"><b>' + (p.id === NET.id ? 'ТЫ' : escH(p.nick)) + (i === 0 ? ' · хост' : '') + '</b>' + roleLabel(p.role) + '</div>';
-    else html += '<div class="pl wait"><b>СВОБОДНО</b>ждём...</div>';
+    if (p) html += '<div class="prow' + (pick ? ' pick' : '') + '" data-id="' + escH(p.id) + '"><span class="role ' + (p.role === 'gegich' ? 'g' : 'c') + '">' + roleName(p.role) + '</span><span class="nm">' + (p.id === NET.id ? 'Ты' : escH(p.nick)) + (i === 0 ? ' (хост)' : '') + '</span><span class="ok">в комнате ✓</span></div>';
+    else html += '<div class="prow free"><span>-</span><span class="nm">свободно</span><span class="wt">ждём…</span></div>';
   }
   $('players').innerHTML = html;
-  if (pick) Array.prototype.forEach.call($('players').querySelectorAll('.pl.pick'), function (el) { el.addEventListener('click', function () { setGegich(el.getAttribute('data-id')); }); });
+  if (pick) Array.prototype.forEach.call($('players').querySelectorAll('.prow.pick'), function (el) { el.addEventListener('click', function () { setGegich(el.getAttribute('data-id')); }); });
   $('vsStart').classList.toggle('hidden', !(NET.host && NET.connected));
   $('vsSwapLobby').classList.toggle('hidden', !(NET.host && NET.connected));
   $('vsSwapLobby').textContent = NET.mode === 'race' ? 'передать Жигу следующему' : 'поменяться ролями';
@@ -1333,8 +1349,8 @@ function renderPlayers() {
 }
 function chanStatus() {
   var n = netChannels(), el = $('chanInfo'); if (!el) return;
-  el.textContent = 'Каналов связи: ' + n + (n === 0 ? ' - проверь интернет' : '');
-  el.style.color = n ? '#9be564' : '#ff8c42';
+  el.textContent = 'связь: каналов ' + n + (n === 0 ? ' - проверь интернет' : '');
+  el.style.color = n ? '#12A150' : '#D9261C';
   if (!NET.connected && !$('lobbyRoom').classList.contains('hidden')) {
     if (NET.host) lobbyStatus(n ? 'Комната готова. Отправь код друзьям и жди' : 'Подключаюсь к серверам связи...', n ? '#ffd23f' : '#d6d9e0');
     else if (!NET.inRoom) lobbyStatus(n ? 'Ищу комнату ' + NET.code + '...' : 'Подключаюсь к серверам связи...');
@@ -1455,7 +1471,21 @@ function vsCountdown(seed) {
 var IS_TOUCH = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || ('ontouchstart' in window);
 if (IS_TOUCH) document.body.classList.add('touch');
 var CMP = false;
+/* интерфейс «Протокола» рисуется в пикселях макета 956×440 и масштабируется через --k */
+function uiLayout() {
+  var W = window.innerWidth, H = window.innerHeight, port = H > W * 1.05, st = document.documentElement.style;
+  document.body.classList.toggle('port', port);
+  var k = port ? clamp(W / 400, 0.8, 1.3) : clamp(Math.min(W / 956, H / 440), 0.72, 1.45);
+  var probe = document.getElementById('safeProbe'), pr = probe ? getComputedStyle(probe) : null, e = pr ? { t: parseFloat(pr.paddingTop) || 0, r: parseFloat(pr.paddingRight) || 0, b: parseFloat(pr.paddingBottom) || 0, l: parseFloat(pr.paddingLeft) || 0 } : { t: 0, r: 0, b: 0, l: 0 };
+  var a = (TGA && TGA.safeAreaInset) || {}, c = (TGA && TGA.contentSafeAreaInset) || {};
+  var T = Math.max(e.t, (a.top || 0) + (c.top || 0)), Rr = Math.max(e.r, (a.right || 0) + (c.right || 0)), B = Math.max(e.b, (a.bottom || 0) + (c.bottom || 0)), L = Math.max(e.l, (a.left || 0) + (c.left || 0));
+  st.setProperty('--k', k.toFixed(4));
+  st.setProperty('--sl', (L / k + 14).toFixed(1) + 'px'); st.setProperty('--sr', (Rr / k + 14).toFixed(1) + 'px');
+  st.setProperty('--st', (T / k + 12).toFixed(1) + 'px'); st.setProperty('--sb', (B / k + 12).toFixed(1) + 'px');
+  st.setProperty('--slx', L + 'px'); st.setProperty('--sbx', B + 'px');
+}
 function layoutMode() {
+  uiLayout();
   var c = IS_TOUCH || window.innerHeight < 520 || window.innerWidth < 760;
   if (c !== CMP) { CMP = c; document.body.classList.toggle('cmp', c); var ab = document.getElementById('abil'); if (ab) Array.prototype.forEach.call(ab.children, function (b) { b.innerHTML = ''; }); }
   document.body.classList.toggle('fs', !!(document.fullscreenElement || document.webkitFullscreenElement || (TGA && TGA.isFullscreen)));
@@ -1466,11 +1496,13 @@ function tgSafe() {
   var a = TGA.safeAreaInset || {}, c = TGA.contentSafeAreaInset || {}, st = document.documentElement.style;
   st.setProperty('--tgtop', ((a.top || 0) + (c.top || 0)) + 'px'); st.setProperty('--tgb', ((a.bottom || 0) + (c.bottom || 0)) + 'px');
   st.setProperty('--tgl', ((a.left || 0) + (c.left || 0)) + 'px'); st.setProperty('--tgr', ((a.right || 0) + (c.right || 0)) + 'px');
+  uiLayout();
 }
 function tgInit() {
   var tg = window.Telegram && window.Telegram.WebApp;
   if (!tg || TGA || !tg.platform || tg.platform === 'unknown') return;
   TGA = tg; document.body.classList.add('tg');
+  try { var tu = tg.initDataUnsafe && tg.initDataUnsafe.user; if (tu && tu.first_name) PROFILE.setTgName(tu.first_name); var sp = tg.initDataUnsafe && tg.initDataUnsafe.start_param; if (sp && /^[A-Za-z0-9]{5}$/.test(sp)) BOOT_ROOM = sp.toUpperCase(); } catch (e) {}
   try {
     tg.ready(); tg.expand();
     if (tg.disableVerticalSwipes) tg.disableVerticalSwipes();
@@ -1480,8 +1512,9 @@ function tgInit() {
     tgSafe();
   } catch (e) {}
 }
+var BOOT_ROOM = (function () { var m = location.hash.match(/room=([A-Za-z0-9]{5})/); return m ? m[1].toUpperCase() : ''; })();
 window.__tgLoaded = tgInit; setTimeout(tgInit, 0);
-function hap(k) { try { if (TGA && TGA.HapticFeedback) TGA.HapticFeedback.impactOccurred(k || 'light'); else if (navigator.vibrate) navigator.vibrate(k === 'heavy' ? 40 : 18); } catch (e) {} }
+function hap(k) { if (!PREF.vibro) return; try { if (TGA && TGA.HapticFeedback) TGA.HapticFeedback.impactOccurred(k || 'light'); else if (navigator.vibrate) navigator.vibrate(k === 'heavy' ? 40 : 18); } catch (e) {} }
 function goFullscreen() {
   if (TGA) { try { if (TGA.isVersionAtLeast && TGA.isVersionAtLeast('8.0') && !TGA.isFullscreen) TGA.requestFullscreen(); } catch (e) {} return; }
   if (!IS_TOUCH) return;
@@ -1542,13 +1575,12 @@ var Game = {
     CAR.visible = GUARD.visible = false; DeathFX.resetGegich();
     for (var wi = 0; wi < warm.length; wi++) freeMesh(warm[wi]);
     GEG.root.rotation.y = 0;
-    $('loading').textContent = 'СТРОИМ ПЕТЕРБУРГ...';
-    setTimeout(function () { try { RACE.prepare(); } catch (e) { if (window.console) console.error(e); } $('loading').classList.add('hidden'); }, 40);
+    bootRace();
     function loop(ts) {
       var raw = self.last ? (ts - self.last) / 1000 : 0.016, dt = Math.min(0.05, raw);
       self.last = ts;
-      try { if (BENCH.active) BENCH.tick(raw); else if (RACE.active) RACE.tick(dt); else self.tick(dt); } catch (e) { if (window.console) console.error(e); }
-      QL.watch(raw, RACE.active && !BENCH.active, qualityScale, qualityLowered); fpsHudTick(raw); raceUiState();
+      try { if (BENCH.active) BENCH.tick(raw); else if (RACE.active) { if (!RACE.paused) RACE.tick(dt); } else self.tick(dt); } catch (e) { if (window.console) console.error(e); }
+      QL.watch(raw, RACE.active && !RACE.paused && !BENCH.active, qualityScale, qualityLowered); fpsHudTick(raw); raceUiState(); uiTick(raw);
       requestAnimationFrame(loop);
     }
     requestAnimationFrame(loop);
@@ -2076,6 +2108,7 @@ var Game = {
         applyTOD(0.3 + Math.sin(t * 0.05) * 0.02);
         GUARD.visible = false;
         this.menuIdle(dt, t);
+        if (UI.garage) { GEG.root.visible = false; CAR.visible = true; CAR.position.set(0, 0, -6); CAR.rotation.set(0, t * 0.45, 0); }
         updateFx(dt, 0);
         this.updateCam(null, dt, true);
       } else {
@@ -2119,6 +2152,14 @@ var Game = {
     }
     if (menu) {
       this.menuCam = Math.min(1, this.menuCam + dt);
+      menuView();
+      if (UI.garage) {
+        camera.position.lerp(new THREE.Vector3(1.1, 2.1, 1.6), Math.min(1, dt * 4));
+        camera.fov = camera.userData.baseFov; camera.updateProjectionMatrix();
+        camera.lookAt(0, 0.55, -6);
+        LIGHT.position.set(-10, 20, 4); LIGHT.target.position.set(0, 0, -6);
+        return;
+      }
       var a = this.demo.t * 0.15;
       var px = Math.sin(a) * 3.4, pz = -5.2 + Math.cos(a) * 0.6;
       camera.position.lerp(new THREE.Vector3(px, 2.3, pz), k * 0.6);
@@ -2127,6 +2168,7 @@ var Game = {
       LIGHT.position.set(-10, 20, 10); LIGHT.target.position.set(0, 0, -6);
       return;
     }
+    if (camera.view && camera.view.enabled) camera.clearViewOffset();
     cam.x += (g.px * 0.55 - cam.x) * Math.min(1, 6 * dt);
     var far = VS && VS.role === 'gegich' && !VS.ended;
     cam.y += ((far ? 5.0 : 3.95) + g.py * 0.72 - cam.y) * k;
@@ -2314,7 +2356,7 @@ var Game = {
     $('vsTitle').style.color = win ? '#9be564' : '#ff5a5f';
     $('vsSub').textContent = sub;
     $('vsRole').textContent = 'Ты играл за: ' + roleName(VS.role);
-    $('vsT').textContent = fmt(g ? Math.min(g.t, VS_LIMIT) : 0); $('vsP').textContent = g ? g.packets : 0; $('vsG').textContent = Math.max(0, VS.gapS).toFixed(1) + ' м';
+    if ($('vsT')) { $('vsT').textContent = fmt(g ? Math.min(g.t, VS_LIMIT) : 0); $('vsP').textContent = g ? g.packets : 0; $('vsG').textContent = Math.max(0, VS.gapS).toFixed(1) + ' м'; }
     var canAgain = NET.connected && NET.host;
     $('vsAgain').classList.toggle('hidden', !canAgain); $('vsSwap').classList.toggle('hidden', !canAgain);
     $('vsWait').classList.toggle('hidden', canAgain || !NET.connected);
@@ -2583,8 +2625,10 @@ $('againBtn').addEventListener('click', function () { goFullscreen(); Game.start
 $('fsBtn').addEventListener('pointerdown', function (e) { e.stopPropagation(); });
 $('fsBtn').addEventListener('click', function (e) { e.stopPropagation(); goFullscreen(); });
 $('reviveBtn').addEventListener('click', function () { Game.revive(); });
+function raceRecText() { var s; try { s = JSON.parse(localStorage.getItem('gegich_race') || '{}'); } catch (e) { s = {}; } return 'твой счёт в гонках · за Жигу: ' + (s.gW || 0) + ' побед / ' + (s.gL || 0) + ' пораж. · за полицию: ' + (s.cW || 0) + ' / ' + (s.cL || 0); }
 function showLobby() {
-  $('lobbyRec').textContent = vsStatsText();
+  $('lobbyRec').textContent = raceRecText();
+  if (!$('nickIn').value) $('nickIn').value = PROFILE.name() === 'Гость' ? '' : PROFILE.name();
   ['menu', 'over', 'vsOver'].forEach(function (id) { $(id).classList.add('hidden'); });
   $('lobby').classList.remove('hidden'); $('lobbyMain').classList.remove('hidden'); $('lobbyRoom').classList.add('hidden');
   lobbyStatus(''); Game.screen = 'menu';
@@ -2601,8 +2645,6 @@ function setLobbyMode(m) {
   NET.mode = m;
   document.querySelectorAll('.msel').forEach(function (x) { x.classList.toggle('on', x.getAttribute('data-mode') === m); });
   var race = m === 'race';
-  $('lobbyH').innerHTML = race ? 'ЖИГА <span style="color:#7bdff2">против</span> ПОЛИЦИИ' : 'ГЕГИЧ <span style="color:#7bdff2">против</span> ОХРАНЫ';
-  $('lobbyLead').textContent = race ? 'Открытый город с дворами, крышами и разводным мостом. Гегич на 2104 побеждает, если развезёт 6 пакетов, продержится 3:00 или выполнит 5 заданий. Полиция - если прижмёт Жигу, разнесёт её или выполнит свои 5 заданий. Бандиты с пулемётами, ящики с сюрпризами, ульты за очки и Вася с бустом.' : 'Один убегает, второй догоняет, трасса одна на двоих. У Гегича: ловушка, кетчуп в лицо, рывок. У Охраны: рывок, сетка, рация с постом. По ходу матча - состязания с наградой. Гегич побеждает, если продержится 2:30 или оторвётся на 80 м.';
   document.querySelectorAll('.rsel').forEach(function (b) { b.textContent = b.getAttribute('data-role') === 'gegich' ? (race ? 'ЖИГА' : 'ГЕГИЧ') : (race ? 'ПОЛИЦИЯ' : 'ОХРАНА'); });
   $('soloRaceBtn').classList.toggle('hidden', !race);
   if (NET.connected) renderPlayers();
@@ -2613,7 +2655,8 @@ document.querySelectorAll('.rsel').forEach(function (b) { b.addEventListener('cl
 $('createBtn').addEventListener('click', function () { lobbyCreate(false); });
 $('joinBtn').addEventListener('click', lobbyJoin);
 $('codeIn').addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') lobbyJoin(); });
-$('copyBtn').addEventListener('click', function () { try { navigator.clipboard.writeText(NET.code); $('copyBtn').textContent = 'скопировано'; } catch (e) {} });
+$('copyBtn').addEventListener('click', function () { try { navigator.clipboard.writeText(NET.code); lobbyStatus('Код ' + NET.code + ' скопирован', '#9be564'); } catch (e) {} });
+$('inviteBtn').addEventListener('click', function () { if (!NET.code) return; share('Залетай в «Гегич: Пакетный режим»! Код комнаты: ' + NET.code + '. Открой игру, «Онлайн с друзьями», введи код', BOT_URL + '?startapp=' + NET.code); });
 $('vsStart').addEventListener('click', function () { vsHostStart(false); });
 $('vsSwapLobby').addEventListener('click', function () { rotateRoles(); });
 $('nickIn').value = (function () { try { return localStorage.getItem('gegich_nick') || ''; } catch (e) { return ''; } })();
@@ -2627,8 +2670,9 @@ $('vsMenu').addEventListener('click', function () {
   $('vsOver').classList.add('hidden'); $('menu').classList.remove('hidden');
   if (Game.g) { Game.clearItems(); Game.g = null; }
   GUARD.visible = false; DeathFX.resetGegich(); Game.screen = 'menu'; Game.setScreen('menu'); updCar();
+  UI.garage = false; $('shareBtn').textContent = 'ПОДЕЛИТЬСЯ';
 });
-function updSnd() { sndBtn.textContent = Snd.on ? '♪ МУЗЫКА' : '♪ ВЫКЛ'; sndBtn.classList.toggle('off', !Snd.on); }
+function updSnd() { sndBtn.classList.toggle('off', !Snd.on); }
 sndBtn.addEventListener('click', function (e) { e.stopPropagation(); Snd.toggle(); Snd.start(); updSnd(); sndBtn.blur(); });
 sndBtn.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
 carBtn.addEventListener('click', function (e) { e.stopPropagation(); Game.useCar(); carBtn.blur(); });
@@ -3760,8 +3804,14 @@ function pruneShadowCasters(root) {
 /* ---------- сам режим ---------- */
 var RACE = {
   active: false, built: false, keys: {}, tc: {}, camMode: 0, camYaw: 0, camPitch: 0, camZoom: 1, camIdle: 0,
-  prepare: function () {
-    if (this.built) return; this.built = true;
+  prepare: function () { while (!this.built) this.prepNext(); },
+  prepNext: function () {
+    var i = this.prepI || 0, S = RACE_PREP[i]; this.prepI = i + 1;
+    if (this.prepI >= RACE_PREP.length) this.built = true;
+    S.f.call(this);
+    return S.k;
+  },
+  prepWorld: function () {
     var sc = this.scene = new THREE.Scene();
     sc.fog = new THREE.Fog('#6c4a68', 80, 430);
     this.cam = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.1, 520); // дальше 430 м всё равно туман, небо - сфера 470 м
@@ -3770,6 +3820,9 @@ var RACE = {
     var c = sun.shadow.camera; c.left = -48; c.right = 48; c.top = 48; c.bottom = -48; c.near = 1; c.far = 220; sun.shadow.bias = -0.0006; sc.add(sun); sc.add(sun.target);
     this.siren = new THREE.PointLight('#ff2030', 0, 18, 1.6); sc.add(this.siren);
     this.sky = rwSky(sc); rwBuild(sc);
+  },
+  prepCars: function () {
+    var sc = this.scene;
     this.G = buildGegCar(); sc.add(this.G.root); this.Cs = []; for (var ci = 0; ci < 4; ci++) { var cm = buildCopCar(); cm.root.visible = false; sc.add(cm.root); this.Cs.push(cm); } this.C = this.Cs[0];
     this.fx = new RFx(sc);
     this.beacon = buildBeacon(); sc.add(this.beacon);
@@ -3786,8 +3839,10 @@ var RACE = {
     var self0 = this; this.parkedCars = []; RW.parkedSpots.forEach(function (p, n) { var pc = buildTrafficCar(n + 3), vsc = VSPEC[vehType(n + 3)].sc; if (vsc) pc.scale.set(vsc[0], vsc[1], vsc[2]); pc.position.set(p[0], 0, p[1]); pc.rotation.y = p[2]; sc.add(pc); var bx = rwBox(p[0] - 1.1, p[1] - 2.2, p[0] + 1.1, p[1] + 2.2, 'parked', 1.6); self0.parkedCars.push({ m: pc, box: bx, x: p[0], z: p[1], a: p[2], n: n + 3 }); });
     RW.nitroSpots.length = 0;
     raceExtrasPrepare(this); race3Prepare(this);
-    pruneShadowCasters(sc); raceDrawDistance();
-    renderer.compile(sc, this.cam);
+  },
+  prepGpu: function () {
+    pruneShadowCasters(this.scene); raceDrawDistance();
+    renderer.compile(this.scene, this.cam);
   },
   start: function (seed, roster, solo) {
     this.prepare();
@@ -3826,11 +3881,8 @@ var RACE = {
     hudEl.classList.remove('on'); carBtn.classList.add('hidden');
     $('rHud').classList.remove('hidden'); $('vasBubble').classList.remove('show');
     Game.screen = 'race';
-    this.renderAbil();
-    $('rPkL').textContent = this.role === 'gegich' ? 'ТВОИ ПАКЕТЫ' : 'ПАКЕТЫ ГЕГИЧА';
-    $('rHint').textContent = IS_TOUCH ? 'Джойстик - руль, справа газ и тормоз, 🔫 - стрелять, 🚪 - выйти и угнать тачку. Свайп - осмотреться' : 'W/S газ · A/D руль · ЛКМ/Ctrl стрелять · ПКМ камера · G выйти/угнать · V вид · E/Q/X способности · R предмет · F ульта';
-    $('rHint').style.opacity = 1; setTimeout(function () { $('rHint').style.opacity = 0; }, 9000);
-    $('rToasts').innerHTML = '';
+    this.earn = 0; this.paused = false; document.body.classList.remove('results', 'paused');
+    HUD.start(this);
     RA.start();
     if (this.expSave === undefined) this.expSave = renderer.toneMappingExposure; renderer.toneMappingExposure = 0.8;
     this.placeModels(0);
@@ -3851,20 +3903,21 @@ var RACE = {
     var c = this.byId[id]; if (!c || c.local) return;
     c.gone = true; c.M.root.visible = false; this.list.splice(this.list.indexOf(c), 1); delete this.byId[id];
     this.cops = this.list.filter(function (x) { return x.role === 'guard'; });
-    this.toast((c.nick || 'ИГРОК') + ' ВЫШЕЛ', '#ff8c42');
+    this.toast((c.nick || 'ИГРОК') + ' ВЫШЕЛ', '#ff8c42', 'b');
     this.updOt();
     if (this.ended) return;
     if (c.role === 'gegich') this.end('guard', 'disconnect', false);
     else if (!this.cops.length) this.end('gegich', 'disconnect', false);
   },
-  go: function () { this.frozen = false; this.toast(this.role === 'gegich' ? pick(['ГАЗУЙ! РАЗВЕЗИ ПАКЕТЫ!', 'ПАКЕТЫ САМИ СЕБЯ НЕ РАЗВЕЗУТ!', 'ЖИГА, ВПЕРЁД!']) : pick(['ВЗЯТЬ ЖИГУЛИ!', 'ВКЛЮЧАЮ МИГАЛКИ!', 'ГЕГИЧ, ТЕБЕ КРЫШКА!']), this.role === 'gegich' ? '#ffd23f' : '#7bdff2'); },
+  go: function () { this.frozen = false; this.toast(this.role === 'gegich' ? pick(['ГАЗУЙ! РАЗВЕЗИ ПАКЕТЫ!', 'ПАКЕТЫ САМИ СЕБЯ НЕ РАЗВЕЗУТ!', 'ЖИГА, ВПЕРЁД!']) : pick(['ВЗЯТЬ ЖИГУЛИ!', 'ВКЛЮЧАЮ МИГАЛКИ!', 'ГЕГИЧ, ТЕБЕ КРЫШКА!']), this.role === 'gegich' ? '#12A150' : '#2453FF', 'b'); },
   mkCar: function (role, x, z, a) { return { role: role, x: x, z: z, y: 0, vy: 0, a: a, vx: 0, vz: 0, vF: 0, vR: 0, st: 0, thr: 0, nitro: 1, nOn: false, spin: 0, spinDir: 1, flat: 0, air: false, airT: 0, wr: 0, roll: 0, pitch: 0, slip: 0, hb: false, brake: 0, blind: 0, slopeV: 0, hp: 100, wreck: 0, armor: 0, fly: 0, boost: 0, halu: 0, emp: 0, ghost: 0, mud: 0, slick: 0, smoke: 0, nonitro: 0, ai: { path: [], tPlan: 0, stuck: 0, rev: 0, abT: 3 } }; },
   stop: function () {
     document.body.classList.remove('racing', 'onfoot', 'disco', 'aiming'); if (document.pointerLockElement) try { document.exitPointerLock(); } catch (e) {}
-    if (!this.active) return; this.active = false; RA.stop(); raceExtrasStop(this);
+    if (PAUSE.on) pauseClose(true);
+    document.body.classList.remove('results');
+    if (!this.active) return; this.active = false; this.paused = false; RA.stop(); raceExtrasStop(this); Notify.clear();
     if (this.expSave !== undefined) { renderer.toneMappingExposure = this.expSave; this.expSave = undefined; }
     $('rHud').classList.add('hidden'); $('vasBubble').classList.remove('show');
-    var sp = document.querySelectorAll('#vsOver .stat span'); if (sp.length === 3) { sp[0].textContent = 'время'; sp[1].textContent = 'пакетиков'; sp[2].textContent = 'отрыв'; }
   },
   nextPk: function (from, car) {
     var n = this.pkSeq.length;
@@ -4031,14 +4084,14 @@ var RACE = {
   },
   wreck: function (car) {
     car.wreck = 3.5; car.hp = 0; this.boom(car.x, car.y + 0.8, car.z, 1);
-    if (car.local) this.toast(pick(['ТАЧКА В ХЛАМ!', 'ВСЁ, ПРИЕХАЛИ...', 'ГДЕ МОИ ЗАПЧАСТИ?!']), '#ff5a5f');
-    else this.toast(car.role === 'gegich' ? 'ЖИГУ РАЗНЕСЛО!' : 'ПАТРУЛЬКУ РАЗНЕСЛО!', '#9be564');
+    if (car.local) this.toast(pick(['ТАЧКА В ХЛАМ!', 'ВСЁ, ПРИЕХАЛИ...', 'ГДЕ МОИ ЗАПЧАСТИ?!']), '#D9261C', 'b');
+    else this.toast(car.role === 'gegich' ? 'ЖИГУ РАЗНЕСЛО!' : 'ПАТРУЛЬКУ РАЗНЕСЛО!', '#12A150', 'b');
     if (car.role === 'gegich' && (this.solo || this.role === 'gegich')) { if (this.cops.some(function (c) { return c.wreck <= 0 && Math.hypot(c.x - car.x, c.z - car.z) < 45; })) this.end('guard', 'wreck', true); }
   },
   sink: function (car) {
     car.sunk = 1.8; RA.splash();
     this.fx.emit('splash', car.x, 0, car.z, '#bfe3ff', 60, 7, 1.2, 7);
-    if (car.local || car.bot) this.toast(car.role === 'gegich' ? 'ГЕГИЧ ИСКУПАЛСЯ В КАНАЛЕ!' : 'ПОЛИЦИЯ НЫРНУЛА В КАНАЛ!', '#7bdff2');
+    if (car.local || car.bot) this.toast(car.role === 'gegich' ? 'ГЕГИЧ ИСКУПАЛСЯ В КАНАЛЕ!' : 'ПОЛИЦИЯ НЫРНУЛА В КАНАЛ!', '#2453FF', car.local ? 'b' : '');
   },
   respawn: function (car) {
     var vi = rwNearV(car.x, car.z, function (v) { return !v.round && !rwInWater(v.x, v.z) && v.n.length >= 1; }), v = RW.gv[vi], nb = RW.gv[v.n[0]];
@@ -4074,8 +4127,10 @@ var RACE = {
   },
   input: function () {
     var k = this.keys, t = this.tc;
-    var jx = t.jx || 0, jy = t.jy || 0;
-    return { gas: (k.gas || t.gas) ? 1 : 0, brake: (k.brake || t.brake) ? 1 : 0, steer: clamp(((k.right || t.right) ? 1 : 0) - ((k.left || t.left) ? 1 : 0) + jx * 1.15, -1, 1), hb: !!k.hb, nitro: false, mx: clamp((k.right ? 1 : 0) - (k.left ? 1 : 0) + jx, -1, 1), mz: clamp((k.gas ? 1 : 0) - (k.brake ? 1 : 0) - jy, -1, 1) };
+    var jx = t.jx || 0, jy = t.jy || 0, brk = (k.brake || t.brake) ? 1 : 0, gas = (k.gas || t.gas) ? 1 : 0;
+    if (PREF.autogas && IS_TOUCH && !brk && this.me && !this.me.foot) gas = 1;
+    var tilt = PREF.tilt && IS_TOUCH && this.me && !this.me.foot ? TILT.v : 0;
+    return { gas: gas, brake: brk, steer: clamp(((k.right || t.right) ? 1 : 0) - ((k.left || t.left) ? 1 : 0) + jx * 1.15 + tilt, -1, 1), hb: !!k.hb, nitro: false, mx: clamp((k.right ? 1 : 0) - (k.left ? 1 : 0) + jx, -1, 1), mz: clamp((k.gas ? 1 : 0) - (k.brake ? 1 : 0) - jy, -1, 1) };
   },
   nearNode: function (x, z) { return rwNearV(x, z, function (v) { return !rwInWater(v.x, v.z); }); },
   nodePos: function (n) { var v = RW.gv[n]; return [v.x, v.z]; },
@@ -4230,7 +4285,7 @@ var RACE = {
       o.hp = m.hp; o.fly = m.fy ? 1 : 0; o.ghost = m.gh ? 1 : 0; o.boost = m.bo ? 1 : 0; o.armor = m.ar2 ? 1 : 0; o.tk = m.tk || 0;
       return;
     }
-    if (m.t === 'rpk') { this.pk = m.n; this.pkPtr = m.p; Snd.steal(); this.toast('ГЕГИЧ ЗАБРАЛ ПАКЕТ ' + m.n + '/' + RACE_PK, '#ff8c42'); return; }
+    if (m.t === 'rpk') { this.pk = m.n; this.pkPtr = m.p; Snd.steal(); this.toast('ЖИГА ЗАБРАЛА ПАКЕТ ' + m.n + '/' + RACE_PK, '#FF8A1F', 'b'); return; }
     if (m.t === 'rnit') { this.nitro[m.i] = 12; return; }
     if (m.t === 'rhz') { this.addHaz(m.h, false); var msg = { block: 'ВПЕРЕДИ БЛОКПОСТ ДПС!', spikes: 'ПОЛИЦИЯ КИНУЛА ШИПЫ!', oil: 'ЖИГА РАЗЛИЛА МАСЛО!', nails: 'ЖИГА РАСКИДАЛА ГВОЗДИ!', smoke: 'ДЫМОВУХА!' }[m.h.k]; if (msg) this.toast(msg, '#7bdff2'); if (m.h.k === 'block') RA.radio(1); return; }
     if (m.t === 'rket') { ketchupScreen(); Snd.hit(); this.toast('КЕТЧУП НА ЛОБОВОМ!', '#ff5a5f'); return; }
@@ -4258,7 +4313,8 @@ var RACE = {
     var s = this.pkSpot();
     if (auth && g && !g.air && g.wreck <= 0 && Math.hypot(g.x - s[0], g.z - s[1]) < 4.2 && Math.abs(g.y - (s[2] || 0)) < 2) {
       this.pk++; Snd.steal(); Snd.coin(); this.fx.emit('spark', s[0], (s[2] || 0) + 2, s[1], '#ffd23f', 40, 7, 0.9, 5);
-      this.toast(g.local ? 'ПАКЕТ ' + this.pk + '/' + RACE_PK + '! ' + pick(GEG_PACK) : 'ГЕГИЧ ЗАБРАЛ ПАКЕТ ' + this.pk + '/' + RACE_PK, g.local ? '#ffd23f' : '#ff8c42');
+      if (g.local) { this.earn = (this.earn || 0) + PROFILE.PK_PAY; this.toast('ПАКЕТ ' + this.pk + '/' + RACE_PK, '#12A150', 'b'); this.toast(pick(GEG_PACK) + ' · +' + PROFILE.rub(PROFILE.PK_PAY), '#ffd23f'); }
+      else this.toast('ЖИГА ЗАБРАЛА ПАКЕТ ' + this.pk + '/' + RACE_PK, '#FF8A1F', 'b');
       if (g.local) this.addPts(1);
       this.pkPtr = this.nextPk(this.pkPtr + 1, g);
       if (!this.solo) netSend({ t: 'rpk', n: this.pk, p: this.pkPtr });
@@ -4302,30 +4358,36 @@ var RACE = {
     if (this.ended) return; this.ended = true;
     if (local && !this.solo) netSend({ t: 'rend', w: w, r: r });
     var win = w === this.role; if (win) Snd.power(); else Snd.die();
-    this.toast(win ? 'ПОБЕДА!' : 'ПОРАЖЕНИЕ', win ? '#9be564' : '#ff5a5f');
+    if (PAUSE.on) pauseClose(true); $('rUlt').classList.remove('show');
+    this.toast(win ? 'ПОБЕДА!' : 'ПОРАЖЕНИЕ', win ? '#12A150' : '#D9261C', 'big');
     var self = this; setTimeout(function () { self.showResult(w, r); }, 1800);
   },
   showResult: function (w, r) {
     if (!this.active) return;
     var win = w === this.role, st; try { st = JSON.parse(localStorage.getItem('gegich_race') || '{}'); } catch (e) { st = {}; }
     var key = (this.role === 'gegich' ? 'g' : 'c') + (win ? 'W' : 'L'); st[key] = (st[key] || 0) + 1; try { localStorage.setItem('gegich_race', JSON.stringify(st)); } catch (e) {}
-    var subs = { arrest: 'ПОЛИЦИЯ ЗАДЕРЖАЛА ЖИГУЛИ ГЕГИЧА', packages: 'ГЕГИЧ РАЗВЁЗ ВСЕ ' + RACE_PK + ' ПАКЕТОВ', time: 'ГЕГИЧ УШЁЛ ОТ ПОГОНИ ЗА ' + fmt(RACE_LIMIT), disconnect: 'СОПЕРНИК ОТКЛЮЧИЛСЯ', wreck: 'ЖИГУ РАЗНЕСЛИ НА ГЛАЗАХ У ПОЛИЦИИ', tasks: (w === 'gegich' ? 'ГЕГИЧ ВЫПОЛНИЛ ' : 'ПОЛИЦИЯ ВЫПОЛНИЛА ') + TASKS_WIN + ' ЗАДАНИЙ' };
-    $('vsTitle').textContent = win ? 'ПОБЕДА!' : 'ПОРАЖЕНИЕ'; $('vsTitle').style.color = win ? '#9be564' : '#ff5a5f';
-    $('vsSub').textContent = subs[r] || r;
-    $('vsRole').textContent = 'Ты играл за: ' + (this.role === 'gegich' ? 'ГЕГИЧА НА 2104' : 'ПОЛИЦИЮ') + (this.solo ? ' · против бота' : ' · игроков: ' + this.list.length) + ' · заданий: ' + (this.tasksDone || 0) + '/' + TASKS_WIN;
-    $('vsRec').textContent = 'Гонки · Гегичем: ' + (st.gW || 0) + ' побед / ' + (st.gL || 0) + ' пораж. · Полицией: ' + (st.cW || 0) + ' / ' + (st.cL || 0);
-    var sp = document.querySelectorAll('#vsOver .stat span'); sp[0].textContent = 'время'; sp[1].textContent = 'пакетов'; sp[2].textContent = 'макс. км/ч';
-    $('vsT').textContent = fmt(Math.min(this.t, RACE_LIMIT)); $('vsP').textContent = this.pk + '/' + RACE_PK; $('vsG').textContent = Math.round(this.maxSpd * 3.6);
+    var me = this.me, rst = this.st || {}, kmh = Math.round(this.maxSpd * 3.6), self = this;
+    var res = { role: this.role, win: win, solo: this.solo, pk: this.pk, tasks: this.tasksDone || 0, kmh: kmh, st: rst, reason: r, t: this.t };
+    var pay = PROFILE.applyRace(res); this.lastRes = res;
+    var lines = [['время', fmt(Math.min(this.t, RACE_LIMIT))], ['пакеты', this.pk + '/' + RACE_PK], ['задания', (this.tasksDone || 0) + '/' + TASKS_WIN], ['макс. скорость', kmh + ' км/ч']];
+    [['снесено столбов и урн', rst.smash], ['угнано машин', rst.steal], ['прыжков с трамплина', rst.jump], ['сбито бандитов', rst.knock], ['перелётов через воду', rst.canal]].forEach(function (l) { if (l[1] > 0 && lines.length < 7) lines.push([l[0], String(l[1])]); });
+    var players = this.list.map(function (c) { var g = c.role === 'gegich'; return { g: g, nick: c.local ? 'Ты' : (c.bot ? 'Бот' : c.nick || 'Игрок'), note: g ? 'пакеты ' + self.pk + '/' + RACE_PK : 'заданий ' + (c.local ? (self.tasksDone || 0) : (c.tk || 0)) }; });
+    var ck = (this.role === 'gegich' ? 'g' : 'c') + (win ? 'W' : 'L');
+    resultsFill({ verdict: VERDICT[this.role][win ? 'win' : 'lose'], win: win, who: 'ты был ' + (this.role === 'gegich' ? 'Жигой' : 'полицией') + (this.solo ? ' · против бота' : ' · игроков ' + this.list.length),
+      sub: reasonLine(r, w, RACE_PK, fmt(RACE_LIMIT), TASKS_WIN) + ' · ' + fmt(Math.min(this.t, RACE_LIMIT)), money: pay.money, xp: pay.xp, lvl: pay.lvl, up: pay.up, daily: pay.daily,
+      lines: lines, players: players, caseLine: pick(CASE_LINES[ck]) });
     var canAgain = this.solo || (NET.connected && NET.host);
     $('vsAgain').classList.toggle('hidden', !canAgain); $('vsSwap').classList.toggle('hidden', !canAgain);
+    $('vsSwapSub').textContent = this.solo ? (this.role === 'gegich' ? 'за полицию' : 'за Жигу') : 'Жигу - следующему';
     $('vsWait').classList.toggle('hidden', canAgain || !NET.connected);
-    $('vsOver').classList.remove('hidden'); Game.screen = 'vsover';
+    $('vsOver').classList.remove('hidden'); Game.screen = 'vsover'; document.body.classList.add('results');
     raceTrack.stop();
   },
-  toast: function (text, color) {
-    var box = $('rToasts'), d = document.createElement('div'); d.className = 'toast'; d.textContent = text; d.style.color = color || '#ffd23f';
-    box.appendChild(d); while (box.children.length > 3) box.removeChild(box.firstChild);
-    setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 1900);
+  // надпись во время гонки: по умолчанию - строка в ленте слева, 'b' - штамп под табло, 'big' - итог
+  toast: function (text, color, kind) {
+    if (kind === 'big') Notify.stamp(text, color, { big: true, ms: 1900 });
+    else if (kind === 'b') Notify.stamp(text, color);
+    else Notify.feed(text, color);
   },
   tick: function (dt) {
     if (!this.active) return;
@@ -4336,7 +4398,7 @@ var RACE = {
     RW.bridgeAng = rwBridgeAngle(this.t);
     RW.leaves.forEach(function (L) { L.piv.rotation.x = L.s * RW.bridgeAng; var ph = ((self.t % 50) + 50) % 50, blink = (ph > 29 && ph < 49) ? (Math.floor(self.t * 4) % 2 ? 0.95 : 0.15) : 0; L.warn[0].material.opacity = L.warn[1].material.opacity = blink; });
     var ph = ((this.t % 50) + 50) % 50;
-    if (RW.leaves.length && ph > 29 && ph < 30 && this.bellT !== Math.floor(this.t / 50) && Math.hypot(me.x, me.z) < 110) { this.bellT = Math.floor(this.t / 50); RA.bell(); this.toast('РАЗВОДЯТ МОСТ! ПРЫГАЙ ИЛИ ОБЪЕЗЖАЙ', '#ffb020'); }
+    if (RW.leaves.length && ph > 29 && ph < 30 && this.bellT !== Math.floor(this.t / 50) && Math.hypot(me.x, me.z) < 110) { this.bellT = Math.floor(this.t / 50); RA.bell(); this.toast('РАЗВОДЯТ МОСТ!', '#FF8A1F', 'b'); this.toast('прыгай или объезжай', '#ffb020'); }
     var inp = this.ended ? { gas: 0, brake: 1, steer: 0 } : (this.frozen ? { gas: 0, brake: 0, steer: 0 } : this.input());
     if (this.frozen) this.list.forEach(function (c) { c.vx = c.vz = 0; });
     if (me.sunk) inp = { gas: 0, brake: 0, steer: 0 };
@@ -4528,35 +4590,10 @@ var RACE = {
   hud: function (dt) {
     var me = this.me;
     this.hudT -= dt; var slow = this.hudT <= 0; if (slow) this.hudT = 0.1;
-    if (slow) {
-      $('rSpdN').textContent = Math.round(Math.abs(me.vF || 0) * 3.6);
-      $('rNitF').style.width = Math.round(me.nitro * 100) + '%'; $('rNit').classList.toggle('on', me.nOn);
-      $('rTimeN').textContent = fmt(Math.max(0, RACE_LIMIT - this.t));
-      $('rPkN').textContent = this.pk; $('rPkM').textContent = RACE_PK;
-      $('rArrest').classList.toggle('on', this.ar > 0.02); $('rArrestF').style.width = Math.round(this.ar * 100) + '%';
-      $('rArrestT').textContent = this.role === 'gegich' ? 'ТЕБЯ ЗАДЕРЖИВАЮТ! ГАЗУЙ!' : 'ЗАДЕРЖАНИЕ: ПРИЖМИ И ДЕРЖИСЬ РЯДОМ';
-      $('rHpF').style.width = Math.round(me.hp) + '%'; $('rHpF').style.background = me.hp > 60 ? '#9be564' : (me.hp > 30 ? '#ffd23f' : '#ff5a5f'); $('rHpN').textContent = me.wreck > 0 ? 'В ХЛАМ' : Math.round(me.hp);
-      raceHudSlow(this); race3Hud(this);
-    }
+    if (slow) { HUD.slow(this); raceHudSlow(this); race3Hud(this); }
     raceMinimap(this);
   },
-  renderAbil: function () {
-    var defs = RABIL[this.role], box = $('rAb'), html = '';
-    defs.forEach(function (d, i) { html += '<button type="button" class="rab" style="border-color:' + ['#7bdff2', '#ff8c42', '#c8b6ff'][i] + '"><i>' + d.ico + '</i><b>' + d.name + '</b><s>' + d.key + '</s><em></em><u></u></button>'; });
-    html += '<button type="button" class="rab item" style="border-color:#9be564"><i>🎁</i><b>ПУСТО</b><s>R</s><em></em><u></u></button>';
-    html += '<button type="button" class="rab ult" style="border-color:#ffd23f"><i>⭐</i><b>УЛЬТА</b><s>F</s><em></em><u></u></button>';
-    html += '<button type="button" class="rab small" style="border-color:#c8b6ff"><i>' + (this.role === 'gegich' ? '📯' : '📢') + '</i><b>' + (this.role === 'gegich' ? 'ПИЛИК' : 'КРЯК') + '</b><s>H</s><em></em><u></u></button>';
-    box.innerHTML = html;
-    var self = this;
-    Array.prototype.forEach.call(box.children, function (b, i) {
-      b.addEventListener('pointerdown', function (e) {
-        e.stopPropagation(); e.preventDefault(); b.classList.add('press');
-        var n = defs.length; if (i < n) self.ability(self.me, i); else if (i === n) raceUseItem(self); else if (i === n + 1) raceUltMenu(self); else self.horn(self.me);
-        hap('light');
-      });
-      ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) { b.addEventListener(ev, function () { b.classList.remove('press'); }); });
-    });
-  },
+  renderAbil: function () { HUD.renderAbil(this); },
   stat: function (k, v) { raceStat(this, k, v); },
   addPts: function (n) { raceAddPts(this, n); }
 };
@@ -4622,11 +4659,11 @@ var RA = {
 };
 var RVOICE = null;
 function rSay(text, pitch, rate) {
-  if (!Snd.on) return;
+  if (!Snd.on || PREF.voice < 0.02) return;
   try {
     if (window.speechSynthesis && window.SpeechSynthesisUtterance) {
       if (!RVOICE) { var vs = speechSynthesis.getVoices() || []; RVOICE = vs.filter(function (v) { return /ru/i.test(v.lang); })[0] || null; }
-      var u = new SpeechSynthesisUtterance(text); u.lang = 'ru-RU'; if (RVOICE) u.voice = RVOICE; u.pitch = pitch; u.rate = rate; u.volume = 1;
+      var u = new SpeechSynthesisUtterance(text); u.lang = 'ru-RU'; if (RVOICE) u.voice = RVOICE; u.pitch = pitch; u.rate = rate; u.volume = PREF.voice;
       speechSynthesis.cancel(); speechSynthesis.speak(u); return;
     }
   } catch (e) {}
@@ -4635,16 +4672,16 @@ function rSay(text, pitch, rate) {
 
 /* ---------- обратный отсчёт и управление ---------- */
 function raceCountdown(seed, roster, solo) {
-  ['lobby', 'vsOver', 'menu', 'over'].forEach(function (id) { $(id).classList.add('hidden'); });
+  ['lobby', 'vsOver', 'menu', 'over', 'garage', 'tasks', 'settings', 'benchRes'].forEach(function (id) { $(id).classList.add('hidden'); }); UI.garage = false;
   RACE.start(seed, roster, solo); var role = RACE.role, nc = RACE.cops.length;
   var cd = $('countdown'); cd.classList.remove('hidden');
   var n = 3;
-  $('cdRole').textContent = role === 'gegich' ? 'ТЫ - ГЕГИЧ НА ЖИГЕ' + (nc > 1 ? ', ЗА ТОБОЙ ' + nc + ' ПАТРУЛЬКИ' : '') + '. ' + RACE_PK + ' ПАКЕТОВ, 3:00 ИЛИ ' + TASKS_WIN + ' ЗАДАНИЙ!' : (nc > 1 ? 'ВАС ' + nc + ' ПОЛИЦЕЙСКИХ. ' : 'ТЫ - ПОЛИЦИЯ. ') + 'ПРИЖМИ ЖИГУ ИЛИ ВЫПОЛНИ ' + TASKS_WIN + ' ЗАДАНИЙ!';
-  $('cdRole').style.color = role === 'gegich' ? '#ffd23f' : '#7bdff2';
+  $('cdRole').textContent = role === 'gegich' ? 'ТЫ - ЖИГА' + (nc > 1 ? ', ЗА ТОБОЙ ' + nc + ' ПАТРУЛЬКИ' : '') + '. РАЗВЕЗИ ' + RACE_PK + ' ПАКЕТОВ, ПРОДЕРЖИСЬ 3:00 ИЛИ СДЕЛАЙ ' + TASKS_WIN + ' ЗАДАНИЙ' : (nc > 1 ? 'ВАС ' + nc + ' ПОЛИЦЕЙСКИХ. ' : 'ТЫ - ПОЛИЦИЯ. ') + 'ПРИЖМИ ЖИГУ ИЛИ СДЕЛАЙ ' + TASKS_WIN + ' ЗАДАНИЙ';
+  $('cdRole').style.color = role === 'gegich' ? '#D9261C' : '#2453FF';
   function step() {
     if (!RACE.active) { cd.classList.add('hidden'); return; }
     $('cdNum').textContent = n > 0 ? n : 'ПОЕХАЛИ!';
-    $('cdNum').classList.remove('pop'); void $('cdNum').offsetWidth; $('cdNum').classList.add('pop');
+    $('cdNum').className = 'hd' + (n > 0 ? '' : ' go'); void $('cdNum').offsetWidth; $('cdNum').classList.add('pop');
     if (Snd.ok()) Snd.tone('square', n > 0 ? 660 : 990, Snd.ctx.currentTime, 0.18, 0.1, 5000, Snd.sfx);
     if (n <= 0) { setTimeout(function () { cd.classList.add('hidden'); RACE.go(); }, 350); return; }
     n--; setTimeout(step, 800);
@@ -4664,8 +4701,9 @@ window.addEventListener('keydown', function (e) {
     else if (c === 'KeyE') RACE.ability(RACE.me, 0); else if (c === 'KeyQ') RACE.ability(RACE.me, 1); else if (c === 'KeyH') RACE.horn(RACE.me);
     else if (c === 'KeyR') raceUseItem(RACE); else if (c === 'KeyF' || c === 'KeyU') raceUltMenu(RACE);
     else if (c === 'KeyM') { Snd.toggle(); updSnd(); raceTrack.sync(); }
-    else if (c === 'Escape') $('rUlt').classList.remove('show');
+    else if (c === 'Escape' || c === 'KeyP') { if ($('rUlt').classList.contains('show')) $('rUlt').classList.remove('show'); else pauseToggle(); }
   }
+  else if (!e.repeat && (Game.screen === 'vsover' || PAUSE.on) && (e.code === 'Escape' || e.code === 'KeyP')) { if (PAUSE.on) pauseClose(); }
   e.stopImmediatePropagation();
 }, true);
 window.addEventListener('keyup', function (e) { var a = RKEYS[e.code]; if (a) RACE.keys[a] = false; }, true);
@@ -4739,7 +4777,7 @@ var raceTrack = {
     try {
       if (e.paused && (e.currentTime < 23 || e.currentTime > 186)) e.currentTime = 23;
       e.playbackRate = rate || 1; e.preservesPitch = e.mozPreservesPitch = e.webkitPreservesPitch = !(rate && rate !== 1);
-      e.volume = 0.9; e.muted = !Snd.on; var p = e.play(); if (p && p.catch) p.catch(function () {});
+      e.volume = 0.9 * PREF.music; e.muted = !Snd.on; var p = e.play(); if (p && p.catch) p.catch(function () {});
       this.playing = true; if (Snd.ctx) Snd.music.gain.setTargetAtTime(0.03, Snd.ctx.currentTime, 0.3);
     } catch (er) {}
   },
@@ -4871,8 +4909,8 @@ function raceStat(R, k, v) {
   for (var i = 0; i < R.tasks.length; i++) {
     var t = R.tasks[i];
     if (t.k === k && raceTaskProg(R, t) >= d.g) {
-      R.tasks.splice(i, 1); R.tasksDone++; R.addPts(3); Snd.power();
-      R.toast('✅ ЗАДАНИЕ: ' + d.t.toUpperCase() + ' (' + R.tasksDone + '/' + TASKS_WIN + ')', '#9be564');
+      R.tasks.splice(i, 1); R.tasksDone++; R.addPts(3); Snd.power(); R.earn = (R.earn || 0) + PROFILE.TASK_PAY;
+      R.toast('ЗАДАНИЕ ' + R.tasksDone + '/' + TASKS_WIN + ' ✓', '#12A150', 'b'); R.toast(d.t + ' · +' + PROFILE.rub(PROFILE.TASK_PAY), '#9be564');
       if (R.tasksDone >= TASKS_WIN) { R.end(R.role, 'tasks', true); return; }
       raceNextTask(R); break;
     }
@@ -4880,16 +4918,16 @@ function raceStat(R, k, v) {
 }
 function raceAddPts(R, n) {
   var was = R.pts; R.pts += n;
-  if (was < ULT_COST && R.pts >= ULT_COST) { R.toast('⭐ УЛЬТА ГОТОВА! ЖМИ ' + (IS_TOUCH ? 'ЗВЕЗДУ' : 'F'), '#ffd23f'); RA.ping(); }
+  if (was < ULT_COST && R.pts >= ULT_COST) { R.toast('УЛЬТА ГОТОВА', '#FFD400', 'b'); R.toast(IS_TOUCH ? 'жми жёлтую наклейку «ульта»' : 'жми F', '#ffd23f'); RA.ping(); }
 }
 function raceUltMenu(R) {
   if (R.frozen || R.ended) return;
   var box = $('rUlt');
   if (box.classList.contains('show')) { box.classList.remove('show'); return; }
-  if (R.pts < ULT_COST) { R.toast('НУЖНО ' + ULT_COST + ' ОЧКОВ ⚡ (ЕСТЬ ' + R.pts + ')', '#aab0bc'); return; }
-  var html = '<div class="uh">УЛЬТА ЗА ' + ULT_COST + ' ⚡</div>';
-  RULTS[R.role].forEach(function (u, i) { html += '<button type="button" data-i="' + i + '"><i>' + u.i + '</i><b>' + u.n + '</b><span>' + u.d + '</span><s>' + (i + 1) + '</s></button>'; });
-  box.innerHTML = html; box.classList.add('show');
+  if (R.pts < ULT_COST) { R.toast('для ульты нужно ' + ULT_COST + ' молний, есть ' + R.pts, '#aab0bc'); return; }
+  var html = '<div class="pp uc"><div class="uh"><span>ВЫБЕРИ УЛЬТУ</span><span>' + ULT_COST + ' МОЛНИЙ</span></div>';
+  RULTS[R.role].forEach(function (u, i) { html += '<button type="button" data-i="' + i + '"><b>' + u.n + '</b><span>' + u.d + '</span><s>' + (IS_TOUCH ? '' : i + 1) + '</s></button>'; });
+  box.innerHTML = html + '</div>'; box.classList.add('show');
   Array.prototype.forEach.call(box.querySelectorAll('button'), function (b) { b.addEventListener('pointerdown', function (e) { e.stopPropagation(); e.preventDefault(); raceBuyUlt(R, +b.getAttribute('data-i')); }); });
 }
 function raceBuyUlt(R, i) {
@@ -5187,7 +5225,7 @@ function raceCams(R, dt) {
     if (!sim || c.cd > 0 || R.frozen || R.ended) return;
     if (Math.hypot(g.x - c.x, g.z - c.z) < 7.5 && Math.hypot(g.vx, g.vz) > 16.7 && g.y < 2) {
       c.cd = 10; c.fl.material.opacity = 1; if (Math.hypot(R.me.x - c.x, R.me.z - c.z) < 60) RA.click();
-      if (g.local) { R.toast('📸 КАМЕРА ЗАСЕКЛА ТЕБЯ! ПОЛИЦИЯ ЗНАЕТ, ГДЕ ТЫ', '#ff8c42'); if (!R.solo) netSend({ t: 'rcam', i: i }); else R.botReveal = 6; }
+      if (g.local) { R.toast('КАМЕРА ЗАСЕКЛА', '#FF8A1F', 'b'); R.toast('полиция знает, где ты', '#ff8c42'); if (!R.solo) netSend({ t: 'rcam', i: i }); else R.botReveal = 6; }
       else { R.reveal = 6; R.stat('cams', 1); R.toast('📸 КАМЕРА ЗАСЕКЛА ЖИГУ!', '#9be564'); }
     }
   });
@@ -5226,51 +5264,18 @@ function raceHalu(R, dt) {
 function raceExtrasNet(R, m) {
   var me = R.me;
   if (m.t === 'rcam') { if (R.role !== 'guard') return; R.reveal = 6; R.stat('cams', 1); var c = RW.cams[m.i]; if (c) c.fl.material.opacity = 1; R.toast('📸 КАМЕРА ЗАСЕКЛА ЖИГУ!', '#9be564'); RA.radio(1); return; }
-  if (m.t === 'remp') { me.emp = 6; R.toast('ЭМИ! НИТРО, СПОСОБНОСТИ И ПРЕДМЕТЫ ОТКЛЮЧЕНЫ', '#5cc8ff'); RA.radio(1); return; }
+  if (m.t === 'remp') { me.emp = 6; R.toast('ЭМИ!', '#2453FF', 'b'); R.toast('нитро, способности и предметы отключены', '#5cc8ff'); RA.radio(1); return; }
   if (m.t === 'rdec') { if (R.role !== 'guard') return; R.decoyT = 10; var a = Math.random() * 6.28; R.decoy = { x: (R.geg || me).x + Math.cos(a) * 70, z: (R.geg || me).z + Math.sin(a) * 70, vx: Math.cos(a + 1) * 22, vz: Math.sin(a + 1) * 22 }; return; }
-  if (m.t === 'rharp') { me.flat = 2.5; me.vx *= 0.45; me.vz *= 0.45; R.damage(me, 6, 'harpoon'); R.cableT = 0.8; R.toast('ГАРПУН! ТЕБЯ ЗАЦЕПИЛИ 🪝', '#ff5a5f'); Snd.hit(); return; }
-  if (m.t === 'rheli') { R.heliT = 12; if (R.role === 'gegich') { me.heliSlow = 12; R.toast('🚁 ВЕРТОЛЁТ ДПС НАД ТОБОЙ! МАШИНА ЕДЕТ МЕДЛЕННЕЕ', '#ff5a5f'); } else { R.reveal = 12; R.toast('🚁 НАПАРНИК ВЫЗВАЛ ВЕРТОЛЁТ!', '#7bdff2'); } return; }
+  if (m.t === 'rharp') { me.flat = 2.5; me.vx *= 0.45; me.vz *= 0.45; R.damage(me, 6, 'harpoon'); R.cableT = 0.8; R.toast('ГАРПУН! ЗАЦЕПИЛИ', '#D9261C', 'b'); Snd.hit(); return; }
+  if (m.t === 'rheli') { R.heliT = 12; if (R.role === 'gegich') { me.heliSlow = 12; R.toast('ВЫЗВАЛИ ВЕРТОЛЁТ', '#D9261C', 'b'); R.toast('машина едет медленнее', '#ff5a5f'); } else { R.reveal = 12; R.toast('🚁 НАПАРНИК ВЫЗВАЛ ВЕРТОЛЁТ!', '#7bdff2'); } return; }
 }
 
 /* ---------- интерфейс ---------- */
 function raceHudSlow(R) {
-  var me = R.me, ot = R.ot, d = Math.hypot(me.x - ot.x, me.z - ot.z), t = R.t;
-  if (R.role === 'gegich') { $('rDist').textContent = '🚓 ПОЛИЦИЯ: ' + Math.round(d) + ' м' + (R.cops.length > 1 ? ' (×' + R.cops.length + ')' : ''); $('rDist').style.color = d < 25 ? '#ff5a5f' : (d < 60 ? '#ffd23f' : '#d6d9e0'); }
-  else if (raceGegVisible(R)) { $('rDist').textContent = '🚗 ЖИГА: ' + Math.round(d) + ' м'; $('rDist').style.color = d < 25 ? '#9be564' : '#d6d9e0'; }
-  else { $('rDist').textContent = '🚗 ЖИГА: ??? ' + (R.lastSeen ? '(засечка ' + Math.round(t - R.lastSeen.t) + ' с назад)' : ''); $('rDist').style.color = '#aab0bc'; }
-  $('rPts').innerHTML = '⚡ <b>' + R.pts + '</b>/' + ULT_COST;
-  var btns = $('rAb').children, defs = RABIL[R.role];
-  var nA = defs.length; for (var i = 0; i < nA; i++) { var c = R.cd['me' + defs[i].id] || 0, el = btns[i]; el.classList.toggle('cd', c > 0 || me.emp > 0); el.querySelector('em').textContent = me.emp > 0 ? '⚡' : (c > 0 ? Math.ceil(c) : ''); el.querySelector('u').style.height = (c > 0 ? c / defs[i].cd * 100 : 0) + '%'; }
-  var ib = btns[nA]; ib.querySelector('i').textContent = R.item ? R.item.i : '🎁'; ib.querySelector('b').textContent = R.item ? R.item.n : 'ПУСТО'; ib.classList.toggle('cd', !R.item); ib.classList.toggle('ready', !!R.item);
-  var ub = btns[nA + 1]; ub.classList.toggle('ready', R.pts >= ULT_COST); ub.classList.toggle('cd', R.pts < ULT_COST); ub.querySelector('em').textContent = R.pts >= ULT_COST ? '' : R.pts; ub.querySelector('u').style.height = (100 - Math.min(100, R.pts / ULT_COST * 100)) + '%';
-  btns[nA + 2].classList.toggle('cd', (R.cd.mehorn || 0) > 0);
-  var otk = 0; R.list.forEach(function (c) { if (c.role !== me.role) otk = Math.max(otk, c.tk || 0); });
-  var th = '<div class="th">ЗАДАНИЯ ' + R.tasksDone + '/' + TASKS_WIN + (R.solo ? '' : ' · соперник ' + otk + '/' + TASKS_WIN) + '</div>';
-  R.tasks.forEach(function (tk) { var df = TASKDEF[tk.k], p = raceTaskProg(R, tk); th += '<div class="tk"><span>' + df.t + '</span><b>' + (df.max ? Math.min(Math.floor(p), df.g) : Math.min(Math.floor(p), df.g)) + '/' + df.g + (df.u || '') + '</b></div>'; });
-  $('rTasks').innerHTML = th;
-  var st = [];
-  if (me.boost > 0) st.push('<span class="rb">🎵 ТРЕК ВАСИ ' + Math.ceil(me.boost) + 'с</span>');
-  if (me.halu > 0) st.push('<span class="rh">🍄 ГЛЮКИ ' + Math.ceil(me.halu) + 'с</span>');
-  if (me.fly > 0) st.push('<span>🛸 ПОЛЁТ ' + Math.ceil(me.fly) + 'с</span>');
-  if (me.ghost > 0) st.push('<span>👻 НЕВИДИМКА ' + Math.ceil(me.ghost) + 'с</span>');
-  if (me.armor > 0) st.push('<span>🛡️ БРОНЯ ' + Math.ceil(me.armor) + 'с</span>');
-  if (me.emp > 0) st.push('<span class="rh">⚡ ЭМИ ' + Math.ceil(me.emp) + 'с</span>');
-  if (me.heliSlow > 0) st.push('<span class="rh">🚁 ВЕРТОЛЁТ ' + Math.ceil(me.heliSlow) + 'с</span>'); if (me.stall > 0) st.push('<span class="rh">⚡ МОТОР ЗАГЛОХ</span>');
-  if (R.heliT > 0 && R.role === 'guard') st.push('<span>🚁 ВЕРТОЛЁТ ' + Math.ceil(R.heliT) + 'с</span>');
-  $('rStatus').innerHTML = st.join('');
-  // стрелка-указатель
-  var tg = null, col = 'pk';
-  if (R.role === 'gegich') tg = R.pkSpot();
-  else if (raceGegVisible(R)) { tg = [ot.x, ot.z]; col = Math.floor(t * 4) % 2 ? 'cr' : 'cb'; }
-  else if (R.decoyT > 0) { tg = [R.decoy.x, R.decoy.z]; col = Math.floor(t * 4) % 2 ? 'cr' : 'cb'; }
-  else if (R.lastSeen) { tg = [R.lastSeen.x, R.lastSeen.z]; col = 'gr'; }
-  var pt = $('rPoint');
-  if (tg) { var rel = Math.atan2(-(tg[0] - me.x), -(tg[1] - me.z)) - R.camA - R.camYaw; pt.style.transform = 'translateX(-50%) rotate(' + (-rel) + 'rad)'; pt.style.opacity = R.ended || Math.hypot(tg[0] - me.x, tg[1] - me.z) < 8 ? 0 : 1; pt.className = col; }
-  else pt.style.opacity = 0;
   var vb = $('vasBubble'), V = R.vasya;
   if (V.on && vb.classList.contains('show')) {
     var v = new THREE.Vector3(V.m.position.x, V.m.position.y + 3.4, V.m.position.z).project(R.cam);
-    if (v.z < 1 && Math.abs(v.x) < 0.95 && Math.abs(v.y) < 0.95) { vb.style.left = ((v.x + 1) / 2 * window.innerWidth) + 'px'; vb.style.top = ((1 - v.y) / 2 * window.innerHeight) + 'px'; vb.classList.remove('free'); } else vb.classList.add('free');
+    if (v.z < 1 && Math.abs(v.x) < 0.85 && v.y < 0.75 && v.y > -0.6) { vb.style.left = ((v.x + 1) / 2 * window.innerWidth) + 'px'; vb.style.top = ((1 - v.y) / 2 * window.innerHeight) + 'px'; vb.classList.remove('free'); } else vb.classList.add('free');
   } else if (!V.on) vb.classList.add('free');
 }
 function raceMinimap(R) {
@@ -5467,7 +5472,7 @@ function raceDoor(R) {
     if (rwInWater(ex, ez) || rwInBuilding(ex, ez, 0.5)) { ex = me.x + rx * 2.1; ez = me.z + rz * 2.1; }
     me.foot = true; me.M = null; me.x = ex; me.z = ez; me.vx = me.vz = 0; me.vF = 0; me.hpCar = me.hp; me.hp = me.hpFoot || 100; me.down = 0;
     R.footYaw = me.a; R.footPitch = 0; R.camPos = null; document.body.classList.add('onfoot'); RA.click();
-    R.toast('ТЫ ВЫШЕЛ. G / 🚪 - СЕСТЬ ИЛИ УГНАТЬ ТАЧКУ', '#d6d9e0'); return;
+    R.toast(IS_TOUCH ? 'вышел: садись или угоняй тачку рядом' : 'вышел: G - сесть или угнать тачку', '#d6d9e0'); return;
   }
   var best = null, bd = 5.2;
   R.parked.forEach(function (P) { var d = Math.hypot(P.x - me.x, P.z - me.z); if (d < bd) { bd = d; best = { k: 'park', P: P }; } });
@@ -5522,7 +5527,7 @@ function raceFootHurt(R, p, amt, why) {
   if (!p.local || p.wasted) return;
   p.hp -= amt; p.lastDmg = R.t; $('rDmg').classList.add('on'); setTimeout(function () { $('rDmg').classList.remove('on'); }, 180);
   if (p.hp <= 0) {
-    p.wasted = true; p.hp = 0; $('rWasted').classList.add('on'); Snd.die(); R.toast(why === 'car' ? 'ТЕБЯ СБИЛИ!' : 'ТЕБЯ ПОДСТРЕЛИЛИ!', '#ff5a5f');
+    p.wasted = true; p.hp = 0; $('rWasted').classList.add('on'); Snd.die(); R.toast(why === 'car' ? 'ТЕБЯ СБИЛИ!' : 'ТЕБЯ ПОДСТРЕЛИЛИ!', '#D9261C', 'b');
     setTimeout(function () {
       $('rWasted').classList.remove('on'); p.wasted = false; if (!R.active || !p.foot) return;
       var own = R.parked.filter(function (P) { return P.own; })[0];
@@ -5660,7 +5665,7 @@ function raceNuke(R, x, z, own) {
   bomb.position.set(x, 170, z); g.add(bomb);
   R.nukes.push({ x: x, z: z, t: 0, own: own, g: g, ring: ring, disc: disc, bomb: bomb, boom: false, beep: 0 });
   var d = Math.hypot(R.me.x - x, R.me.z - z);
-  R.toast(d < 70 ? '☢ ЯДЕРНЫЙ УДАР ПО ТЕБЕ! БЕГИ ИЗ КРАСНОГО КРУГА!' : '☢ ЯДЕРНЫЙ УДАР ЧЕРЕЗ 4 СЕКУНДЫ!', '#ff5a5f'); hap('heavy');
+  R.toast(d < 70 ? 'ЯДЕРКА! БЕГИ ИЗ КРУГА' : 'ЯДЕРКА ЧЕРЕЗ 4 С', '#D9261C', 'b'); hap('heavy');
 }
 function raceNukes(R, dt) {
   var me = R.me;
@@ -5723,7 +5728,7 @@ function race3Ability(R, car, d) {
     var g = R.geg; if (!g) return; var dd = Math.hypot(g.x - car.x, g.z - car.z);
     if (dd > 48 || !rwLOS(car.x, car.y + 1.5, car.z, g.x, g.y + 1, g.z)) { if (car.local) R.toast('ТАЗЕР НЕ ДОСТАЁТ (48 м И ВИДИМОСТЬ)', '#aab0bc'); R.cd[cdk] = 2; return; }
     R.cd[cdk] = d.cd; raceZap(R, car, g);
-    if (g.remote) netSend({ t: 'rtaz', to: g.id, f: car.id }); else { g.stall = 2.5; g.emp = Math.max(g.emp || 0, 4); }
+    if (g.remote) netSend({ t: 'rtaz', to: g.id, f: car.id }); else { g.stall = 2.5; g.emp = Math.max(g.emp || 0, 4); if (g.local) R.toast('ТАЗЕР! МОТОР ЗАГЛОХ', '#D9261C', 'b'); }
     if (car.local) { R.toast('ТАЗЕР! ЖИГА ЗАГЛОХЛА ⚡', '#7bdff2'); R.stat('spike', 1); }
     if (!R.solo && car.local) netSend({ t: 'rzap', a: car.id });
   }
@@ -5817,9 +5822,9 @@ function race3Net(R, m) {
   if (m.t === 'rnuke') { raceNuke(R, m.x, m.z, false); return true; }
   if (m.t === 'rsteal') { if (m.ti !== undefined && R.traffic[m.ti]) { R.traffic[m.ti].stolen = true; R.traffic[m.ti].m.visible = false; } if (m.pi !== undefined && R.parkedCars[m.pi]) { var P = R.parkedCars[m.pi]; P.taken = true; P.m.visible = false; P.box.h = 0.01; } return true; }
   if (m.t === 'rdrop') { R.drop.taken[m.k] = 1; if (R.drop.k === m.k) { R.drop.on = false; R.toast('ДРОП ЗАБРАЛ СОПЕРНИК', '#aab0bc'); } return true; }
-  if (m.t === 'rtaz') { me.stall = 2.5; me.emp = Math.max(me.emp || 0, 4); $('rEmp').classList.add('on'); setTimeout(function () { $('rEmp').classList.remove('on'); }, 1500); R.toast('⚡ ТАЗЕР! МОТОР ЗАГЛОХ', '#ff5a5f'); return true; }
+  if (m.t === 'rtaz') { me.stall = 2.5; me.emp = Math.max(me.emp || 0, 4); $('rEmp').classList.add('on'); setTimeout(function () { $('rEmp').classList.remove('on'); }, 1500); R.toast('ТАЗЕР! МОТОР ЗАГЛОХ', '#D9261C', 'b'); return true; }
   if (m.t === 'rzap') { var a = R.byId[m.a]; if (a && R.geg) raceZap(R, a, R.geg); return true; }
-  if (m.t === 'rjam') { me.stall = 3.5; me.emp = 9; $('rEmp').classList.add('on'); setTimeout(function () { $('rEmp').classList.remove('on'); }, 2500); R.toast('⚡ ГЛУШИЛКА ПОЛИЦИИ! ВСЁ ЗАГЛОХЛО', '#ff5a5f'); return true; }
+  if (m.t === 'rjam') { me.stall = 3.5; me.emp = 9; $('rEmp').classList.add('on'); setTimeout(function () { $('rEmp').classList.remove('on'); }, 2500); R.toast('ГЛУШИЛКА! ВСЁ ЗАГЛОХЛО', '#D9261C', 'b'); return true; }
   if (m.t === 'rcloud') { raceCloud(R, m.x, m.z); return true; }
   if (m.t === 'rfake') { if (me.role === 'guard') { for (var i = 0; i < 3; i++) { var a2 = Math.random() * 6.28; R.fakes.push({ x: m.x, z: m.z, vx: Math.cos(a2) * 22, vz: Math.sin(a2) * 22, t: 12 }); } R.toast('👥 НА РАДАРЕ ЧЕТЫРЕ ЖИГИ! КАКАЯ НАСТОЯЩАЯ?', '#c8b6ff'); } return true; }
   return false;
@@ -5890,40 +5895,7 @@ function race3Camera(R, dt) {
   R.sun.position.set(me.x - 35, me.y + 70, me.z + 28); R.sun.target.position.set(me.x, me.y, me.z);
   return true;
 }
-/* ---------- радар сверху ---------- */
-function raceRadar(R) {
-  var box = $('rRadarIn'); if (!box) return;
-  var me = R.me, cam = R.cam, dir = new THREE.Vector3(); cam.getWorldDirection(dir);
-  var cy = Math.atan2(-dir.x, -dir.z), W = box.clientWidth || 300, html = '', marks = [];
-  function add(x, z, ico, col, lbl, big) {
-    var b = Math.atan2(-(x - me.x), -(z - me.z)) - cy; while (b > Math.PI) b -= Math.PI * 2; while (b < -Math.PI) b += Math.PI * 2;
-    var edge = Math.abs(b) > Math.PI / 2, px = clamp(0.5 - b / Math.PI, 0.02, 0.98) * W;
-    marks.push('<span class="rm' + (big ? ' big' : '') + (edge ? ' edge' : '') + '" style="left:' + px.toFixed(0) + 'px;color:' + col + '">' + (edge ? (b > 0 ? '◀' : '▶') : '') + ico + (lbl ? '<em>' + lbl + '</em>' : '') + '</span>');
-  }
-  ['С', 'В', 'Ю', 'З'].forEach(function (l, i) { var a = [0, -Math.PI / 2, Math.PI, Math.PI / 2][i], b = a - cy; while (b > Math.PI) b -= Math.PI * 2; while (b < -Math.PI) b += Math.PI * 2; if (Math.abs(b) < Math.PI / 2) html += '<i style="left:' + ((0.5 - b / Math.PI) * W).toFixed(0) + 'px">' + l + '</i>'; });
-  var s0 = R.pkSpot(); add(s0[0], s0[1], '📦', '#ffd23f', Math.round(Math.hypot(s0[0] - me.x, s0[1] - me.z)) + 'м');
-  if (R.drop.on) add(R.drop.x, R.drop.z, '🪂', '#9be564', '');
-  R.nukes.forEach(function (N) { if (!N.boom) add(N.x, N.z, '☢', '#ff5a5f', ''); });
-  if (R.vasya && R.vasya.on && Math.hypot(R.vasya.x - me.x, R.vasya.z - me.z) < 160) add(R.vasya.x, R.vasya.z, '💊', '#c77dff', '');
-  if (me.role === 'guard') {
-    var g = R.geg; if (g) add(g.x, g.z, g.foot ? '🏃' : '🚗', '#ff4d4d', Math.round(Math.hypot(g.x - me.x, g.z - me.z)) + 'м', true);
-    R.fakes.forEach(function (f) { add(f.x, f.z, '🚗', '#ff4d4d', '?', true); });
-    R.cops.forEach(function (c) { if (c !== me) add(c.x, c.z, '🚓', '#7bdff2', ''); });
-  } else {
-    var near = R.copNear(me.x, me.z);
-    R.cops.forEach(function (c) { add(c.x, c.z, c.foot ? '👮' : '🚓', '#7bdff2', c === near ? Math.round(Math.hypot(c.x - me.x, c.z - me.z)) + 'м' : '', c === near); });
-  }
-  box.innerHTML = html + marks.join('');
-}
-function race3Hud(R) {
-  var me = R.me, G = R.gun;
-  $('rGear').textContent = me.foot ? '🚶' : (me.gear || 0) + 1; $('rHpL').textContent = me.foot ? 'ЗДОРОВЬЕ' : (me.spec ? me.spec.n : 'МАШИНА');
-  $('rAmmo').innerHTML = G.rel > 0 ? '🔫 <b>ПЕРЕЗАРЯДКА</b><i style="width:' + Math.round((1 - G.rel / 1.7) * 100) + '%"></i>' : '🔫 <b>' + G.mag + '</b>/∞';
-  var pd = $('pDoor'); if (pd) pd.textContent = me.foot ? '🚗 СЕСТЬ' : '🚪 ВЫЙТИ';
-  raceRadar(R);
-}
-
-
+function race3Hud(R) { HUD.radar(R); }
 /* ================= КАЧЕСТВО: настройки, FPS, тест производительности ================= */
 var QL_BOOT = { id: QL.Q.id, aa: QL.Q.p.aa, traffic: QL.Q.p.traffic };
 function qualityScale(sc) { renderer.setPixelRatio(QL.baseDpr() * sc); }
@@ -5974,15 +5946,16 @@ function platformShort() {
 function renderSettings() {
   var box = $('qBtns'); if (!box) return;
   var cur = QL.Q.auto ? 'auto' : QL.Q.id;
-  box.innerHTML = ['auto'].concat(QL.ORDER).map(function (id) { return '<button class="msel' + (id === cur ? ' on' : '') + '" data-q="' + id + '" type="button">' + (id === 'auto' ? 'АВТО' : QL.PRESETS[id].name.toUpperCase()) + '</button>'; }).join('');
+  box.innerHTML = ['auto'].concat(QL.ORDER).map(function (id) { return '<button class="ck' + (id === cur ? ' on' : '') + '" data-q="' + id + '" type="button">' + (id === 'auto' ? 'авто' : QL.PRESETS[id].name.toLowerCase()) + '</button>'; }).join('');
   Array.prototype.forEach.call(box.children, function (b) { b.addEventListener('click', function () { var id = b.getAttribute('data-q'); QL.setPreset(id, id === 'auto'); applyQualityRuntime(); }); });
-  $('qInfo').textContent = 'Сейчас: ' + QL.Q.p.name + (QL.Q.auto ? ' (авто: ' + QL.Q.reason + ')' : '') + ' · видеокарта: ' + (QL.Q.gpu || 'неизвестна');
+  $('qInfo').textContent = (QL.Q.auto ? 'авто выбрало «' + QL.Q.p.name.toLowerCase() + '»' : 'сейчас «' + QL.Q.p.name.toLowerCase() + '»');
+  $('qInfo').title = (QL.Q.reason || '') + ' · ' + (QL.Q.gpu || '');
   $('fpsTgl').classList.toggle('on', QL.Q.showFps);
   var reload = QL.Q.p.aa !== QL_BOOT.aa || QL.Q.p.traffic !== QL_BOOT.traffic;
-  $('qNote').innerHTML = reload ? 'Сглаживание и число машин в потоке поменяются после перезапуска. <button class="linkbtn" id="qReload" type="button">перезапустить</button>' : '';
+  $('qNote').innerHTML = (reload ? 'Сглаживание и число машин поменяются после перезапуска. <button class="linkb" id="qReload" type="button">перезапустить</button> · ' : '') + 'видеокарта: ' + escH(QL.Q.gpu || 'неизвестна');
   var rb = $('qReload'); if (rb) rb.addEventListener('click', function () { location.reload(); });
 }
-$('setBtn').addEventListener('click', function () { $('menu').classList.add('hidden'); $('settings').classList.remove('hidden'); renderSettings(); });
+$('setBtn').addEventListener('click', function () { $('menu').classList.add('hidden'); settingsOpen('menu'); });
 $('setBack').addEventListener('click', function () { $('settings').classList.add('hidden'); $('menu').classList.remove('hidden'); });
 $('fpsTgl').addEventListener('click', function () { QL.Q.showFps = !QL.Q.showFps; QL.save(); renderSettings(); });
 
@@ -6021,9 +5994,128 @@ $('benchCopy').addEventListener('click', function () {
 });
 $('benchBack').addEventListener('click', function () { $('benchRes').classList.add('hidden'); $('benchCopy').textContent = 'СКОПИРОВАТЬ РЕЗУЛЬТАТ'; $('menu').classList.remove('hidden'); });
 
+/* ================= ИНТЕРФЕЙС «ПРОТОКОЛ» (этап 1) ================= */
+var UI = { garage: false, back: '', backBound: false };
+var RACE_PREP = [{ k: 'world', f: RACE.prepWorld }, { k: 'cars', f: RACE.prepCars }, { k: 'gpu', f: RACE.prepGpu }];
+HUD.init({
+  RACE_PK: RACE_PK, RACE_LIMIT: RACE_LIMIT, TASKS_WIN: TASKS_WIN, ULT_COST: ULT_COST, TASKDEF: TASKDEF, RABIL: RABIL, fmt: fmt, taskProg: raceTaskProg, isTouch: IS_TOUCH, hap: hap,
+  onAbility: function (i) { RACE.ability(RACE.me, i); }, onItem: function () { raceUseItem(RACE); }, onUlt: function () { raceUltMenu(RACE); }, onHorn: function () { RACE.horn(RACE.me); }
+});
+
+/* загрузка: мир гонки строим по шагам, чтобы было видно прогресс */
+function bootRace() {
+  Load.set('city', 'ok'); Load.set('world', 'run');
+  var fl = (document.fonts && document.fonts.load) ? Promise.all(['800 40px Unbounded', '400 20px "Rubik Mono One"', '400 14px "PT Mono"', '700 20px Caveat'].map(function (f) { return document.fonts.load(f).catch(function () {}); })) : Promise.resolve();
+  Promise.race([fl, new Promise(function (res) { setTimeout(res, 2500); })]).then(function () {
+    function step() {
+      if (RACE.built) { Load.done(afterBoot); return; }
+      try { var k = RACE.prepNext(); Load.set(k, 'ok'); var nx = RACE_PREP[RACE.prepI]; if (nx) Load.set(nx.k, 'run'); }
+      catch (e) { if (window.console) console.error(e); RACE.built = true; }
+      setTimeout(step, 30);
+    }
+    setTimeout(step, 30);
+  });
+}
+function afterBoot() {
+  menuRefresh();
+  if (BOOT_ROOM) { var c = BOOT_ROOM; BOOT_ROOM = ''; $('onlineBtn').click(); $('codeIn').value = c; lobbyJoin(); }
+}
+
+/* меню: Гегич справа от тёмной панели (в портрете - по центру), в гараже - Жига по центру */
+function menuView() {
+  var W = window.innerWidth, H = window.innerHeight, port = document.body.classList.contains('port'), off = 0, offY = 0;
+  if (!port) off = UI.garage ? W * 0.015 : -W * 0.17; else offY = UI.garage ? 0 : -H * 0.2;
+  var v = camera.view;
+  if (!v || !v.enabled || Math.abs(v.offsetX - off) > 0.5 || Math.abs(v.offsetY - offY) > 0.5 || v.fullWidth !== W || v.fullHeight !== H) camera.setViewOffset(W, H, off, offY, W, H);
+}
+
+/* состояние экранов: затемнение 3D позади, кнопка «назад» в Telegram, обновление меню */
+var uiT = 0, uiWasMenu = null;
+function uiTick(dt) {
+  uiT -= dt; if (uiT > 0) return; uiT = 0.2;
+  var vis = function (id) { var e = $(id); return !!e && !e.classList.contains('hidden'); };
+  var menuOn = vis('menu');
+  if (menuOn && uiWasMenu !== true) menuRefresh();
+  uiWasMenu = menuOn;
+  document.body.classList.toggle('dimgl', !BENCH.active && (vis('lobby') || vis('tasks') || vis('settings') || vis('benchRes') || vis('vsOver')));
+  if (TGA && TGA.BackButton) {
+    if (!UI.backBound) { UI.backBound = true; try { TGA.BackButton.onClick(function () { if (UI.back && $(UI.back)) $(UI.back).click(); }); } catch (e) {} }
+    var back = vis('lobby') ? 'lobbyBack' : vis('garage') ? 'garBack' : vis('tasks') ? 'tasksBack' : (vis('settings') && PAUSE.on) ? 'pResume' : vis('settings') ? 'setBack' : vis('benchRes') ? 'benchBack' : '';
+    if (back !== UI.back) { UI.back = back; try { if (back) TGA.BackButton.show(); else TGA.BackButton.hide(); } catch (e) {} }
+  }
+}
+
+/* настройки (из меню) и пауза (из гонки) - один экран */
+function settingsOpen(ctx) {
+  var s = $('settings'); s.setAttribute('data-ctx', ctx);
+  $('setTitle').textContent = ctx === 'pause' ? 'ПАУЗА' : 'НАСТРОЙКИ';
+  $('setNote').textContent = ctx === 'pause' ? (RACE.solo ? 'гонка стоит, пока ты здесь' : 'в онлайне игра не стоит - полиция едет дальше') : 'графика, звук, управление и подсказки';
+  s.classList.remove('hidden'); renderSettings(); settingsRender();
+}
+var PAUSE = { on: false };
+function pauseOpen() {
+  if (!RACE.active || RACE.ended || RACE.frozen || PAUSE.on) return;
+  PAUSE.on = true; RACE.keys = {}; RACE.tc = {}; RACE.mouseFire = false; $('rUlt').classList.remove('show');
+  if (RACE.solo) { RACE.paused = true; Snd.duck(true); }
+  if (document.pointerLockElement) try { document.exitPointerLock(); } catch (e) {}
+  document.body.classList.add('paused');
+  settingsOpen('pause');
+}
+function pauseClose() {
+  if (!PAUSE.on) return; PAUSE.on = false;
+  if (RACE.paused) { RACE.paused = false; Snd.duck(false); }
+  document.body.classList.remove('paused');
+  $('settings').classList.add('hidden');
+}
+function pauseToggle() { if (PAUSE.on) pauseClose(); else pauseOpen(); }
+function pauseQuit() { pauseClose(); $('vsMenu').click(); }
+$('pResume').addEventListener('click', function () { pauseClose(); });
+$('pQuit').addEventListener('click', pauseQuit);
+$('hPause').addEventListener('pointerdown', function (e) { e.stopPropagation(); e.preventDefault(); pauseOpen(); });
+document.addEventListener('visibilitychange', function () { if (document.hidden && RACE.active && RACE.solo && !RACE.ended) pauseOpen(); });
+
+/* руль наклоном телефона (iOS спрашивает разрешение по нажатию) */
+var TILT = { v: 0, on: false };
+function tiltListen() {
+  if (TILT.on) return; TILT.on = true;
+  window.addEventListener('deviceorientation', function (e) {
+    if (e.beta == null) return;
+    var ang = (screen.orientation && typeof screen.orientation.angle === 'number') ? screen.orientation.angle : (window.orientation || 0);
+    var a = ang === 90 ? e.beta : ((ang === 270 || ang === -90) ? -e.beta : e.gamma), dz = 3, x = Math.abs(a) < dz ? 0 : a - (a > 0 ? dz : -dz);
+    TILT.v = clamp(x / 20, -1, 1);
+  });
+}
+function tiltAsk(cb) {
+  var D = window.DeviceOrientationEvent;
+  if (!D) { cb(false); return; }
+  if (typeof D.requestPermission === 'function') D.requestPermission().then(function (r) { var ok = r === 'granted'; if (ok) tiltListen(); cb(ok); }).catch(function () { cb(false); });
+  else { tiltListen(); cb(true); }
+}
+if (PREF.tilt) document.addEventListener('pointerdown', function f() { document.removeEventListener('pointerdown', f); tiltAsk(function () {}); });
+settingsBind({ volume: function () { Snd.applyVol(); }, tilt: tiltAsk });
+settingsRender();
+
+/* гараж и задания */
+var GAR_SPEC = (function () { var s = RSPEC.gegich, b = function (v, lo, hi) { return clamp(Math.round((v - lo) / (hi - lo) * 5), 1, 5); }; return { kmh: Math.round(s.max * 3.6), sp: b(s.max, 24, 42), acc: b(s.acc, 10, 24), turn: b(s.turn, 1.6, 3), arm: b(s.arm, 0.5, 1.6) }; })();
+function raceRec() { try { return JSON.parse(localStorage.getItem('gegich_race') || '{}'); } catch (e) { return {}; } }
+$('garageBtn').addEventListener('click', function () { $('menu').classList.add('hidden'); $('garage').classList.remove('hidden'); UI.garage = true; garageRender._spec = GAR_SPEC; garageRender(GAR_SPEC); });
+$('garBack').addEventListener('click', function () { $('garage').classList.add('hidden'); $('menu').classList.remove('hidden'); UI.garage = false; });
+function openTasks() { $('menu').classList.add('hidden'); $('tasks').classList.remove('hidden'); tasksRender(raceRec()); }
+$('tasksBtn').addEventListener('click', openTasks);
+$('mnDaily').addEventListener('click', openTasks);
+$('tasksBack').addEventListener('click', function () { $('tasks').classList.add('hidden'); $('menu').classList.remove('hidden'); });
+
+/* поделиться итогом */
+$('shareBtn').addEventListener('click', function () {
+  var r = RACE.lastRes; if (!r) return;
+  var head = r.role === 'gegich' ? (r.win ? 'Ушёл от полиции на Жиге' : 'Меня прижали на Жиге') : (r.win ? 'Задержал Жигу Гегича' : 'Жига от меня ушла');
+  var how = share(head + ' в «Гегич: Пакетный режим»: пакеты ' + r.pk + '/' + RACE_PK + ', ' + r.kmh + ' км/ч, заданий ' + r.tasks + '. Сможешь лучше?');
+  if (how === 'copy') $('shareBtn').textContent = 'СКОПИРОВАНО';
+});
+
 loadMissions();
 Game.init();
 renderMissions();
 // отладочный доступ для тестового стенда: открыть игру с #debug в адресе
-if (/debug/.test(location.hash)) window.__G = { THREE: THREE, renderer: renderer, RACE: RACE, RW: RW, NET: NET, Game: Game, raceSolo: raceSolo, raceCountdown: raceCountdown, QL: QL, BENCH: BENCH, applyQualityRuntime: applyQualityRuntime };
+if (/debug/.test(location.hash)) window.__G = { THREE: THREE, renderer: renderer, RACE: RACE, RW: RW, NET: NET, Game: Game, raceSolo: raceSolo, raceCountdown: raceCountdown, QL: QL, BENCH: BENCH, applyQualityRuntime: applyQualityRuntime, Notify: Notify, HUD: HUD, PROFILE: PROFILE, PREF: PREF, UI: UI, pauseOpen: pauseOpen, menuRefresh: menuRefresh };
 })();

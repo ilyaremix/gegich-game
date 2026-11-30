@@ -14,7 +14,10 @@
 ## Шрифты
 | Что | Лицензия | Где |
 |---|---|---|
-| Unbounded | SIL OFL 1.1 | https://fonts.google.com/specimen/Unbounded (пакет @fontsource/unbounded) |
+| Rubik Mono One - заголовки и кнопки интерфейса | SIL OFL 1.1 | https://fonts.google.com/specimen/Rubik+Mono+One (пакет @fontsource/rubik-mono-one) |
+| PT Mono - текст интерфейса | SIL OFL 1.1 | https://fonts.google.com/specimen/PT+Mono (пакет @fontsource/pt-mono) |
+| Caveat - пометки от руки | SIL OFL 1.1 | https://fonts.google.com/specimen/Caveat (пакет @fontsource/caveat) |
+| Unbounded - надписи на текстурах 3D-мира | SIL OFL 1.1 | https://fonts.google.com/specimen/Unbounded (пакет @fontsource/unbounded) |
 | Inter | SIL OFL 1.1 | https://fonts.google.com/specimen/Inter (пакет @fontsource/inter) |
 
 ## Ассеты
