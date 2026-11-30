@@ -39,7 +39,7 @@ export const CASE_LINES = {
 export function reasonLine(r, w, pk, limit, tasksWin) {
   return ({
     arrest: 'полиция прижала Жигу и задержала',
-    packages: 'Гегич развёз все ' + pk + ' пакетов',
+    packages: 'Гегич доставил все ' + pk + ' заказов',
     time: 'Гегич продержался ' + limit + ' и ушёл от погони',
     disconnect: 'соперник отключился',
     wreck: 'Жигу разнесли на глазах у полиции',

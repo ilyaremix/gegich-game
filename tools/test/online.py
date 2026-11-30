@@ -66,6 +66,15 @@ try:
             dy = ((sg['me'][0] - sh['other'][0]) ** 2 + (sg['me'][1] - sh['other'][1]) ** 2) ** 0.5
             res['sync_error_m'] = [round(dx, 2), round(dy, 2)]
         host.screenshot(path=str(OUT / 'online_host.png')); guest.screenshot(path=str(OUT / 'online_guest.png'))
+        # этап 5.1: заказ у обоих один и тот же (клиент, адрес, условие выводятся из точки), доставка у Жиги - новый заказ у полиции
+        ORD = "(() => { const R = window.__G.RACE, o = window.__G.playOrder(R); return o && [R.pk, o.who, o.addr, o.cond, o.phrase].join(' | '); })()"
+        res['order_before'] = [host.evaluate(ORD), guest.evaluate(ORD)]
+        gpg = host if sh and sh['role'] == 'gegich' else guest
+        gpg.evaluate("(() => { const R = window.__G.RACE, s = R.pkSpot(), me = R.me; me.x = s[0]; me.z = s[1]; me.y = s[2] || 0; me.vx = me.vz = 0; me.air = false; })()")
+        gpg.wait_for_timeout(2500)
+        res['order_after'] = [host.evaluate(ORD), guest.evaluate(ORD)]
+        res['order_same'] = res['order_before'][0] == res['order_before'][1] and res['order_after'][0] == res['order_after'][1] and res['order_after'][0] != res['order_before'][0]
+        host.screenshot(path=str(OUT / 'online_host_order.png')); guest.screenshot(path=str(OUT / 'online_guest_order.png'))
         # этап 4: хост выходит из машины - у гостя появляется его персонаж (Гегич или ДПС) и стоит там же
         host.evaluate("(() => { const R = window.__G.RACE, me = R.me; me.vx = me.vz = 0; me.vF = 0; window.__G.raceDoor(R); })()")
         host.wait_for_timeout(3500)
@@ -85,7 +94,7 @@ finally:
     out = broker.communicate(timeout=5)[0]
 res['broker_log'] = out.strip().splitlines()[-3:]
 res['errors'] = errs
-ok = bool(res.get('host') and res.get('guest') and res['host']['seed'] == res['guest']['seed'] and res.get('sync_error_m') and max(res['sync_error_m']) < 6 and len(res.get('results') or []) == 2)
+ok = bool(res.get('host') and res.get('guest') and res['host']['seed'] == res['guest']['seed'] and res.get('sync_error_m') and max(res['sync_error_m']) < 6 and len(res.get('results') or []) == 2 and res.get('order_same'))
 res['ok'] = ok
 print(json.dumps(res, ensure_ascii=False, indent=1))
 sys.exit(0 if ok else 1)

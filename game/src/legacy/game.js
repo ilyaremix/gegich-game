@@ -23,6 +23,7 @@ import { VEH, vehType, vehCol } from '../vehicles/specs.js';
 import { driveGround, driveAir, bodyMotion, GEARS } from '../vehicles/drive.js';
 import { EngineVoice, SirenVoice, SquealVoice, NoiseVoice, spatial, starter, engineInput, engineProfile } from '../audio/cars.js';
 import { PPL, pplLoad, pplHero, pplCrowd, npcLook, banditLook, Rider, FLAG as PFLAG } from '../chars/people.js';
+import { playInit, playStart, playOrder, playDeliver, playHit, playEvent, playTick, playResult } from '../play/race.js';
 Load.set('code', 'ok'); Load.set('city', 'run'); Load.tip();
 /* этап 2.5: карта - центр Петербурга по OpenStreetMap (1:1); старая выдуманная карта - #map=old */
 var MAPID = /[#&]map=old\b/.test(location.hash) ? 'old' : 'spb', SPB = { data: null, err: null };
@@ -4760,7 +4761,7 @@ var RACE = {
     (this.haz || []).forEach(function (h) { if (h.mesh) self.scene.remove(h.mesh); }); this.haz = [];
     var idx = RW.spots.map(function (_, i) { return i; }), rr = seededRand(seed ^ 0x9e37);
     for (var i = idx.length - 1; i > 0; i--) { var j = Math.floor(rr() * (i + 1)), tmp = idx[i]; idx[i] = idx[j]; idx[j] = tmp; }
-    this.pkSeq = idx; this.pkPtr = this.nextPk(0, this.geg);
+    this.pkSeq = idx; this.pkPtr = this.nextPk(0, this.geg); this.pkMax = RACE_PK; playStart(this); // этап 5.1: заказы и стиль
     this.nitro = RW.nitroSpots.map(function () { return 0; });
     this.resetProps();
     this.buildTraffic(seed);
@@ -4877,9 +4878,9 @@ var RACE = {
       if (T.honk > 0) T.honk -= dt;
     }
   },
-  trafficHit: function (T, dmg) {
+  trafficHit: function (T, dmg, by) {
     if (T.wreck > 0) return; T.hp -= dmg;
-    if (T.hp <= 0) { T.wreck = 14; setBurnt(T.m, true); T.m.scale.set(1.04, 0.82, 0.96); this.boom(T.x, 1, T.z, 0.6); this.stat('wreckT', 1); this.toast(pick(['ТАЧКА ВСМЯТКУ!', 'МИНУС ЛАДА!', 'СТРАХОВАЯ ПЛАЧЕТ!']), '#ff8c42'); }
+    if (T.hp <= 0) { if (by && by.local) playEvent(this, 'wreck'); T.wreck = 14; setBurnt(T.m, true); T.m.scale.set(1.04, 0.82, 0.96); this.boom(T.x, 1, T.z, 0.6); this.stat('wreckT', 1); this.toast(pick(['ТАЧКА ВСМЯТКУ!', 'МИНУС ЛАДА!', 'СТРАХОВАЯ ПЛАЧЕТ!']), '#ff8c42'); }
   },
   boom: function (x, y, z, k) {
     var F = this.fx, G = F.gpu, gy = rwGroundH(x, z, y);
@@ -4901,7 +4902,7 @@ var RACE = {
     if (car.wreck > 0) inp = { gas: 0, brake: 1, steer: 0 };
     // нитро (этап 3.3): Shift, двойное нажатие на газ или кнопка-спидометр; у Васи-буста - бесконечное
     car.nOn = !!inp.nitro && car.nitro > 0.02 && !car.air && car.wreck <= 0 && !(car.emp > 0) && !(car.stall > 0) && !(car.nonitro > 0) && !(car.fly > 0) && (inp.gas > 0 || car.bot);
-    if (car.nOn && car.boost <= 0) car.nitro = Math.max(0, car.nitro - dt * 0.3); else if (!car.nOn) car.nitro = Math.min(1, car.nitro + dt * 0.035);
+    if (car.nOn && car.boost <= 0) car.nitro = Math.max(0, car.nitro - dt * 0.3); else if (!car.nOn) car.nitro = Math.min(1, car.nitro + dt * (car.local ? 0.024 : 0.035)); // этап 5.1: у игрока остальное заряжает стиль
     var max = S.max * (car.flat > 0 ? 0.5 : 1) * (car.bot ? 0.93 : 1) * (car.heliSlow > 0 ? 0.78 : 1) * (car.mud > 0 ? 0.38 : 1) * (car.smoke > 0 ? 0.8 : 1) * (car.nOn ? 1.25 : 1);
     car.thr = inp.gas; car.brake = inp.brake; car.hb = !!inp.hb;
     var steerIn = inp.steer; if (car.halu > 0) steerIn = clamp(steerIn + Math.sin(this.t * 1.7) * 0.18, -1, 1);
@@ -4919,8 +4920,8 @@ var RACE = {
       this.collide(car, dt); return;
     }
     var h = rwGroundH(car.x, car.z, car.y);
-    if (!car.air && h - car.y > 0.7) { car.x = ox; car.z = oz; car.vx *= -0.3; car.vz *= -0.3; this.crashFx(car, 12); h = rwGroundH(ox, oz, car.y); }
-    if (rwBridgeClosed(car.x, car.z, CAR_R * 0.8) && car.y < 6) { if (Math.abs(oz) >= RW.CW + 0.3 + CAR_R * 0.8) { car.x = ox; car.z = oz; } else car.z = Math.sign(oz || 1) * (RW.CW + 0.4 + CAR_R * 0.8); var vz0 = Math.abs(car.vz); car.vz *= -0.35; car.vx *= 0.6; this.crashFx(car, vz0); }
+    if (!car.air && h - car.y > 0.7) { car.x = ox; car.z = oz; car.vx *= -0.3; car.vz *= -0.3; this.crashFx(car, 12, undefined, undefined, 'wall'); h = rwGroundH(ox, oz, car.y); }
+    if (rwBridgeClosed(car.x, car.z, CAR_R * 0.8) && car.y < 6) { if (Math.abs(oz) >= RW.CW + 0.3 + CAR_R * 0.8) { car.x = ox; car.z = oz; } else car.z = Math.sign(oz || 1) * (RW.CW + 0.4 + CAR_R * 0.8); var vz0 = Math.abs(car.vz); car.vz *= -0.35; car.vx *= 0.6; this.crashFx(car, vz0, undefined, undefined, 'wall'); }
     this.collide(car, dt);
     if (!car.air) {
       if (h < car.y - 0.4) { car.air = true; car.airT = 0; car.vy = clamp(car.slopeV, -2, 15); car.airZ = car.z; car.airX = car.x; }
@@ -4962,7 +4963,7 @@ var RACE = {
       }
       car.x += nx * pen; car.z += nz * pen; px += nx * pen; pz += nz * pen;
       var vn = car.vx * nx + car.vz * nz;
-      if (vn < 0) { car.vx -= 1.3 * vn * nx; car.vz -= 1.3 * vn * nz; car.vx *= 0.92; car.vz *= 0.92; this.crashFx(car, -vn, px - nx * CAR_R, pz - nz * CAR_R); if (-vn > 8) this.damage(car, (-vn - 8) * 1.1, 'wall'); }
+      if (vn < 0) { car.vx -= 1.3 * vn * nx; car.vz -= 1.3 * vn * nz; car.vx *= 0.92; car.vz *= 0.92; this.crashFx(car, -vn, px - nx * CAR_R, pz - nz * CAR_R, 'wall'); if (-vn > 8) this.damage(car, (-vn - 8) * 1.1, 'wall'); }
     }
     for (i = 0; i < this.traffic.length; i++) {
       var T = this.traffic[i]; if (car.y > 1.6 || T.stolen || Math.abs(car.x - T.x) > 12 || Math.abs(car.z - T.z) > 12) continue;
@@ -4974,14 +4975,15 @@ var RACE = {
       var rvn = (car.vx - T.vx) * tnx + (car.vz - T.vz) * tnz;
       if (rvn < 0) {
         var Sk = car.spec || car.spec0, mk = Sk && Sk.big ? clamp(1500 / carKg(car), 0.15, 1) : 1; // КамАЗ, автобус и Газель проходят сквозь поток
-        car.vx -= 1.4 * mk * rvn * tnx; car.vz -= 1.4 * mk * rvn * tnz; this.crashFx(car, -rvn * Math.sqrt(mk), px - tnx * CAR_R, pz - tnz * CAR_R);
-        if (-rvn > 5) { this.damage(car, (-rvn - 5) * 0.9 * mk, 'traffic'); if (car.local || car.bot) this.trafficHit(T, (-rvn - 3) * 3 / mk); }
+        car.vx -= 1.4 * mk * rvn * tnx; car.vz -= 1.4 * mk * rvn * tnz; this.crashFx(car, -rvn * Math.sqrt(mk), px - tnx * CAR_R, pz - tnz * CAR_R, 'traffic'); T._hitT = car._hitT = this.t;
+        if (-rvn > 5) { this.damage(car, (-rvn - 5) * 0.9 * mk, 'traffic'); if (car.local || car.bot) this.trafficHit(T, (-rvn - 3) * 3 / mk, car); }
         if (car.local && T.honk <= 0 && -rvn > 4 && T.wreck <= 0) { T.honk = 3; Snd.honk(); this.toast(pick(TRAFFIC_LINES), '#ff8c42'); }
       }
     }
   },
-  crashFx: function (car, imp, x, z) {
+  crashFx: function (car, imp, x, z, src) {
     if (imp < 6) return;
+    if (car.local && imp >= 10) playHit(this, imp, src === 'wall'); // этап 5.1: хрупкий груз, удар в стену срывает цепочку стиля
     x = x === undefined ? car.x : x; z = z === undefined ? car.z : z;
     if ((car.local || car.bot) && !this.frozen && !this.ended) { carImpact(this, car, x, z, imp); car.w = (car.w || 0) + (Math.random() - 0.5) * Math.min(imp, 25) * 0.05; }
     this.fx.emit('spark', x, car.y + 0.7, z, '#ffd27a', Math.min(30, imp * 1.5), 6, 0.5, 2);
@@ -5001,6 +5003,7 @@ var RACE = {
     car.wreck = 3.5; car.hp = 0; this.boom(car.x, car.y + 0.8, car.z, 1);
     if (car.local) this.cine.wreck(car, Math.atan2(this.cam.position.x - car.x, this.cam.position.z - car.z), 7.5 + (car.M && car.M.L ? Math.max(0, car.M.L - 4.3) : 0));
     else if (car.role === 'guard' && this.role === 'gegich' && !this.me.foot && Math.hypot(car.x - this.me.x, car.z - this.me.z) < 35) this.cine.takedown(car, this.me);
+    if (car.role === 'guard' && this.me.role === 'gegich' && car.lastRamBy === this.me.id && this.t - (car.lastRamT || -9) < 2.5) playEvent(this, 'takedown');
     if (car.local) this.toast(pick(['ТАЧКА В ХЛАМ!', 'ВСЁ, ПРИЕХАЛИ...', 'ГДЕ МОИ ЗАПЧАСТИ?!']), '#D9261C', 'b');
     else this.toast(car.role === 'gegich' ? 'ЖИГУ РАЗНЕСЛО!' : 'ПАТРУЛЬКУ РАЗНЕСЛО!', '#12A150', 'b');
     if (car.role === 'gegich' && (this.solo || this.role === 'gegich')) { if (this.cops.some(function (c) { return c.wreck <= 0 && Math.hypot(c.x - car.x, c.z - car.z) < 45; })) this.end('guard', 'wreck', true); }
@@ -5211,12 +5214,12 @@ var RACE = {
       if (!o || o.local) return;
       o.heard = performance.now(); o.net = m; o.netAt = performance.now();
       if (o.role === 'gegich' && this.role === 'guard' && m.ar !== undefined) { this.ar = m.ar; this.pk = m.pk; this.pkPtr = m.pp; if (Math.abs(m.tm - this.t) > 1.5) this.t += (m.tm - this.t) * 0.2; }
-      if (m.wr && !(o.wreck > 0)) { this.boom(o.x, o.y + 0.8, o.z, 1); o.wreck = 1; } else if (!m.wr) o.wreck = 0;
+      if (m.wr && !(o.wreck > 0)) { this.boom(o.x, o.y + 0.8, o.z, 1); o.wreck = 1; if (o.role === 'guard' && this.me.role === 'gegich' && o.lastRamBy === this.me.id && this.t - (o.lastRamT || -9) < 2.5) playEvent(this, 'takedown'); } else if (!m.wr) o.wreck = 0;
       o.foot = !!m.ft; o.shooting = !!m.sht; o.pv = m.pv || null; if ((m.vm || 'own') !== o.vm) race3RemoteModel(this, o, m.vm || 'own');
       o.hp = m.hp; o.fly = m.fy ? 1 : 0; o.ghost = m.gh ? 1 : 0; o.boost = m.bo ? 1 : 0; o.armor = m.ar2 ? 1 : 0; o.tk = m.tk || 0;
       return;
     }
-    if (m.t === 'rpk') { this.pk = m.n; this.pkPtr = m.p; Snd.steal(); this.toast('ЖИГА ЗАБРАЛА ПАКЕТ ' + m.n + '/' + RACE_PK, '#FF8A1F', 'b'); return; }
+    if (m.t === 'rpk') { this.pk = m.n; this.pkPtr = m.p; Snd.steal(); this.toast('ЖИГА ДОСТАВИЛА ЗАКАЗ ' + m.n + '/' + RACE_PK, '#FF8A1F', 'b'); return; }
     if (m.t === 'rnit') { this.nitro[m.i] = 12; return; }
     if (m.t === 'rhz') { this.addHaz(m.h, false); var msg = { block: 'ВПЕРЕДИ БЛОКПОСТ ДПС!', spikes: 'ПОЛИЦИЯ КИНУЛА ШИПЫ!', oil: 'ЖИГА РАЗЛИЛА МАСЛО!', nails: 'ЖИГА РАСКИДАЛА ГВОЗДИ!', smoke: 'ДЫМОВУХА!' }[m.h.k]; if (msg) this.toast(msg, '#7bdff2'); if (m.h.k === 'block') RA.radio(1); return; }
     if (m.t === 'rket') { ketchupScreen(); Snd.hit(); this.toast('КЕТЧУП НА ЛОБОВОМ!', '#ff5a5f'); return; }
@@ -5245,9 +5248,9 @@ var RACE = {
     var g = this.geg, auth = this.solo || this.role === 'gegich', self = this;
     var s = this.pkSpot();
     if (auth && g && !g.air && g.wreck <= 0 && Math.hypot(g.x - s[0], g.z - s[1]) < 4.2 && Math.abs(g.y - (s[2] || 0)) < 2) {
+      playDeliver(this, g); // этап 5.1: оплата заказа (чаевые, условие, множитель стиля) - до pk++, пока заказ текущий
       this.pk++; Snd.steal(); Snd.coin(); this.fx.emit('spark', s[0], (s[2] || 0) + 2, s[1], '#ffd23f', 40, 7, 0.9, 5);
-      if (g.local) { this.earn = (this.earn || 0) + PROFILE.PK_PAY; this.toast('ПАКЕТ ' + this.pk + '/' + RACE_PK, '#12A150', 'b'); this.toast(pick(GEG_PACK) + ' · +' + PROFILE.rub(PROFILE.PK_PAY), '#ffd23f'); }
-      else this.toast('ЖИГА ЗАБРАЛА ПАКЕТ ' + this.pk + '/' + RACE_PK, '#FF8A1F', 'b');
+      if (!g.local) this.toast('ЖИГА ДОСТАВИЛА ЗАКАЗ ' + this.pk + '/' + RACE_PK, '#FF8A1F', 'b');
       if (g.local) this.addPts(1);
       this.pkPtr = this.nextPk(this.pkPtr + 1, g);
       if (!this.solo) netSend({ t: 'rpk', n: this.pk, p: this.pkPtr });
@@ -5282,10 +5285,10 @@ var RACE = {
       if (b.bot) { a.x += nx * pen / 2 * qa; a.z += nz * pen / 2 * qa; b.x -= nx * pen / 2 * qb; b.z -= nz * pen / 2 * qb; } else { a.x += nx * pen; a.z += nz * pen; }
       if (rv < 0) {
         var j = -rv * 0.65; a.vx += nx * j * qa; a.vz += nz * j * qa; if (b.bot) { b.vx -= nx * j * qb; b.vz -= nz * j * qb; }
-        self.crashFx(a, -rv, a.x - nx * CAR_R, a.z - nz * CAR_R);
+        self.crashFx(a, -rv, a.x - nx * CAR_R, a.z - nz * CAR_R, 'car'); b.lastRamBy = a.id; b.lastRamT = self.t; a._hitT = self.t;
         if (!self.frozen && !self.ended) carImpact(self, b, a.x - nx * CAR_R, a.z - nz * CAR_R, -rv, !b.bot); // вмятина и у второй машины (чужой - только вид)
         if (-rv > 6) { self.damage(a, (-rv - 6) * 1.1, 'ram'); if (b.bot) self.damage(b, (-rv - 6) * 1.1, 'ram'); }
-        if (-rv > 9 && self.ramCd <= 0 && a.role !== b.role) { self.ramCd = 1; self.toast(pick(['ТАРАН!', 'БАБАХ!', 'ЖЕСТЬ, А НЕ ПАРКОВКА!']), '#ff5a5f'); if (self.role === 'guard') self.stat('ram', 1); if (self.solo || self.role === 'gegich') self.ar = Math.min(1, self.ar + 0.2); }
+        if (-rv > 9 && self.ramCd <= 0 && a.role !== b.role) { self.ramCd = 1; self.toast(pick(['ТАРАН!', 'БАБАХ!', 'ЖЕСТЬ, А НЕ ПАРКОВКА!']), '#ff5a5f'); playEvent(self, 'ram'); if (self.role === 'guard') self.stat('ram', 1); if (self.solo || self.role === 'gegich') self.ar = Math.min(1, self.ar + 0.2); }
       }
     });
   },
@@ -5304,10 +5307,14 @@ var RACE = {
     var key = (this.role === 'gegich' ? 'g' : 'c') + (win ? 'W' : 'L'); st[key] = (st[key] || 0) + 1; try { localStorage.setItem('gegich_race', JSON.stringify(st)); } catch (e) {}
     var me = this.me, rst = this.st || {}, kmh = Math.round(this.maxSpd * 3.6), self = this;
     var res = { role: this.role, win: win, solo: this.solo, pk: this.pk, tasks: this.tasksDone || 0, kmh: kmh, st: rst, reason: r, t: this.t };
+    playResult(this, res); // этап 5.1: деньги за заказы, стиль, чаевые
     var pay = PROFILE.applyRace(res); this.lastRes = res;
-    var lines = [['время', fmt(Math.min(this.t, RACE_LIMIT))], ['пакеты', this.pk + '/' + RACE_PK], ['задания', (this.tasksDone || 0) + '/' + TASKS_WIN], ['макс. скорость', kmh + ' км/ч']];
+    var lines = [['время', fmt(Math.min(this.t, RACE_LIMIT))], ['заказы', this.pk + '/' + RACE_PK + (res.orderPay !== undefined ? ' · ' + PROFILE.rub(res.orderPay) : '')], ['задания', (this.tasksDone || 0) + '/' + TASKS_WIN], ['макс. скорость', kmh + ' км/ч']];
+    if (res.style > 0) lines.splice(3, 0, ['стиль', res.style + (res.styleBest ? ' · лучшая цепочка ' + res.styleBest : '')]);
+    if (res.tips > 0) lines.push(['из них чаевые', PROFILE.rub(res.tips)]);
+    if (res.stylePay > 0) lines.push(['премия за стиль', PROFILE.rub(res.stylePay)]);
     [['снесено столбов и урн', rst.smash], ['угнано машин', rst.steal], ['прыжков с трамплина', rst.jump], ['сбито бандитов', rst.knock], ['перелётов через воду', rst.canal], ['самолётиков по 5000 ₽', rst.plane]].forEach(function (l) { if (l[1] > 0 && lines.length < 7) lines.push([l[0], String(l[1])]); });
-    var players = this.list.map(function (c) { var g = c.role === 'gegich'; return { g: g, nick: c.local ? 'Ты' : (c.bot ? 'Бот' : c.nick || 'Игрок'), note: g ? 'пакеты ' + self.pk + '/' + RACE_PK : 'заданий ' + (c.local ? (self.tasksDone || 0) : (c.tk || 0)) }; });
+    var players = this.list.map(function (c) { var g = c.role === 'gegich'; return { g: g, nick: c.local ? 'Ты' : (c.bot ? 'Бот' : c.nick || 'Игрок'), note: g ? 'заказы ' + self.pk + '/' + RACE_PK : 'заданий ' + (c.local ? (self.tasksDone || 0) : (c.tk || 0)) }; });
     var ck = (this.role === 'gegich' ? 'g' : 'c') + (win ? 'W' : 'L');
     resultsFill({ verdict: VERDICT[this.role][win ? 'win' : 'lose'], win: win, who: 'ты был ' + (this.role === 'gegich' ? 'Жигой' : 'полицией') + (this.solo ? ' · против бота' : ' · игроков ' + this.list.length),
       sub: reasonLine(r, w, RACE_PK, fmt(RACE_LIMIT), TASKS_WIN) + ' · ' + fmt(Math.min(this.t, RACE_LIMIT)), money: pay.money, xp: pay.xp, lvl: pay.lvl, up: pay.up, daily: pay.daily,
@@ -5353,6 +5360,7 @@ var RACE = {
     this.carContact();
     this.updHaz(dt);
     if (!this.frozen && !this.ended) this.rules(dt);
+    playTick(this, dt); // этап 5.1: таймер заказа и шкала стиля
     this.maxSpd = Math.max(this.maxSpd, Math.abs(me.vF || 0));
     if (!this.solo) {
       this.lastSend += dt; if (this.lastSend > 1 / 15) { this.lastSend = 0; this.send(); }
@@ -5441,7 +5449,7 @@ var RACE = {
     if (!real) return;
     car.vx *= D.slow; car.vz *= D.slow;
     if (D.dmg && sp > 12) this.damage(car, D.dmg, 'prop');
-    if (car.local) { Snd.smash(); this.shake = Math.max(this.shake, D.top ? 0.25 : 0.15); this.shk.kick(-Math.sin(car.a), 0.3, -Math.cos(car.a), D.top ? 0.1 : 0.05, { f: 5, d: 9, dur: 0.5 }); this.stat('smash', 1); if (D.top && sp > 14 && Math.random() < 0.35) this.toast(pick(D.lines || ['СНЁС!']), '#ffb020'); }
+    if (car.local) { playEvent(this, 'smash', D.top ? 35 : 15); Snd.smash(); this.shake = Math.max(this.shake, D.top ? 0.25 : 0.15); this.shk.kick(-Math.sin(car.a), 0.3, -Math.cos(car.a), D.top ? 0.1 : 0.05, { f: 5, d: 9, dur: 0.5 }); this.stat('smash', 1); if (D.top && sp > 14 && Math.random() < 0.35) this.toast(pick(D.lines || ['СНЁС!']), '#ffb020'); }
   },
   updProps: function (dt) {
     var A = this.propAct, self = this;
@@ -5695,7 +5703,7 @@ function raceCountdown(seed, roster, solo) {
   RACE.start(seed, roster, solo); var role = RACE.role, nc = RACE.cops.length;
   var cd = $('countdown'); cd.classList.remove('hidden');
   var n = 3;
-  $('cdRole').textContent = role === 'gegich' ? 'ТЫ - ЖИГА' + (nc > 1 ? ', ЗА ТОБОЙ ' + nc + ' ПАТРУЛЬКИ' : '') + '. РАЗВЕЗИ ' + RACE_PK + ' ПАКЕТОВ, ПРОДЕРЖИСЬ 3:00 ИЛИ СДЕЛАЙ ' + TASKS_WIN + ' ЗАДАНИЙ' : (nc > 1 ? 'ВАС ' + nc + ' ПОЛИЦЕЙСКИХ. ' : 'ТЫ - ПОЛИЦИЯ. ') + 'ПРИЖМИ ЖИГУ ИЛИ СДЕЛАЙ ' + TASKS_WIN + ' ЗАДАНИЙ';
+  $('cdRole').textContent = role === 'gegich' ? 'ТЫ - ЖИГА' + (nc > 1 ? ', ЗА ТОБОЙ ' + nc + ' ПАТРУЛЬКИ' : '') + '. ДОСТАВЬ ' + RACE_PK + ' ЗАКАЗОВ, ПРОДЕРЖИСЬ 3:00 ИЛИ СДЕЛАЙ ' + TASKS_WIN + ' ЗАДАНИЙ' : (nc > 1 ? 'ВАС ' + nc + ' ПОЛИЦЕЙСКИХ. ' : 'ТЫ - ПОЛИЦИЯ. ') + 'ПРИЖМИ ЖИГУ ИЛИ СДЕЛАЙ ' + TASKS_WIN + ' ЗАДАНИЙ';
   $('cdRole').style.color = role === 'gegich' ? '#D9261C' : '#2453FF';
   function step() {
     if (!RACE.active) { cd.classList.add('hidden'); return; }
@@ -5998,9 +6006,9 @@ function raceSurface(R, car) {
   for (i = 0; i < RW.puddles.length; i++) { var q = RW.puddles[i]; if (Math.hypot(car.x - q.x, car.z - q.z) < q.r) { car.slick = 0.8; if (Math.random() < 0.5) R.fx.emit('splash', car.x, 0.2, car.z, '#9fc6ff', 2, 3, 0.5, 2); if (Math.hypot(car.vx, car.vz) > 8 && Math.random() < 0.6) R.fx.emit('spray', car.x + Math.sin(car.a) * 1.5, car.y + 0.3, car.z + Math.cos(car.a) * 1.5, '#d8e8f2', 1, 1.2, 0.9, 0.8, car.vx * 0.35, car.vz * 0.35); if (car.local && !(R.cd.slickMsg > 0)) { R.cd.slickMsg = 4; R.toast('СКОЛЬЗКО!', '#9fc6ff'); } } }
 }
 function raceOnLand(R, car) {
-  if (car.airT > 0.6) R.stat('jump', 1);
+  if (car.airT > 0.6) { R.stat('jump', 1); playEvent(R, 'jump', Math.round(40 + 100 * Math.min(4, car.airT))); }
   if (car.airT > 1.2) { R.toast(pick(STUNT_LINES), '#7bdff2'); R.addPts(1); }
-  if (car.airX !== undefined && Math.hypot(car.x - car.airX, car.z - car.airZ) > 12 && rwInWater((car.x + car.airX) / 2, (car.z + car.airZ) / 2) && !rwInWater(car.x, car.z)) { R.stat('canal', 1); R.addPts(2); R.toast('ПЕРЕЛЁТ ЧЕРЕЗ ВОДУ! +2 ⚡', '#ffd23f'); }
+  if (car.airX !== undefined && Math.hypot(car.x - car.airX, car.z - car.airZ) > 12 && rwInWater((car.x + car.airX) / 2, (car.z + car.airZ) / 2) && !rwInWater(car.x, car.z)) { R.stat('canal', 1); R.addPts(2); R.toast('ПЕРЕЛЁТ ЧЕРЕЗ ВОДУ! +2 ⚡', '#ffd23f'); playEvent(R, 'water'); }
   car.airX = car.airZ = undefined; // точка отрыва - только для этого прыжка
 }
 
@@ -6468,7 +6476,7 @@ function raceSpbTick(R, dt) {
     Q.g.position.set(x, y, z);
     var reach = me.foot ? 1.6 : 3.2;
     if (y < 3.5 && Math.hypot(me.x - x, me.z - z) < reach) {
-      R.stat('plane', 1); Snd.coin(); hap('medium');
+      R.stat('plane', 1); Snd.coin(); hap('medium'); playEvent(R, 'plane');
       R.toast('💸 +5000 ₽ - САМОЛЁТИК ПОЙМАН!', '#ffd23f');
       R.fx.emit('spark', x, y + 0.5, z, '#ffd27a', 16, 4, 0.6, 2);
       R.scene.remove(Q.g); R.planes.splice(i, 1); continue;
@@ -7157,7 +7165,15 @@ $('benchBack').addEventListener('click', function () { $('benchRes').classList.a
 /* ================= ИНТЕРФЕЙС «ПРОТОКОЛ» (этап 1) ================= */
 var UI = { garage: false, back: '', backBound: false };
 var RACE_PREP = [{ k: 'world', f: RACE.prepWorld }, { k: 'cars', f: RACE.prepCars }, { k: 'people', f: RACE.prepPeople }, { k: 'gpu', f: RACE.prepGpu }];
+/* этап 5.1: адрес заказа - ближайшая улица с названием (сетка отрезков дорог 40 м) */
+function raceStreetAt(x, z) {
+  var best = '', bd = 1e9, cx = Math.floor(x / 40), cz = Math.floor(z / 40);
+  for (var i = cx - 1; i <= cx + 1; i++) for (var j = cz - 1; j <= cz + 1; j++) { var L = RW.sgrid && RW.sgrid[i + ',' + j]; if (L) for (var q = 0; q < L.length; q++) { var sg = L[q]; if (!sg.r || !sg.r.name) continue; var d = rwSegDist(sg, x, z); if (d < bd) { bd = d; best = sg.r.name; } } }
+  return bd < 60 ? best : '';
+}
+playInit({ RW: RW, streetAt: raceStreetAt, hap: hap, snd: { coin: function () { Snd.coin(); }, power: function () { Snd.power(); }, whoosh: function () { Snd.whoosh(); }, ping: function () { RA.ping(); } } });
 HUD.init({
+  order: playOrder,
   RACE_PK: RACE_PK, RACE_LIMIT: RACE_LIMIT, TASKS_WIN: TASKS_WIN, ULT_COST: ULT_COST, TASKDEF: TASKDEF, RABIL: RABIL, fmt: fmt, taskProg: raceTaskProg, isTouch: IS_TOUCH, hap: hap,
   onAbility: function (i) { RACE.ability(RACE.me, i); }, onItem: function () { raceUseItem(RACE); }, onUlt: function () { raceUltMenu(RACE); }, onHorn: function () { RACE.horn(RACE.me); }
 });
@@ -7282,7 +7298,7 @@ $('tasksBack').addEventListener('click', function () { $('tasks').classList.add(
 $('shareBtn').addEventListener('click', function () {
   var r = RACE.lastRes; if (!r) return;
   var head = r.role === 'gegich' ? (r.win ? 'Ушёл от полиции на Жиге' : 'Меня прижали на Жиге') : (r.win ? 'Задержал Жигу Гегича' : 'Жига от меня ушла');
-  var how = share(head + ' в «Гегич: Пакетный режим»: пакеты ' + r.pk + '/' + RACE_PK + ', ' + r.kmh + ' км/ч, заданий ' + r.tasks + '. Сможешь лучше?');
+  var how = share(head + ' в «Гегич: Пакетный режим»: заказы ' + r.pk + '/' + RACE_PK + ', ' + r.kmh + ' км/ч, заданий ' + r.tasks + '. Сможешь лучше?');
   if (how === 'copy') $('shareBtn').textContent = 'СКОПИРОВАНО';
 });
 
@@ -7290,5 +7306,5 @@ loadMissions();
 Game.init();
 renderMissions();
 // отладочный доступ для тестового стенда: открыть игру с #debug в адресе
-if (/debug/.test(location.hash)) window.__G = { THREE: THREE, renderer: renderer, RACE: RACE, RW: RW, MAP: function () { return MAPID; }, spbRoofH: spbRoofH, NET: NET, Game: Game, raceSolo: raceSolo, raceCountdown: raceCountdown, QL: QL, BENCH: BENCH, applyQualityRuntime: applyQualityRuntime, Notify: Notify, HUD: HUD, PROFILE: PROFILE, PREF: PREF, UI: UI, pauseOpen: pauseOpen, menuRefresh: menuRefresh, POST: POST, LOOK: LOOK, FMAT: FMAT, BATCH_MATS: BATCH_MATS, raceDoor: raceDoor, VSPEC: VSPEC, GAR3D: GAR3D, carImpact: carImpact, carRepair: carRepair, rwGroundH: rwGroundH, carGround: carGround, Snd: Snd, RA: RA, CAMW: CAMW, raceNuke: raceNuke, rwLOS: rwLOS };
+if (/debug/.test(location.hash)) window.__G = { THREE: THREE, playEvent: playEvent, playOrder: playOrder, playTick: playTick, renderer: renderer, RACE: RACE, RW: RW, MAP: function () { return MAPID; }, spbRoofH: spbRoofH, NET: NET, Game: Game, raceSolo: raceSolo, raceCountdown: raceCountdown, QL: QL, BENCH: BENCH, applyQualityRuntime: applyQualityRuntime, Notify: Notify, HUD: HUD, PROFILE: PROFILE, PREF: PREF, UI: UI, pauseOpen: pauseOpen, menuRefresh: menuRefresh, POST: POST, LOOK: LOOK, FMAT: FMAT, BATCH_MATS: BATCH_MATS, raceDoor: raceDoor, VSPEC: VSPEC, GAR3D: GAR3D, carImpact: carImpact, carRepair: carRepair, rwGroundH: rwGroundH, carGround: carGround, Snd: Snd, RA: RA, CAMW: CAMW, raceNuke: raceNuke, rwLOS: rwLOS };
 })();

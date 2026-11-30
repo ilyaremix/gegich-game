@@ -279,6 +279,37 @@ body.touch .mn-ctrl { display: none; }
 .h-card.arr { animation: arrShake .4s infinite; }
 @keyframes arrShake { 0%, 100% { transform: rotate(-1.2deg); } 50% { transform: rotate(-.2deg) translateX(1px); } }
 .h-card.foot .hc-hp { display: flex; }
+/* этап 5.1: карточка заказа - клиент, фраза от руки, адрес, условие, таймер */
+.hc-who { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.hc-who b { font: 700 13px/1.15 var(--f-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.hc-tm { font-size: 10px; line-height: 1; padding: 2px 5px; border: 2px solid var(--ink); white-space: nowrap; }
+.hc-tm:empty { display: none; }
+.hc-tm.lo { background: var(--red); color: #fff; border-color: var(--red); animation: tmBlink .5s infinite alternate; }
+.hc-tm.late { background: var(--ink); color: var(--paper); }
+@keyframes tmBlink { to { opacity: .55; } }
+.hc-ph { font: 700 15px/1 var(--f-hand); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin: -1px 0 1px; }
+.hc-ph:empty { display: none; }
+.hc-ad span:first-child { overflow: hidden; text-overflow: ellipsis; min-width: 0; color: var(--ink); }
+.hc-ad span:last-child { color: var(--muted); }
+.hc-cnd { font: 400 8px/1 var(--f-hd); padding: 2px 4px; border: 2px solid currentColor; transform: rotate(-2deg); white-space: nowrap; }
+.hc-cnd.fragile { color: var(--red); } .hc-cnd.notail { color: var(--blue); } .hc-cnd.hot { color: #d65f00; } .hc-cnd.style { color: #8a3dff; }
+.hc-tb { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(21, 23, 26, .12); }
+.hc-tb i { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: var(--green); transition: width .1s linear; }
+.hc-tb.mid i { background: #e0a800; } .hc-tb.lo i { background: var(--red); }
+.h-card.cop .hc-ph, .h-card.cop .hc-tb, .h-card.foot .hc-ph { display: none; }
+/* шкала стиля над спидометром: множитель, 4 деления, текущая цепочка */
+.h-style { position: absolute; left: 50%; bottom: calc(var(--sb) + 92px); width: 168px; margin-left: -84px; box-sizing: border-box; height: 22px; padding: 0 8px; display: flex; align-items: center; gap: 7px;
+  background: var(--lcdbg); border: 2px solid #2b2b2b; box-shadow: 0 0 0 2px var(--ink); border-radius: 6px; font: 700 11px/1 var(--f-mono); color: #9fbf9c; pointer-events: none; }
+.h-style b { min-width: 30px; color: #9fbf9c; }
+.h-style.m b { color: var(--yel); text-shadow: 0 0 6px rgba(255, 212, 0, .55); }
+.hs-bar { flex: 1; display: flex; gap: 3px; }
+.hs-bar i { position: relative; flex: 1; height: 8px; background: #20331f; overflow: hidden; }
+.hs-bar u { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--yel); }
+.h-style em { min-width: 42px; text-align: right; font-style: normal; color: var(--yel); }
+.h-style.on em { animation: chPulse .5s infinite alternate; }
+.h-style.on { border-color: #6b5a00; }
+@keyframes chPulse { to { color: #fff3a0; } }
+body.onfoot .h-style { display: none; }
 .h-card .ok { color: var(--green); } .h-card .bad { color: var(--red); }
 .h-feed { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
 .dy.fd { animation: fdIn .18s ease-out both; transition: opacity .25s, transform .25s; }

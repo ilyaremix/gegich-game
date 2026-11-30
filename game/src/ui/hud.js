@@ -2,8 +2,8 @@
 // карта, деньги за гонку, спидометр «четвёрки», наклейки способностей.
 // Модуль только читает состояние гонки (объект RACE из legacy) и пишет в DOM.
 import * as Notify from './notify.js';
-import { recipient } from './flavor.js';
-import { PK_PAY, TASK_PAY, rub } from './profile.js';
+import { TASK_PAY, rub } from './profile.js';
+import { timeLeft, condLine, fmtMult } from '../play/orders.js';
 
 let C = null;            // контекст из legacy: константы и колбэки
 const E = {};            // кэш элементов
@@ -18,10 +18,11 @@ function setT(el, t) { if (el && el.textContent !== t) el.textContent = t; }
 export function init(ctx) {
   C = ctx;
   ['hCard', 'hcTitle', 'hcTag', 'hcL1', 'hcL2a', 'hcL2b', 'hcBarF', 'hcBarT', 'hcHp', 'hPlate', 'hCash', 'hTasks', 'rTasks', 'hStates', 'hSeg', 'rSpeed', 'rSpdN', 'rGear', 'hNit', 'hBody',
-    'hGunN', 'hGunF', 'rAb', 'pDoor', 'rRadarIn', 'hFeed', 'hStamp'].forEach(function (id) { E[id] = $(id); });
+    'hGunN', 'hGunF', 'rAb', 'pDoor', 'rRadarIn', 'hFeed', 'hStamp', 'hcWho', 'hcTm', 'hcPh', 'hcDist', 'hcTb', 'hcTbF', 'hStyle', 'hsMul', 'hsCh'].forEach(function (id) { E[id] = $(id); });
   let h = ''; for (let i = 0; i < 18; i++) h += '<i class="' + (i >= 16 ? 'rd' : (i >= 12 ? 'hi0' : '')) + '"></i>';
   E.hSeg.innerHTML = h; E.segs = Array.prototype.slice.call(E.hSeg.children);
   E.hp = Array.prototype.slice.call(E.hcHp.children);
+  E.hsU = Array.prototype.slice.call(document.querySelectorAll('#hsBar u'));
   Notify.bind(E.hFeed, E.hStamp);
   E.hTasks.addEventListener('pointerdown', function (e) { e.stopPropagation(); e.preventDefault(); const o = !E.rTasks.classList.contains('open'); E.rTasks.classList.toggle('open', o); tasksOpenT = o ? 6 : 0; });
 }
@@ -115,23 +116,33 @@ export function slow(R) {
   const card = E.hCard;
   if (lastFoot !== foot) { lastFoot = foot; card.classList.toggle('foot', foot); }
   const g = R.geg, ot = R.ot || me;
+  const o = C.order ? C.order(R) : null;
   if (!cop) {
+    // этап 5.1: карточка заказа - клиент, фраза, адрес, таймер, условие, оплата
     const s = R.pkSpot ? R.pkSpot() : null, dpk = s ? Math.round(Math.hypot(s[0] - me.x, s[1] - me.z)) : 0;
-    const who = R.pkSeq ? recipient(R.pkSeq[R.pkPtr % R.pkSeq.length]) : '';
-    setT(E.hcTitle, foot ? 'ГЕГИЧ' : 'НАКЛАДНАЯ № ' + Math.min(C.RACE_PK, R.pk + 1));
-    setT(E.hcTag, foot ? 'ПЕШКОМ' : R.pk + '/' + C.RACE_PK);
-    setT(E.hcL1, (foot ? 'заказ: ' : '') + who);
-    setT(E.hcL2a, dpk + ' м' + (foot ? ' · пакеты ' + R.pk + '/' + C.RACE_PK : ''));
-    setT(E.hcL2b, '+' + rub(PK_PAY));
+    setT(E.hcTitle, foot ? 'ГЕГИЧ ПЕШКОМ' : 'ЗАКАЗ № ' + Math.min(C.RACE_PK, R.pk + 1));
+    setT(E.hcTag, R.pk + '/' + C.RACE_PK);
+    if (o) {
+      setT(E.hcWho, o.who); setT(E.hcPh, '«' + o.phrase + '»'); setT(E.hcL1, o.addr); setT(E.hcDist, dpk + ' м');
+      const left = timeLeft(o, R.t), mine = R.geg === me;
+      setT(E.hcTm, mine ? (left < 0 ? 'ОПОЗДАЛ' : mm(left)) : '');
+      E.hcTm.className = 'hd hc-tm' + (left < 0 ? ' late' : (left < 10 ? ' lo' : ''));
+      const f = Math.max(0, Math.min(1, left / o.T)); E.hcTbF.style.width = (f * 100).toFixed(1) + '%'; E.hcTb.className = 'hc-tb' + (f < 0.25 ? ' lo' : (f < 0.5 ? ' mid' : ''));
+      const cl = condLine(o, R.sty ? R.sty.chain : 0), ch = cl ? '<span class="hc-cnd ' + o.cond + '">' + esc(cl) + '</span>' : '<span></span>';
+      if (E.hcL2a._h !== ch) { E.hcL2a._h = ch; E.hcL2a.innerHTML = ch; } E.hcL2a.className = '';
+      setT(E.hcL2b, '+' + rub(Math.round(o.base * (R.sty ? R.sty.mult : 1))));
+    }
   } else {
     const dg = g ? Math.round(Math.hypot(g.x - me.x, g.z - me.z)) : 0;
     setT(E.hcTitle, foot ? 'ПАТРУЛЬНЫЙ' : 'ОРИЕНТИРОВКА');
     setT(E.hcTag, dg + ' м');
-    setT(E.hcL1, !g ? '' : (g.foot ? 'Гегич пешком' : (g.spec ? 'угнал: ' + String(g.spec.n).toLowerCase() : 'ВАЗ-2104, вишнёвая')));
+    setT(E.hcWho, !g ? '' : (g.foot ? 'Гегич пешком' : (g.spec ? 'угнал: ' + String(g.spec.n).toLowerCase() : 'ВАЗ-2104, вишнёвая'))); setT(E.hcTm, '');
+    setT(E.hcL1, o ? 'везёт: ' + o.addr : ''); setT(E.hcDist, '');
     let st = '● видно', bad = false;
     if (g && g.ghost > 0) { st = '● невидимка'; bad = true; } else if (R.decoyT > 0) { st = '● двоится на радаре'; bad = true; } else if (dg < 40) st = '● сидишь на хвосте';
+    if (E.hcL2a._h) { E.hcL2a._h = ''; E.hcL2a.innerHTML = ''; }
     setT(E.hcL2a, st); E.hcL2a.className = bad ? 'bad' : 'ok';
-    setT(E.hcL2b, 'пакеты ' + R.pk + '/' + C.RACE_PK);
+    setT(E.hcL2b, 'заказы ' + R.pk + '/' + C.RACE_PK);
   }
   // задержание
   const ar = R.ar || 0, arr = ar > 0.02;
@@ -190,9 +201,23 @@ export function slow(R) {
     setT(E.pDoor, foot ? (nc === 'steal' ? 'УГНАТЬ' + (C.isTouch ? '' : ' · G') : (nc === 'own' ? 'СЕСТЬ' : 'СЕСТЬ?')) : 'ВЫЙТИ');
     E.pDoor.style.opacity = foot && !nc ? '.55' : '';
   }
+  styleMeter(R);
   states(R);
   updAbil(R);
 }
+
+/* ---------- шкала стиля (этап 5.1): множитель, 4 деления, текущая цепочка ---------- */
+function styleMeter(R) {
+  const S = R.sty; if (!S || !E.hStyle) return;
+  const m = S.mult, full = Math.floor(S.lv + 1e-6), fr = S.frac;
+  setT(E.hsMul, '×' + fmtMult(m));
+  E.hsU.forEach(function (u, i) { const w = i < full ? 100 : (i === full ? Math.round(fr * 100) : 0); if (u._w !== w) { u._w = w; u.style.width = w + '%'; } });
+  setT(E.hsCh, S.chain > 0 ? '+' + S.chain : '');
+  const cls = 'h-style' + (S.chain > 0 ? ' on' : '') + (m > 1 ? ' m' : '');
+  if (E.hStyle.className !== cls) E.hStyle.className = cls;
+}
+function mm(s) { s = Math.max(0, Math.ceil(s)); const m = Math.floor(s / 60), c = s % 60; return m + ':' + (c < 10 ? '0' : '') + c; }
+function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
 /* ---------- плашки состояний у спидометра ---------- */
 function states(R) {

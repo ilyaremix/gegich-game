@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#121314">
 <title>Гегич: Пакетный режим 3D</title>
 <script src="https://telegram.org/js/telegram-web-app.js" async onload="window.__tgLoaded && window.__tgLoaded()"></script>
-  <script type="module" crossorigin src="./assets/index-DOId3fFq.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-5OQbDm3W.css">
+  <script type="module" crossorigin src="./assets/index-BZSXU9Tu.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-FmWBNpUL.css">
 </head>
 <body>
 <canvas id="gl"></canvas>
@@ -101,7 +101,7 @@
         <div class="joinrow"><input id="codeIn" class="hd" maxlength="5" placeholder="КОД" autocomplete="off" spellcheck="false"><button class="hd b b-dark" id="joinBtn" type="button">ВОЙТИ</button></div>
         <span class="hw note">код из 5 символов - спроси у того, кто создал комнату</span>
         <div class="rules"><b>ПРАВИЛА ПОГОНИ</b>
-          <span><span class="g">Жига</span>: развези 8 пакетов, продержись 3:00 или сделай 5 заданий</span>
+          <span><span class="g">Жига</span>: доставь 8 заказов, продержись 3:00 или сделай 5 заданий</span>
           <span><span class="c">Полиция</span>: прижми Жигу, разнеси её или сделай 5 заданий</span>
           <span>По ходу: ящики «?», ульты за молнии, Вася с бустом, бандиты с пулемётами</span>
         </div>
@@ -225,9 +225,12 @@
     <div class="h-tl">
       <div class="pp h-card" id="hCard">
         <span class="tp"></span>
-        <div class="hc-top"><span class="hd" id="hcTitle">НАКЛАДНАЯ</span><span class="hd hc-tag" id="hcTag">0/8</span></div>
-        <div class="hc-l1" id="hcL1"></div>
+        <div class="hc-top"><span class="hd" id="hcTitle">ЗАКАЗ</span><span class="hd hc-tag" id="hcTag">0/8</span></div>
+        <div class="hc-who" id="hcWhoR"><b id="hcWho"></b><span class="hd hc-tm" id="hcTm"></span></div>
+        <div class="hc-ph" id="hcPh"></div>
+        <div class="hc-l2 hc-ad"><span class="hc-l1" id="hcL1"></span><span id="hcDist"></span></div>
         <div class="hc-l2" id="hcL2"><span id="hcL2a"></span><span id="hcL2b"></span></div>
+        <div class="hc-tb" id="hcTb"><i id="hcTbF"></i></div>
         <div class="hc-bar" id="hcBar"><b><i id="hcBarF"></i></b><span class="hd" id="hcBarT">ЗАДЕРЖ. 0%</span></div>
         <div class="hc-hp" id="hcHp"><i></i><i></i><i></i><i></i><i></i></div>
       </div>
@@ -252,6 +255,7 @@
       </div>
     </div>
     <div class="h-states" id="hStates"></div>
+    <div class="h-style" id="hStyle"><b id="hsMul">×1</b><span class="hs-bar" id="hsBar"><i><u></u></i><i><u></u></i><i><u></u></i><i><u></u></i></span><em id="hsCh"></em></div>
     <div class="h-speedo" id="rSpeed">
       <div class="seg" id="hSeg"></div>
       <div class="sp-row"><b id="rSpdN">0</b><span class="sp-r"><i id="rGear">1</i><em>км/ч</em></span></div>
