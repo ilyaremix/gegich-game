@@ -21,6 +21,7 @@ VEH.uazC = Object.assign({}, VEH.uaz, { n: 'УАЗ', name: 'УАЗ', cls: 'УА�
 for (const k in VEH) VEH[k].id = k;
 
 // трафик и парковки: машины по номеру (у всех игроков одинаково - номер уходит в сеть как 'c' + n)
+for (const k in VEH) VEH[k].id = k; // id - для голоса мотора (src/audio/cars.js: ENG)
 export const TRAF = ['zhiga', 'taxi', 'priora', 'nine', 'gazel', 'vestaC', 'merc', 'taxi', 'zhiga', 'paz', 'nine', 'priora', 'kamaz', 'sport', 'gazel', 'zhiga', 'uazC', 'taxi', 'nine', 'priora'];
 export const PARK = ['zhiga', 'priora', 'nine', 'vestaC', 'merc', 'taxi', 'zhiga', 'gazel', 'priora', 'nine', 'uazC', 'sport', 'zhiga', 'merc', 'nine', 'priora'];
 export const PAL = {

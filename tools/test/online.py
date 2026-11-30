@@ -22,7 +22,7 @@ res = {}
 errs = []
 try:
     with sync_playwright() as p:
-        b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
+        b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--autoplay-policy=no-user-gesture-required"])  # со звуком: голоса машин по сети
         pages = []
         for name in ("host", "guest"):
             ctx = b.new_context(viewport={"width": 915, "height": 412})
