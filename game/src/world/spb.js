@@ -1,0 +1,472 @@
+// Карта центра Петербурга (этап 2.5). Данные - src/assets/map/spb.json (скрипт tools/map/osm_spb.py,
+// © участники OpenStreetMap, ODbL). Масштаб 1:1, круг радиусом 1935 м: от площади Восстания по Невскому
+// до Адмиралтейства и через Неву до «Горьковской». Координаты: x - восток, z - юг (север = -z).
+//
+// Модуль заполняет те же структуры RW, что и старая карта (дороги -> граф, коллизии, точки), поэтому полиция,
+// трафик, пакеты и остальная логика игры работают как раньше. Что здесь нового:
+//  - вода и дома - растры 2 м (S.wg - вода, S.hg - высота дома): «в воде ли», «на крыше ли», «в доме ли»;
+//  - стены домов - односторонние отрезки (коллизия rwSeg с нормалью наружу), парапеты и перила - двусторонние;
+//  - мелкие повторяющиеся детали (парапеты, мосты, сады) склеиваются кусками по 256 м.
+import * as THREE from 'three';
+import mapUrl from '../assets/map/spb.json?url';
+import { buildLandmarks } from './landmarks.js';
+
+export function loadSpb() {
+  return fetch(mapUrl).then(function (r) { if (!r.ok) throw new Error('map ' + r.status); return r.json(); });
+}
+
+const CARK = { primary: 'ave', secondary: 'ave', trunk: 'ave', motorway: 'ave', primary_link: 'st', secondary_link: 'st', trunk_link: 'st',
+  tertiary: 'st', tertiary_link: 'st', unclassified: 'st', residential: 'st', living_street: 'st' };
+const CHURCH = { cathedral: 1, church: 1, chapel: 1 };
+
+function dec(a, q) { const o = new Array(a.length >> 1); for (let i = 0, k = 0; i < a.length; i += 2, k++) o[k] = [a[i] / q, a[i + 1] / q]; return o; }
+function inRing(x, z, P) { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if (((a[1] > z) !== (b[1] > z)) && (x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0])) c = !c; } return c; }
+function inPoly(x, z, rings) { if (!inRing(x, z, rings[0])) return false; for (let k = 1; k < rings.length; k++) if (inRing(x, z, rings[k])) return false; return true; }
+function ringArea(P) { let A = 0; for (let i = 0, k = P.length - 1; i < P.length; k = i++) A += P[k][0] * P[i][1] - P[i][0] * P[k][1]; return A / 2; }
+function bbox(P) { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; P.forEach(function (p) { if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; if (p[1] < z0) z0 = p[1]; if (p[1] > z1) z1 = p[1]; }); return [x0, z0, x1, z1]; }
+function segDist(ax, az, bx, bz, x, z) { const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz, t = L2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)) : 0; return Math.hypot(x - ax - dx * t, z - az - dz * t); }
+function h2(a, b) { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); }
+
+/** Заливка многоугольников (чёт-нечет) по клеткам: fill(ряд, первая клетка, последняя) для клеток, чей центр внутри. */
+function scanFill(rings, cell, org, n, fill) {
+  const E = []; let zmin = 1e9, zmax = -1e9;
+  rings.forEach(function (P) {
+    for (let i = 0, k = P.length - 1; i < P.length; k = i++) {
+      const a = P[k], b = P[i]; if (a[1] === b[1]) continue;
+      E.push(a[0], a[1], b[0], b[1]); zmin = Math.min(zmin, a[1], b[1]); zmax = Math.max(zmax, a[1], b[1]);
+    }
+  });
+  const j0 = Math.max(0, Math.ceil((zmin - org) / cell - 0.5)), j1 = Math.min(n - 1, Math.floor((zmax - org) / cell - 0.5)), xs = [];
+  for (let j = j0; j <= j1; j++) {
+    const zc = org + (j + 0.5) * cell; xs.length = 0;
+    for (let e = 0; e < E.length; e += 4) { const az = E[e + 1], bz = E[e + 3]; if ((az > zc) !== (bz > zc)) xs.push(E[e] + (zc - az) * (E[e + 2] - E[e]) / (bz - az)); }
+    if (xs.length < 2) continue;
+    xs.sort(function (a, b) { return a - b; });
+    for (let k = 0; k + 1 < xs.length; k += 2) {
+      const i0 = Math.max(0, Math.ceil((xs[k] - org) / cell - 0.5)), i1 = Math.min(n - 1, Math.floor((xs[k + 1] - org) / cell - 0.5));
+      if (i1 >= i0) fill(j, i0, i1);
+    }
+  }
+}
+
+/** Рёбра колец с нормалью наружу из «тела» многоугольника (у дворов-дыр - внутрь двора). */
+function outEdges(rings) {
+  const E = [];
+  rings.forEach(function (P, ri) {
+    const s = (ringArea(P) > 0 ? 1 : -1) * (ri ? -1 : 1);
+    for (let i = 0; i < P.length; i++) {
+      const a = P[i], b = P[(i + 1) % P.length], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz);
+      if (L < 0.2) continue;
+      E.push({ ax: a[0], az: a[1], bx: b[0], bz: b[1], nx: s * dz / L, nz: -s * dx / L, L: L });
+    }
+  });
+  return E;
+}
+
+/* ---------- геометрия ---------- */
+function shapeGeo(rings, y, cx, cz) {
+  cx = cx || 0; cz = cz || 0;
+  const toV = function (P) { return P.map(function (p) { return new THREE.Vector2(p[0] - cx, -(p[1] - cz)); }); };
+  const sh = new THREE.Shape(toV(rings[0]));
+  for (let k = 1; k < rings.length; k++) sh.holes.push(new THREE.Path(toV(rings[k])));
+  const g = new THREE.ShapeGeometry(sh), P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv;
+  for (let i = 0; i < P.count; i++) { const px = P.getX(i), py = P.getY(i); P.setXYZ(i, px, y, -py); N.setXYZ(i, 0, 1, 0); U.setXY(i, px * 0.25, py * 0.25); }
+  return g;
+}
+
+/** Стены по рёбрам (локально вокруг cx, cz): UV в пролётах (~3,3 м) и этажах, v0 - номер первого этажа. */
+function wallsGeo(E, cx, cz, y0, h, floors, v0) {
+  const pos = [], nor = [], uv = [], idx = [];
+  v0 = v0 || 0;
+  E.forEach(function (e) {
+    let lx = e.ax, lz = e.az, rx = e.bx, rz = e.bz;
+    if ((e.bx - e.ax) * e.nz - (e.bz - e.az) * e.nx < 0) { lx = e.bx; lz = e.bz; rx = e.ax; rz = e.az; } // слева направо, если смотреть снаружи
+    const nb = Math.max(1, Math.round(e.L / 3.3)), o = pos.length / 3;
+    lx -= cx; rx -= cx; lz -= cz; rz -= cz;
+    pos.push(lx, y0, lz, rx, y0, rz, rx, h, rz, lx, h, lz);
+    for (let k = 0; k < 4; k++) nor.push(e.nx, 0, e.nz);
+    uv.push(0, v0, nb, v0, nb, v0 + floors, 0, v0 + floors);
+    idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+  return g;
+}
+
+/** Купол (1), луковица (2), шатёр/конус (3) - вокруг (0, y, 0), полуоси rx, rz, высота hgt. */
+function capGeo(shape, rx, rz, y, hgt) {
+  const prof = [];
+  if (shape === 3) prof.push(new THREE.Vector2(1, 0), new THREE.Vector2(0.02, 1));
+  else if (shape === 2) { for (let i = 0; i <= 16; i++) { const t = i / 16, w = t < 0.55 ? 0.78 + 0.5 * Math.sin(t / 0.55 * Math.PI * 0.62) : 1.17 * Math.pow(Math.max(0, (1 - t) / 0.45), 1.6); prof.push(new THREE.Vector2(Math.max(0.02, w), t)); } }
+  else { for (let i = 0; i <= 10; i++) { const a = i / 10 * Math.PI / 2; prof.push(new THREE.Vector2(Math.max(0.02, Math.cos(a)), Math.sin(a))); } }
+  const g = new THREE.LatheGeometry(prof, 20);
+  g.scale(rx, hgt, rz); g.translate(0, y, 0);
+  return g;
+}
+
+/** Ленты дорог (тротуарные улицы, проезды): полосы с подрезкой углов. */
+function ribbonGeo(list, y) {
+  const pos = [], idx = [];
+  list.forEach(function (r) {
+    const P = r.pts, n = P.length, hw = r.w / 2, L = [], Rr = [];
+    for (let i = 0; i < n; i++) {
+      const cur = P[i]; let d1 = null, d2 = null;
+      if (i > 0) { const pv = P[i - 1], l1 = Math.hypot(cur[0] - pv[0], cur[1] - pv[1]) || 1; d1 = [(cur[0] - pv[0]) / l1, (cur[1] - pv[1]) / l1]; }
+      if (i < n - 1) { const nx = P[i + 1], l2 = Math.hypot(nx[0] - cur[0], nx[1] - cur[1]) || 1; d2 = [(nx[0] - cur[0]) / l2, (nx[1] - cur[1]) / l2]; }
+      let t = d1 && d2 ? [d1[0] + d2[0], d1[1] + d2[1]] : (d1 || d2); const tl = Math.hypot(t[0], t[1]) || 1; t = [t[0] / tl, t[1] / tl];
+      const px = -t[1], pz = t[0], mit = d1 && d2 ? 1 / Math.max(0.5, px * -d1[1] + pz * d1[0]) : 1;
+      L.push([cur[0] + px * hw * mit, cur[1] + pz * hw * mit]); Rr.push([cur[0] - px * hw * mit, cur[1] - pz * hw * mit]);
+    }
+    for (let i = 0; i < n - 1; i++) {
+      const o = pos.length / 3;
+      pos.push(L[i][0], y, L[i][1], Rr[i][0], y, Rr[i][1], L[i + 1][0], y, L[i + 1][1], Rr[i + 1][0], y, Rr[i + 1][1]);
+      idx.push(o, o + 2, o + 1, o + 1, o + 2, o + 3);
+    }
+  });
+  const g = new THREE.BufferGeometry(), nor = new Float32Array(pos.length), uv = new Float32Array(pos.length / 3 * 2);
+  for (let i = 1; i < nor.length; i += 3) nor[i] = 1;
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx);
+  return g;
+}
+
+/** Накопитель геометрии куска карты (мировые координаты, цвет в вершинах): стены и крыши сотен домов -
+    один экземпляр батча, отсечение по камере - кусками, а не по каждому дому. */
+function MeshAcc() { this.p = []; this.n = []; this.u = []; this.c = []; this.i = []; }
+MeshAcc.prototype.walls = function (E, y0, h, floors, v0, uo, col) {
+  const P = this.p, N = this.n, U = this.u, C = this.c, I = this.i;
+  E.forEach(function (e) {
+    let lx = e.ax, lz = e.az, rx = e.bx, rz = e.bz;
+    if ((e.bx - e.ax) * e.nz - (e.bz - e.az) * e.nx < 0) { lx = e.bx; lz = e.bz; rx = e.ax; rz = e.az; }
+    const nb = Math.max(1, Math.round(e.L / 3.3)), o = P.length / 3;
+    P.push(lx, y0, lz, rx, y0, rz, rx, h, rz, lx, h, lz);
+    for (let k = 0; k < 4; k++) { N.push(e.nx, 0, e.nz); C.push(col.r, col.g, col.b); }
+    U.push(uo, v0, uo + nb, v0, uo + nb, v0 + floors, uo, v0 + floors); // uo - номер дома x 1000 (зерно фасада в шейдере)
+    I.push(o, o + 1, o + 2, o, o + 2, o + 3);
+  });
+};
+MeshAcc.prototype.geom = function (g, col) {
+  const P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, o = this.p.length / 3;
+  for (let i = 0; i < P.count; i++) { this.p.push(P.getX(i), P.getY(i), P.getZ(i)); this.n.push(N.getX(i), N.getY(i), N.getZ(i)); this.u.push(U ? U.getX(i) : 0, U ? U.getY(i) : 0); this.c.push(col.r, col.g, col.b); }
+  const ix = g.index; if (ix) for (let i = 0; i < ix.count; i++) this.i.push(ix.getX(i) + o); else for (let i = 0; i < P.count; i++) this.i.push(o + i);
+  g.dispose();
+};
+MeshAcc.prototype.build = function () {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.p), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(this.n), 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(this.u), 2)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(this.c), 3));
+  g.setIndex(new THREE.BufferAttribute(new Uint32Array(this.i), 1));
+  return g;
+};
+
+/** Склейка мелочи кусками карты: один экземпляр батча на кусок вместо сотен. */
+function Chunks(size) { this.s = size; this.m = new Map(); }
+Chunks.prototype.add = function (key, material, geo, x, z, m) {
+  const k = key + '|' + Math.floor(x / this.s) + ',' + Math.floor(z / this.s);
+  let e = this.m.get(k); if (!e) { e = { key: key, mat: material, parts: [] }; this.m.set(k, e); }
+  e.parts.push(m ? { geo: geo, m: m } : { geo: geo });
+};
+Chunks.prototype.flush = function (bt, merge) { this.m.forEach(function (e) { bt.add(e.key, e.mat, merge(e.parts), 0, 0, 0); }); this.m.clear(); };
+
+/* ---------- раскладка ---------- */
+/** Дороги (граф строит игра), растр воды, мосты. Вызывать до rwBuildGraph. */
+export function spbLayout(D, K) {
+  const RW = K.RW, q = D.q, R = D.R;
+  const S = RW.spb = { R: R, D: D, minor: [], ped: [], bridges: [], cell: 2 };
+  RW.LIMX = RW.LIMZ = RW.LIM = R; RW.PC = [1e6, 1e6]; RW.PR = 0; RW.CW = 0; RW.canalEnd = -1e6;
+  const polys = function (L) { return (L || []).filter(Boolean).map(function (p) { return p.map(function (r) { return dec(r, q); }); }).filter(function (p) { return p[0].length >= 3; }); };
+  S.land = polys(D.land); S.parks = polys(D.parks); S.sq = polys(D.sq);
+  const objs = function (L) { return L.map(function (o) { const c = Object.assign({}, o); c.rings = o.p.map(function (r) { return dec(r, q); }); delete c.p; return c; }).filter(function (o) { return o.rings[0].length >= 3; }); };
+  S.b = objs(D.b); S.parts = objs(D.parts);
+  S.trees = []; for (let i = 0; i + 1 < D.trees.length; i += 2) S.trees.push([D.trees[i] / q, D.trees[i + 1] / q]);
+  D.roads.forEach(function (r) {
+    const P = dec(r.p, q); if (P.length < 2) return;
+    const ck = CARK[r.k]; let road;
+    if (ck) road = K.rwRoad(P, r.w, ck);
+    else { road = { pts: P, w: r.w, kind: r.k === 'pedestrian' ? 'ped' : 'svc', closed: false, minor: true }; (r.k === 'pedestrian' ? S.ped : S.minor).push(road); }
+    road.osm = r.k; if (r.n) road.name = r.n; if (r.o) road.oneway = true;
+    if (r.b) { road.bridge = true; S.bridges.push(road); }
+  });
+  // вода: 1, суша: 0 (клетки 2 м); мосты - суша
+  const cell = S.cell, n = S.n = Math.ceil(2 * R / cell), wg = S.wg = new Uint8Array(n * n).fill(1);
+  const rings = []; S.land.forEach(function (p) { p.forEach(function (r) { rings.push(r); }); });
+  scanFill(rings, cell, -R, n, function (j, i0, i1) { wg.fill(0, j * n + i0, j * n + i1 + 1); });
+  S.bridges.forEach(function (r) {
+    const hw = r.w / 2 + 1.5;
+    for (let i = 0; i < r.pts.length - 1; i++) {
+      const a = r.pts[i], b = r.pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz); if (L < 1e-3) continue;
+      const ux = dx / L, uz = dz / L;
+      for (let s = -hw; s <= L + hw; s += 1) for (let t = -hw; t <= hw; t += 1) {
+        const ci = Math.floor((a[0] + ux * s - uz * t + R) / cell), cj = Math.floor((a[1] + uz * s + ux * t + R) / cell);
+        if (ci >= 0 && cj >= 0 && ci < n && cj < n) wg[cj * n + ci] = 0;
+      }
+    }
+  });
+  S.hg = new Uint8Array(n * n); // высоты домов (м), заполняет spbBuild
+}
+
+/** Вода ли в точке (по растру; мосты - суша; за краем карты - вода). */
+export function spbInWater(RW, x, z) {
+  const S = RW.spb, i = Math.floor((x + S.R) / S.cell), j = Math.floor((z + S.R) / S.cell);
+  if (i < 0 || j < 0 || i >= S.n || j >= S.n) return true;
+  return S.wg[j * S.n + i] === 1;
+}
+/** Высота дома в точке (0 - не дом). */
+export function spbRoofH(RW, x, z) {
+  const S = RW.spb, i = Math.floor((x + S.R) / S.cell), j = Math.floor((z + S.R) / S.cell);
+  if (i < 0 || j < 0 || i >= S.n || j >= S.n) return 0;
+  return S.hg[j * S.n + i];
+}
+
+/* ---------- город ---------- */
+/** Суша, сады, набережные, мосты, дома, 3D-части, деревья, граница. Вызывать после rwBuildGraph. */
+export function spbBuild(sc, K) {
+  const RW = K.RW, S = RW.spb, R = S.R, bt = K.bt, rr = K.rr, MT = K.mats, CH = new Chunks(256), n = S.n, cell = S.cell, hg = S.hg;
+  const M = new THREE.Matrix4(), Q4 = new THREE.Quaternion(), V3 = new THREE.Vector3(), S3 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+  function boxM(x, y, z, ang, sx, sy, sz) { Q4.setFromAxisAngle(UP, ang); return new THREE.Matrix4().compose(V3.set(x, y, z), Q4, S3.set(sx, sy, sz)); }
+  const stat = { b: 0, parts: 0, segs: 0, trees: 0 };
+  // вода - одна плоскость под всем городом (после земли: скрытые пиксели не считаются)
+  const wtr = new THREE.Mesh(new THREE.PlaneGeometry(2 * R + 1200, 2 * R + 1200), MT.water); wtr.rotation.x = -Math.PI / 2; wtr.position.y = -1.3; wtr.renderOrder = 1; sc.add(wtr);
+  // суша (тротуары, площади, дворы), сады, площади, пешеходные улицы
+  S.land.forEach(function (p) { bt.add('slabland', MT.land, shapeGeo(p, 0), 0, 0, 0); });
+  S.parks.forEach(function (p) { if (Math.abs(ringArea(p[0])) < 25) return; const b = bbox(p[0]); CH.add('slabpark', MT.grass, shapeGeo(p, 0.012), (b[0] + b[2]) / 2, (b[1] + b[3]) / 2); });
+  S.sq.forEach(function (p) { const b = bbox(p[0]); CH.add('slabsq', MT.cobble, shapeGeo(p, 0.014), (b[0] + b[2]) / 2, (b[1] + b[3]) / 2); });
+  const pedC = new Map(); S.ped.forEach(function (r) { const k = Math.floor(r.pts[0][0] / 256) + ',' + Math.floor(r.pts[0][1] / 256); (pedC.get(k) || pedC.set(k, []).get(k)).push(r); });
+  pedC.forEach(function (L) { bt.add('slabped', MT.cobble, ribbonGeo(L, 0.016), 0, 0, 0); });
+
+  // набережные: гранитная стенка и парапет по краю воды (кроме края карты и въездов на мосты)
+  const bseg = [];
+  S.bridges.forEach(function (r) { for (let i = 0; i < r.pts.length - 1; i++) bseg.push([r.pts[i], r.pts[i + 1], r.w / 2 + 1.4]); });
+  const nearBridge = function (x, z) { for (let i = 0; i < bseg.length; i++) { const s = bseg[i]; if (Math.abs(x - s[0][0]) > 400 && Math.abs(x - s[1][0]) > 400) continue; if (segDist(s[0][0], s[0][1], s[1][0], s[1][1], x, z) < s[2]) return true; } return false; };
+  S.land.forEach(function (p) {
+    p.forEach(function (ring) {
+      for (let i = 0; i < ring.length; i++) {
+        const a = ring[i], b = ring[(i + 1) % ring.length], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz);
+        if (L < 0.3 || Math.hypot((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) > R - 4) continue;
+        const np = Math.max(1, Math.ceil(L / 2)), ang = -Math.atan2(dz, dx);
+        let r0 = -1;
+        for (let k = 0; k <= np; k++) {
+          const gap = k === np || nearBridge(a[0] + dx * (k + 0.5) / np, a[1] + dz * (k + 0.5) / np);
+          if (!gap && r0 < 0) r0 = k;
+          if (gap && r0 >= 0) {
+            const t0 = r0 / np, t1 = k / np, ax = a[0] + dx * t0, az = a[1] + dz * t0, bx = a[0] + dx * t1, bz = a[1] + dz * t1, len = L * (t1 - t0), mx = (ax + bx) / 2, mz = (az + bz) / 2;
+            CH.add('quay', MT.granite, K.unitBox, mx, mz, boxM(mx, -1.62, mz, ang, len + 0.3, 3.2, 1.0));
+            CH.add('parapet', MT.granite, K.unitBox, mx, mz, boxM(mx, 0.45, mz, ang, len + 0.1, 0.9, 0.55));
+            K.rwSeg(ax, az, bx, bz, 0.3, 'parapet', 0.95); stat.segs++;
+            r0 = -1;
+          }
+        }
+      }
+    });
+  });
+  // мосты: плита под настилом и перила. Перила - только там, где снаружи вода, и не между двумя половинами
+  // одного моста (у Невского у Казанского - две проезжие части): иначе машины упираются в перила посреди моста
+  const otherBr = function (x, z, self) { for (let k = 0; k < S.bridges.length; k++) { const r = S.bridges[k]; if (r === self) continue; for (let i = 0; i < r.pts.length - 1; i++) if (segDist(r.pts[i][0], r.pts[i][1], r.pts[i + 1][0], r.pts[i + 1][1], x, z) < r.w / 2 + 1.2) return true; } return false; };
+  S.bridges.forEach(function (r) {
+    for (let i = 0; i < r.pts.length - 1; i++) {
+      const a = r.pts[i], b = r.pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz); if (L < 0.5) continue;
+      const ang = -Math.atan2(dz, dx), mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, px = -dz / L, pz = dx / L, o = r.w / 2 + 0.45;
+      CH.add('bridge', MT.bridge, K.unitBox, mx, mz, boxM(mx, -0.56, mz, ang, L + 0.4, 1.1, r.w + 1.4));
+      for (let sd = -1; sd <= 1; sd += 2) {
+        const np = Math.max(1, Math.ceil(L / 2)); let r0 = -1;
+        for (let k = 0; k <= np; k++) {
+          const t = (k + 0.5) / np, x = a[0] + dx * t + px * o * sd, z = a[1] + dz * t + pz * o * sd;
+          const gap = k === np || !spbInWater(RW, x + px * sd * 1.6, z + pz * sd * 1.6) || otherBr(x, z, r);
+          if (!gap && r0 < 0) r0 = k;
+          if (gap && r0 >= 0) {
+            const t0 = r0 / np, t1 = k / np, ax = a[0] + dx * t0 + px * o * sd, az = a[1] + dz * t0 + pz * o * sd, bx = a[0] + dx * t1 + px * o * sd, bz = a[1] + dz * t1 + pz * o * sd;
+            CH.add('rail', MT.rail, K.unitBox, (ax + bx) / 2, (az + bz) / 2, boxM((ax + bx) / 2, 0.5, (az + bz) / 2, ang, L * (t1 - t0) + 0.05, 1.0, 0.25));
+            K.rwSeg(ax, az, bx, bz, 0.2, 'rail', 1.1); stat.segs++;
+            r0 = -1;
+          }
+        }
+      }
+    }
+  });
+
+  // дома: стены с фасадами (свой цвет у каждого), крыши, коллизии (стены - отрезки наружу, крыша - растр высот)
+  const BMX = function (x, y, z, ang, sx, sy, sz) { return boxM(x, y, z, ang, sx, sy, sz); };
+  const LMD = buildLandmarks({ K: K, RW: RW, S: S, bt: bt, CH: CH, MT: MT, sc: sc, boxM: BMX, capGeo: capGeo, shapeGeo: shapeGeo, outEdges: outEdges, wallsGeo: wallsGeo }); // знаковые места - свои модели
+  const BCH = new Map(), bchunk = function (x, z) { const k = Math.floor(x / 192) + ',' + Math.floor(z / 192); let c = BCH.get(k); if (!c) { c = { f: new MeshAcc(), r: new MeshAcc() }; BCH.set(k, c); } return c; };
+  S.b.forEach(function (o, idx) {
+    const rings = o.rings, b = bbox(rings[0]);
+    let cx = 0, cz = 0; rings[0].forEach(function (p) { cx += p[0]; cz += p[1]; }); cx /= rings[0].length; cz /= rings[0].length;
+    const church = !!CHURCH[o.k];
+    let h = Math.max(3, o.h || 16), top = 0;
+    if (church && !o.x && h > 30) { top = h; h = Math.min(h, 24); } // высокий храм без 3D-частей: корпус + барабан и купол
+    const hh = Math.min(250, Math.round(h));
+    scanFill(rings, cell, -R, n, function (j, i0, i1) { for (let i = i0; i <= i1; i++) if (hg[j * n + i] < hh) hg[j * n + i] = hh; });
+    const E = outEdges(rings);
+    E.forEach(function (e) { K.rwSeg(e.ax, e.az, e.bx, e.bz, 0, 'building', h + 0.5, e.nx, e.nz); }); stat.segs += E.length;
+    if (o.x || LMD.has(o)) return; // контур с 3D-частями (рисуем части) или знаковое место (своя модель)
+    const y0 = o.m || 0, floors = Math.max(1, o.l || Math.round((h - y0) / 3.6));
+    if (church) {
+      const col = o.c || '#d9cfb4';
+      bt.add('pw' + col, K.matC(col, 0.82), wallsGeo(E, cx, cz, y0, h, 1, 0), cx, 0, cz);
+      bt.add('pr' + (o.rc || '#5f6a64'), K.matC(o.rc || '#5f6a64', 0.5, 0.4), shapeGeo(rings, h, cx, cz), cx, 0, cz);
+      if (top > h + 4) {
+        const rD = Math.max(3, Math.min(9, Math.min(b[2] - b[0], b[3] - b[1]) * 0.17)), tH = top - h, dTop = h + tH * 0.45, cTop = top - Math.min(9, tH * 0.18);
+        bt.add('pw' + col, K.matC(col, 0.82), new THREE.CylinderGeometry(rD, rD, dTop - h, 16, 1, true).translate(0, (h + dTop) / 2, 0), cx, 0, cz);
+        bt.add('dome' + (o.rc || '#4f7a6a'), K.matC(o.rc || '#4f7a6a', 0.45, 0.5), capGeo(3, rD * 1.05, rD * 1.05, dTop, cTop - dTop), cx, 0, cz);
+        bt.add('dome#d6a838', K.matC('#d6a838', 0.3, 0.85), capGeo(2, rD * 0.55, rD * 0.55, cTop, top - cTop), cx, 0, cz);
+      }
+    } else {
+      const ch = bchunk(cx, cz);
+      ch.f.walls(E, y0, h, floors, 0, (idx % 64) * 1000, o.c ? K.colOf(o.c) : K.facCol(Math.round(cx), Math.round(cz)));
+      ch.r.geom(shapeGeo(rings, h), MT.roofCols[idx % MT.roofCols.length]);
+    }
+    stat.b++;
+  });
+  BCH.forEach(function (c) { bt.add('facspb', MT.facadeV, c.f.build(), 0, 0, 0); bt.add('roofspb', MT.roofV, c.r.build(), 0, 0, 0); });
+  // 3D-части знаковых зданий: соборы, купола, башни (стены - с окнами, если это не храм)
+  S.parts.forEach(function (o) {
+    const rings = o.rings, b = bbox(rings[0]), w = b[2] - b[0], d = b[3] - b[1];
+    const cx = (b[0] + b[2]) / 2, cz = (b[1] + b[3]) / 2;
+    const capH = o.r === 1 || o.r === 2 || o.r === 3 ? (o.rh || Math.min(w, d) * (o.r === 2 ? 0.9 : 0.5)) : 0;
+    const h = Math.max(1, o.h || 12), y0 = o.m || 0, top = Math.max(y0 + 0.3, h - capH);
+    const E = outEdges(rings);
+    if (top - y0 > 0.4) {
+      if (!CHURCH[o.k] && MT.facade && top - y0 > 2.5) {
+        const f0 = Math.round(y0 / 3.6), fl = Math.max(1, Math.round((top - y0) / 3.6));
+        bt.addC('fac', MT.facade, wallsGeo(E, cx, cz, y0, top, fl, f0 > 0 ? f0 + 1 : 0), cx, 0, cz, o.c ? K.colOf(o.c) : K.facCol(Math.round(cx), Math.round(cz)));
+      } else { const col = o.c || '#d8cdb6'; bt.add('pw' + col, K.matC(col, 0.8), wallsGeo(E, cx, cz, y0, top, 1, 0), cx, 0, cz); }
+    }
+    if (capH > 0.3) {
+      const col = o.rc || (o.r === 2 ? '#d6a838' : (o.r === 3 ? '#5f6a64' : '#7c8c82')), gold = /d6a838|gold/.test(col);
+      bt.add('dome' + col, K.matC(col, gold ? 0.3 : 0.45, gold ? 0.85 : 0.45), capGeo(o.r, w / 2, d / 2, top, capH), cx, 0, cz);
+    } else bt.add('pr' + (o.rc || 'm'), o.rc ? K.matC(o.rc, 0.55, 0.35) : MT.roofs[0], shapeGeo(rings, top, cx, cz), cx, 0, cz);
+    stat.parts++;
+  });
+
+  // деревья: из OSM (на тротуарах и во дворах) + посадки в садах; ломаются, как раньше
+  const tg = new Set(), tk = function (x, z) { return Math.floor(x / 4.5) + ',' + Math.floor(z / 4.5); };
+  const freeT = function (x, z, minor) {
+    if (spbInWater(RW, x, z) || spbRoofH(RW, x, z) > 0 || spbRoofH(RW, x + 1.5, z) > 0 || spbRoofH(RW, x - 1.5, z) > 0 || spbRoofH(RW, x, z + 1.5) > 0 || spbRoofH(RW, x, z - 1.5) > 0) return false;
+    if (K.rwRoadDist(x, z) < minor) return false;
+    const gx = Math.floor(x / 4.5), gz = Math.floor(z / 4.5);
+    for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) if (tg.has((gx + a) + ',' + (gz + c))) return false;
+    return true;
+  };
+  const addT = function (x, z) { tg.add(tk(x, z)); RW.props.push({ x: x, z: z, kind: 'tree', s: 0.8 + rr() * 0.55, ry: rr() * 6 }); stat.trees++; };
+  S.trees.forEach(function (t) { if (freeT(t[0], t[1], 0.8)) addT(t[0], t[1]); });
+  let extra = 0;
+  S.parks.forEach(function (p) {
+    const A = Math.abs(ringArea(p[0])); if (A < 900 || extra > 2400) return;
+    const b = bbox(p[0]);
+    for (let x = b[0] + 5; x < b[2]; x += 10.5) for (let z = b[1] + 5; z < b[3]; z += 10.5) {
+      const tx = x + (rr() - 0.5) * 6, tz = z + (rr() - 0.5) * 6;
+      if (extra > 2400 || !inPoly(tx, tz, p) || !freeT(tx, tz, 2.4)) continue;
+      if (S.minor.length && minorNear(S, tx, tz, 2)) continue;
+      addT(tx, tz); extra++;
+    }
+  });
+
+  // граница карты: гранитный парапет по кругу там, где суша, и стена-коллизия по всему кругу
+  const segN = Math.ceil(2 * Math.PI * R / 8);
+  for (let i = 0; i < segN; i++) {
+    const a0 = i / segN * Math.PI * 2, a1 = (i + 1) / segN * Math.PI * 2, rb = R - 0.6;
+    const x0 = Math.cos(a0) * rb, z0 = Math.sin(a0) * rb, x1 = Math.cos(a1) * rb, z1 = Math.sin(a1) * rb, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
+    K.rwSeg(x0, z0, x1, z1, 0.6, 'edge', 99); stat.segs++;
+    if (!spbInWater(RW, mx * 0.997, mz * 0.997)) CH.add('edge', MT.granite, K.unitBox, mx, mz, boxM(mx, 0.6, mz, -Math.atan2(z1 - z0, x1 - x0), Math.hypot(x1 - x0, z1 - z0) + 0.2, 1.2, 0.8));
+  }
+  // за краем - продолжение города (кварталы без коллизий), чтобы не было обрыва; где Нева - открытая вода
+  const ringN = Math.ceil(2 * Math.PI * R / 30);
+  for (let i = 0; i < ringN; i++) {
+    const a = (i + 0.5) / ringN * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+    if (spbInWater(RW, ca * (R - 10), sa * (R - 10)) && spbInWater(RW, ca * (R - 25), sa * (R - 25))) continue;
+    const hgt = 14 + h2(i, 7) * 12, x = ca * (R + 17), z = sa * (R + 17), ry = Math.atan2(-ca, -sa);
+    if (MT.facade) bt.addC('fac', MT.facade, K.facadeGeo(27, hgt, 24), x, hgt / 2, z, K.facCol(i, 91), ry);
+    else { const fv = Math.floor(h2(i, 3) * MT.fmat.length); bt.add('fac' + fv, MT.fmat[fv], K.facadeGeo(27, hgt, 24), x, hgt / 2, z, ry); }
+    bt.add('roof' + (i % MT.roofs.length), MT.roofs[i % MT.roofs.length], K.boxG(27.6, 0.6, 24.6), x, hgt + 0.3, z, ry);
+  }
+  CH.flush(bt, K.geoMerge);
+  return stat;
+}
+
+function minorNear(S, x, z, pad) {
+  if (!S.mgrid) {
+    S.mgrid = new Map();
+    S.minor.forEach(function (r) { for (let i = 0; i < r.pts.length - 1; i++) { const a = r.pts[i], b = r.pts[i + 1], s = [a[0], a[1], b[0], b[1], r.w / 2]; for (let gx = Math.floor((Math.min(a[0], b[0]) - 8) / 32); gx <= Math.floor((Math.max(a[0], b[0]) + 8) / 32); gx++) for (let gz = Math.floor((Math.min(a[1], b[1]) - 8) / 32); gz <= Math.floor((Math.max(a[1], b[1]) + 8) / 32); gz++) { const k = gx + ',' + gz; (S.mgrid.get(k) || S.mgrid.set(k, []).get(k)).push(s); } } });
+  }
+  const L = S.mgrid.get(Math.floor(x / 32) + ',' + Math.floor(z / 32)); if (!L) return false;
+  for (let i = 0; i < L.length; i++) { const s = L[i]; if (segDist(s[0], s[1], s[2], s[3], x, z) < s[4] + pad) return true; }
+  return false;
+}
+
+/* ---------- точки появления и места ---------- */
+function roadPoint(RW, list, x, z) {
+  let best = null, bd = 1e18;
+  list.forEach(function (r) {
+    for (let i = 0; i < r.pts.length - 1; i++) {
+      const a = r.pts[i], b = r.pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz; if (L2 < 1) continue;
+      const t = Math.max(0.1, Math.min(0.9, ((x - a[0]) * dx + (z - a[1]) * dz) / L2)), px = a[0] + dx * t, pz = a[1] + dz * t, d = (px - x) * (px - x) + (pz - z) * (pz - z);
+      if (d < bd) { bd = d; best = { x: px, z: pz, dx: dx / Math.sqrt(L2), dz: dz / Math.sqrt(L2), w: r.w }; }
+    }
+  });
+  return best;
+}
+/** Старт: Жига - на Невском у Казанского собора (лицом к Адмиралтейству), полиция - в 250-450 м вокруг. */
+export function spbSpawns(K) {
+  const RW = K.RW;
+  const nev = RW.roads.filter(function (r) { return r.name === 'Невский проспект' && !r.bridge; });
+  let p = roadPoint(RW, nev.length ? nev : RW.roads, -860, 1000);
+  let dx = p.dx, dz = p.dz; if (dx > 0) { dx = -dx; dz = -dz; }
+  let a = Math.atan2(-dx, -dz), o = p.w / 4; // правая полоса
+  RW.spawnG = [p.x + Math.cos(a) * o, p.z - Math.sin(a) * o, a];
+  const big = RW.roads.filter(function (r) { return (r.kind === 'ave' || r.kind === 'st') && !r.bridge && r.w >= 8; });
+  RW.spawnC = [[330, -150], [-320, -230], [190, 360], [-400, 230]].map(function (d) {
+    const c = roadPoint(RW, big, RW.spawnG[0] + d[0], RW.spawnG[1] + d[1]);
+    let ex = c.dx, ez = c.dz; if (ex * (RW.spawnG[0] - c.x) + ez * (RW.spawnG[1] - c.z) < 0) { ex = -ex; ez = -ez; } // лицом к Жиге
+    return [c.x, c.z, Math.atan2(-ex, -ez)];
+  });
+}
+/** Место под постройку w x d рядом с (x, z): не вода, не дом, не дорога, рядом с дорогой. */
+export function spbFindPlace(K, x, z, w, d, near) {
+  const RW = K.RW;
+  for (let r = 0; r < 260; r += 4) {
+    const steps = Math.max(1, Math.round(r * 2 * Math.PI / 6));
+    for (let k = 0; k < steps; k++) {
+      const a = k / steps * Math.PI * 2, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+      let ok = true;
+      for (let sx = -w / 2; sx <= w / 2 && ok; sx += 2) for (let sz = -d / 2; sz <= d / 2 && ok; sz += 2) {
+        if (spbInWater(RW, px + sx, pz + sz) || spbRoofH(RW, px + sx, pz + sz) > 0 || K.rwRoadDist(px + sx, pz + sz) < 0.5) ok = false;
+      }
+      if (!ok || !K.rwFreeRect(px - w / 2, pz - d / 2, px + w / 2, pz + d / 2, 0.5)) continue;
+      if (near && K.rwRoadDist(px, pz) > Math.max(w, d) / 2 + near) continue;
+      return [px, pz];
+    }
+  }
+  return null;
+}
+
+/* ---------- текстуры-карты ---------- */
+function drawPoly(x, rings, X, col) { x.fillStyle = col; x.beginPath(); rings.forEach(function (P) { P.forEach(function (p, i) { if (i) x.lineTo(X(p[0]), X(p[1])); else x.moveTo(X(p[0]), X(p[1])); }); x.closePath(); }); x.fill('evenodd'); }
+function drawRoads(x, list, X, k, pad, col) { x.strokeStyle = col; list.forEach(function (r) { x.lineWidth = Math.max(1, (r.w + pad) * k); x.beginPath(); r.pts.forEach(function (p, i) { if (i) x.lineTo(X(p[0]), X(p[1])); else x.moveTo(X(p[0]), X(p[1])); }); x.stroke(); }); }
+
+/** Маска мокрых мест для отражений огней: дороги и тротуары - да, сады и вода - нет. */
+export function spbWetMask(RW) {
+  const S = RW.spb, R = S.R, N = 1024, k = N / (2 * R), c = document.createElement('canvas'); c.width = c.height = N;
+  const x = c.getContext('2d'), X = function (v) { return (v + R) * k; };
+  x.fillStyle = '#000'; x.fillRect(0, 0, N, N);
+  S.land.forEach(function (p) { drawPoly(x, p, X, '#8c8c8c'); });
+  S.parks.forEach(function (p) { drawPoly(x, p, X, '#000'); });
+  x.lineCap = 'round'; x.lineJoin = 'round';
+  drawRoads(x, S.minor, X, k, 0.5, '#bbb'); drawRoads(x, RW.roads, X, k, 1, '#fff');
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.flipY = false;
+  return { tex: t, x0: -R, z0: -R, size: 2 * R };
+}
+
+/** Мини-карта всего круга (k пикселей на метр). */
+export function spbMinimap(RW, k) {
+  const S = RW.spb, R = S.R, N = Math.round(2 * R * k), c = document.createElement('canvas'); c.width = c.height = N;
+  const x = c.getContext('2d'), X = function (v) { return (v + R) * k; };
+  x.fillStyle = '#2f6ea0'; x.fillRect(0, 0, N, N);
+  S.land.forEach(function (p) { drawPoly(x, p, X, '#41444f'); });
+  S.parks.forEach(function (p) { drawPoly(x, p, X, '#3f7a3a'); });
+  x.lineCap = 'round'; x.lineJoin = 'round';
+  drawRoads(x, S.minor, X, k, 0, '#565a66'); drawRoads(x, S.ped, X, k, 0, '#8a7a66'); drawRoads(x, RW.roads, X, k, 0, '#6a6e7c');
+  drawRoads(x, S.bridges, X, k, 0, '#c9a227');
+  S.b.forEach(function (o) { drawPoly(x, [o.rings[0]], X, '#121318'); });
+  return c;
+}

@@ -197,6 +197,7 @@
           <span class="hd cap">ПОДСКАЗКИ ВО ВРЕМЯ ИГРЫ</span>
           <div class="chips" id="hintBtns"><button class="ck" data-h="all" type="button">все</button><button class="ck" data-h="imp" type="button">только важные</button><button class="ck" data-h="off" type="button">выкл</button><span class="hw hint-n" id="hintNote">мелочь - в ленту слева</span></div>
         </div>
+        <span class="mono small-note set-osm">карта: © участники OpenStreetMap (ODbL) · текстуры: Poly Haven, ambientCG</span>
       </div>
     </div>
   </div>
@@ -328,6 +329,7 @@
     <div class="ld-stamp" id="ldStamp">ПРИНЯТО</div>
   </div>
   <div class="ld-tip" id="ldTip">совет: ящики «?» дают предметы</div>
+  <div class="ld-osm">карта: © участники OpenStreetMap</div>
 </div>
 <style>
   /* загрузка рисуется до основной таблицы стилей */
@@ -350,6 +352,7 @@
   .ld-stamp { position: absolute; right: -14px; bottom: -16px; padding: 4px 10px; border: 3px solid #D9261C; color: #D9261C; font: 400 12px 'Rubik Mono One', 'Arial Black', sans-serif; transform: rotate(-9deg) scale(1.6); background: rgba(243, 238, 226, .6); opacity: 0; transition: opacity .15s, transform .2s; }
   .ld-stamp.on { opacity: 1; transform: rotate(-9deg) scale(1); }
   .ld-tip { font: 700 clamp(16px, 4vmin, 22px) 'Caveat', cursive; color: #FFD400; text-align: center; padding: 0 20px; min-height: 1.2em; }
+  .ld-osm { position: absolute; bottom: 16px; right: 18px; font: 400 11px 'PT Mono', monospace; color: #8a8578; }
 </style>
 <script type="module" src="./src/main.js"></script>
 </body>

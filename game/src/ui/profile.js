@@ -25,12 +25,13 @@ export function level(xp) {
 export function rub(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ₽'; }
 
 /* ---------- награды за гонку ---------- */
-export const PK_PAY = 300, TASK_PAY = 200, WIN_PAY = 800;
+export const PK_PAY = 300, TASK_PAY = 200, WIN_PAY = 800, PLANE_PAY = 5000; // самолётик с Дома Зингера - 5000 ₽, как в 2012-м
 // res: { role, win, solo, pk, tasks, kmh, st, reason, t }
 export function raceReward(res) {
   let money = 100, xp = 50;
   if (res.role === 'gegich') { money += res.pk * PK_PAY; xp += res.pk * 25; }
   money += res.tasks * TASK_PAY; xp += res.tasks * 40;
+  money += ((res.st && res.st.plane) || 0) * PLANE_PAY;
   if (res.win) { money += res.reason === 'disconnect' ? WIN_PAY / 2 : WIN_PAY; xp += res.reason === 'disconnect' ? 60 : 150; }
   if (!res.solo) { money += 200; xp += 40; }
   return { money: money, xp: xp };

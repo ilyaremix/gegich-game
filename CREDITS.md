@@ -22,6 +22,17 @@
 | Unbounded - надписи на текстурах 3D-мира | SIL OFL 1.1 | https://fonts.google.com/specimen/Unbounded (пакет @fontsource/unbounded) |
 | Inter | SIL OFL 1.1 | https://fonts.google.com/specimen/Inter (пакет @fontsource/inter) |
 
+## Карта
+| Что | Автор | Лицензия | Где в игре |
+|---|---|---|---|
+| Центр Санкт-Петербурга: здания и их 3D-части, улицы, мосты, вода, сады, деревья | © участники OpenStreetMap | ODbL 1.0 | карта гонки (`game/src/assets/map/spb.json`, собирается скриптом `tools/map/osm_spb.py`) |
+
+Данные карты © участники OpenStreetMap, https://www.openstreetmap.org/copyright. Файл `spb.json` - производная база данных
+из OpenStreetMap и распространяется на условиях Open Database License 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).
+Подпись «© участники OpenStreetMap» показывается на экране загрузки и в настройках игры.
+Знаковые места (колоннада Казанского собора, башня Дома Зингера, шпили, колонна, обелиск, кони Аничкова моста)
+достроены кодом поверх контуров из OSM (`game/src/world/landmarks.js`), логотипов и товарных знаков нет.
+
 ## Ассеты
 | Что | Автор | Лицензия | Где в игре |
 |---|---|---|---|

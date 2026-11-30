@@ -255,6 +255,7 @@ function facadeCompile(sh) {
   sh.uniforms.uGN = GU.uGN; sh.uniforms.uLit = GU.uLit; sh.uniforms.uTime = GU.uTime; sh.uniforms.uFD = FAC_U.uFD;
   Object.assign(sh.uniforms, MU.get(this) || { uPA: { value: T_WHITE }, uPN: { value: T_FLAT }, uPT: { value: 0 } });
   shaderVertWorld(sh, ' varying float vSeed;');
+  // FAC_BID: дома, склеенные кусками карты (Петербург), - номер дома x 1000 лежит в UV.x, из него - зерно фасада
   sh.vertexShader = sh.vertexShader.replace('vGW = gW.xyz;', `vGW = gW.xyz;
     vec3 gO = modelMatrix[3].xyz;
     #ifdef USE_BATCHING
@@ -263,7 +264,10 @@ function facadeCompile(sh) {
     #ifdef USE_INSTANCING
       gO += instanceMatrix[3].xyz;
     #endif
-    vSeed = fract( gO.x * 0.1371 + gO.z * 0.7313 + gO.y * 0.0193 ) * 97.0;`);
+    vSeed = fract( gO.x * 0.1371 + gO.z * 0.7313 + gO.y * 0.0193 ) * 97.0;
+    #ifdef FAC_BID
+      { float fBid = floor( vMapUv.x / 1000.0 ); vMapUv.x -= fBid * 1000.0; vSeed = fract( fBid * 0.6180339 + 0.37 ) * 97.0; }
+    #endif`);
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uGN; uniform float uLit; uniform float uTime; uniform sampler2D uPA; uniform sampler2D uPN; uniform float uPT; uniform sampler2D uFD;'
       + ' varying vec3 vGW; varying float vSeed; float fWin = 0.0, fRow = 1.0, fBay = 0.0, fFl = 0.0; vec4 fDd = vec4( 0.0, 0.5, 1.0, 1.0 ), fPN = vec4( 0.5, 0.5, 0.6, 1.0 );'
       + ' vec3 fTint = vec3( 1.0 ), fAlb = vec3( 1.0 ); vec2 fUV = vec2( 0.0 ), fCell = vec2( 0.0 ), fL = vec2( 0.0 );\n' + HASH
