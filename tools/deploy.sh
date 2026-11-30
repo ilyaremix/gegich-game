@@ -26,6 +26,12 @@ def refs(index):
         f = index.parent / 'assets' / n
         if n.endswith('.css') and f.exists():
             names.update(re.findall(r'url\(\.?/?([A-Za-z0-9._-]+\.(?:woff2?|ttf|png|jpg|svg|mp3))\)', f.read_text(encoding='utf-8')))
+    # куски, которые скрипт грузит сам (import() затенения N8AO и т.п.), - тоже прошлой сборки
+    for n in list(names):
+        f = index.parent / 'assets' / n
+        if n.endswith('.js') and f.exists():
+            for m in re.findall(r'([A-Za-z0-9_.-]+-[A-Za-z0-9_-]{8}\.(?:js|css|webp|json|mp3|woff2?|png|jpg))', f.read_text(encoding='utf-8')):
+                if (index.parent / 'assets' / m).exists(): names.add(m)
     return names
 keep = refs(root / 'index.html')            # прошлая сборка (сейчас в проде)
 for f in (root / 'next' / 'assets').iterdir():
