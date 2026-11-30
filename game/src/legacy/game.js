@@ -22,7 +22,7 @@ var LOOK = {
   raceEnv: { top: '#0b0f2c', mid: '#352a5c', bot: '#15121c', glow: '#a04878', lights: 80, lightK: 4, city: { n: 40, lit: 0.42, k: 2.2 }, moon: [-160, 120, -340], moonK: 5, seed: 2104 },
   raceSky: ['#0b0f2c', '#3c2c66', '#d0607a'], raceFog: '#2b2342', raceExp: 1.05, raceEnvK: 0.85,
   hemi: ['#8a96ff', '#3a2a3a', 1.15], moon: ['#b8c6ff', 1.7], winK: 2.4, signK: 2.2,
-  streak: ['#ffbe6a', 1.15], hlPool: '#a89a86', menuLit: 0.34, raceLit: 0.5,
+  streak: ['#ffbe6a', 1.15], carStreak: 0.9, hlPool: '#a89a86', menuLit: 0.34, raceLit: 0.5,
 };
 GU.uLit.value = LOOK.menuLit;
 /* ================= МУЗЫКА И ЗВУКИ (всё генерируется) ================= */
@@ -601,18 +601,25 @@ var FACADES = ['#e8c26a', '#d9a6a0', '#a9c2d4', '#c9d6b0', '#e6d3b3', '#b9a7c9',
 var SIGNS = [['ПЫШКИ', '#ff4f8b'], ['ШАВЕРМА', '#ffd23f'], ['24 ЧАСА', '#3bd1ff'], ['ПРОДУКТЫ', '#7CFF4F'], ['КОФЕ', '#ff9a3c'], ['АПТЕКА', '#38f28b'], ['ПАКЕТЫ', '#ffd23f'], ['ЧЕБУРЕЧНАЯ', '#ff6a3d']];
 var FMAT = [], SIGNM = [];
 function makeFacadeMat(col, seed) {
-  // PBR: все окна в текстуре - тёмное стекло, какие горят и каким цветом - решает шейдер (facadePatch)
+  // PBR: все окна в текстуре - тёмное стекло, какие горят и каким цветом - решает шейдер (facadePatch).
+  // Этап 2.2: петербургская штукатурка - междуэтажные карнизы, пилястры, наличники с замковым камнем, подоконники.
   var map = canvasTex(256, 256, function (c, W, H) {
     c.fillStyle = col; c.fillRect(0, 0, W, H);
     var gr = c.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, 'rgba(255,255,255,0.06)'); gr.addColorStop(1, 'rgba(0,0,0,0.08)'); c.fillStyle = gr; c.fillRect(0, 0, W, H);
-    c.fillStyle = 'rgba(0,0,0,0.1)'; for (var y = 0; y < H; y += 64) c.fillRect(0, y + 58, W, 3);
+    var rs = seed * 977 + 13; function rnd() { rs = (rs * 16807) % 2147483647; return rs / 2147483647; }
+    for (var q = 0; q < 900; q++) { c.fillStyle = rnd() < 0.5 ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.05)'; c.fillRect(rnd() * W, rnd() * H, 1 + rnd() * 3, 1 + rnd() * 2); }
+    for (var w0 = 0; w0 < 4; w0++) { var px0 = 14 + w0 * 62 - 10; c.fillStyle = 'rgba(255,255,255,0.13)'; c.fillRect(px0, 0, 6, H); c.fillStyle = 'rgba(0,0,0,0.12)'; c.fillRect(px0 + 6, 0, 1, H); }
+    for (var y = 0; y < H; y += 64) { c.fillStyle = 'rgba(255,255,255,0.2)'; c.fillRect(0, y + 55, W, 4); c.fillStyle = 'rgba(0,0,0,0.16)'; c.fillRect(0, y + 59, W, 3); }
     for (var f = 0; f < 4; f++) for (var w = 0; w < 4; w++) {
       var x = 14 + w * 62, y2 = 10 + f * 64;
+      c.fillStyle = 'rgba(0,0,0,0.12)'; c.beginPath(); c.moveTo(x - 7, y2 + 4); c.arc(x + 16, y2 + 4, 23, Math.PI, 0); c.lineTo(x + 39, y2 + 48); c.lineTo(x - 7, y2 + 48); c.fill();
       c.fillStyle = 'rgba(255,255,255,0.45)'; c.beginPath(); c.moveTo(x - 5, y2 + 4); c.arc(x + 16, y2 + 4, 21, Math.PI, 0); c.lineTo(x + 37, y2 + 48); c.lineTo(x - 5, y2 + 48); c.fill();
       var lit = !PBR && hash(seed * 31 + f, w) > 0.58;
       c.fillStyle = lit ? '#ffd98a' : (PBR ? '#232a40' : '#2a3150'); c.beginPath(); c.moveTo(x, y2 + 6); c.arc(x + 16, y2 + 6, 16, Math.PI, 0); c.lineTo(x + 32, y2 + 44); c.lineTo(x, y2 + 44); c.fill();
       c.fillStyle = 'rgba(255,255,255,0.5)'; c.fillRect(x + 15, y2 - 8, 2, 52); c.fillRect(x, y2 + 20, 32, 2);
-      c.fillStyle = 'rgba(0,0,0,0.15)'; c.fillRect(x - 6, y2 + 48, 44, 4);
+      c.fillStyle = 'rgba(255,255,255,0.6)'; c.beginPath(); c.moveTo(x + 12, y2 - 18); c.lineTo(x + 20, y2 - 18); c.lineTo(x + 19, y2 - 10); c.lineTo(x + 13, y2 - 10); c.fill();
+      c.fillStyle = 'rgba(255,255,255,0.55)'; c.fillRect(x - 8, y2 + 45, 48, 3);
+      c.fillStyle = 'rgba(0,0,0,0.2)'; c.fillRect(x - 6, y2 + 48, 44, 4);
     }
   });
   var em = PBR ? cachedTex('winmask', function () { return winMaskTex(true); }) : canvasTex(256, 256, function (c, W, H) {
@@ -2765,8 +2772,9 @@ function geoMerge(parts) {
   var vo = 0, io = 0, m = new THREE.Matrix4(), nm = new THREE.Matrix3(), v = new THREE.Vector3();
   parts.forEach(function (p) {
     var g = p.geo, P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, i;
-    m.makeRotationY(p.ry || 0); if (p.rx) m.multiply(new THREE.Matrix4().makeRotationX(p.rx)); if (p.rz) m.multiply(new THREE.Matrix4().makeRotationZ(p.rz));
-    m.setPosition(p.x || 0, p.y || 0, p.z || 0); nm.getNormalMatrix(m);
+    if (p.m) m.copy(p.m);
+    else { m.makeRotationY(p.ry || 0); if (p.rx) m.multiply(new THREE.Matrix4().makeRotationX(p.rx)); if (p.rz) m.multiply(new THREE.Matrix4().makeRotationZ(p.rz)); m.setPosition(p.x || 0, p.y || 0, p.z || 0); }
+    nm.getNormalMatrix(m);
     for (i = 0; i < P.count; i++) {
       v.fromBufferAttribute(P, i).applyMatrix4(m); pos[(vo + i) * 3] = v.x; pos[(vo + i) * 3 + 1] = v.y; pos[(vo + i) * 3 + 2] = v.z;
       v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); nor[(vo + i) * 3] = v.x; nor[(vo + i) * 3 + 1] = v.y; nor[(vo + i) * 3 + 2] = v.z;
@@ -2783,14 +2791,34 @@ function geoMerge(parts) {
 }
 function Batch() { this.list = {}; this.mats = {}; }
 Batch.prototype.add = function (key, material, geo, x, y, z, ry, rx, rz) { if (!this.list[key]) { this.list[key] = []; this.mats[key] = material; } this.list[key].push({ geo: geo, x: x, y: y, z: z, ry: ry, rx: rx, rz: rz }); };
+Batch.prototype.addM = function (key, material, geo, matrix) { if (!this.list[key]) { this.list[key] = []; this.mats[key] = material; } this.list[key].push({ geo: geo, m: matrix }); };
+/* «простой» материал (без текстур, правок шейдера, прозрачности) - можно слить с такими же, отличающимися цветом */
+function plainClass(m) {
+  if (!(m.isMeshStandardMaterial || m.isMeshLambertMaterial) || m.isMeshPhysicalMaterial) return null;
+  if (m.map || m.emissiveMap || m.normalMap || m.roughnessMap || m.metalnessMap || m.alphaMap || m.aoMap || m.lightMap || m.envMap) return null;
+  if (m.transparent || m.vertexColors || m.alphaTest > 0 || m.userData.paint || m.userData.gk) return null;
+  if (m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) return null;
+  return [m.type, m.roughness, m.metalness, m.emissive ? m.emissive.getHexString() : '', m.emissiveIntensity, m.side, m.flatShading, m.envMapIntensity, m.fog, m.opacity].join('|');
+}
+var BATCH_WHITE = {};
 Batch.prototype.flush = function (parent) {
-  var multi = renderer.extensions.has('WEBGL_multi_draw');
-  for (var k in this.list) {
-    var cast = !/^(mark|slab|curb|pit)/.test(k), ms;
+  var multi = renderer.extensions.has('WEBGL_multi_draw'), cls = {}, k;
+  function put(ms, cast) { ms.castShadow = cast; ms.receiveShadow = true; ms.matrixAutoUpdate = false; ms.updateMatrix(); parent.add(ms); }
+  for (k in this.list) {
+    var cast = !/^(mark|slab|curb|pit)/.test(k) && (!/^st/.test(k) || !!QL.Q.p.detailShadows), pc = multi ? plainClass(this.mats[k]) : null;
     // BatchedMesh: один вызов отрисовки на материал, но с отсечением каждого объекта
     // по камере и по камере теней. Без WEBGL_multi_draw - старая склейка.
-    ms = multi ? batchBuild(this.list[k], batchMat(this.mats[k])) : new THREE.Mesh(geoMerge(this.list[k]), this.mats[k]);
-    ms.castShadow = cast; ms.receiveShadow = true; ms.matrixAutoUpdate = false; ms.updateMatrix(); parent.add(ms);
+    if (pc) { pc = (cast ? 'c' : 'n') + pc; (cls[pc] = cls[pc] || { cast: cast, keys: [] }).keys.push(k); continue; }
+    put(multi ? batchBuild(this.list[k], batchMat(this.mats[k])) : new THREE.Mesh(geoMerge(this.list[k]), this.mats[k]), cast);
+  }
+  // этап 2.2: батчи, у которых материалы отличаются только цветом, сливаются в один - цвет хранится у экземпляра
+  for (var c in cls) {
+    var C = cls[c], self = this;
+    if (C.keys.length === 1) { put(batchBuild(this.list[C.keys[0]], batchMat(this.mats[C.keys[0]])), C.cast); continue; }
+    var items = [];
+    C.keys.forEach(function (kk) { var col = self.mats[kk].color; self.list[kk].forEach(function (it) { it.col = col; items.push(it); }); });
+    var wm = BATCH_WHITE[c]; if (!wm) { wm = BATCH_WHITE[c] = this.mats[C.keys[0]].clone(); wm.color.set(1, 1, 1); }
+    put(batchBuild(items, wm, true), C.cast);
   }
   this.list = {}; this.mats = {};
 };
@@ -2808,7 +2836,7 @@ function batchGeo(g) {
   if (g.index) n.setIndex(g.index); else { var ix = new Uint32Array(cnt); for (var i = 0; i < cnt; i++) ix[i] = i; n.setIndex(new THREE.BufferAttribute(ix, 1)); }
   BATCH_GEO.set(g, n); return n;
 }
-function batchBuild(items, material) {
+function batchBuild(items, material, colored) {
   var ids = new Map(), vC = 0, iC = 0;
   items.forEach(function (p) { var g = batchGeo(p.geo); if (!ids.has(g)) { ids.set(g, -1); vC += g.attributes.position.count; iC += g.index.count; } });
   var bm = new THREE.BatchedMesh(items.length, vC, iC, material);
@@ -2816,9 +2844,10 @@ function batchBuild(items, material) {
   var m = new THREE.Matrix4(), t = new THREE.Matrix4();
   items.forEach(function (p) {
     var g = batchGeo(p.geo), id = ids.get(g); if (id < 0) { id = bm.addGeometry(g); ids.set(g, id); }
-    m.makeRotationY(p.ry || 0); if (p.rx) m.multiply(t.makeRotationX(p.rx)); if (p.rz) m.multiply(t.makeRotationZ(p.rz));
-    m.setPosition(p.x || 0, p.y || 0, p.z || 0);
-    bm.setMatrixAt(bm.addInstance(id), m);
+    if (p.m) m.copy(p.m);
+    else { m.makeRotationY(p.ry || 0); if (p.rx) m.multiply(t.makeRotationX(p.rx)); if (p.rz) m.multiply(t.makeRotationZ(p.rz)); m.setPosition(p.x || 0, p.y || 0, p.z || 0); }
+    var ii = bm.addInstance(id); bm.setMatrixAt(ii, m);
+    if (colored) bm.setColorAt(ii, p.col);
   });
   return bm;
 }
@@ -3178,8 +3207,45 @@ function rwClear(x0, z0, x1, z1) {
 }
 
 /* ---------- весь мир ---------- */
+/*
+ * Этап 2.2: одиночные неподвижные меши мира (Адмиралтейство, колонны, рампы, памятники, гаражи, фонтаны,
+ * земля...) после постройки перекладываются в батчи по материалу: было ~140 вызовов отрисовки, по одному на меш.
+ * Берётся только то, что добавлено в сцену за время rwBuild; прозрачное, шейдерное, одиночки по материалу -
+ * остаются как есть. Подвижное помечать userData.dyn = true.
+ */
+function rwStaticBatch(sc, bt, before) {
+  sc.updateMatrixWorld(true);
+  var groups = {}, n = 0;
+  function key(o) {
+    var m = o.material;
+    if (m.isMeshBasicMaterial) return 'b' + (m.map ? m.map.uuid : '') + m.color.getHexString() + m.side + m.opacity + (m.toneMapped ? 1 : 0) + (m.fog ? 1 : 0);
+    return 'm' + m.uuid;
+  }
+  function visibleChain(o) { for (var q = o; q && q !== sc; q = q.parent) { if (!q.visible || q.userData.dyn) return false; } return true; }
+  sc.children.forEach(function (root) {
+    if (before.has(root)) return;
+    root.traverse(function (o) {
+      if (!o.isMesh || o.isInstancedMesh || o.isBatchedMesh || o.isSkinnedMesh || !o.geometry || !o.geometry.attributes.position) return;
+      var m = o.material;
+      if (Array.isArray(m) || m.transparent || m.isShaderMaterial || m.alphaTest > 0 || o.renderOrder || o.morphTargetInfluences) return;
+      if (!(m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshBasicMaterial || m.isMeshPhongMaterial)) return;
+      if (!visibleChain(o)) return;
+      var k = (o.castShadow ? 'st' : 'slabst') + key(o);
+      (groups[k] = groups[k] || []).push(o);
+    });
+  });
+  for (var k in groups) {
+    var L = groups[k]; if (L.length < 2) continue;
+    L.forEach(function (o) { bt.addM(k, o.material, o.geometry, o.matrixWorld.clone()); o.parent.remove(o); n++; });
+  }
+  // пустые группы после переноса (держатели рамп и т.п.) - из сцены
+  var empty = []; sc.traverse(function (o) { if (o.isGroup && o !== sc && !before.has(o) && !o.children.length) empty.push(o); });
+  empty.forEach(function (o) { o.parent.remove(o); });
+  return n;
+}
 function rwBuild(sc) {
   if (RW.built) return; RW.built = true; RW.scene = sc;
+  var before = new Set(sc.children);
   if (!FMAT.length) { for (var v = 0; v < 8; v++) FMAT.push(makeFacadeMat(FACADES[v], v + 1)); }
   var bt = new Batch(), i, j, k, rr = seededRand(0xC0FFEE);
   RW.rr = rr;
@@ -3260,6 +3326,7 @@ function rwBuild(sc) {
   for (k = 0; k < 5; k++) { var shx = -560 - rwHash(k, 9) * 120, shz = -240 + k * 120; bt.add('ship', mat('#2a2e38'), boxG(60, 8, 14), shx, 2, shz); bt.add('ship', mat('#c8553d'), boxG(14, 10, 12), shx + 18, 9, shz); }
   rwLampsAndSigns();
   rwRoadStuff(bt);
+  RW.staticBatched = rwStaticBatch(sc, bt, before);
   bt.flush(sc);
   FMAT.forEach(function (m) { var c = BATCH_MATS.get(m); if (c) c.emissiveIntensity = LOOK.winK; });
   SIGNM.forEach(function (m) { var c = BATCH_MATS.get(m); if (c) c.color.setScalar(LOOK.signK); });
@@ -3791,7 +3858,105 @@ function buildTrafficCar(n) {
   var orig = []; m.traverse(function (o) { if (o.isMesh && !o.userData.noOutline) orig.push([o, o.material]); }); m.userData.orig = orig;
   return m;
 }
-function setBurnt(m, on) { if (!BURNT) BURNT = mat('#2a2522'); (m.userData.orig || []).forEach(function (p) { p[0].material = on ? (p[1].transparent ? p[1] : BURNT) : p[1]; }); }
+function setBurnt(m, on) { if (!BURNT) BURNT = mat('#2a2522'); m.userData.burnt = !!on; (m.userData.orig || []).forEach(function (p) { p[0].material = on ? (p[1].transparent ? p[1] : BURNT) : p[1]; }); }
+/*
+ * Этап 2.2: машины трафика и припаркованные рисуются через BatchedMesh - по одному вызову на материал на все машины
+ * (было ~2-3 вызова на каждую). Логика игры по-прежнему двигает модель машины (T.m), а её непрозрачные меши
+ * скрыты: каждый кадр их матрицы и видимость переносятся в батч. Обгоревшая машина - тёмный цвет экземпляра.
+ */
+function CarBatch() { this.items = []; this.byMat = new Map(); this.batches = []; }
+CarBatch.prototype.add = function (root) {
+  root.updateMatrixWorld(true);
+  var self = this, inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), rec = { root: root, parts: [], burnt: false };
+  root.traverse(function (o) {
+    if (!o.isMesh || o.isInstancedMesh || o.isBatchedMesh || Array.isArray(o.material) || o.material.transparent || !o.visible) return;
+    var B = self.byMat.get(o.material); if (!B) { B = { mat: o.material, parts: [] }; self.byMat.set(o.material, B); }
+    var part = { o: o, B: B, local: new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld), id: -1 };
+    B.parts.push(part); rec.parts.push(part);
+  });
+  this.items.push(rec);
+};
+CarBatch.prototype.build = function (sc) {
+  var self = this;
+  this.byMat.forEach(function (B) {
+    var names = Object.keys(B.parts[0].o.geometry.attributes).sort().join(), vC = 0, iC = 0, geos = new Map();
+    if (B.parts.some(function (p) { return Object.keys(p.o.geometry.attributes).sort().join() !== names; })) return; // разный набор атрибутов - оставляем как есть
+    B.parts.forEach(function (p) { var g = p.o.geometry; if (!g.index) { var c = g.attributes.position.count, ix = new Uint32Array(c); for (var i = 0; i < c; i++) ix[i] = i; g.setIndex(new THREE.BufferAttribute(ix, 1)); } if (!geos.has(g)) { geos.set(g, -1); vC += g.attributes.position.count; iC += g.index.count; } });
+    var m = batchMat(B.mat), bm = new THREE.BatchedMesh(B.parts.length, vC, iC, m);
+    bm.sortObjects = false; bm.perObjectFrustumCulled = true; bm.castShadow = true; bm.receiveShadow = true;
+    var white = new THREE.Color(1, 1, 1);
+    B.parts.forEach(function (p) { var g = p.o.geometry, gid = geos.get(g); if (gid < 0) { gid = bm.addGeometry(g); geos.set(g, gid); } p.id = bm.addInstance(gid); bm.setColorAt(p.id, white); p.o.visible = false; p.bm = bm; });
+    sc.add(bm); self.batches.push(bm);
+  });
+};
+var CB_M = new THREE.Matrix4(), CB_DARK = new THREE.Color('#2a2522'), CB_WHITE = new THREE.Color(1, 1, 1);
+/*
+ * Этап 2.2: ореолы фар, стопов, нитро и мигалок всех машин - одним вызовом отрисовки (было по спрайту на огонёк).
+ * Спрайты остаются в моделях (игра включает/гасит их как раньше), но рисуются не сами - их переводят в слой 1,
+ * а положение, размер и цвет каждый кадр переносятся в общий набор экземпляров. Дальние - гаснут в тумане.
+ */
+function GlowBatch(max) {
+  var g = new THREE.InstancedBufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
+  this.pos = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3).setUsage(THREE.DynamicDrawUsage);
+  this.size = new THREE.InstancedBufferAttribute(new Float32Array(max), 1).setUsage(THREE.DynamicDrawUsage);
+  this.col = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3).setUsage(THREE.DynamicDrawUsage);
+  g.setAttribute('iPos', this.pos); g.setAttribute('iSize', this.size); g.setAttribute('iCol', this.col); g.instanceCount = 0;
+  this.mat = new THREE.ShaderMaterial({
+    uniforms: { uMap: { value: GLOW }, uFog: { value: new THREE.Vector2(80, 430) } },
+    vertexShader: 'attribute vec3 iPos; attribute float iSize; attribute vec3 iCol; uniform vec2 uFog; varying vec2 vUv; varying vec3 vCol;'
+      + ' void main() { vec4 mv = viewMatrix * vec4(iPos, 1.0); mv.xy += position.xy * iSize; vUv = position.xy + 0.5;'
+      + ' vCol = iCol * (1.0 - smoothstep(uFog.x, uFog.y, -mv.z)); gl_Position = projectionMatrix * mv; }',
+    fragmentShader: 'uniform sampler2D uMap; varying vec2 vUv; varying vec3 vCol; void main() { vec4 t = texture2D(uMap, vUv); gl_FragColor = vec4(vCol * t.rgb, t.a);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}',
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  });
+  this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 3;
+  this.list = []; this.max = max;
+}
+GlowBatch.prototype.scan = function (roots) {
+  var self = this;
+  roots.forEach(function (r) { r.traverse(function (o) { if (o.isSprite && o.material.map === GLOW && o.material.blending === THREE.AdditiveBlending && self.list.length < self.max) { o.layers.set(1); self.list.push(o); } }); });
+};
+var GB_V = new THREE.Vector3();
+GlowBatch.prototype.update = function (fog) {
+  var n = 0, P = this.pos.array, S = this.size.array, C = this.col.array;
+  for (var i = 0; i < this.list.length; i++) {
+    var s = this.list[i], m = s.material, op = m.opacity, o = s, vis = op > 0.01;
+    while (vis && o) { if (!o.visible) vis = false; o = o.parent; }
+    if (!vis) continue;
+    s.updateWorldMatrix(true, false);
+    var e = s.matrixWorld.elements; P[n * 3] = e[12]; P[n * 3 + 1] = e[13]; P[n * 3 + 2] = e[14];
+    S[n] = GB_V.set(e[0], e[1], e[2]).length();
+    C[n * 3] = m.color.r * op; C[n * 3 + 1] = m.color.g * op; C[n * 3 + 2] = m.color.b * op; n++;
+  }
+  this.mesh.geometry.instanceCount = n; this.pos.needsUpdate = this.size.needsUpdate = this.col.needsUpdate = true;
+  if (fog) this.mat.uniforms.uFog.value.set(fog.near, fog.far);
+  // отражения: огни на высоте машины (не пламя нитро под днищем) - полосой на мокром асфальте под ними
+  var SK = this.streak;
+  if (SK) {
+    var k = 0, M = GB_M, cc = GB_C;
+    for (var j = 0; j < n && k < SK.instanceMatrix.count; j++) {
+      var y = P[j * 3 + 1]; if (y < 0.35 || y > 2.6 || S[j] < 0.7) continue;
+      M.makeTranslation(P[j * 3], 0.046, P[j * 3 + 2]); SK.setMatrixAt(k, M);
+      cc.setRGB(C[j * 3], C[j * 3 + 1], C[j * 3 + 2]); SK.setColorAt(k, cc); k++;
+    }
+    SK.count = k; SK.instanceMatrix.needsUpdate = true; if (SK.instanceColor) SK.instanceColor.needsUpdate = true;
+  }
+};
+var GB_M = new THREE.Matrix4(), GB_C = new THREE.Color();
+CarBatch.prototype.update = function () {
+  for (var i = 0; i < this.items.length; i++) {
+    var R = this.items[i], root = R.root, vis = root.visible && (!root.parent || root.parent.visible), burnt = !!root.userData.burnt;
+    if (vis) root.updateMatrix();
+    for (var j = 0; j < R.parts.length; j++) {
+      var p = R.parts[j]; if (!p.bm) continue;
+      p.bm.setVisibleAt(p.id, vis);
+      if (vis) p.bm.setMatrixAt(p.id, CB_M.multiplyMatrices(root.matrix, p.local));
+      if (burnt !== R.burnt) p.bm.setColorAt(p.id, burnt ? CB_DARK : CB_WHITE);
+    }
+    R.burnt = burnt;
+  }
+};
 function buildVasya() {
   var p = buildPerson({ coat: mat('#2f55c8'), pants: mat('#1c2f80'), shoe: mat('#f2f2f2'), hat: function (h) {
     mesh(SphG(0.25, 18, 10, 0, Math.PI / 2), mat('#222222'), 0, 0.04, 0, h); rbox(0.34, 0.04, 0.24, 0.02, mat('#222222'), 0, 0.06, 0.2, h);
@@ -3929,6 +4094,21 @@ var RACE = {
     this.traffic = [];
     for (var i = 0; i < QL.Q.p.traffic; i++) { var tm = buildTrafficCar(i), vsc = VSPEC[vehType(i)].sc; if (vsc) tm.scale.set(vsc[0], vsc[1], vsc[2]); sc.add(tm); this.traffic.push({ m: tm, n: i }); }
     var self0 = this; this.parkedCars = []; RW.parkedSpots.forEach(function (p, n) { var pc = buildTrafficCar(n + 3), vsc = VSPEC[vehType(n + 3)].sc; if (vsc) pc.scale.set(vsc[0], vsc[1], vsc[2]); pc.position.set(p[0], 0, p[1]); pc.rotation.y = p[2]; sc.add(pc); var bx = rwBox(p[0] - 1.1, p[1] - 2.2, p[0] + 1.1, p[1] + 2.2, 'parked', 1.6); self0.parkedCars.push({ m: pc, box: bx, x: p[0], z: p[1], a: p[2], n: n + 3 }); });
+    // трафик и припаркованные машины - батчами (нужен WEBGL_multi_draw; без него - как раньше)
+    if (renderer.extensions.has('WEBGL_multi_draw')) {
+      var CBt = this.carBatch = new CarBatch();
+      this.traffic.forEach(function (T) { CBt.add(T.m); }); this.parkedCars.forEach(function (P) { CBt.add(P.m); });
+      CBt.build(sc);
+    }
+    // ореолы всех машин - одним вызовом
+    var GBr = [this.G.root].concat(this.Cs.map(function (c) { return c.root; }), this.traffic.map(function (T) { return T.m; }), this.parkedCars.map(function (P) { return P.m; }));
+    this.glowB = new GlowBatch(256); this.glowB.scan(GBr); sc.add(this.glowB.mesh);
+    // отражения фар, стопов и мигалок в мокром асфальте - те же полосы, что у фонарей, но низкие и цветные
+    if (PBR) {
+      var CS = this.carStreak = makeStreaks(96, '#ffffff', 0.8), CSU = CS.material.uniforms, wm2 = rwWetMask();
+      CSU.uK.value = LOOK.carStreak; CSU.uLen.value = 14; CSU.uW.value = 0.7; CSU.uMask.value = wm2.tex; CSU.uMaskT.value.set(wm2.x0, wm2.z0, 1 / wm2.size, 0);
+      CS.setColorAt(0, new THREE.Color(1, 1, 1)); CS.count = 0; sc.add(CS); this.glowB.streak = CS;
+    }
     RW.nitroSpots.length = 0;
     raceExtrasPrepare(this); race3Prepare(this);
   },
@@ -4325,6 +4505,13 @@ var RACE = {
       H.col = H.cols[0];
       this.fx.emit('smoke', h.x, 1, h.z, '#ccc', 14, 2, 1.2, 1);
     }
+    // этап 2.2: блокпост и шипы - десяток мешей склеиваются в 1-2 (цвета в вершинах); склеенные геометрии потом удаляем
+    if (h.k === 'block' || h.k === 'spikes' || h.k === 'nails') {
+      var had = new Set(); g.traverse(function (o) { if (o.geometry) had.add(o.geometry); });
+      var mg = mergeModelVC(g, null); mg.rotation.copy(g.rotation); H.own = [];
+      mg.traverse(function (o) { if (o.geometry && !had.has(o.geometry)) H.own.push(o.geometry); });
+      H.mesh = g = mg;
+    }
     g.position.set(H.x, rwGroundH(H.x, H.z, 0), H.z); this.scene.add(g); this.haz.push(H);
   },
   updHaz: function (dt) {
@@ -4335,7 +4522,7 @@ var RACE = {
       if (H.gl) { var on = Math.floor(this.t * 6) % 2; H.gl[0].material.opacity = on ? 0.9 : 0.1; H.gl[1].material.opacity = on ? 0.1 : 0.9; }
       if (H.cloud) H.mesh.children.forEach(function (c) { c.material.opacity = Math.min(0.55, H.life / 3); });
       if (H.life < 1 && !H.cloud) H.mesh.scale.setScalar(Math.max(0.01, H.life));
-      if (H.life <= 0) { var self2 = this; this.scene.remove(H.mesh); (H.cols || (H.col ? [H.col] : [])).forEach(function (c) { var k = self2.dyn.indexOf(c); if (k >= 0) self2.dyn.splice(k, 1); }); this.haz.splice(i, 1); continue; }
+      if (H.life <= 0) { var self2 = this; this.scene.remove(H.mesh); if (H.own) H.own.forEach(function (gg) { gg.dispose(); }); (H.cols || (H.col ? [H.col] : [])).forEach(function (c) { var k = self2.dyn.indexOf(c); if (k >= 0) self2.dyn.splice(k, 1); }); this.haz.splice(i, 1); continue; }
       self.locals().forEach(function (car) {
         if (!car || car.air || car.fly > 0 || (H.hit[car.id] || 0) > self.t) return;
         var d = Math.hypot(car.x - H.x, car.z - H.z);
@@ -4518,6 +4705,8 @@ var RACE = {
     this.fx.update(dt);
     RA.update(this);
     this.camera(dt);
+    if (this.carBatch) this.carBatch.update();
+    if (this.glowB) this.glowB.update(this.scene.fog);
     if (this.sky) this.sky.position.copy(this.cam.position);
     renderFrame(renderer, this.scene, this.cam, dt);
     this.hud(dt);
@@ -4531,7 +4720,7 @@ var RACE = {
     });
     this.propK = K.list.map(function (D, ki) {
       var n = Math.max(1, cnt[ki] || 0);
-      var parts = D.parts.map(function (pt) { var m = new THREE.InstancedMesh(pt[0], pt[1], n); m.count = cnt[ki] || 0; m.castShadow = D.shadow !== false; m.receiveShadow = true; m.frustumCulled = false; sc.add(m); return m; });
+      var parts = D.parts.map(function (pt) { var m = new THREE.InstancedMesh(pt[0], pt[1], n); m.count = cnt[ki] || 0; m.castShadow = D.shadow !== false && !!QL.Q.p.detailShadows; /* тени мелочи - только на Ультра */ m.receiveShadow = true; m.frustumCulled = false; sc.add(m); return m; });
       return { D: D, parts: parts, dirty: false };
     });
     var lamps = this.props.filter(function (p) { return K.list[p.k].id === 'lamp'; });
@@ -4955,6 +5144,7 @@ function raceExtrasPrepare(R) {
     var w = a.alongZ ? a.w : a.d; rbox(0.3, 1.1, 0.3, 0.05, mat('#2b2d35'), -w / 2 + 0.3, 0.55, 0, g);
     var arm = new THREE.Group(); arm.position.set(-w / 2 + 0.3, 1.05, 0); g.add(arm);
     for (var k = 0; k < 6; k++) rbox(w / 6 - 0.02, 0.14, 0.14, 0.04, mat(k % 2 ? '#e63946' : '#f4f1de'), (k + 0.5) * (w - 0.6) / 6, 0, 0, arm);
+    vcMats(); vcCollapse(arm, VC_TOON); // этап 2.2: 6 полосок стрелы - один меш (стрела поднимается целиком)
     if (!a.alongZ) g.rotation.y = Math.PI / 2;
     var col = a.alongZ ? { box: true, x0: a.gx - w / 2, x1: a.gx + w / 2, z0: a.gz - 0.3, z1: a.gz + 0.3, h: 1.2 } : { box: true, x0: a.gx - 0.3, x1: a.gx + 0.3, z0: a.gz - w / 2, z1: a.gz + w / 2, h: 1.2 };
     return { a: a, g: g, arm: arm, col: col, st: 0, t: 0, cd: 0, ang: 1.45, inG: false };
@@ -4987,7 +5177,7 @@ function raceExtrasStart(R) {
   R.sh.forEach(function (s) { s.st = 'idle'; s.cd = 1 + Math.random() * 2; s.burst = 0; s.bt = 0; s.losT = 0; s.los = false; s.said = 0; s.fall = 0; s.M.root.position.set(s.x, s.y + 0.14, s.z); s.M.root.rotation.set(0, Math.random() * 6, 0); s.yaw = s.M.root.rotation.y; });
   R.coll = RW.canSpots.map(function (p) { return { x: p[0], z: p[1], y: 0, type: 'can', alive: true, resp: 0, perm: true }; });
   R.crates = RW.crateSpots.map(function (p) { return { x: p[0], z: p[1], y: p[2] || 0, alive: true, resp: 0 }; });
-  RW.cams.forEach(function (c) { c.cd = 0; c.fl.material.opacity = 0; });
+  RW.cams.forEach(function (c) { c.cd = 0; c.fl.material.opacity = 0; c.fl.visible = false; });
   R.gates.forEach(function (G) { G.st = 0; G.t = 0; G.cd = 0; G.ang = 1.45; G.arm.rotation.z = 1.45; var k = R.dyn.indexOf(G.col); if (k >= 0) R.dyn.splice(k, 1); });
   var V = R.vasya; V.on = false; V.st = 'off'; V.m.visible = false; V.next = 10 + Math.random() * 8; R.vZone.visible = R.vZoneTxt.visible = false; R.flyBag.visible = false;
   R.heli.visible = false; R.heli.userData.spot.visible = false; R.cable.visible = false;
@@ -5319,7 +5509,7 @@ function raceVasSay(R, line) {
 function raceCams(R, dt) {
   var g = R.geg, sim = g.local || g.bot;
   RW.cams.forEach(function (c, i) {
-    if (c.cd > 0) c.cd -= dt; c.fl.material.opacity = Math.max(0, c.fl.material.opacity - dt * 3);
+    if (c.cd > 0) c.cd -= dt; c.fl.material.opacity = Math.max(0, c.fl.material.opacity - dt * 3); c.fl.visible = c.fl.material.opacity > 0.01;
     if (!sim || c.cd > 0 || R.frozen || R.ended) return;
     if (Math.hypot(g.x - c.x, g.z - c.z) < 7.5 && Math.hypot(g.vx, g.vz) > 16.7 && g.y < 2) {
       c.cd = 10; c.fl.material.opacity = 1; if (Math.hypot(R.me.x - c.x, R.me.z - c.z) < 60) RA.click();

@@ -9,7 +9,7 @@ export const PRESETS = {
   low: { name: 'Низко', dpr: 1, aa: false, shadows: false, shadowMap: 512, outline: false, fogFar: 240, traffic: 8, particles: 0.4, minScale: 0.6, pbr: false, post: 0, bloomRes: 0, bloomK: 0, aaMode: 'none', msaa: 0, clearcoat: false, envK: 0 },
   medium: { name: 'Средне', dpr: 1.25, aa: false, shadows: true, shadowMap: 1024, outline: false, fogFar: 320, traffic: 14, particles: 0.7, minScale: 0.7, pbr: true, post: 1, bloomRes: 0.4, bloomK: 1.0, aaMode: 'fxaa', msaa: 0, clearcoat: false, envK: 1 },
   high: { name: 'Высоко', dpr: 1.5, aa: false, shadows: true, shadowMap: 2048, outline: false, fogFar: 430, traffic: 20, particles: 1, minScale: 0.75, pbr: true, post: 2, bloomRes: 0.5, bloomK: 1.15, aaMode: 'smaa', msaa: 0, clearcoat: true, envK: 1 },
-  ultra: { name: 'Ультра', dpr: 2, aa: false, shadows: true, shadowMap: 4096, outline: false, fogFar: 430, traffic: 20, particles: 1, minScale: 0.85, pbr: true, post: 3, bloomRes: 0.75, bloomK: 1.2, aaMode: 'smaa', msaa: 4, clearcoat: true, envK: 1 },
+  ultra: { name: 'Ультра', dpr: 2, aa: false, shadows: true, shadowMap: 4096, outline: false, fogFar: 430, traffic: 20, particles: 1, minScale: 0.85, pbr: true, post: 3, bloomRes: 0.75, bloomK: 1.2, aaMode: 'smaa', msaa: 4, clearcoat: true, envK: 1, detailShadows: true },
 };
 
 const KEY = 'gegich_quality';

@@ -22,6 +22,11 @@
     плитка, брусчатка, трава, бетон, гранит (один шейдер, вид - uniform `uGK`), окна фасадов в шейдере,
     вода, полосы отражений фонарей (маска мокрых мест `rwWetMask`), звёзды. Только PBR (Средне+).
   - Ручки картинки - объект `LOOK` в начале `game.js` (экспозиция, свет, окружение, окна, отражения).
+  - Вызовы отрисовки (этап 2.2) в `game.js`: `rwStaticBatch` - одиночные неподвижные меши мира после `rwBuild`
+    уходят в батчи (подвижное помечать `userData.dyn = true`); `Batch.flush` сливает батчи, у которых материал
+    отличается только цветом (цвет - у экземпляра); `CarBatch` - трафик и припаркованные машины через BatchedMesh
+    (модели двигает логика, меши скрыты); `GlowBatch` - все ореолы машин одним вызовом (спрайты в слое 1) и
+    отражения их огней в асфальте; тени от мелочи - только на Ультра (`detailShadows`).
   - `src/core/prefs.js` - настройки игрока (подсказки, автогаз, наклон, вибрация, громкость).
   - `src/ui/` - интерфейс «Протокол» (этап 1, вариант B из макетов): `ui.css` - все экраны и HUD,
     `hud.js` - HUD гонки (читает объект RACE, пишет в DOM), `notify.js` - надписи во время игры,
@@ -47,6 +52,7 @@ python3 -I tools/test/screens.py next/index.html /tmp/screens      # скрин�
 python3 -I tools/perf/measure.py next/index.html docs/audit/<дата>-<название> 12345 q=high
 python3 -I tools/test/look.py next/index.html /tmp/look high       # картинка: меню + 5 ракурсов гонки
 python3 -I tools/perf/gpucost.py index.html high && python3 -I tools/perf/gpucost.py next/index.html high  # цена кадра: прод против новой
+python3 -I tools/test/webkit.py next/index.html /tmp/wk high   # движок Safari/iPhone (один раз: python3 -m playwright install webkit)
 ```
 Для тестов: `cd tools/test && npm ci` (локальный брокер aedes). Хром: `/usr/bin/google-chrome`.
 

@@ -161,7 +161,7 @@ export function copyPatch(src, dst) {
 const F_EMIS = `
 #ifdef USE_EMISSIVEMAP
 {
-  float wm = texture2D( emissiveMap, vEmissiveMapUv ).r;
+  float wm = fWin;
   vec2 cell = floor( vEmissiveMapUv * 4.0 ), lc = fract( vEmissiveMapUv * 4.0 );
   float h1 = gH12( cell + vec2( vSeed, vSeed * 1.37 ) ), h2 = gH12( cell.yx * 1.7 + vec2( vSeed * 0.61 + 7.3, 3.1 ) );
   float on = step( 1.0 - uLit, h1 );
@@ -191,14 +191,17 @@ function facadeCompile(sh) {
       gO += instanceMatrix[3].xyz;
     #endif
     vSeed = fract( gO.x * 0.1371 + gO.z * 0.7313 + gO.y * 0.0193 ) * 97.0 + dot( objectNormal, vec3( 3.1, 5.7, 7.3 ) );`);
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uGN; uniform float uLit; uniform float uTime; varying vec3 vGW; varying float vSeed;\n' + HASH)
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uGN; uniform float uLit; uniform float uTime; varying vec3 vGW; varying float vSeed; float fWin = 0.0;\n' + HASH)
     .replace('#include <color_fragment>', `#include <color_fragment>
-      { vec4 nS = texture2D( uGN, vec2( vGW.x + vGW.z, vGW.y * 1.6 ) * 0.035 );
-        diffuseColor.rgb *= ( 0.9 + 0.16 * nS.g ) * mix( 0.6, 1.0, smoothstep( 0.0, 2.4, vGW.y ) ); }`)
-    .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       #ifdef USE_EMISSIVEMAP
-        roughnessFactor = mix( roughnessFactor, 0.3, texture2D( emissiveMap, vEmissiveMapUv ).r );
-      #endif`)
+        fWin = texture2D( emissiveMap, vEmissiveMapUv ).r;
+      #endif
+      { vec4 nS = texture2D( uGN, vec2( vGW.x + vGW.z, vGW.y * 1.6 ) * 0.035 );
+        // рустовка первого этажа (горизонтальные швы мимо окон) и тёмный цоколь
+        float rust = vGW.y < 3.3 ? smoothstep( 0.84, 0.95, fract( vGW.y * 2.2 ) ) * ( 1.0 - fWin ) : 0.0;
+        diffuseColor.rgb *= ( 0.9 + 0.16 * nS.g ) * mix( 0.6, 1.0, smoothstep( 0.0, 2.4, vGW.y ) ) * ( 1.0 - 0.3 * rust ) * mix( 0.7, 1.0, smoothstep( 0.55, 0.65, vGW.y ) ); }`)
+    .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      roughnessFactor = mix( roughnessFactor, 0.3, fWin );`)
     .replace('#include <emissivemap_fragment>', F_EMIS);
 }
 
@@ -233,8 +236,13 @@ export function makeStreaks(count, color, lampH) {
     uniforms: { uGN: GU.uGN, uCol: { value: new THREE.Color(color) }, uK: { value: 1 }, uLen: { value: 30 }, uW: { value: 1.0 }, uH: { value: lampH || 5 },
       uMask: { value: WHITE }, uMaskT: { value: new THREE.Vector4(0, 0, 0, 0) } }, // маска мокрых мест: (x0, z0, 1/размер) - трава и вода не отражают
     vertexShader: `uniform float uLen; uniform float uW; uniform float uH;
-      varying vec2 vS; varying vec3 vW; varying float vF; varying float vPk;
+      varying vec2 vS; varying vec3 vW; varying float vF; varying float vPk; varying vec3 vC;
       void main() {
+        #ifdef USE_INSTANCING_COLOR
+          vC = instanceColor;
+        #else
+          vC = vec3( 1.0 );
+        #endif
         vec3 base = ( modelMatrix * instanceMatrix * vec4( 0.0, 0.0, 0.0, 1.0 ) ).xyz;
         float sc = length( instanceMatrix[ 0 ].xyz );
         vec2 to = cameraPosition.xz - base.xz; float d = max( length( to ), 0.001 ); vec2 dir = to / d, side = vec2( -dir.y, dir.x );
@@ -247,7 +255,7 @@ export function makeStreaks(count, color, lampH) {
         gl_Position = projectionMatrix * viewMatrix * vec4( vW, 1.0 );
       }`,
     fragmentShader: `uniform sampler2D uGN; uniform sampler2D uMask; uniform vec4 uMaskT; uniform vec3 uCol; uniform float uK;
-      varying vec2 vS; varying vec3 vW; varying float vF; varying float vPk;
+      varying vec2 vS; varying vec3 vW; varying float vF; varying float vPk; varying vec3 vC;
       void main() {
         float ac = 1.0 - abs( vS.x ); ac *= ac;
         float al = exp( -pow( ( vS.y - vPk ) * 2.6, 2.0 ) );
@@ -255,7 +263,7 @@ export function makeStreaks(count, color, lampH) {
         float wet = smoothstep( 0.5, 0.66, nL.b + ( nF.g - 0.5 ) * 0.14 );
         float msk = texture2D( uMask, ( vW.xz - uMaskT.xy ) * uMaskT.z ).r;
         float k = ac * al * ( 0.08 + 0.92 * wet ) * ( 0.5 + 1.0 * nF.r ) * vF * uK * msk;
-        gl_FragColor = vec4( uCol * k, 1.0 );
+        gl_FragColor = vec4( uCol * vC * k, 1.0 );
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
