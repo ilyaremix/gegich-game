@@ -3419,7 +3419,7 @@ function rwSpbParked() {
   var cand = V.filter(function (v) { return v.n.length === 2 && v.k === 'st' && v.w >= 8 && !rwInWater(v.x, v.z) && !rwJuncNear(v.x, v.z, 14); });
   for (var i = cand.length - 1; i > 0; i--) { var j = Math.floor(rr() * (i + 1)), t = cand[i]; cand[i] = cand[j]; cand[j] = t; }
   cand.forEach(function (v) {
-    if (RW.parkedSpots.length >= 26 || used.some(function (u) { return Math.hypot(u.x - v.x, u.z - v.z) < 110; })) return;
+    if (RW.parkedSpots.length >= 16 || used.some(function (u) { return Math.hypot(u.x - v.x, u.z - v.z) < 110; })) return;
     var nb = V[v.n[0]], dx = nb.x - v.x, dz = nb.z - v.z, l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
     var sd = rr() < 0.5 ? 1 : -1, o = v.w / 2 + 0.9, x = v.x - dz * o * sd, z = v.z + dx * o * sd;
     for (var a = -2.4; a <= 2.4; a += 1.2) for (var b = -1.2; b <= 1.2; b += 1.2) { var px = x + dx * a - dz * b, pz = z + dz * a + dx * b; if (rwInWater(px, pz) || spbRoofH(RW, px, pz) || rwMinorNear(px, pz, 0.5)) return; }
@@ -4178,7 +4178,10 @@ CarBatch.prototype.build = function (sc) {
     B.parts.forEach(function (p) { var g = p.o.geometry, gid = geos.get(g); if (gid < 0) { gid = bm.addGeometry(g); geos.set(g, gid); } p.id = bm.addInstance(gid); bm.setColorAt(p.id, white); p.o.visible = false; p.bm = bm; });
     sc.add(bm); self.batches.push(bm);
   });
+  // исходные геометрии моделей теперь лежат в батчах - у скрытых мешей их убираем (память телефона: ~1 МБ на машину)
+  this.items.forEach(function (R) { R.parts.forEach(function (p) { if (p.bm) p.o.geometry = CB_EMPTY; }); });
 };
+var CB_EMPTY = new THREE.BufferGeometry();
 var CB_M = new THREE.Matrix4(), CB_DARK = new THREE.Color('#2a2522'), CB_WHITE = new THREE.Color(1, 1, 1);
 /*
  * Этап 2.2: ореолы фар, стопов, нитро и мигалок всех машин - одним вызовом отрисовки (было по спрайту на огонёк).
