@@ -17,7 +17,8 @@ export function loadSpb() {
 
 const CARK = { primary: 'ave', secondary: 'ave', trunk: 'ave', motorway: 'ave', primary_link: 'st', secondary_link: 'st', trunk_link: 'st',
   tertiary: 'st', tertiary_link: 'st', unclassified: 'st', residential: 'st', living_street: 'st' };
-const CHURCH = { cathedral: 1, church: 1, chapel: 1 };
+const CHURCH = { cathedral: 1, church: 1, chapel: 1, mosque: 1, synagogue: 1, temple: 1, religious: 1, monastery: 1, shrine: 1 }; // храмы - без окон-квартир
+const LATIN = /Лютеран|Базилик|Лурд|Святой Марии|вятой Екатерины|Миссия|Армянск/; // не православные - латинский крест
 
 function dec(a, q) { const o = new Array(a.length >> 1); for (let i = 0, k = 0; i < a.length; i += 2, k++) o[k] = [a[i] / q, a[i + 1] / q]; return o; }
 function inRing(x, z, P) { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if (((a[1] > z) !== (b[1] > z)) && (x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0])) c = !c; } return c; }
@@ -27,19 +28,27 @@ function bbox(P) { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; P.forEach(funct
 function segDist(ax, az, bx, bz, x, z) { const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz, t = L2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)) : 0; return Math.hypot(x - ax - dx * t, z - az - dz * t); }
 function h2(a, b) { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); }
 
-/** Заливка многоугольников (чёт-нечет) по клеткам: fill(ряд, первая клетка, последняя) для клеток, чей центр внутри. */
+/** Заливка многоугольников (чёт-нечет) по клеткам: fill(ряд, первая клетка, последняя) для клеток, чей центр внутри.
+    Рёбра сортируются по первому ряду и держатся в списке активных - быстро и на тысячах колец. */
 function scanFill(rings, cell, org, n, fill) {
-  const E = []; let zmin = 1e9, zmax = -1e9;
+  const E = [];
   rings.forEach(function (P) {
     for (let i = 0, k = P.length - 1; i < P.length; k = i++) {
       const a = P[k], b = P[i]; if (a[1] === b[1]) continue;
-      E.push(a[0], a[1], b[0], b[1]); zmin = Math.min(zmin, a[1], b[1]); zmax = Math.max(zmax, a[1], b[1]);
+      const za = Math.min(a[1], b[1]), zb = Math.max(a[1], b[1]), j0 = Math.max(0, Math.ceil((za - org) / cell - 0.5)), j1 = Math.min(n - 1, Math.floor((zb - org) / cell - 0.5));
+      if (j1 >= j0) E.push({ ax: a[0], az: a[1], bx: b[0], bz: b[1], j0: j0, j1: j1 });
     }
   });
-  const j0 = Math.max(0, Math.ceil((zmin - org) / cell - 0.5)), j1 = Math.min(n - 1, Math.floor((zmax - org) / cell - 0.5)), xs = [];
-  for (let j = j0; j <= j1; j++) {
+  if (!E.length) return;
+  E.sort(function (a, b) { return a.j0 - b.j0; });
+  const act = [], xs = []; let ptr = 0;
+  for (let j = E[0].j0; ptr < E.length || act.length; j++) {
+    if (j >= n) break;
+    while (ptr < E.length && E[ptr].j0 <= j) act.push(E[ptr++]);
+    let w = 0; for (let k = 0; k < act.length; k++) if (act[k].j1 >= j) act[w++] = act[k]; act.length = w;
+    if (!act.length) { if (ptr < E.length) j = E[ptr].j0 - 1; continue; }
     const zc = org + (j + 0.5) * cell; xs.length = 0;
-    for (let e = 0; e < E.length; e += 4) { const az = E[e + 1], bz = E[e + 3]; if ((az > zc) !== (bz > zc)) xs.push(E[e] + (zc - az) * (E[e + 2] - E[e]) / (bz - az)); }
+    for (let k = 0; k < act.length; k++) { const e = act[k]; if ((e.az > zc) !== (e.bz > zc)) xs.push(e.ax + (zc - e.az) * (e.bx - e.ax) / (e.bz - e.az)); }
     if (xs.length < 2) continue;
     xs.sort(function (a, b) { return a - b; });
     for (let k = 0; k + 1 < xs.length; k += 2) {
@@ -48,6 +57,12 @@ function scanFill(rings, cell, org, n, fill) {
     }
   }
 }
+function bitFill(bits, n1) { return function (j, i0, i1) { for (let i = i0; i <= i1; i++) { const b = j * n1 + i; bits[b >> 3] |= 1 << (b & 7); } }; }
+function decD(L, q) { // кольца с дельта-кодированием (этап 2.5б): [x0, z0, dx, dz, ...]
+  return (L || []).map(function (p) { return p.map(function (r) { const o = new Array(r.length >> 1); let x = 0, z = 0; for (let i = 0, k = 0; i < r.length; i += 2, k++) { x += r[i]; z += r[i + 1]; o[k] = [x / q, z / q]; } return o; }); }).filter(function (p) { return p[0].length >= 3; });
+}
+/** Высота тротуара (бордюр): всё, что не проезжая часть, приподнято. */
+export const SW = 0.12;
 
 /** Рёбра колец с нормалью наружу из «тела» многоугольника (у дворов-дыр - внутрь двора). */
 function outEdges(rings) {
@@ -91,6 +106,17 @@ function wallsGeo(E, cx, cz, y0, h, floors, v0) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+  return g;
+}
+
+/** Бордюр: вертикальная грань от асфальта до тротуара, лицом к проезжей части (нормаль e - наружу из тротуара). */
+function curbGeo(e) {
+  const g = new THREE.BufferGeometry(), y0 = 0.0, y1 = SW + 0.004;
+  let ax = e.ax, az = e.az, bx = e.bx, bz = e.bz;
+  if ((bx - ax) * e.nz - (bz - az) * e.nx < 0) { ax = e.bx; az = e.bz; bx = e.ax; bz = e.az; }
+  g.setAttribute('position', new THREE.Float32BufferAttribute([ax, y0, az, bx, y0, bz, bx, y1, bz, ax, y1, az], 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute([e.nx, 0, e.nz, e.nx, 0, e.nz, e.nx, 0, e.nz, e.nx, 0, e.nz], 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, e.L, 0, e.L, 1, 0, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3]);
   return g;
 }
 
@@ -176,7 +202,12 @@ export function spbLayout(D, K) {
   const S = RW.spb = { R: R, D: D, minor: [], ped: [], bridges: [], cell: 2 };
   RW.LIMX = RW.LIMZ = RW.LIM = R; RW.PC = [1e6, 1e6]; RW.PR = 0; RW.CW = 0; RW.canalEnd = -1e6;
   const polys = function (L) { return (L || []).filter(Boolean).map(function (p) { return p.map(function (r) { return dec(r, q); }); }).filter(function (p) { return p[0].length >= 3; }); };
-  S.land = polys(D.land); S.parks = polys(D.parks); S.sq = polys(D.sq);
+  S.land = polys(D.land); S.walk = decD(D.wk, q); S.grass = decD(D.gr, q); S.paths = decD(D.ph, q); S.cob = decD(D.cb, q); S.mon = D.mon || []; S.pk = D.pk || [];
+  // памятники (статуи, бюсты, вечный огонь), фонтаны, стенки и площадка мемориала, открытые газоны (этап 2.5б)
+  S.st = (D.st || []).map(function (o) { return { t: o.t, x: o.x / q, z: o.z / q, n: (o.n || '').replace(/\u00a0/g, ' '), h: o.h || 0 }; }); // в OSM в именах бывает неразрывный пробел
+  S.fn = (D.fn || []).map(function (o) { return o.p ? { rings: o.p.map(function (r) { return dec(r, q); }) } : { x: o.x / q, z: o.z / q, r: o.r }; }).filter(function (f) { return !f.rings || f.rings[0].length >= 3; });
+  S.mw = (D.mw || []).map(function (o) { return { rings: o.p.map(function (r) { return dec(r, q); }), h: o.h }; });
+  S.mp = polys(D.mp); S.op = polys(D.op);
   const objs = function (L) { return L.map(function (o) { const c = Object.assign({}, o); c.rings = o.p.map(function (r) { return dec(r, q); }); delete c.p; return c; }).filter(function (o) { return o.rings[0].length >= 3; }); };
   S.b = objs(D.b); S.parts = objs(D.parts);
   S.trees = []; for (let i = 0; i + 1 < D.trees.length; i += 2) S.trees.push([D.trees[i] / q, D.trees[i + 1] / q]);
@@ -204,6 +235,10 @@ export function spbLayout(D, K) {
     }
   });
   S.hg = new Uint8Array(n * n); // высоты домов (м), заполняет spbBuild
+  // тротуары, дворы, сады - растр 1 м (бит): на них машина приподнята на бордюр, остальное на суше - проезжая часть
+  const n1 = S.n1 = Math.ceil(2 * R), wb = S.wb = new Uint8Array(Math.ceil(n1 * n1 / 8)), wr = [];
+  S.walk.forEach(function (p) { p.forEach(function (r) { wr.push(r); }); });
+  scanFill(wr, 1, -R, n1, bitFill(wb, n1));
 }
 
 /** Вода ли в точке (по растру; мосты - суша; за краем карты - вода). */
@@ -212,6 +247,14 @@ export function spbInWater(RW, x, z) {
   if (i < 0 || j < 0 || i >= S.n || j >= S.n) return true;
   return S.wg[j * S.n + i] === 1;
 }
+/** Проезжая часть ли (не тротуар; воду проверяет spbInWater). */
+export function spbOnRoad(RW, x, z) {
+  const S = RW.spb, i = Math.floor(x + S.R), j = Math.floor(z + S.R);
+  if (i < 0 || j < 0 || i >= S.n1 || j >= S.n1) return false;
+  const b = j * S.n1 + i; return !(S.wb[b >> 3] & (1 << (b & 7)));
+}
+/** Уровень земли без построек: проезжая часть и вода - 0, тротуар - SW. */
+export function spbBase(RW, x, z) { return spbInWater(RW, x, z) || spbOnRoad(RW, x, z) ? 0 : SW; }
 /** Высота дома в точке (0 - не дом). */
 export function spbRoofH(RW, x, z) {
   const S = RW.spb, i = Math.floor((x + S.R) / S.cell), j = Math.floor((z + S.R) / S.cell);
@@ -228,12 +271,35 @@ export function spbBuild(sc, K) {
   const stat = { b: 0, parts: 0, segs: 0, trees: 0 };
   // вода - одна плоскость под всем городом (после земли: скрытые пиксели не считаются)
   const wtr = new THREE.Mesh(new THREE.PlaneGeometry(2 * R + 1200, 2 * R + 1200), MT.water); wtr.rotation.x = -Math.PI / 2; wtr.position.y = -1.3; wtr.renderOrder = 1; sc.add(wtr);
-  // суша (тротуары, площади, дворы), сады, площади, пешеходные улицы
-  S.land.forEach(function (p) { bt.add('slabland', MT.land, shapeGeo(p, 0), 0, 0, 0); });
-  S.parks.forEach(function (p) { if (Math.abs(ringArea(p[0])) < 25) return; const b = bbox(p[0]); CH.add('slabpark', MT.grass, shapeGeo(p, 0.012), (b[0] + b[2]) / 2, (b[1] + b[3]) / 2); });
-  S.sq.forEach(function (p) { const b = bbox(p[0]); CH.add('slabsq', MT.cobble, shapeGeo(p, 0.014), (b[0] + b[2]) / 2, (b[1] + b[3]) / 2); });
-  const pedC = new Map(); S.ped.forEach(function (r) { const k = Math.floor(r.pts[0][0] / 256) + ',' + Math.floor(r.pts[0][1] / 256); (pedC.get(k) || pedC.set(k, []).get(k)).push(r); });
-  pedC.forEach(function (L) { bt.add('slabped', MT.cobble, ribbonGeo(L, 0.016), 0, 0, 0); });
+  // проезжая часть - вся суша на уровне асфальта; поверх - приподнятые тротуары и дворы, на них сады, дорожки, брусчатка
+  S.land.forEach(function (p) { bt.add('slabroad', MT.road, shapeGeo(p, 0.02), 0, 0, 0); });
+  const layer = function (L, key, m, y) { L.forEach(function (p) { if (Math.abs(ringArea(p[0])) < 1) return; const b = bbox(p[0]); CH.add(key, m, shapeGeo(p, y), (b[0] + b[2]) / 2, (b[1] + b[3]) / 2); }); };
+  layer(S.walk, 'slabwalk', MT.land, SW); layer(S.grass, 'slabpark', MT.grass, SW + 0.01); layer(S.paths, 'slabpath', MT.path, SW + 0.013); layer(S.cob, 'slabsq', MT.cobble, SW + 0.013);
+  // бордюры: вертикальная грань по краю тротуара там, где за ним проезжая часть (не вода и не край карты)
+  S.walk.forEach(function (p) {
+    outEdges(p).forEach(function (e) {
+      const mx = (e.ax + e.bx) / 2, mz = (e.az + e.bz) / 2, ox = mx + e.nx * 0.6, oz = mz + e.nz * 0.6;
+      if (Math.hypot(mx, mz) > R - 3 || spbInWater(RW, ox, oz)) return;
+      CH.add('parapet', MT.curb, curbGeo(e), mx, mz); // бордюры - в одном батче с парапетами набережных (тот же гранит)
+    });
+  });
+  // проезды во дворах - асфальт на уровне тротуара (без бордюров), обрезаны у проезжей части
+  const runs = [], offR = function (x, z) { return spbOnRoad(RW, x, z) || spbInWater(RW, x, z); };
+  S.minor.forEach(function (r) { // точки куска - вершины проезда и места, где он заходит на проезжую часть или сходит с неё
+    let cur = [], st = offR(r.pts[0][0], r.pts[0][1]);
+    if (!st) cur.push(r.pts[0]);
+    for (let i = 0; i < r.pts.length - 1; i++) {
+      const a = r.pts[i], b = r.pts[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / 2));
+      for (let k = 1; k <= n; k++) {
+        const x = a[0] + (b[0] - a[0]) * k / n, z = a[1] + (b[1] - a[1]) * k / n, s2 = offR(x, z);
+        if (s2 !== st) { if (st) cur = [[x, z]]; else { cur.push([x, z]); if (cur.length > 1) runs.push({ pts: cur, w: r.w }); cur = []; } st = s2; }
+        else if (k === n && !st) cur.push(b);
+      }
+    }
+    if (!st && cur.length > 1) runs.push({ pts: cur, w: r.w });
+  });
+  const svcC = new Map(); runs.forEach(function (r) { const k = Math.floor(r.pts[0][0] / 256) + ',' + Math.floor(r.pts[0][1] / 256); (svcC.get(k) || svcC.set(k, []).get(k)).push(r); });
+  svcC.forEach(function (L) { bt.add('slabroad', MT.road, ribbonGeo(L, SW + 0.016), 0, 0, 0); }); // один батч с асфальтом
 
   // набережные: гранитная стенка и парапет по краю воды (кроме края карты и въездов на мосты)
   const bseg = [];
@@ -251,9 +317,9 @@ export function spbBuild(sc, K) {
           if (!gap && r0 < 0) r0 = k;
           if (gap && r0 >= 0) {
             const t0 = r0 / np, t1 = k / np, ax = a[0] + dx * t0, az = a[1] + dz * t0, bx = a[0] + dx * t1, bz = a[1] + dz * t1, len = L * (t1 - t0), mx = (ax + bx) / 2, mz = (az + bz) / 2;
-            CH.add('quay', MT.granite, K.unitBox, mx, mz, boxM(mx, -1.62, mz, ang, len + 0.3, 3.2, 1.0));
-            CH.add('parapet', MT.granite, K.unitBox, mx, mz, boxM(mx, 0.45, mz, ang, len + 0.1, 0.9, 0.55));
-            K.rwSeg(ax, az, bx, bz, 0.3, 'parapet', 0.95); stat.segs++;
+            CH.add('quay', MT.granite, K.unitBox, mx, mz, boxM(mx, SW - 1.62, mz, ang, len + 0.3, 3.2, 1.0));
+            CH.add('parapet', MT.granite, K.unitBox, mx, mz, boxM(mx, SW + 0.45, mz, ang, len + 0.1, 0.9, 0.55));
+            K.rwSeg(ax, az, bx, bz, 0.3, 'parapet', SW + 0.95); stat.segs++;
             r0 = -1;
           }
         }
@@ -287,7 +353,9 @@ export function spbBuild(sc, K) {
 
   // дома: стены с фасадами (свой цвет у каждого), крыши, коллизии (стены - отрезки наружу, крыша - растр высот)
   const BMX = function (x, y, z, ang, sx, sy, sz) { return boxM(x, y, z, ang, sx, sy, sz); };
-  const LMD = buildLandmarks({ K: K, RW: RW, S: S, bt: bt, CH: CH, MT: MT, sc: sc, boxM: BMX, capGeo: capGeo, shapeGeo: shapeGeo, outEdges: outEdges, wallsGeo: wallsGeo }); // знаковые места - свои модели
+  const LM = buildLandmarks({ K: K, RW: RW, S: S, bt: bt, CH: CH, MT: MT, sc: sc, boxM: BMX, capGeo: capGeo, shapeGeo: shapeGeo, outEdges: outEdges, wallsGeo: wallsGeo, SW: SW,
+    base: function (x, z) { return spbBase(RW, x, z); }, roadPoint: function (list, x, z) { return roadPoint(RW, list, x, z); } }); // знаковые места - свои модели
+  const LMD = LM.done;
   const BCH = new Map(), bchunk = function (x, z) { const k = Math.floor(x / 192) + ',' + Math.floor(z / 192); let c = BCH.get(k); if (!c) { c = { f: new MeshAcc(), r: new MeshAcc() }; BCH.set(k, c); } return c; };
   S.b.forEach(function (o, idx) {
     const rings = o.rings, b = bbox(rings[0]);
@@ -298,50 +366,65 @@ export function spbBuild(sc, K) {
     const hh = Math.min(250, Math.round(h));
     scanFill(rings, cell, -R, n, function (j, i0, i1) { for (let i = i0; i <= i1; i++) if (hg[j * n + i] < hh) hg[j * n + i] = hh; });
     const E = outEdges(rings);
-    E.forEach(function (e) { K.rwSeg(e.ax, e.az, e.bx, e.bz, 0, 'building', h + 0.5, e.nx, e.nz); }); stat.segs += E.length;
+    const pd = o.pad || 0; // у дворцов с колоннами стена для машины - по колоннам
+    E.forEach(function (e) {
+      if (!pd) { K.rwSeg(e.ax, e.az, e.bx, e.bz, 0, 'building', h + 0.5, e.nx, e.nz); return; }
+      const ux = (e.bx - e.ax) / e.L * pd, uz = (e.bz - e.az) / e.L * pd;
+      K.rwSeg(e.ax + e.nx * pd - ux, e.az + e.nz * pd - uz, e.bx + e.nx * pd + ux, e.bz + e.nz * pd + uz, 0, 'building', h + 0.5, e.nx, e.nz);
+    }); stat.segs += E.length;
     if (o.x || LMD.has(o)) return; // контур с 3D-частями (рисуем части) или знаковое место (своя модель)
     const y0 = o.m || 0, floors = Math.max(1, o.l || Math.round((h - y0) / 3.6));
     if (church) {
       const col = o.c || '#d9cfb4';
       bt.add('pw' + col, K.matC(col, 0.82), wallsGeo(E, cx, cz, y0, h, 1, 0), cx, 0, cz);
       bt.add('pr' + (o.rc || '#5f6a64'), K.matC(o.rc || '#5f6a64', 0.5, 0.4), shapeGeo(rings, h, cx, cz), cx, 0, cz);
+      LM.win(E, y0, h);
+      if (!(top > h + 4) && o.k !== 'mosque') LM.cross(cx, h + 0.2, cz, Math.min(1.4, Math.max(0.7, (h - y0) / 14)), LATIN.test(o.n || ''));
       if (top > h + 4) {
         const rD = Math.max(3, Math.min(9, Math.min(b[2] - b[0], b[3] - b[1]) * 0.17)), tH = top - h, dTop = h + tH * 0.45, cTop = top - Math.min(9, tH * 0.18);
         bt.add('pw' + col, K.matC(col, 0.82), new THREE.CylinderGeometry(rD, rD, dTop - h, 16, 1, true).translate(0, (h + dTop) / 2, 0), cx, 0, cz);
         bt.add('dome' + (o.rc || '#4f7a6a'), K.matC(o.rc || '#4f7a6a', 0.45, 0.5), capGeo(3, rD * 1.05, rD * 1.05, dTop, cTop - dTop), cx, 0, cz);
         bt.add('dome#d6a838', K.matC('#d6a838', 0.3, 0.85), capGeo(2, rD * 0.55, rD * 0.55, cTop, top - cTop), cx, 0, cz);
+        if (o.k !== 'mosque') LM.cross(cx, top - 0.1, cz, Math.min(1.6, rD * 0.22), LATIN.test(o.n || ''));
       }
     } else {
       const ch = bchunk(cx, cz);
       ch.f.walls(E, y0, h, floors, 0, (idx % 64) * 1000, o.c ? K.colOf(o.c) : K.facCol(Math.round(cx), Math.round(cz)));
-      ch.r.geom(shapeGeo(rings, h), MT.roofCols[idx % MT.roofCols.length]);
+      ch.r.geom(shapeGeo(rings, h), o.rc ? K.colOf(o.rc) : MT.roofCols[idx % MT.roofCols.length]);
     }
     stat.b++;
   });
   BCH.forEach(function (c) { bt.add('facspb', MT.facadeV, c.f.build(), 0, 0, 0); bt.add('roofspb', MT.roofV, c.r.build(), 0, 0, 0); });
   // 3D-части знаковых зданий: соборы, купола, башни (стены - с окнами, если это не храм)
+  const topOf = new Map(); // самые высокие низы частей одного здания: крест ставим, только если над куполом ничего нет
+  S.parts.forEach(function (o) { if (o.pn && !o.skip) (topOf.get(o.pn) || topOf.set(o.pn, []).get(o.pn)).push(o); });
   S.parts.forEach(function (o) {
+    if (o.skip) return;
     const rings = o.rings, b = bbox(rings[0]), w = b[2] - b[0], d = b[3] - b[1];
     const cx = (b[0] + b[2]) / 2, cz = (b[1] + b[3]) / 2;
     const capH = o.r === 1 || o.r === 2 || o.r === 3 ? (o.rh || Math.min(w, d) * (o.r === 2 ? 0.9 : 0.5)) : 0;
     const h = Math.max(1, o.h || 12), y0 = o.m || 0, top = Math.max(y0 + 0.3, h - capH);
     const E = outEdges(rings);
     if (top - y0 > 0.4) {
-      if (!CHURCH[o.k] && MT.facade && top - y0 > 2.5) {
+      if (!CHURCH[o.k] && MT.facade && top - y0 > 2.5 && Math.min(w, d) > 4.5) {
         const f0 = Math.round(y0 / 3.6), fl = Math.max(1, Math.round((top - y0) / 3.6));
         bt.addC('fac', MT.facade, wallsGeo(E, cx, cz, y0, top, fl, f0 > 0 ? f0 + 1 : 0), cx, 0, cz, o.c ? K.colOf(o.c) : K.facCol(Math.round(cx), Math.round(cz)));
-      } else { const col = o.c || '#d8cdb6'; bt.add('pw' + col, K.matC(col, 0.8), wallsGeo(E, cx, cz, y0, top, 1, 0), cx, 0, cz); }
+      } else { const col = o.c || '#d8cdb6'; bt.add('pw' + col, K.matC(col, 0.8), wallsGeo(E, cx, cz, y0, top, 1, 0), cx, 0, cz); if (CHURCH[o.k]) LM.win(E, y0, top); }
     }
     if (capH > 0.3) {
       const col = o.rc || (o.r === 2 ? '#d6a838' : (o.r === 3 ? '#5f6a64' : '#7c8c82')), gold = /d6a838|gold/.test(col);
       bt.add('dome' + col, K.matC(col, gold ? 0.3 : 0.45, gold ? 0.85 : 0.45), capGeo(o.r, w / 2, d / 2, top, capH), cx, 0, cz);
+      if (CHURCH[o.k] && o.k !== 'mosque' && o.r !== 3 && !(topOf.get(o.pn) || []).some(function (q) { if (q === o || (q.m || 0) < top + capH - 0.6) return false; const qb = bbox(q.rings[0]), qx = (qb[0] + qb[2]) / 2, qz = (qb[1] + qb[3]) / 2; return qx > b[0] && qx < b[2] && qz > b[1] && qz < b[3]; }))
+        LM.cross(cx, top + capH - 0.1, cz, Math.max(0.5, Math.min(1.5, Math.min(w, d) * 0.12)), LATIN.test(o.pn || o.n || ''));
     } else bt.add('pr' + (o.rc || 'm'), o.rc ? K.matC(o.rc, 0.55, 0.35) : MT.roofs[0], shapeGeo(rings, top, cx, cz), cx, 0, cz);
     stat.parts++;
   });
 
   // деревья: из OSM (на тротуарах и во дворах) + посадки в садах; ломаются, как раньше
   const tg = new Set(), tk = function (x, z) { return Math.floor(x / 4.5) + ',' + Math.floor(z / 4.5); };
+  const blk = S.block || [], inOpen = function (x, z) { for (let k = 0; k < S.op.length; k++) if (inPoly(x, z, S.op[k])) return true; return false; };
   const freeT = function (x, z, minor) {
+    for (let k = 0; k < blk.length; k++) if (Math.abs(x - blk[k][0]) < blk[k][2] && Math.abs(z - blk[k][1]) < blk[k][2]) return false;
     if (spbInWater(RW, x, z) || spbRoofH(RW, x, z) > 0 || spbRoofH(RW, x + 1.5, z) > 0 || spbRoofH(RW, x - 1.5, z) > 0 || spbRoofH(RW, x, z + 1.5) > 0 || spbRoofH(RW, x, z - 1.5) > 0) return false;
     if (K.rwRoadDist(x, z) < minor) return false;
     const gx = Math.floor(x / 4.5), gz = Math.floor(z / 4.5);
@@ -351,13 +434,16 @@ export function spbBuild(sc, K) {
   const addT = function (x, z) { tg.add(tk(x, z)); RW.props.push({ x: x, z: z, kind: 'tree', s: 0.8 + rr() * 0.55, ry: rr() * 6 }); stat.trees++; };
   S.trees.forEach(function (t) { if (freeT(t[0], t[1], 0.8)) addT(t[0], t[1]); });
   let extra = 0;
-  S.parks.forEach(function (p) {
+  const pb = new Uint8Array(S.wb.length), pr = []; S.paths.forEach(function (p) { p.forEach(function (r) { pr.push(r); }); }); scanFill(pr, 1, -R, S.n1, bitFill(pb, S.n1));
+  const onPath = function (x, z) { const i = Math.floor(x + R), j = Math.floor(z + R), b = j * S.n1 + i; return i >= 0 && j >= 0 && i < S.n1 && j < S.n1 && !!(pb[b >> 3] & (1 << (b & 7))); };
+  S.grass.forEach(function (p) {
     const A = Math.abs(ringArea(p[0])); if (A < 900 || extra > 2400) return;
     const b = bbox(p[0]);
     for (let x = b[0] + 5; x < b[2]; x += 10.5) for (let z = b[1] + 5; z < b[3]; z += 10.5) {
       const tx = x + (rr() - 0.5) * 6, tz = z + (rr() - 0.5) * 6;
-      if (extra > 2400 || !inPoly(tx, tz, p) || !freeT(tx, tz, 2.4)) continue;
+      if (extra > 2400 || !inPoly(tx, tz, p) || !freeT(tx, tz, 2.4) || onPath(tx, tz) || onPath(tx + 1.5, tz) || onPath(tx - 1.5, tz) || onPath(tx, tz + 1.5) || onPath(tx, tz - 1.5)) continue;
       if (S.minor.length && minorNear(S, tx, tz, 2)) continue;
+      if (S.op.length && inOpen(tx, tz)) continue;
       addT(tx, tz); extra++;
     }
   });
@@ -368,7 +454,7 @@ export function spbBuild(sc, K) {
     const a0 = i / segN * Math.PI * 2, a1 = (i + 1) / segN * Math.PI * 2, rb = R - 0.6;
     const x0 = Math.cos(a0) * rb, z0 = Math.sin(a0) * rb, x1 = Math.cos(a1) * rb, z1 = Math.sin(a1) * rb, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
     K.rwSeg(x0, z0, x1, z1, 0.6, 'edge', 99); stat.segs++;
-    if (!spbInWater(RW, mx * 0.997, mz * 0.997)) CH.add('edge', MT.granite, K.unitBox, mx, mz, boxM(mx, 0.6, mz, -Math.atan2(z1 - z0, x1 - x0), Math.hypot(x1 - x0, z1 - z0) + 0.2, 1.2, 0.8));
+    if (!spbInWater(RW, mx * 0.997, mz * 0.997)) CH.add('edge', MT.granite, K.unitBox, mx, mz, boxM(mx, SW + 0.6, mz, -Math.atan2(z1 - z0, x1 - x0), Math.hypot(x1 - x0, z1 - z0) + 0.2, 1.2, 0.8));
   }
   // за краем - продолжение города (кварталы без коллизий), чтобы не было обрыва; где Нева - открытая вода
   const ringN = Math.ceil(2 * Math.PI * R / 30);
@@ -449,10 +535,12 @@ export function spbWetMask(RW) {
   const S = RW.spb, R = S.R, N = 1024, k = N / (2 * R), c = document.createElement('canvas'); c.width = c.height = N;
   const x = c.getContext('2d'), X = function (v) { return (v + R) * k; };
   x.fillStyle = '#000'; x.fillRect(0, 0, N, N);
-  S.land.forEach(function (p) { drawPoly(x, p, X, '#8c8c8c'); });
-  S.parks.forEach(function (p) { drawPoly(x, p, X, '#000'); });
-  x.lineCap = 'round'; x.lineJoin = 'round';
-  drawRoads(x, S.minor, X, k, 0.5, '#bbb'); drawRoads(x, RW.roads, X, k, 1, '#fff');
+  S.land.forEach(function (p) { drawPoly(x, p, X, '#fff'); });
+  S.walk.forEach(function (p) { drawPoly(x, p, X, '#8c8c8c'); });
+  S.cob.forEach(function (p) { drawPoly(x, p, X, '#aaa'); });
+  S.grass.forEach(function (p) { drawPoly(x, p, X, '#000'); });
+  S.paths.forEach(function (p) { drawPoly(x, p, X, '#000'); }); // гранитная крошка не блестит
+  x.lineCap = 'round'; x.lineJoin = 'round'; drawRoads(x, S.minor, X, k, 0.5, '#bbb');
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.flipY = false;
   return { tex: t, x0: -R, z0: -R, size: 2 * R };
 }
@@ -462,11 +550,13 @@ export function spbMinimap(RW, k) {
   const S = RW.spb, R = S.R, N = Math.round(2 * R * k), c = document.createElement('canvas'); c.width = c.height = N;
   const x = c.getContext('2d'), X = function (v) { return (v + R) * k; };
   x.fillStyle = '#2f6ea0'; x.fillRect(0, 0, N, N);
-  S.land.forEach(function (p) { drawPoly(x, p, X, '#41444f'); });
-  S.parks.forEach(function (p) { drawPoly(x, p, X, '#3f7a3a'); });
+  S.land.forEach(function (p) { drawPoly(x, p, X, '#6a6e7c'); });
+  S.walk.forEach(function (p) { drawPoly(x, p, X, '#41444f'); });
+  S.grass.forEach(function (p) { drawPoly(x, p, X, '#3f7a3a'); });
+  S.paths.forEach(function (p) { drawPoly(x, p, X, '#8a6f5e'); });
+  S.cob.forEach(function (p) { drawPoly(x, p, X, '#8a7a66'); });
   x.lineCap = 'round'; x.lineJoin = 'round';
-  drawRoads(x, S.minor, X, k, 0, '#565a66'); drawRoads(x, S.ped, X, k, 0, '#8a7a66'); drawRoads(x, RW.roads, X, k, 0, '#6a6e7c');
-  drawRoads(x, S.bridges, X, k, 0, '#c9a227');
+  drawRoads(x, S.minor, X, k, 0, '#565a66'); drawRoads(x, RW.roads, X, k, 0, '#6a6e7c'); drawRoads(x, S.bridges, X, k, 0, '#c9a227');
   S.b.forEach(function (o) { drawPoly(x, [o.rings[0]], X, '#121318'); });
   return c;
 }

@@ -1,0 +1,111 @@
+{
+  "file": "index.html",
+  "bytes": 1765924,
+  "gzip_bytes": 592602,
+  "date": "2026-11-30 16:53",
+  "phone": "915x412 (landscape) @2.625, Android UA, SwiftShader",
+  "seed": 12345,
+  "extra": "q=low",
+  "runs": [
+    {
+      "cpu_slowdown": 1,
+      "wall_load_s": 3.91,
+      "navigation_ms": {
+        "domInteractive": 40,
+        "load": 1169
+      },
+      "first_race_start_s": 0.14,
+      "draw_calls": {
+        "avg": 74.6,
+        "median": 76,
+        "p90": 79,
+        "max": 103,
+        "n": 233
+      },
+      "triangles": {
+        "avg": 170233.7,
+        "median": 172910,
+        "p90": 188185,
+        "max": 190228,
+        "n": 233
+      },
+      "main_thread_ms_per_frame": {
+        "avg": 5.8,
+        "median": 4.6,
+        "p90": 8.2,
+        "max": 42.9,
+        "n": 233
+      },
+      "scene": {
+        "meshes": 567,
+        "visibleMeshes": 229,
+        "outlineCopies": 0,
+        "shadowCasters": 60,
+        "instancedMeshes": 36,
+        "instances": 3587,
+        "sprites": 172,
+        "lights": 3,
+        "materials": 189,
+        "shaderPrograms": 64,
+        "geometries": 483,
+        "textures": 113,
+        "pixelRatio": 0.6000000000000001,
+        "drawingBuffer": [
+          549,
+          247
+        ],
+        "jsHeapMB": 154.3
+      }
+    },
+    {
+      "cpu_slowdown": 4,
+      "wall_load_s": 10.13,
+      "navigation_ms": {
+        "domInteractive": 207,
+        "load": 2539
+      },
+      "first_race_start_s": 0.3,
+      "draw_calls": {
+        "avg": 75.5,
+        "median": 77,
+        "p90": 80,
+        "max": 80,
+        "n": 126
+      },
+      "triangles": {
+        "avg": 178809.5,
+        "median": 184900,
+        "p90": 188486,
+        "max": 190220,
+        "n": 126
+      },
+      "main_thread_ms_per_frame": {
+        "avg": 26.1,
+        "median": 23.8,
+        "p90": 39.7,
+        "max": 72.3,
+        "n": 126
+      },
+      "scene": {
+        "meshes": 569,
+        "visibleMeshes": 208,
+        "outlineCopies": 0,
+        "shadowCasters": 58,
+        "instancedMeshes": 36,
+        "instances": 3698,
+        "sprites": 172,
+        "lights": 3,
+        "materials": 189,
+        "shaderPrograms": 64,
+        "geometries": 474,
+        "textures": 111,
+        "pixelRatio": 0.6000000000000001,
+        "drawingBuffer": [
+          549,
+          247
+        ],
+        "jsHeapMB": 175.1
+      }
+    }
+  ]
+}
