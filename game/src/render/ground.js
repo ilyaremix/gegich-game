@@ -1,0 +1,272 @@
+// Земля, вода, окна и отражения огней (этап 2). Всё процедурное: одна текстура шума 256×256,
+// считается при загрузке, узоры (асфальт, лужи, плитка, брусчатка, плиты, гранит) - в шейдере
+// по мировым координатам, без UV и без файлов. Только для пресетов с PBR (Средне и выше):
+// на Низко остаются старые плоские цвета.
+import * as THREE from 'three';
+
+// общие uniform: шум, время (вода, мерцание телевизоров), доля горящих окон
+export const GU = { uGN: { value: null }, uTime: { value: 0 }, uLit: { value: 0.46 } };
+
+function rng(seed) { let s = seed >>> 0; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; }
+// бесшовный value noise: N×N, cells ячеек на сторону
+function vnoise(N, cells, seed) {
+  const r = rng(seed), g = new Float32Array(cells * cells), out = new Float32Array(N * N), k = cells / N;
+  for (let i = 0; i < g.length; i++) g[i] = r();
+  for (let y = 0; y < N; y++) {
+    const fy = y * k, iy = Math.floor(fy), ty = fy - iy, sy = ty * ty * (3 - 2 * ty), y0 = (iy % cells) * cells, y1 = ((iy + 1) % cells) * cells;
+    for (let x = 0; x < N; x++) {
+      const fx = x * k, ix = Math.floor(fx), tx = fx - ix, sx = tx * tx * (3 - 2 * tx), x0 = ix % cells, x1 = (ix + 1) % cells;
+      const a = g[y0 + x0], b = g[y0 + x1], c = g[y1 + x0], d = g[y1 + x1], top = a + (b - a) * sx;
+      out[y * N + x] = top + (c + (d - c) * sx - top) * sy;
+    }
+  }
+  return out;
+}
+function fbm(N, cells, oct, seed) {
+  const out = new Float32Array(N * N); let amp = 1, tot = 0;
+  for (let o = 0; o < oct; o++) { const n = vnoise(N, cells << o, seed + o * 101); for (let i = 0; i < out.length; i++) out[i] += n[i] * amp; tot += amp; amp *= 0.5; }
+  let lo = 1e9, hi = -1e9; for (let i = 0; i < out.length; i++) { lo = Math.min(lo, out[i]); hi = Math.max(hi, out[i]); }
+  for (let i = 0; i < out.length; i++) out[i] = (out[i] - lo) / (hi - lo || 1);
+  return out;
+}
+
+let NOISE = null;
+/** RGBA: R - мелкое зерно, G - пятна, B - поле луж, A - «трещины» (гребни шума). */
+export function noiseTex(aniso) {
+  if (NOISE) return NOISE;
+  const N = 256, R = fbm(N, 32, 3, 11), Gc = fbm(N, 8, 3, 23), B = fbm(N, 4, 3, 37), A = fbm(N, 16, 2, 51), w = rng(77);
+  const data = new Uint8Array(N * N * 4);
+  for (let i = 0; i < N * N; i++) {
+    data[i * 4] = Math.round(255 * Math.min(1, R[i] * 0.75 + w() * 0.25));
+    data[i * 4 + 1] = Math.round(255 * Gc[i]);
+    data[i * 4 + 2] = Math.round(255 * B[i]);
+    data[i * 4 + 3] = Math.round(255 * Math.max(0, 1 - Math.abs(A[i] * 2 - 1) * 4));
+  }
+  const t = new THREE.DataTexture(data, N, N, THREE.RGBAFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true; t.anisotropy = aniso || 1; t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true;
+  GU.uGN.value = NOISE = t;
+  return t;
+}
+
+let WATERN = null;
+/** Нормали воды: бесшовная рябь из шума. */
+export function waterNormals() {
+  if (WATERN) return WATERN;
+  const N = 256, H = fbm(N, 8, 4, 91), data = new Uint8Array(N * N * 4), s = 3.2;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const l = H[y * N + (x + N - 1) % N], r = H[y * N + (x + 1) % N], u = H[((y + N - 1) % N) * N + x], d = H[((y + 1) % N) * N + x];
+    let nx = (l - r) * s, ny = (u - d) * s, nz = 1; const il = 1 / Math.hypot(nx, ny, nz); nx *= il; ny *= il; nz *= il;
+    const i = (y * N + x) * 4; data[i] = Math.round((nx * 0.5 + 0.5) * 255); data[i + 1] = Math.round((ny * 0.5 + 0.5) * 255); data[i + 2] = Math.round((nz * 0.5 + 0.5) * 255); data[i + 3] = 255;
+  }
+  const t = new THREE.DataTexture(data, N, N, THREE.RGBAFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true; t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true;
+  return (WATERN = t);
+}
+
+const HASH = 'float gH12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }\n';
+const V_WORLD = `
+  vec4 gW = vec4( transformed, 1.0 );
+  #ifdef USE_BATCHING
+    gW = batchingMatrix * gW;
+  #endif
+  #ifdef USE_INSTANCING
+    gW = instanceMatrix * gW;
+  #endif
+  gW = modelMatrix * gW; vGW = gW.xyz;`;
+
+// узоры по видам поверхности (uGK): 1 асфальт, 2 разметка, 3 плитка, 4 брусчатка, 5 трава, 6 плиты, 7 грунт, 8 гранит.
+// Вид - uniform, а не define: одна шейдерная программа на всю землю (меньше компиляций при загрузке).
+const G_COLOR = `
+{
+  vec4 nF = texture2D( uGN, vGW.xz * 0.09 );
+  vec4 nL = texture2D( uGN, vGW.xz * 0.011 + vec2( 0.31, 0.67 ) );
+  gGr = nF.r;
+  if ( uGK == 1 ) {
+    gWet = smoothstep( 0.55, 0.66, nL.b + ( nF.g - 0.5 ) * 0.14 );
+    float crack = smoothstep( 0.82, 0.96, nF.a ) * ( 1.0 - gWet ) * smoothstep( 0.35, 0.6, nL.g );
+    diffuseColor.rgb *= ( 0.72 + 0.52 * nF.r ) * ( 0.84 + 0.3 * nL.g ) * ( 1.0 - 0.45 * crack ) * mix( 1.0, 0.55, gWet );
+  } else if ( uGK == 2 ) {
+    gWet = smoothstep( 0.55, 0.66, nL.b + ( nF.g - 0.5 ) * 0.14 );
+    diffuseColor.rgb *= ( 0.72 + 0.28 * nF.r ) * mix( 1.0, 0.5, smoothstep( 0.4, 0.22, nF.g ) ) * mix( 1.0, 0.62, gWet );
+  } else if ( uGK == 3 ) {
+    vec2 p = vGW.xz * 2.0, id = floor( p ), f = abs( fract( p ) - 0.5 ), w = fwidth( p );
+    float far = smoothstep( 0.12, 0.3, max( w.x, w.y ) );
+    float e = max( smoothstep( 0.475 - w.x * 1.2, 0.49, f.x ), smoothstep( 0.475 - w.y * 1.2, 0.49, f.y ) ) * ( 1.0 - far );
+    gWet = smoothstep( 0.62, 0.72, nL.b ) * 0.85;
+    diffuseColor.rgb *= mix( 0.86 + 0.24 * gH12( id ), 1.0, far ) * ( 0.84 + 0.32 * nF.r ) * ( 1.0 - 0.4 * e ) * mix( 1.0, 0.6, gWet );
+  } else if ( uGK == 4 ) {
+    vec2 p = vGW.xz * vec2( 3.0, 4.2 ); p.x += 0.5 * mod( floor( p.y ), 2.0 );
+    vec2 id = floor( p ), f = abs( fract( p ) - 0.5 ), w = fwidth( p );
+    float far = smoothstep( 0.18, 0.4, max( w.x, w.y ) );
+    float rd = length( max( f - 0.34, 0.0 ) ) / 0.16;
+    float e = smoothstep( 0.45 - max( w.x, w.y ) * 3.0, 1.0, rd ) * ( 1.0 - far );
+    gWet = smoothstep( 0.6, 0.7, nL.b ) * 0.9;
+    diffuseColor.rgb *= mix( 0.76 + 0.42 * gH12( id ), 1.0, far ) * ( 0.88 + 0.24 * nF.r ) * ( 1.0 - 0.55 * e ) * mix( 1.0, 0.55, gWet );
+  } else if ( uGK == 5 ) {
+    diffuseColor.rgb *= ( 0.6 + 0.62 * nF.g ) * ( 0.8 + 0.4 * nL.g );
+    diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 1.25, 1.05, 0.55 ), nL.r * 0.55 );
+  } else if ( uGK == 6 ) {
+    vec2 p = vGW.xz * 0.25, id = floor( p ), f = abs( fract( p ) - 0.5 ), w = fwidth( p );
+    float far = smoothstep( 0.03, 0.08, max( w.x, w.y ) );
+    float e = max( smoothstep( 0.494 - w.x * 1.5, 0.5, f.x ), smoothstep( 0.494 - w.y * 1.5, 0.5, f.y ) ) * ( 1.0 - far );
+    gWet = smoothstep( 0.58, 0.68, nL.b + ( nF.g - 0.5 ) * 0.1 );
+    float stain = smoothstep( 0.62, 0.8, nL.g );
+    diffuseColor.rgb *= ( 0.88 + 0.2 * gH12( id ) ) * ( 0.8 + 0.36 * nF.r ) * ( 1.0 - 0.35 * stain ) * ( 1.0 - 0.45 * e ) * mix( 1.0, 0.5, gWet );
+  } else if ( uGK == 7 ) {
+    gWet = smoothstep( 0.58, 0.7, nL.b );
+    diffuseColor.rgb *= ( 0.7 + 0.5 * nF.g ) * ( 0.85 + 0.3 * nF.r ) * mix( 1.0, 0.5, gWet );
+  } else {
+    vec2 p = vec2( vGW.x + vGW.z, vGW.y ) * vec2( 0.6, 1.25 ), id = floor( p ), f = abs( fract( p ) - 0.5 ), w = fwidth( p );
+    float e = max( smoothstep( 0.485 - w.x * 1.5, 0.5, f.x ), smoothstep( 0.485 - w.y * 1.5, 0.5, f.y ) );
+    vec4 nS = texture2D( uGN, p * 0.55 );
+    diffuseColor.rgb *= ( 0.86 + 0.2 * gH12( id ) ) * ( 0.74 + 0.5 * nS.r ) * ( 1.0 - 0.4 * e );
+  }
+}`;
+const G_ROUGH = `
+  roughnessFactor = mix( roughnessFactor * ( 0.85 + 0.3 * gGr ), 0.05, gWet );`;
+
+function shaderVertWorld(sh, extraPars) {
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGW;' + (extraPars || ''))
+    .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>' + V_WORLD);
+}
+
+/** Материал земли с процедурным узором. kind: см. uGK. Только MeshStandardMaterial. */
+export function groundMat(color, kind, rough, extra) {
+  const m = new THREE.MeshStandardMaterial(Object.assign({ color, roughness: rough, metalness: 0 }, extra || {}));
+  m.onBeforeCompile = groundCompile;
+  m.customProgramCacheKey = groundKey;
+  m.userData.gk = kind;
+  return m;
+}
+function groundKey() { return 'gnd'; }
+function groundCompile(sh) {
+  sh.uniforms.uGN = GU.uGN; sh.uniforms.uGK = { value: this.userData.gk || 1 }; // this - материал (своя копия у батча)
+  shaderVertWorld(sh);
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uGN; uniform int uGK; varying vec3 vGW; float gWet = 0.0; float gGr = 0.5;\n' + HASH)
+    .replace('#include <color_fragment>', '#include <color_fragment>' + G_COLOR)
+    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>' + G_ROUGH);
+}
+
+/** Копия для BatchedMesh: clone() теряет onBeforeCompile и свои defines. */
+export function copyPatch(src, dst) {
+  if (src.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) dst.onBeforeCompile = src.onBeforeCompile;
+  if (src.customProgramCacheKey !== THREE.Material.prototype.customProgramCacheKey) dst.customProgramCacheKey = src.customProgramCacheKey;
+  if (src.defines) dst.defines = Object.assign({}, src.defines);
+}
+
+// Фасады: окна решает шейдер (горит/нет, тёплый/холодный/телевизор, шторы) по зерну дома и окна,
+// стёкла не горящих окон отражают небо, низ стен темнее (грязь и тень у земли).
+const F_EMIS = `
+#ifdef USE_EMISSIVEMAP
+{
+  float wm = texture2D( emissiveMap, vEmissiveMapUv ).r;
+  vec2 cell = floor( vEmissiveMapUv * 4.0 ), lc = fract( vEmissiveMapUv * 4.0 );
+  float h1 = gH12( cell + vec2( vSeed, vSeed * 1.37 ) ), h2 = gH12( cell.yx * 1.7 + vec2( vSeed * 0.61 + 7.3, 3.1 ) );
+  float on = step( 1.0 - uLit, h1 );
+  vec3 wc = h2 < 0.56 ? vec3( 1.0, 0.5, 0.15 ) : ( h2 < 0.76 ? vec3( 1.0, 0.36, 0.08 ) : ( h2 < 0.9 ? vec3( 0.36, 0.55, 1.0 ) : vec3( 1.0, 0.22, 0.42 ) ) );
+  float k = on * ( 0.45 + 0.7 * fract( h1 * 17.31 ) );
+  k *= ( h2 > 0.3 && h2 < 0.5 ) ? mix( 1.0, 0.32, smoothstep( 0.07, 0.13, abs( lc.x - 0.47 ) ) ) : 1.0;
+  k *= ( h2 >= 0.76 && h2 < 0.9 ) ? 0.7 + 0.3 * sin( uTime * 9.0 + h1 * 50.0 ) * sin( uTime * 2.3 + h2 * 20.0 ) : 1.0;
+  totalEmissiveRadiance *= wm * k * wc;
+}
+#endif`;
+export function facadePatch(m) {
+  m.defines = Object.assign({}, m.defines, { FAC: 1 });
+  m.onBeforeCompile = facadeCompile;
+  m.customProgramCacheKey = facadeKey;
+  return m;
+}
+function facadeKey() { return 'fac'; }
+function facadeCompile(sh) {
+  sh.uniforms.uGN = GU.uGN; sh.uniforms.uLit = GU.uLit; sh.uniforms.uTime = GU.uTime;
+  shaderVertWorld(sh, ' varying float vSeed;');
+  sh.vertexShader = sh.vertexShader.replace('vGW = gW.xyz;', `vGW = gW.xyz;
+    vec3 gO = modelMatrix[3].xyz;
+    #ifdef USE_BATCHING
+      gO += batchingMatrix[3].xyz;
+    #endif
+    #ifdef USE_INSTANCING
+      gO += instanceMatrix[3].xyz;
+    #endif
+    vSeed = fract( gO.x * 0.1371 + gO.z * 0.7313 + gO.y * 0.0193 ) * 97.0 + dot( objectNormal, vec3( 3.1, 5.7, 7.3 ) );`);
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uGN; uniform float uLit; uniform float uTime; varying vec3 vGW; varying float vSeed;\n' + HASH)
+    .replace('#include <color_fragment>', `#include <color_fragment>
+      { vec4 nS = texture2D( uGN, vec2( vGW.x + vGW.z, vGW.y * 1.6 ) * 0.035 );
+        diffuseColor.rgb *= ( 0.9 + 0.16 * nS.g ) * mix( 0.6, 1.0, smoothstep( 0.0, 2.4, vGW.y ) ); }`)
+    .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      #ifdef USE_EMISSIVEMAP
+        roughnessFactor = mix( roughnessFactor, 0.3, texture2D( emissiveMap, vEmissiveMapUv ).r );
+      #endif`)
+    .replace('#include <emissivemap_fragment>', F_EMIS);
+}
+
+/** Вода: тёмная, почти зеркальная, рябь двумя слоями нормалей в разные стороны. */
+export function waterMat(repeat) {
+  const n = waterNormals().clone(); n.needsUpdate = true; n.repeat.set(repeat, repeat);
+  const m = new THREE.MeshStandardMaterial({ color: '#0b1724', roughness: 0.07, metalness: 0, normalMap: n, normalScale: new THREE.Vector2(0.42, 0.42), envMapIntensity: 1.5 });
+  m.onBeforeCompile = waterCompile;
+  m.customProgramCacheKey = waterKey;
+  return m;
+}
+function waterKey() { return 'water'; }
+function waterCompile(sh) {
+  sh.uniforms.uTime = GU.uTime;
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uTime;')
+    .replace('vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', `
+      vec3 mapN1 = texture2D( normalMap, vNormalMapUv + uTime * vec2( 0.011, 0.006 ) ).xyz * 2.0 - 1.0;
+      vec3 mapN2 = texture2D( normalMap, vNormalMapUv * 0.57 + vec2( 0.37, 0.11 ) - uTime * vec2( 0.004, 0.009 ) ).xyz * 2.0 - 1.0;
+      vec3 mapN = normalize( vec3( mapN1.xy + mapN2.xy, mapN1.z * mapN2.z ) );`);
+}
+
+/**
+ * Отражения фонарей в мокром асфальте - вытянутые к камере полосы (приём ночных гонок).
+ * Один вызов отрисовки на все фонари; ярче в лужах. Экземпляр с нулевым масштабом не виден.
+ */
+const WHITE = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); WHITE.needsUpdate = true;
+export function makeStreaks(count, color, lampH) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, -0.5, 0, 1, 0.5, 0, 1], 3));
+  g.setIndex([0, 1, 2, 1, 3, 2]); // лицом вверх
+  const m = new THREE.ShaderMaterial({
+    uniforms: { uGN: GU.uGN, uCol: { value: new THREE.Color(color) }, uK: { value: 1 }, uLen: { value: 30 }, uW: { value: 1.0 }, uH: { value: lampH || 5 },
+      uMask: { value: WHITE }, uMaskT: { value: new THREE.Vector4(0, 0, 0, 0) } }, // маска мокрых мест: (x0, z0, 1/размер) - трава и вода не отражают
+    vertexShader: `uniform float uLen; uniform float uW; uniform float uH;
+      varying vec2 vS; varying vec3 vW; varying float vF; varying float vPk;
+      void main() {
+        vec3 base = ( modelMatrix * instanceMatrix * vec4( 0.0, 0.0, 0.0, 1.0 ) ).xyz;
+        float sc = length( instanceMatrix[ 0 ].xyz );
+        vec2 to = cameraPosition.xz - base.xz; float d = max( length( to ), 0.001 ); vec2 dir = to / d, side = vec2( -dir.y, dir.x );
+        float hc = max( cameraPosition.y - base.y, 0.3 ), sm = d * uH / ( hc + uH );
+        float L = min( uLen, d * 0.9 ) * clamp( 6.0 / hc, 0.15, 1.0 ), s0 = clamp( sm - L * 0.45, 0.0, d * 0.95 ), s1 = clamp( sm + L * 0.55, s0 + 0.5, d * 0.95 );
+        float s = mix( s0, s1, position.z );
+        vec2 p = base.xz + dir * s + side * position.x * uW * ( 0.7 + 0.6 * position.z );
+        vW = vec3( p.x, base.y, p.y ); vS = vec2( position.x * 2.0, position.z ); vPk = ( sm - s0 ) / max( s1 - s0, 0.001 );
+        vF = sc * ( 1.0 - smoothstep( 90.0, 230.0, d ) ) * smoothstep( 1.5, 6.0, d );
+        gl_Position = projectionMatrix * viewMatrix * vec4( vW, 1.0 );
+      }`,
+    fragmentShader: `uniform sampler2D uGN; uniform sampler2D uMask; uniform vec4 uMaskT; uniform vec3 uCol; uniform float uK;
+      varying vec2 vS; varying vec3 vW; varying float vF; varying float vPk;
+      void main() {
+        float ac = 1.0 - abs( vS.x ); ac *= ac;
+        float al = exp( -pow( ( vS.y - vPk ) * 2.6, 2.0 ) );
+        vec4 nF = texture2D( uGN, vW.xz * 0.09 ), nL = texture2D( uGN, vW.xz * 0.011 + vec2( 0.31, 0.67 ) );
+        float wet = smoothstep( 0.5, 0.66, nL.b + ( nF.g - 0.5 ) * 0.14 );
+        float msk = texture2D( uMask, ( vW.xz - uMaskT.xy ) * uMaskT.z ).r;
+        float k = ac * al * ( 0.08 + 0.92 * wet ) * ( 0.5 + 1.0 * nF.r ) * vF * uK * msk;
+        gl_FragColor = vec4( uCol * k, 1.0 );
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  });
+  const im = new THREE.InstancedMesh(g, m, Math.max(1, count)); im.frustumCulled = false; im.renderOrder = 2;
+  return im;
+}
+
+/** Звёзды для шейдера неба: вставить после расчёта цвета c по направлению vP (h = высота). */
+export const SKY_STARS = `
+  { vec3 q = normalize( vP ) * 300.0, id = floor( q ); vec3 p3 = fract( id * 0.1031 ); p3 += dot( p3, p3.zyx + 31.32 ); float hs = fract( ( p3.x + p3.y ) * p3.z );
+    float st = step( 0.9965, hs ) * smoothstep( 0.42, 0.08, length( fract( q ) - 0.5 ) ) * smoothstep( 0.06, 0.3, h );
+    c += vec3( 0.85, 0.9, 1.0 ) * st * ( 0.5 + 2.2 * fract( hs * 91.7 ) ); }`;

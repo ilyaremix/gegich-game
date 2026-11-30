@@ -14,8 +14,14 @@
   - `src/legacy/game.js` - вся игра (бывший один файл, ~6 000 строк). Режем на модули постепенно,
     по мере переделки систем.
   - `src/core/quality.js` - пресеты качества, автоопределение, динамическое разрешение.
-  - `src/core/legacy-look.js` - картинка как в r149 (выключено управление цветом, свет x PI).
-    Удалить при переходе на PBR (этап 2).
+  - `src/render/post.js` - пост-обработка (pmndrs postprocessing): HDR-буфер, bloom, SMAA/FXAA, виньетка,
+    ACES, аберрация на ульте. Рисовать только через `renderFrame()`, прогрев шейдеров - `precompile()`
+    (иначе шейдеры компилируются дважды: для экрана и для HDR-буфера). Низко - без композера.
+  - `src/render/env.js` - окружение для отражений (небо, кольцо домов с окнами, огни), PMREM при загрузке.
+  - `src/render/ground.js` - процедурные поверхности по мировым координатам: асфальт с лужами и трещинами,
+    плитка, брусчатка, трава, бетон, гранит (один шейдер, вид - uniform `uGK`), окна фасадов в шейдере,
+    вода, полосы отражений фонарей (маска мокрых мест `rwWetMask`), звёзды. Только PBR (Средне+).
+  - Ручки картинки - объект `LOOK` в начале `game.js` (экспозиция, свет, окружение, окна, отражения).
   - `src/core/prefs.js` - настройки игрока (подсказки, автогаз, наклон, вибрация, громкость).
   - `src/ui/` - интерфейс «Протокол» (этап 1, вариант B из макетов): `ui.css` - все экраны и HUD,
     `hud.js` - HUD гонки (читает объект RACE, пишет в DOM), `notify.js` - надписи во время игры,
@@ -39,18 +45,23 @@ python3 -I tools/test/smoke.py next/index.html /tmp/smoke          # грузи�
 python3 -I tools/test/online.py next/index.html /tmp/online        # 2 браузера через локальный MQTT
 python3 -I tools/test/screens.py next/index.html /tmp/screens      # скриншоты всех экранов
 python3 -I tools/perf/measure.py next/index.html docs/audit/<дата>-<название> 12345 q=high
+python3 -I tools/test/look.py next/index.html /tmp/look high       # картинка: меню + 5 ракурсов гонки
+python3 -I tools/perf/gpucost.py index.html high && python3 -I tools/perf/gpucost.py next/index.html high  # цена кадра: прод против новой
 ```
 Для тестов: `cd tools/test && npm ci` (локальный брокер aedes). Хром: `/usr/bin/google-chrome`.
 
 Отладка в браузере: `index.html#debug` - FPS на экране и `window.__G` (renderer, RACE, NET, QL...);
 `#q=low|medium|high|ultra` - зафиксировать пресет; `#broker=ws://...` - свой MQTT-брокер;
 `#room=ABCDE` (или `startapp=ABCDE` в ссылке на бота) - сразу войти в комнату.
+`#nohdr` - конвейер без float-буферов (как на старых Android). В `#debug`: `__G.Game.hold = true` останавливает
+цикл (кадры рисует тест), `__G.RACE.dbgCam = [x, y, z, tx, ty, tz, fov]` - камера с заданной точки.
 
 ## Правила
 
 - Цель - телефон в Telegram WebView: средний Android ≥ 30 FPS, флагман 60. Бюджеты draw calls по
   пресетам в `quality.js` (Низко ≤ 120 ... Ультра ≤ 400). Каждое изменение графики - замер до/после.
 - r187 считает draw calls вместе с проходом теней (r149 - без), сравнивать только одинаково снятые замеры.
+  С этапа 2 в счётчик входят и проходы пост-обработки (~10-15 на Средне+): счётчик сбрасывает `renderFrame` раз в кадр.
 - Ассеты - только CC0 или свободные для коммерции, каждый записывать в `CREDITS.md`. Логотипов
   настоящих марок нет, российские машины строим сами.
 - Онлайн: комнаты по 5-символьному коду, публичные MQTT-брокеры + PeerJS + BroadcastChannel.

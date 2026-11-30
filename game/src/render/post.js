@@ -1,0 +1,86 @@
+// Пост-обработка (этап 2): bloom по яркости (фары, неон, окна, фонари, мигалки - без отдельного
+// прохода выделения), сглаживание по пресету, виньетка, тонмаппинг ACES, «удар» на ульте.
+// Низко: без композера, тонмаппинг делает сам рендер - самый дешёвый путь.
+import { EffectComposer, RenderPass, EffectPass, BloomEffect, SMAAEffect, SMAAPreset, FXAAEffect, VignetteEffect, ToneMappingEffect, ToneMappingMode, ChromaticAberrationEffect } from 'postprocessing';
+import { HalfFloatType, UnsignedByteType, NoToneMapping, ACESFilmicToneMapping, Vector2 } from 'three';
+
+export const POST = { composer: null, rp: null, ep: null, cp: null, bloom: null, vig: null, ca: null, level: 0, punch: 0, hdr: true, scene: null, camera: null, caOn: false };
+
+function dispose() {
+  if (POST.composer) { try { POST.composer.dispose(); } catch (e) { /* ничего */ } }
+  POST.composer = POST.rp = POST.ep = POST.cp = POST.bloom = POST.vig = POST.ca = POST.scene = POST.camera = null; POST.level = 0; POST.caOn = false;
+}
+
+/** Собрать конвейер под пресет p: { post: 0..3, bloomRes, bloomK, aaMode: 'none'|'fxaa'|'smaa', msaa } */
+export function setupPost(renderer, p) {
+  dispose();
+  // с композером рендер вызывается несколько раз за кадр - счётчик draw calls сбрасываем сами, раз в кадр
+  renderer.info.autoReset = !p.post;
+  if (!p.post) { renderer.toneMapping = ACESFilmicToneMapping; return; }
+  const ext = renderer.extensions;
+  // без float-буферов (старые Android) - обычные 8-битные: bloom по порогу пониже, без HDR
+  POST.hdr = !/nohdr/.test(location.hash) && (ext.has('EXT_color_buffer_float') || ext.has('EXT_color_buffer_half_float'));
+  const caps = renderer.capabilities;
+  const composer = new EffectComposer(renderer, { frameBufferType: POST.hdr ? HalfFloatType : UnsignedByteType, multisampling: caps.isWebGL2 ? (p.msaa || 0) : 0 });
+  renderer.toneMapping = NoToneMapping;
+  const rp = new RenderPass(null, null);
+  composer.addPass(rp);
+  const bloom = new BloomEffect({
+    mipmapBlur: true, intensity: p.bloomK || 1.1, radius: 0.72, levels: p.post >= 3 ? 8 : (p.post >= 2 ? 7 : 6),
+    luminanceThreshold: POST.hdr ? 0.92 : 0.72, luminanceSmoothing: 0.25, resolutionScale: p.bloomRes || 0.5,
+  });
+  const vig = new VignetteEffect({ offset: 0.3, darkness: 0.5 });
+  const tm = new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC });
+  const fx = [bloom, vig, tm];
+  if (p.aaMode === 'smaa') fx.push(new SMAAEffect({ preset: p.post >= 3 ? SMAAPreset.HIGH : SMAAPreset.MEDIUM }));
+  else if (p.aaMode === 'fxaa') fx.push(new FXAAEffect());
+  const ep = new EffectPass(null, ...fx);
+  composer.addPass(ep);
+  // хроматическая аберрация - отдельным проходом и только на Высоко/Ультра, включается на ульте и взрывах
+  if (p.post >= 2) {
+    const ca = new ChromaticAberrationEffect({ offset: new Vector2(0, 0), radialModulation: true, modulationOffset: 0.2 });
+    const cp = new EffectPass(null, ca);
+    composer.addPass(cp); POST.ca = ca; POST.cp = cp;
+    cp.enabled = false; cp.renderToScreen = false; ep.renderToScreen = true;
+  }
+  Object.assign(POST, { composer, rp, ep, bloom, vig, level: p.post });
+}
+
+/** Нарисовать кадр сцены через конвейер (или напрямую на Низко). */
+export function renderFrame(renderer, scene, camera, dt) {
+  const C = POST.composer;
+  if (!C) { renderer.render(scene, camera); return; }
+  renderer.info.reset();
+  if (POST.scene !== scene) { POST.scene = scene; POST.rp.mainScene = scene; }
+  if (POST.camera !== camera) { POST.camera = camera; POST.rp.mainCamera = camera; POST.ep.mainCamera = camera; if (POST.cp) POST.cp.mainCamera = camera; }
+  if (POST.cp) {
+    POST.punch = Math.max(0, POST.punch - (dt || 0.016) * 1.8);
+    const on = POST.punch > 0.01;
+    // на экран рисует последний включённый проход: без «удара» - основной, с ним - проход аберрации
+    if (on !== POST.caOn) { POST.caOn = on; POST.cp.enabled = on; POST.ep.renderToScreen = !on; POST.cp.renderToScreen = on; }
+    if (on) POST.ca.offset.set(0.004 * POST.punch, 0.0025 * POST.punch);
+  }
+  C.render(dt);
+}
+
+/**
+ * Компиляция шейдеров заранее (на экране загрузки) - в тот же вариант, что потом рисует конвейер:
+ * с композером сцена рисуется в линейный HDR-буфер, а не на экран, это другая программа.
+ */
+export function precompile(renderer, scene, camera) {
+  const rt = POST.composer ? POST.composer.inputBuffer : null, prev = renderer.getRenderTarget();
+  renderer.setRenderTarget(rt); renderer.compile(scene, camera); renderer.setRenderTarget(prev);
+}
+
+/** Размер буферов: после смены размера окна или масштаба разрешения. */
+export function resizePost(w, h) { if (POST.composer) POST.composer.setSize(w, h, false); }
+
+/** «Удар» по картинке: ульта, ядерка, сильный таран (0..1). */
+export function punch(k) { POST.punch = Math.max(POST.punch, Math.min(1, k)); }
+
+/** Подстройка bloom под сцену: меню вечером, гонка ночью. */
+export function bloomTune(intensity, threshold) {
+  if (!POST.bloom) return;
+  POST.bloom.intensity = intensity;
+  if (threshold !== undefined) POST.bloom.luminanceMaterial.threshold = POST.hdr ? threshold : Math.min(0.8, threshold * 0.78);
+}
