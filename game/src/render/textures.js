@@ -14,7 +14,7 @@ export function loadTextures(renderer, size, keys, done) {
   keys.forEach((k) => {
     TEX[k] = TEX[k] || {};
     ['a', 'n'].forEach((t) => {
-      const url = URLS['../assets/tex/' + k + '_' + t + size + '.webp'];
+      const url = URLS['../assets/tex/' + k + '_' + t + size + '.webp'] || URLS['../assets/tex/' + k + '_' + t + '512.webp']; // нет 1024 - берём 512
       if (!url) { fin(); return; }
       loader.load(url, (tex) => {
         tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = aniso;

@@ -4,7 +4,7 @@ import trackUrl from '../assets/track.mp3?url';
 import * as QL from '../core/quality.js';
 import { setupPost, renderFrame, resizePost, punch as postPunch, bloomTune, precompile, POST } from '../render/post.js';
 import { bakeEnv } from '../render/env.js';
-import { GU, noiseTex, groundMat, copyPatch, facadePatch, waterMat, makeStreaks, SKY_STARS, groundTexture, facadeTexture } from '../render/ground.js';
+import { GU, noiseTex, groundMat, copyPatch, facadePatch, waterMat, makeStreaks, SKY_STARS, groundTexture, facadeTexture, FAC_U } from '../render/ground.js';
 import { loadTextures, TEX } from '../render/textures.js';
 import { P as PREF } from '../core/prefs.js';
 import * as Notify from '../ui/notify.js';
@@ -195,11 +195,17 @@ var TEXSET = { road: ['asphalt', { ts: 0.25, ns: 1.0, rk: 0.8, tint: '#d7dbe3' }
   granite: ['granite', { ts: 0.45, ns: 1.0, rk: 0.95, tint: '#d8ccc4' }] };
 function applyTextures() {
   if (!TEX_READY) return;
-  FMAT.forEach(function (m) { facadeTexture(m, TEX.plaster); });
+  var facs = FMAT.concat(FAC_RACE ? [FAC_RACE] : []);
+  if (TEX.facade && TEX.facade.a && TEX.facade.n) {
+    FAC_U.uFD.value = TEX.facade.n;
+    facs.forEach(function (m) { m.map = TEX.facade.a; var c = BATCH_MATS.get(m); if (c) c.map = TEX.facade.a; });
+  }
+  facs.forEach(function (m) { facadeTexture(m, TEX.plaster); });
+  applyTreeTex();
   if (!RW.gm) return;
   for (var k in TEXSET) { var m = RW.gm[k], d = TEXSET[k]; if (!m) continue; groundTexture(m, TEX[d[0]], d[1]); var c = BATCH_MATS.get(m); if (c) c.color.copy(m.color); }
 }
-if (PBR) loadTextures(renderer, QL.Q.p.post >= 2 ? '1k' : '512', ['asphalt', 'tiles', 'cobble', 'grass', 'concrete', 'granite', 'plaster'], function () { TEX_READY = true; applyTextures(); });
+if (PBR) loadTextures(renderer, QL.Q.p.post >= 2 ? '1k' : '512', ['asphalt', 'tiles', 'cobble', 'grass', 'concrete', 'granite', 'plaster', 'facade', 'bark', 'leaves'], function () { TEX_READY = true; applyTextures(); });
 renderer.shadowMap.enabled = QL.Q.p.shadows; renderer.shadowMap.type = THREE.PCFShadowMap;
 var scene = new THREE.Scene();
 var FOG = new THREE.Color('#8f6c88');
@@ -612,9 +618,19 @@ function prewarm() {
 
 /* ================= ГОРОД (все кварталы собираются заранее) ================= */
 var FACADES = ['#e8c26a', '#d9a6a0', '#a9c2d4', '#c9d6b0', '#e6d3b3', '#b9a7c9', '#e0b48a', '#9fb8a8'];
+/* этап 2.4: петербургская палитра фасадов - охра, жёлтый, терракота, розовый, фисташковый, голубой, крем, серый */
+var SPB_COLS = ['#d8b25a', '#e6cc88', '#c77d62', '#d9a29c', '#a9bf98', '#9fb5c9', '#e4d6b4', '#b6b2a8', '#dfa57e', '#9cc4b2', '#c9b98f', '#e8bfa0'].map(function (c) { return new THREE.Color(c); });
+var FAC_RACE = null, ROOF_M = [];
+function facCol(a, b) { return SPB_COLS[Math.floor(rwHash(a * 3 + 1, b * 7 + 2) * SPB_COLS.length)]; }
 var SIGNS = [['ПЫШКИ', '#ff4f8b'], ['ШАВЕРМА', '#ffd23f'], ['24 ЧАСА', '#3bd1ff'], ['ПРОДУКТЫ', '#7CFF4F'], ['КОФЕ', '#ff9a3c'], ['АПТЕКА', '#38f28b'], ['ПАКЕТЫ', '#ffd23f'], ['ЧЕБУРЕЧНАЯ', '#ff6a3d']];
 var FMAT = [], SIGNM = [];
+var FAC_PLACE = null; // 1x1 штукатурка до загрузки атласа фасадов
 function makeFacadeMat(col, seed) {
+  if (PBR) {
+    if (!FAC_PLACE) { FAC_PLACE = new THREE.DataTexture(new Uint8Array([226, 224, 218, 255]), 1, 1); FAC_PLACE.colorSpace = THREE.SRGBColorSpace; FAC_PLACE.needsUpdate = true; }
+    var mp = litMat({ map: FAC_PLACE, color: col, emissive: '#ffffff', emissiveIntensity: 0.85, roughness: 0.86 }); mp.userData.cached = true; mp.userData.fac = true;
+    return facadePatch(mp);
+  }
   // PBR: все окна в текстуре - тёмное стекло, какие горят и каким цветом - решает шейдер (facadePatch).
   // Этап 2.2: петербургская штукатурка - междуэтажные карнизы, пилястры, наличники с замковым камнем, подоконники.
   var map = canvasTex(256, 256, function (c, W, H) {
@@ -641,6 +657,7 @@ function makeFacadeMat(col, seed) {
     for (var f = 0; f < 4; f++) for (var w = 0; w < 4; w++) if (hash(seed * 31 + f, w) > 0.58) { var x = 14 + w * 62, y2 = 10 + f * 64; c.fillStyle = '#ffcf7a'; c.beginPath(); c.moveTo(x, y2 + 6); c.arc(x + 16, y2 + 6, 16, Math.PI, 0); c.lineTo(x + 32, y2 + 44); c.lineTo(x, y2 + 44); c.fill(); }
   });
   map.wrapS = map.wrapT = em.wrapS = em.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(0.25, 0.25); em.repeat.set(0.25, 0.25); // UV фасада - в пролётах и этажах, старый рисунок - 4x4 окна на повтор
   var m = litMat({ map: map, emissiveMap: em, emissive: PBR ? '#ffffff' : '#ffcf7a', emissiveIntensity: 0.85, roughness: 0.86 }); m.userData.cached = true;
   if (PBR) facadePatch(m);
   return m;
@@ -654,9 +671,10 @@ function winMaskTex() {
   });
 }
 function facadeGeo(w, h, d) {
+  // этап 2.4: UV в пролётах (~3,3 м) и этажах (~3,6 м), целое число на грань - окна не режутся на углах
   var geo = new THREE.BoxGeometry(w, h, d), uv = geo.attributes.uv;
   var dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
-  for (var f = 0; f < 6; f++) for (var v = 0; v < 4; v++) { var i = f * 4 + v; uv.setXY(i, uv.getX(i) * dims[f][0] / 6.4, uv.getY(i) * dims[f][1] / 6.4); }
+  for (var f = 0; f < 6; f++) for (var v = 0; v < 4; v++) { var i = f * 4 + v; uv.setXY(i, uv.getX(i) * Math.max(1, Math.round(dims[f][0] / 3.3)), uv.getY(i) * Math.max(1, Math.round(dims[f][1] / 3.6))); }
   return geo;
 }
 var CITY = { slots: [], variants: [] };
@@ -2805,6 +2823,7 @@ function geoMerge(parts) {
 }
 function Batch() { this.list = {}; this.mats = {}; }
 Batch.prototype.add = function (key, material, geo, x, y, z, ry, rx, rz) { if (!this.list[key]) { this.list[key] = []; this.mats[key] = material; } this.list[key].push({ geo: geo, x: x, y: y, z: z, ry: ry, rx: rx, rz: rz }); };
+Batch.prototype.addC = function (key, material, geo, x, y, z, col) { this.add(key, material, geo, x, y, z); var L = this.list[key]; L[L.length - 1].col = col; };
 Batch.prototype.addM = function (key, material, geo, matrix) { if (!this.list[key]) { this.list[key] = []; this.mats[key] = material; } this.list[key].push({ geo: geo, m: matrix }); };
 /* «простой» материал (без текстур, правок шейдера, прозрачности) - можно слить с такими же, отличающимися цветом */
 function plainClass(m) {
@@ -2823,7 +2842,8 @@ Batch.prototype.flush = function (parent) {
     // BatchedMesh: один вызов отрисовки на материал, но с отсечением каждого объекта
     // по камере и по камере теней. Без WEBGL_multi_draw - старая склейка.
     if (pc) { pc = (cast ? 'c' : 'n') + pc; (cls[pc] = cls[pc] || { cast: cast, keys: [] }).keys.push(k); continue; }
-    put(multi ? batchBuild(this.list[k], batchMat(this.mats[k])) : new THREE.Mesh(geoMerge(this.list[k]), this.mats[k]), cast);
+    var colored = multi && !!this.list[k][0].col;
+    put(multi ? batchBuild(this.list[k], batchMat(this.mats[k]), colored) : new THREE.Mesh(geoMerge(this.list[k]), this.mats[k]), cast);
   }
   // этап 2.2: батчи, у которых материалы отличаются только цветом, сливаются в один - цвет хранится у экземпляра
   for (var c in cls) {
@@ -2937,8 +2957,8 @@ function rwBuildingsBlock(bt, b) {
 function rwHouse(bt, p, s1, s2, signs, hOver) {
   var w = p[2] - p[0], d = p[3] - p[1], cx = (p[0] + p[2]) / 2, cz = (p[1] + p[3]) / 2;
   var h = hOver || (10 + Math.floor(rwHash(s1, s2) * 6) * 2.4), fv = Math.floor(rwHash(s1 + 3, s2 * 5) * 8);
-  bt.add('fac' + fv, FMAT[fv], facadeGeo(w, h, d), cx, h / 2, cz);
-  bt.add('roof', RW.mats.roof, boxG(w + 0.8, 0.5, d + 0.8), cx, h + 0.25, cz);
+  if (FAC_RACE) bt.addC('fac', FAC_RACE, facadeGeo(w, h, d), cx, h / 2, cz, facCol(s1, s2)); else bt.add('fac' + fv, FMAT[fv], facadeGeo(w, h, d), cx, h / 2, cz);
+  bt.add('roof', ROOF_M[Math.floor(rwHash(cx * 0.37 + 5, cz * 0.53) * ROOF_M.length)] || RW.mats.roof, boxG(w + 0.8, 0.5, d + 0.8), cx, h + 0.25, cz);
   bt.add('trim', RW.mats.trim, boxG(w + 0.5, 0.4, d + 0.5), cx, h - 0.4, cz);
   bt.add('trim', RW.mats.trim, boxG(w + 0.3, 0.25, d + 0.3), cx, 3.0, cz);
   if (rwHash(s1, s2 + 1) > 0.4) bt.add('chim', mat('#7a5c50'), boxG(0.8, 1.6, 0.8), cx + w * 0.25, h + 1.0, cz - d * 0.2);
@@ -2960,7 +2980,7 @@ function rwYard(bt, b) {
   function arch(cx, cz, alongZ, outer) {
     var w = alongZ ? AW : D, d = alongZ ? D : AW;
     bt.add('fac' + fv, FMAT[fv], facadeGeo(w, h - AH, d), cx, AH + (h - AH) / 2, cz);
-    bt.add('roof', RW.mats.roof, boxG(w + 0.8, 0.5, d + 0.8), cx, h + 0.25, cz);
+    bt.add('roof', ROOF_M[Math.floor(rwHash(cx * 0.37 + 5, cz * 0.53) * ROOF_M.length)] || RW.mats.roof, boxG(w + 0.8, 0.5, d + 0.8), cx, h + 0.25, cz);
     bt.add('archin', mat('#3a3440'), boxG(w - 0.2, 0.3, d - 0.2), cx, AH - 0.1, cz);
     rwBox(cx - w / 2, cz - d / 2, cx + w / 2, cz + d / 2, 'archtop', h + 0.5, true, AH);
     RW.arches.push({ x: cx, z: cz, alongZ: alongZ, w: w, d: d, gx: alongZ ? cx : outer, gz: alongZ ? outer : cz });
@@ -3261,6 +3281,8 @@ function rwBuild(sc) {
   if (RW.built) return; RW.built = true; RW.scene = sc;
   var before = new Set(sc.children);
   if (!FMAT.length) { for (var v = 0; v < 8; v++) FMAT.push(makeFacadeMat(FACADES[v], v + 1)); }
+  if (PBR && !FAC_RACE) FAC_RACE = makeFacadeMat('#ffffff', 0); // гонка: один материал на все дома, цвет - у экземпляра
+  if (!ROOF_M.length) ROOF_M = ['#5e3a33', '#3f4c45', '#55585f', '#4a3f3a', '#6a4a3a'].map(function (c) { return mat(c, { roughness: 0.55, metalness: 0.35 }); }); // крашеное кровельное железо
   var bt = new Batch(), i, j, k, rr = seededRand(0xC0FFEE);
   RW.rr = rr;
   // PBR: узоры и лужи в шейдере (render/ground.js); Низко - плоские цвета, как раньше
@@ -3333,7 +3355,7 @@ function rwBuild(sc) {
   var LX = RW.LIMX, LZ = RW.LIMZ, ring = [];
   for (k = -300; k < 480; k += 24) { ring.push([k, -LZ - 26]); ring.push([k, LZ + 26]); }
   for (k = -LZ - 26; k <= LZ + 26; k += 24) ring.push([LX + 26, k]);
-  ring.forEach(function (p, n) { var h = 14 + rwHash(n, 3) * 22, fv = Math.floor(rwHash(n, 4) * 8); bt.add('fac' + fv, FMAT[fv], facadeGeo(23, h, 23), p[0], h / 2, p[1]); bt.add('roof', RW.mats.roof, boxG(23.6, 0.6, 23.6), p[0], h + 0.3, p[1]); });
+  ring.forEach(function (p, n) { var h = 14 + rwHash(n, 3) * 22, fv = Math.floor(rwHash(n, 4) * 8); if (FAC_RACE) bt.addC('fac', FAC_RACE, facadeGeo(23, h, 23), p[0], h / 2, p[1], facCol(n, 77)); else bt.add('fac' + fv, FMAT[fv], facadeGeo(23, h, 23), p[0], h / 2, p[1]); bt.add('roof', RW.mats.roof, boxG(23.6, 0.6, 23.6), p[0], h + 0.3, p[1]); });
   for (k = -LZ; k <= LZ; k += 4) bt.add('edgewall', conc, boxG(0.5, 1.6, 4.05), LX + 2, 0.8, k);
   for (k = -278; k <= LX + 2; k += 4) for (var e2 = -1; e2 <= 1; e2 += 2) bt.add('edgewall', conc, boxG(4.05, 1.6, 0.5), k, 0.8, e2 * (LZ + 2));
   rwBox(-470, -LZ - 60, LX + 60, -LZ - 1.5, 'edge'); rwBox(-470, LZ + 1.5, LX + 60, LZ + 60, 'edge');
@@ -3344,7 +3366,7 @@ function rwBuild(sc) {
   RW.staticBatched = rwStaticBatch(sc, bt, before);
   bt.flush(sc);
   applyTextures();
-  FMAT.forEach(function (m) { var c = BATCH_MATS.get(m); if (c) c.emissiveIntensity = LOOK.winK; });
+  FMAT.concat(FAC_RACE ? [FAC_RACE] : []).forEach(function (m) { var c = BATCH_MATS.get(m); if (c) c.emissiveIntensity = LOOK.winK; });
   SIGNM.forEach(function (m) { var c = BATCH_MATS.get(m); if (c) c.color.setScalar(LOOK.signK); });
   rwSpots();
   rwMinimap();
@@ -3628,6 +3650,57 @@ function rwMinimap() {
   RW.mm = c;
 }
 
+/* ---------- дерево (этап 2.4) ---------- */
+var TREE_TEX = { bark: null, leaves: null };
+function treeParts(G) {
+  if (!(PBR && QL.Q.p.post >= 2)) return [[G([{ geo: CylG(0.18, 0.26, 2.6, 8), y: 1.3 }]), mat('#5c4033')], [G([{ geo: new THREE.IcosahedronGeometry(1.6, 1), y: 3.4 }]), mat('#3f7a3a')], [G([{ geo: new THREE.IcosahedronGeometry(1.1, 1), x: 0.6, y: 4.3, z: -0.3 }]), mat('#5a9a45')]];
+  var rr = seededRand(0x7EE), parts = [{ geo: new THREE.CylinderGeometry(0.15, 0.3, 3.4, 10, 1), y: 1.7 }];
+  for (var b = 0; b < 5; b++) { var a = b / 5 * Math.PI * 2 + rr(); parts.push({ geo: new THREE.CylinderGeometry(0.05, 0.1, 1.9, 6, 1), x: Math.cos(a) * 0.45, y: 3.2 + rr() * 0.7, z: Math.sin(a) * 0.45, ry: -a, rz: 0, rx: 0, tilt: a }); }
+  // ветки: наклон наружу (поворот вокруг горизонтальной оси, перпендикулярной направлению ветки)
+  var trunk = geoMerge(parts.map(function (p) { if (p.tilt === undefined) return p; var g = p.geo.clone(), m = new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(-Math.sin(p.tilt), 0, Math.cos(p.tilt)), 0.75); g.applyMatrix4(m); return { geo: g, x: p.x, y: p.y, z: p.z }; }));
+  var barkPh = new THREE.DataTexture(new Uint8Array([92, 70, 54, 255]), 1, 1); barkPh.colorSpace = THREE.SRGBColorSpace; barkPh.needsUpdate = true;
+  var barkM = litMat({ map: barkPh, color: '#b8a898', roughness: 0.95 }); TREE_TEX.barkM = barkM;
+  // грозди листьев: карточки вокруг эллипсоида кроны, нормали - от центра кроны (мягкий объёмный свет);
+  // внутренний слой гуще и темнее - чтобы крона не просвечивала насквозь
+  function cardsGeo(n, r0, r1) {
+  var pos = [], nor = [], uv = [], idx = [], C = new THREE.Vector3(0, 4.7, 0), v = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Euler(), s3 = new THREE.Vector3();
+  for (var c = 0; c < n; c++) {
+    var th = rr() * Math.PI * 2, ph = Math.acos(rr() * 2 - 1), rad = r0 + rr() * (r1 - r0);
+    var cx = Math.sin(ph) * Math.cos(th) * 2.3 * rad, cy = Math.cos(ph) * 1.9 * rad, cz = Math.sin(ph) * Math.sin(th) * 2.3 * rad, sz = 1.7 + rr() * 1.1;
+    e.set(rr() * Math.PI, rr() * Math.PI, rr() * Math.PI); q.setFromEuler(e);
+    var base = pos.length / 3;
+    [[-0.5, -0.5, 0, 0], [0.5, -0.5, 1, 0], [0.5, 0.5, 1, 1], [-0.5, 0.5, 0, 1]].forEach(function (k) {
+      v.set(k[0] * sz, k[1] * sz, 0).applyQuaternion(q).add(s3.set(cx, cy, cz)).add(C);
+      pos.push(v.x, v.y, v.z); var n = v.clone().sub(C).normalize(); nor.push(n.x, n.y, n.z); uv.push(k[2], k[3]);
+    });
+    idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+  var cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); cg.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); cg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); cg.setIndex(idx);
+  return cg;
+  }
+  var cards = cardsGeo(34, 0.6, 1.0), inner = cardsGeo(22, 0.15, 0.6);
+  var leafPh = new THREE.DataTexture(new Uint8Array([60, 90, 40, 0]), 1, 1); leafPh.colorSpace = THREE.SRGBColorSpace; leafPh.needsUpdate = true; // до загрузки - невидимо
+  var leafM = litMat({ map: leafPh, color: '#d4e6bc', roughness: 0.85, alphaTest: 0.42, side: THREE.DoubleSide });
+  // лёгкое покачивание листвы, у каждого дерева своя фаза
+  leafM.onBeforeCompile = function (sh) {
+    sh.uniforms.uTime = GU.uTime;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;').replace('#include <begin_vertex>', `#include <begin_vertex>
+      float ph = 0.0;
+      #ifdef USE_INSTANCING
+        ph = instanceMatrix[3].x * 0.37 + instanceMatrix[3].z * 0.23;
+      #endif
+      transformed += normal * sin( uTime * 1.4 + ph + position.y * 0.9 ) * 0.05 * smoothstep( 3.0, 6.0, position.y );`);
+  };
+  leafM.customProgramCacheKey = function () { return 'leafsway'; };
+  var leafIn = leafM.clone(); leafIn.color.set('#7f9668'); leafIn.onBeforeCompile = leafM.onBeforeCompile; leafIn.customProgramCacheKey = leafM.customProgramCacheKey;
+  TREE_TEX.leafM = leafM; TREE_TEX.leafIn = leafIn; applyTreeTex();
+  return [[trunk, barkM], [inner, leafIn], [cards, leafM]];
+}
+function applyTreeTex() {
+  if (!TEX_READY) return;
+  if (TREE_TEX.barkM && TEX.bark && TEX.bark.a) { TEX.bark.a.repeat.set(1, 2); TREE_TEX.barkM.map = TEX.bark.a; }
+  if (TREE_TEX.leafM && TEX.leaves && TEX.leaves.a) { TREE_TEX.leafM.map = TEX.leaves.a; TREE_TEX.leafIn.map = TEX.leaves.a; }
+}
 /* ---------- ломаемые мелочи: типы ---------- */
 var PROPKINDS = null;
 function racePropKinds() {
@@ -3656,7 +3729,7 @@ function racePropKinds() {
     { id: 'barrier', r: 1.1, y: 0.45, slow: 0.84, dmg: 3, parts: [[boxG(2.2, 0.9, 0.6), mat('#c9c3bb')], [G([{ geo: boxG(2.22, 0.16, 0.62), y: 0.18 }]), mat('#e63946')]] },
     { id: 'pump', r: 0.6, y: 0.8, slow: 0.86, dmg: 2, parts: [[RBox(0.8, 1.6, 0.6, 0.08), mat('#e63946')]] },
     { id: 'lamp', r: 0.4, top: 1, slow: 0.88, dmg: 2, lines: ['МИНУС ФОНАРЬ!', 'СВЕТ ВЫРУБИЛ!', 'ЖКХ ЗАПЛАЧЕТ!'], parts: [[G([{ geo: CylG(0.08, 0.12, 5.2, 8), y: 2.6 }, { geo: boxG(0.08, 0.08, 1.05), y: 5.12, z: 0.5 }]), dark], [G([{ geo: SphG(0.22, 10, 8), y: 5.12, z: 1.0 }]), emis('#fff1c4', 2.6)]] },
-    { id: 'tree', r: 0.6, top: 1, slow: 0.82, dmg: 3, lie: 1.42, spark: '#5a9a45', lines: ['ДЕРЕВО СРУБИЛ!', 'ЛЕСОРУБ НА ЖИГЕ!', 'МИНУС БЕРЁЗКА!'], parts: [[G([{ geo: CylG(0.18, 0.26, 2.6, 8), y: 1.3 }]), mat('#5c4033')], [G([{ geo: new THREE.IcosahedronGeometry(1.6, 1), y: 3.4 }]), mat('#3f7a3a')], [G([{ geo: new THREE.IcosahedronGeometry(1.1, 1), x: 0.6, y: 4.3, z: -0.3 }]), mat('#5a9a45')]] }
+    { id: 'tree', r: 0.6, top: 1, slow: 0.82, dmg: 3, lie: 1.42, spark: '#5a9a45', lines: ['ДЕРЕВО СРУБИЛ!', 'ЛЕСОРУБ НА ЖИГЕ!', 'МИНУС БЕРЁЗКА!'], parts: treeParts(G) }
   ];
   for (var s = 0; s < 4; s++) list.push({ id: 'sign' + s, r: 0.35, top: 1, slow: 0.96, lines: ['ЗНАК СНЕСЁН!', 'ПДД? НЕ СЛЫШАЛ!', 'ГАИ ЭТО ЗАПОМНИТ!'], parts: [[signPole, pole], [plate, litMat({ map: signTex(s), roughness: 0.45, metalness: 0.3, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide })]] });
   var idx = {}; list.forEach(function (d, i) { idx[d.id] = i; });

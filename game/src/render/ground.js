@@ -201,22 +201,43 @@ export function copyPatch(src, dst) {
   if (MU.has(src)) MU.set(dst, MU.get(src));
 }
 
-// Фасады: окна решает шейдер (горит/нет, тёплый/холодный/телевизор, шторы) по зерну дома и окна,
-// стёкла не горящих окон отражают небо, низ стен темнее (грязь и тень у земли).
+// Фасады (этап 2.4): атлас петербургских модулей (tools/assets/facade_atlas.py) - стиль дома x (первый этаж: витрина
+// или парадная; этаж: окно или балкон). UV фасада - в пролётах (3,3 м) и этажах (3,6 м), см. facadeGeo в game.js.
+// Цвет атласа нейтральный: штукатурку (маска B) красит цвет дома (цвет материала x цвет экземпляра батча),
+// декор, камень, кирпич, рамы - как есть. Рельеф - из карты высоты (G) по производным. Окна: стекло (R),
+// горит/нет и цвет - по пролёту, этажу и зерну дома, витрины горят чаще и белее.
+export const FAC_U = { uFD: { value: px1(0, 128, 255) } }; // до загрузки атласа: без стекла, ровная штукатурка
+const F_MAP = `
+  vec2 fCell = vMapUv, fL = fract( fCell );
+  float fBay = floor( fCell.x ), fFl = floor( fCell.y );
+  float fH0 = gH12( vec2( vSeed * 0.731, 3.7 ) );
+  float fStyle = fH0 < 0.3 ? 0.0 : ( fH0 < 0.58 ? 1.0 : ( fH0 < 0.86 ? 2.0 : 3.0 ) );
+  float fHb = gH12( vec2( fBay * 1.13 + vSeed * 0.37, fFl * 1.7 + 5.1 ) );
+  fRow = fFl < 0.5 ? ( fHb < 0.3 ? 3.0 : 0.0 ) : ( ( fFl < 1.5 && fHb < 0.45 ) || fHb < 0.1 ? 2.0 : 1.0 );
+  vec2 fAuv = ( vec2( fStyle, fRow ) + clamp( fL, 0.006, 0.994 ) ) * 0.25, fGx = dFdx( fCell ) * 0.25, fGy = dFdy( fCell ) * 0.25;
+  vec3 fA = textureGrad( map, fAuv, fGx, fGy ).rgb;
+  fDd = textureGrad( uFD, fAuv, fGx, fGy );
+  fWin = fDd.r; fTint = diffuseColor.rgb; diffuseColor.rgb = vec3( 1.0 );
+  fAlb = fA;`;
+const F_COLOR = `
+  {
+    vec3 tint = fTint * diffuseColor.rgb;
+    diffuseColor.rgb = mix( fAlb, fAlb * tint * 1.3, fDd.b );
+    vec4 nS = texture2D( uGN, vec2( vGW.x + vGW.z, vGW.y * 1.6 ) * 0.035 );
+    diffuseColor.rgb *= ( 0.9 + 0.16 * nS.g ) * mix( 0.62, 1.0, smoothstep( 0.0, 2.0, vGW.y ) ) * mix( 1.0, 0.82, smoothstep( 0.55, 0.85, nS.b ) * ( 1.0 - fWin ) );
+    if ( uPT > 0.5 ) { fUV = fCell * vec2( 1.65, 1.8 ); fPN = texture2D( uPN, fUV ); diffuseColor.rgb *= mix( 1.0, texture2D( uPA, fUV ).r * 2.0, 0.45 * fDd.b ); }
+  }`;
 const F_EMIS = `
-#ifdef USE_EMISSIVEMAP
 {
-  float wm = fWin;
-  vec2 cell = floor( vEmissiveMapUv * 4.0 ), lc = fract( vEmissiveMapUv * 4.0 );
-  float h1 = gH12( cell + vec2( vSeed, vSeed * 1.37 ) ), h2 = gH12( cell.yx * 1.7 + vec2( vSeed * 0.61 + 7.3, 3.1 ) );
-  float on = step( 1.0 - uLit, h1 );
-  vec3 wc = h2 < 0.56 ? vec3( 1.0, 0.5, 0.15 ) : ( h2 < 0.76 ? vec3( 1.0, 0.36, 0.08 ) : ( h2 < 0.9 ? vec3( 0.36, 0.55, 1.0 ) : vec3( 1.0, 0.22, 0.42 ) ) );
-  float k = on * ( 0.45 + 0.7 * fract( h1 * 17.31 ) );
-  k *= ( h2 > 0.3 && h2 < 0.5 ) ? mix( 1.0, 0.32, smoothstep( 0.07, 0.13, abs( lc.x - 0.47 ) ) ) : 1.0;
-  k *= ( h2 >= 0.76 && h2 < 0.9 ) ? 0.7 + 0.3 * sin( uTime * 9.0 + h1 * 50.0 ) * sin( uTime * 2.3 + h2 * 20.0 ) : 1.0;
-  totalEmissiveRadiance *= wm * k * wc;
-}
-#endif`;
+  float h1 = gH12( vec2( fBay, fFl ) + vec2( vSeed, vSeed * 1.37 ) ), h2 = gH12( vec2( fFl, fBay ) * 1.7 + vec2( vSeed * 0.61 + 7.3, 3.1 ) );
+  bool shop = fRow < 0.5;
+  float on = shop ? step( 0.3, h1 ) : step( 1.0 - uLit, h1 );
+  vec3 wc = shop ? vec3( 1.0, 0.7, 0.42 ) : ( h2 < 0.56 ? vec3( 1.0, 0.5, 0.15 ) : ( h2 < 0.76 ? vec3( 1.0, 0.36, 0.08 ) : ( h2 < 0.9 ? vec3( 0.36, 0.55, 1.0 ) : vec3( 1.0, 0.22, 0.42 ) ) ) );
+  float k = on * ( shop ? 0.55 + 0.25 * fract( h2 * 7.7 ) : 0.45 + 0.7 * fract( h1 * 17.31 ) );
+  k *= ( !shop && h2 > 0.3 && h2 < 0.5 ) ? mix( 1.0, 0.3, smoothstep( 0.1, 0.18, abs( fL.x - 0.5 ) ) ) : 1.0;
+  k *= ( !shop && h2 >= 0.76 && h2 < 0.9 ) ? 0.7 + 0.3 * sin( uTime * 9.0 + h1 * 50.0 ) * sin( uTime * 2.3 + h2 * 20.0 ) : 1.0;
+  totalEmissiveRadiance *= fWin * k * wc;
+}`;
 export function facadePatch(m) {
   m.defines = Object.assign({}, m.defines, { FAC: 1 });
   m.onBeforeCompile = facadeCompile;
@@ -229,9 +250,9 @@ export function facadeTexture(m, set) {
   const u = MU.get(m); if (!u || !set || !set.a || !set.n) return false;
   u.uPA.value = set.a; u.uPN.value = set.n; u.uPT.value = 1; return true;
 }
-function facadeKey() { return 'fac'; }
+function facadeKey() { return 'fac2'; }
 function facadeCompile(sh) {
-  sh.uniforms.uGN = GU.uGN; sh.uniforms.uLit = GU.uLit; sh.uniforms.uTime = GU.uTime;
+  sh.uniforms.uGN = GU.uGN; sh.uniforms.uLit = GU.uLit; sh.uniforms.uTime = GU.uTime; sh.uniforms.uFD = FAC_U.uFD;
   Object.assign(sh.uniforms, MU.get(this) || { uPA: { value: T_WHITE }, uPN: { value: T_FLAT }, uPT: { value: 0 } });
   shaderVertWorld(sh, ' varying float vSeed;');
   sh.vertexShader = sh.vertexShader.replace('vGW = gW.xyz;', `vGW = gW.xyz;
@@ -242,26 +263,23 @@ function facadeCompile(sh) {
     #ifdef USE_INSTANCING
       gO += instanceMatrix[3].xyz;
     #endif
-    vSeed = fract( gO.x * 0.1371 + gO.z * 0.7313 + gO.y * 0.0193 ) * 97.0 + dot( objectNormal, vec3( 3.1, 5.7, 7.3 ) );`);
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uGN; uniform float uLit; uniform float uTime; uniform sampler2D uPA; uniform sampler2D uPN; uniform float uPT; varying vec3 vGW; varying float vSeed; float fWin = 0.0; vec4 fPN = vec4( 0.5, 0.5, 0.6, 1.0 ); vec2 fUV = vec2( 0.0 );\n' + HASH)
-    .replace('#include <color_fragment>', `#include <color_fragment>
-      #ifdef USE_EMISSIVEMAP
-        fWin = texture2D( emissiveMap, vEmissiveMapUv ).r;
-      #endif
-      { vec4 nS = texture2D( uGN, vec2( vGW.x + vGW.z, vGW.y * 1.6 ) * 0.035 );
-        // рустовка первого этажа (горизонтальные швы мимо окон) и тёмный цоколь
-        float rust = vGW.y < 3.3 ? smoothstep( 0.84, 0.95, fract( vGW.y * 2.2 ) ) * ( 1.0 - fWin ) : 0.0;
-        diffuseColor.rgb *= ( 0.9 + 0.16 * nS.g ) * mix( 0.6, 1.0, smoothstep( 0.0, 2.4, vGW.y ) ) * ( 1.0 - 0.3 * rust ) * mix( 0.7, 1.0, smoothstep( 0.55, 0.65, vGW.y ) );
-        #ifdef USE_MAP
-          if ( uPT > 0.5 ) { fUV = vMapUv * 3.2; fPN = texture2D( uPN, fUV ); diffuseColor.rgb *= mix( 1.0, texture2D( uPA, fUV ).r * 2.0, 0.55 * ( 1.0 - fWin ) ); }
-        #endif
-      }`)
+    vSeed = fract( gO.x * 0.1371 + gO.z * 0.7313 + gO.y * 0.0193 ) * 97.0;`);
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uGN; uniform float uLit; uniform float uTime; uniform sampler2D uPA; uniform sampler2D uPN; uniform float uPT; uniform sampler2D uFD;'
+      + ' varying vec3 vGW; varying float vSeed; float fWin = 0.0, fRow = 1.0, fBay = 0.0, fFl = 0.0; vec4 fDd = vec4( 0.0, 0.5, 1.0, 1.0 ), fPN = vec4( 0.5, 0.5, 0.6, 1.0 );'
+      + ' vec3 fTint = vec3( 1.0 ), fAlb = vec3( 1.0 ); vec2 fUV = vec2( 0.0 ), fCell = vec2( 0.0 ), fL = vec2( 0.0 );\n' + HASH
+      + 'vec3 fBump( vec3 sp, vec3 sn, vec2 dH ) { vec3 sx = normalize( dFdx( sp ) ), sy = normalize( dFdy( sp ) ), r1 = cross( sy, sn ), r2 = cross( sn, sx ); float det = dot( sx, r1 );'
+      + ' vec3 g = sign( det ) * ( dH.x * r1 + dH.y * r2 ); return normalize( abs( det ) * sn - g ); }\n')
+    .replace('#include <map_fragment>', '#ifdef USE_MAP\n' + F_MAP + '\n#endif')
+    .replace('#include <color_fragment>', '#include <color_fragment>\n#ifdef USE_MAP\n' + F_COLOR + '\n#endif')
     .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-      if ( uPT > 0.5 ) roughnessFactor = mix( roughnessFactor, fPN.b, 0.6 );
-      roughnessFactor = mix( roughnessFactor, 0.3, fWin );`)
+      roughnessFactor = mix( mix( 0.72, 0.92, fDd.b ), 0.22, fWin );
+      if ( uPT > 0.5 ) roughnessFactor = mix( roughnessFactor, fPN.b, 0.4 * fDd.b );`)
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-      if ( uPT > 0.5 ) { vec2 nxy = ( fPN.xy * 2.0 - 1.0 ) * 0.9 * ( 1.0 - fWin ); normal = normalize( gTBN( - vViewPosition, normal, fUV ) * vec3( nxy, sqrt( max( 0.0, 1.0 - dot( nxy, nxy ) ) ) ) ); }`)
-    .replace('#include <emissivemap_fragment>', F_EMIS);
+      #ifdef USE_MAP
+        normal = fBump( - vViewPosition, normal, vec2( dFdx( fDd.g ), dFdy( fDd.g ) ) * 2.2 );
+        if ( uPT > 0.5 ) { vec2 nxy = ( fPN.xy * 2.0 - 1.0 ) * 0.7 * fDd.b; normal = normalize( gTBN( - vViewPosition, normal, fUV ) * vec3( nxy, sqrt( max( 0.0, 1.0 - dot( nxy, nxy ) ) ) ) ); }
+      #endif`)
+    .replace('#include <emissivemap_fragment>', '#ifdef USE_MAP\n' + F_EMIS + '\n#else\ntotalEmissiveRadiance *= 0.0;\n#endif');
 }
 
 /** Вода: тёмная, почти зеркальная, рябь двумя слоями нормалей в разные стороны. */

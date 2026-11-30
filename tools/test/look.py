@@ -1,7 +1,7 @@
 """Картинка (этап 2): скриншоты меню и гонки с фиксированных ракурсов на заданном пресете.
 
 python3 -I tools/test/look.py next/index.html out_dir [high|medium|low|ultra] [WxH]
-Ракурсы: меню, вид из-за машины, канал с мостом, улица в центре, вид сверху, канал с моста.
+Ракурсы: меню, вид из-за машины, канал с мостом, улица в центре, вид сверху, канал с моста, деревья вблизи.
 """
 import functools, http.server, json, socketserver, sys, threading
 from pathlib import Path
@@ -22,6 +22,7 @@ VIEWS = """(() => { const RW = window.__G.RW, b = RW.bridges[0] || { x: -200 }, 
     street: [gx[2] + 2.5, 2.6, gz[4] + 34, gx[2] + 1.5, 2.4, gz[3], 66],
     aerial: [-60, 75, 150, -110, 0, -10, 58],
     bridge: [b.x, 3.2, 1.5, b.x - 90, -1.2, -2, 62],
+    trees: (() => { const ts = RW.props.filter(p => p.kind === 'tree'); const t = ts[Math.floor(ts.length / 3)] || { x: 0, z: 0 }; return [t.x + 9, 2.2, t.z + 7, t.x, 3.6, t.z, 60]; })(),
   }; })()"""
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=GL)
