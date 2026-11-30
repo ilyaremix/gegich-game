@@ -17,7 +17,7 @@ srv = socketserver.TCPServer(("127.0.0.1", 0), functools.partial(S, directory=st
 GL = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
 INIT = """(() => { let s = %d >>> 0; Math.random = () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })();"""
 RUN = """(async (SEC) => { const G = window.__G, R = G.RACE, me = R.me, dt = 1 / 30;
-  G.Game.hold = true; R.frozen = false; G.renderer.render = function () {};
+  G.Game.hold = true; R.frozen = false; G.renderer.render = function () {}; if (G.PREF) G.PREF.cine = false; // без замедления: время гонки = время прогона
   const st = { crash: { gegich: 0, guard: 0 }, resp: 0, nan: 0 }, cf = R.crashFx, rs = R.respawn;
   R.crashFx = function (car, imp) { if (imp > 8 && st.crash[car.role] !== undefined) st.crash[car.role]++; return cf.apply(this, arguments); };
   R.respawn = function (car) { if (!car.sunk && car.hp > 0) st.resp++; return rs.apply(this, arguments); };

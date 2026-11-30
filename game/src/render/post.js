@@ -4,11 +4,11 @@
 import { EffectComposer, RenderPass, EffectPass, BloomEffect, SMAAEffect, SMAAPreset, FXAAEffect, VignetteEffect, ToneMappingEffect, ToneMappingMode, ChromaticAberrationEffect } from 'postprocessing';
 import { HalfFloatType, UnsignedByteType, NoToneMapping, ACESFilmicToneMapping, Vector2, Scene, PerspectiveCamera } from 'three';
 
-export const POST = { composer: null, rp: null, ep: null, cp: null, ao: null, bloom: null, vig: null, ca: null, level: 0, punch: 0, hdr: true, scene: null, camera: null, caOn: false };
+export const POST = { composer: null, rp: null, ep: null, cp: null, ao: null, bloom: null, vig: null, ca: null, level: 0, punch: 0, slow: 0, vigS: -1, hdr: true, scene: null, camera: null, caOn: false };
 
 function dispose() {
   if (POST.composer) { try { POST.composer.dispose(); } catch (e) { /* ничего */ } }
-  POST.composer = POST.rp = POST.ep = POST.cp = POST.ao = POST.bloom = POST.vig = POST.ca = POST.scene = POST.camera = null; POST.level = 0; POST.caOn = false;
+  POST.composer = POST.rp = POST.ep = POST.cp = POST.ao = POST.bloom = POST.vig = POST.ca = POST.scene = POST.camera = null; POST.level = 0; POST.caOn = false; POST.vigS = -1;
 }
 
 /** Собрать конвейер под пресет p: { post: 0..3, bloomRes, bloomK, aaMode: 'none'|'fxaa'|'smaa', msaa } */
@@ -67,12 +67,14 @@ export function renderFrame(renderer, scene, camera, dt) {
   if (POST.scene !== scene) { POST.scene = scene; POST.rp.mainScene = scene; }
   if (POST.camera !== camera) { POST.camera = camera; POST.rp.mainCamera = camera; POST.ep.mainCamera = camera; if (POST.cp) POST.cp.mainCamera = camera; }
   if (POST.ao && (POST.ao.scene !== scene || POST.ao.camera !== camera)) { POST.ao.scene = scene; POST.ao.camera = camera; }
+  // замедление (этап 4.2): виньетка темнее и ближе к центру - меняются только uniform-ы, шейдер тот же
+  if (POST.vig && POST.vigS !== POST.slow) { POST.vigS = POST.slow; POST.vig.darkness = 0.5 + 0.3 * POST.slow; POST.vig.offset = 0.3 - 0.1 * POST.slow; }
   if (POST.cp) {
     POST.punch = Math.max(0, POST.punch - (dt || 0.016) * 1.8);
-    const on = POST.punch > 0.01;
+    const pk = Math.max(POST.punch, POST.slow * 0.3), on = pk > 0.01;
     // на экран рисует последний включённый проход: без «удара» - основной, с ним - проход аберрации
     if (on !== POST.caOn) { POST.caOn = on; POST.cp.enabled = on; POST.ep.renderToScreen = !on; POST.cp.renderToScreen = on; }
-    if (on) POST.ca.offset.set(0.004 * POST.punch, 0.0025 * POST.punch);
+    if (on) POST.ca.offset.set(0.004 * pk, 0.0025 * pk);
   }
   C.render(dt);
 }
@@ -88,6 +90,9 @@ export function precompile(renderer, scene, camera) {
 
 /** Размер буферов: после смены размера окна или масштаба разрешения. */
 export function resizePost(w, h) { if (POST.composer) POST.composer.setSize(w, h, false); }
+
+/** Вид замедления 0..1 (этап 4.2): виньетка, на Высоко/Ультра - лёгкая аберрация по краям. */
+export function slowLook(s) { POST.slow = Math.max(0, Math.min(1, s)); }
 
 /** «Удар» по картинке: ульта, ядерка, сильный таран (0..1). */
 export function punch(k) { POST.punch = Math.max(POST.punch, Math.min(1, k)); }

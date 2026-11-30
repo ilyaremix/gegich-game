@@ -186,6 +186,7 @@ body.touch .mn-ctrl { display: none; }
 .sl { display: grid; grid-template-columns: 78px minmax(0, 1fr) 40px; align-items: center; gap: 8px; min-height: 26px; font: 700 12px var(--f-mono); }
 .sl b { text-align: right; }
 .f { display: flex; align-items: center; gap: 8px; min-height: 26px; font: 700 12px var(--f-mono); cursor: pointer; }
+.f2 { display: flex; flex-wrap: wrap; gap: 0 18px; } /* две галочки в строку (настройки) */
 .f input { width: 18px; height: 18px; margin: 0; }
 .f.off { opacity: .45; }
 .hint-n { font-size: 17px; color: var(--muted); margin-left: 6px; }

@@ -101,6 +101,8 @@ export function settingsBind(hooks) {
   slider('vMusic', 'music'); slider('vSfx', 'sfx'); slider('vVoice', 'voice');
   $('cAutogas').addEventListener('change', function () { setPref('autogas', $('cAutogas').checked); });
   $('cVibro').addEventListener('change', function () { setPref('vibro', $('cVibro').checked); });
+  $('cCine').addEventListener('change', function () { setPref('cine', $('cCine').checked); });
+  $('cShake').addEventListener('change', function () { setPref('shake', $('cShake').checked); });
   $('cTilt').addEventListener('change', function () {
     const on = $('cTilt').checked;
     if (!on) { setPref('tilt', false); return; }
@@ -113,7 +115,7 @@ export function settingsBind(hooks) {
 }
 export function settingsRender() {
   [['vMusic', 'music'], ['vSfx', 'sfx'], ['vVoice', 'voice']].forEach(function (a) { const v = Math.round(P[a[1]] * 100); $(a[0]).value = v; $(a[0] + 'N').textContent = v + '%'; });
-  $('cAutogas').checked = !!P.autogas; $('cVibro').checked = !!P.vibro; $('cTilt').checked = !!P.tilt;
+  $('cAutogas').checked = !!P.autogas; $('cVibro').checked = !!P.vibro; $('cTilt').checked = !!P.tilt; $('cCine').checked = P.cine !== false; $('cShake').checked = P.shake !== false;
   const touch = document.body.classList.contains('touch');
   $('cAutogas').parentNode.classList.toggle('off', !touch); $('cTilt').parentNode.classList.toggle('off', !touch);
   Array.prototype.forEach.call($('hintBtns').querySelectorAll('[data-h]'), function (b) { b.classList.toggle('on', b.getAttribute('data-h') === P.hints); });

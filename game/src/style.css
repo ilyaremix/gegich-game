@@ -160,6 +160,11 @@
   body.cmp #missions, body.cmp #missions2 { padding: 6px 10px; } body.cmp .mi { font-size: 10px; margin: 3px 0; } body.cmp .mt { font-size: 9px; }
   body.cmp .dead { font-size: 28px; } body.cmp .reason { font-size: 13px; }
   body.cmp .stats { gap: 6px; max-width: 360px; } body.cmp .stat { padding: 6px 4px; border-radius: 10px; } body.cmp .stat b { font-size: 16px; } body.cmp .stat span { font-size: 9px; }
+  /* кино-камера (этап 4.2): полосы сверху и снизу на время ракурса - под HUD, центр экрана свободен */
+  #rCine { position: fixed; inset: 0; pointer-events: none; z-index: 2; }
+  #rCine i { position: absolute; left: 0; right: 0; height: 7vh; background: #05060a; transform: scaleY(0); transition: transform .35s ease; }
+  #rCine i:first-child { top: 0; transform-origin: 50% 0; } #rCine i:last-child { bottom: 0; transform-origin: 50% 100%; }
+  body.cine #rCine i { transform: scaleY(1); }
   #rDmg { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, rgba(255,0,0,0) 50%, rgba(255,30,30,0.6) 100%); z-index: 2; }
   #rDmg.on { animation: dmgF .45s ease-out; } @keyframes dmgF { 0% { opacity: 1; } 100% { opacity: 0; } }
   #rSmoke { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity .3s; background: radial-gradient(ellipse at center, rgba(150,150,160,0.75), rgba(90,90,100,0.95)); z-index: 2; }
