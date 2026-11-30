@@ -1,7 +1,7 @@
 """Замер производительности игры в headless Chrome с эмуляцией телефона.
 
 Запуск (из корня репозитория):
-    python3 -I tools/perf/measure.py index.html docs/audit/run-YYYY-MM-DD [seed]
+    python3 -I tools/perf/measure.py index.html docs/audit/run-YYYY-MM-DD [seed] [q=high]
 
 Что делает:
   1. Делает копию игры с отладочным хуком window.__G (renderer, RACE, raceSolo),
@@ -33,6 +33,7 @@ SRC = Path(sys.argv[1]).resolve()
 OUT = Path(sys.argv[2]).resolve()
 OUT.mkdir(parents=True, exist_ok=True)
 SEED = int(sys.argv[3]) if len(sys.argv) > 3 else 12345
+EXTRA = sys.argv[4] if len(sys.argv) > 4 else ""  # например q=high - зафиксировать пресет
 CHROME = "/usr/bin/google-chrome"
 GL_ARGS = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
 PHONE = dict(viewport={"width": 915, "height": 412}, device_scale_factor=2.625, is_mobile=True, has_touch=True,
@@ -149,7 +150,7 @@ def run(browser, url, cpu_rate, shots):
 def main():
     root = prepare_copy()
     port = serve(root)
-    url = f"http://127.0.0.1:{port}/index.html#debug"
+    url = f"http://127.0.0.1:{port}/index.html#debug" + ("&" + EXTRA if EXTRA else "")
     import gzip
     files = [SRC] if 'type="module"' not in SRC.read_text(encoding="utf-8") else [f for f in SRC.parent.rglob("*") if f.is_file() and f.suffix in (".html", ".js", ".css")]
     size = sum(f.stat().st_size for f in files)
@@ -157,7 +158,7 @@ def main():
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=CHROME, args=GL_ARGS)
         result = {"file": SRC.name, "bytes": size, "gzip_bytes": gz, "date": time.strftime("%Y-%m-%d %H:%M"),
-                  "phone": "915x412 (landscape) @2.625, Android UA, SwiftShader", "seed": SEED,
+                  "phone": "915x412 (landscape) @2.625, Android UA, SwiftShader", "seed": SEED, "extra": EXTRA,
                   "runs": [run(browser, url, 1, True), run(browser, url, 4, False)]}
         browser.close()
     (OUT / "metrics.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
