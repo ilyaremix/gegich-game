@@ -80,6 +80,15 @@
     треугольников), `carRestore`; трафик - `trafGeo` (одна облегчённая геометрия на тип, колёса вклеены) в `CarBatch`;
     столкновения кругами `collideC`; гараж - `GAR3D/garShow`. Просмотр моделей без игры: `cd game && npx vite`,
     открыть `/dev/carview.html#only=zhiga,vesta&brake=1` (папка `dev/` в сборку не входит).
+    Повреждения (3.2): вмятины `carDent` по месту удара (`carImpact`), детали по зонам `ZONE`, трещины стёкол, `carRepair`.
+  - Физика (этап 3.3) - `src/vehicles/drive.js`, без зависимостей (проверяется в node): `driveGround` - кузов вращается
+    с инерцией (`car.w`, отклик `yawK`), скорость остаётся в мире, боковое скольжение шины гасят не сильнее `latG`;
+    задний привод на пределе уводит зад (занос), передний/полный и грузовики (`big`) «плывут» носом; помощник дрифта
+    держит угол около 18-25°; ручник (`car.hb`) срывает зад; нитро `car.nOn` (Shift, на телефоне - газ два раза или
+    нажать спидометр; у Васи-буста не тратится, бот-полиция жмёт только издалека, чтобы догнать). `gearAcc` - коробка.
+    `bodyMotion` - крен и клевок пружинами (`rollK/pitchK/springK/springC` в `VEH`), `carGround` в game.js - земля под
+    колёсами (наклон на бордюре и трамплине, колёса-держатели по высоте). На телефоне тормоз + руль на скорости = ручник.
+    Масса: машины толкают друг друга по корню массы, `big` проходят сквозь поток. Камера в заносе - наполовину вдоль скорости.
   - `src/core/prefs.js` - настройки игрока (подсказки, автогаз, наклон, вибрация, громкость).
   - `src/ui/` - интерфейс «Протокол» (этап 1, вариант B из макетов): `ui.css` - все экраны и HUD,
     `hud.js` - HUD гонки (читает объект RACE, пишет в DOM), `notify.js` - надписи во время игры,
@@ -109,6 +118,9 @@ python3 -I tools/perf/gpucost.py index.html high && python3 -I tools/perf/gpucos
 python3 -I tools/test/webkit.py next/index.html /tmp/wk high   # движок Safari/iPhone (один раз: python3 -m playwright install webkit)
 python3 -I tools/test/cars.py next/index.html /tmp/cars high   # машины: Жига, патрульные, трафик, парковка, гараж (скриншоты)
 python3 -I tools/test/carfunc.py next/index.html high          # машины: урон и отрыв деталей, угон автобуса/КамАЗа/спорткара, обгорание
+node tools/test/drive.mjs                                       # физика без браузера: разгон, радиусы, занос, ручник, змейка, крен (все машины)
+python3 -I tools/test/drift.py next/index.html /tmp/drift high  # физика в игре: управление (Shift, пробел, телефон) + скриншоты заноса, крена, бордюра, прыжка
+python3 -I tools/test/botrun.py index.html next/index.html 90 3 # боты за рулём: прод против новой (пакеты, скорость, удары, «застрял»)
 ```
 Для тестов: `cd tools/test && npm ci` (локальный брокер aedes). Хром: `/usr/bin/google-chrome`.
 

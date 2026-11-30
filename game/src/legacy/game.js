@@ -17,6 +17,7 @@ import { buildVehicle, decalAtlas } from '../vehicles/models.js';
 import { carMats, cloneMat, crackPatch } from '../vehicles/mats.js';
 import { PART, PART_NAME } from '../vehicles/geo.js';
 import { VEH, vehType, vehCol } from '../vehicles/specs.js';
+import { driveGround, driveAir, bodyMotion } from '../vehicles/drive.js';
 Load.set('code', 'ok'); Load.set('city', 'run'); Load.tip();
 /* этап 2.5: карта - центр Петербурга по OpenStreetMap (1:1); старая выдуманная карта - #map=old */
 var MAPID = /[#&]map=old\b/.test(location.hash) ? 'old' : 'spb', SPB = { data: null, err: null };
@@ -3958,6 +3959,7 @@ function racePropKinds() {
    ГОНКА v2: ЖИГА 2104 против ПОЛИЦИИ - ядро (машины, физика, урон, сеть)
    ===================================================================== */
 var RACE_LIMIT = 180, RACE_PK = 8, CAR_R = 1.5, TASKS_WIN = 5, ULT_COST = 10, CIRC1 = [[0, 1.5]], TCIRC1 = [[0, 1.6]];
+function carKg(c) { var S = c.spec || c.spec0; return (S && S.kg) || 1100; }
 var RSPEC = { gegich: { max: 33, acc: 17, turn: 2.35, grip: 7.5, arm: 1 }, guard: { max: 34.5, acc: 18, turn: 2.2, grip: 8, arm: 0.8 } };
 var RABIL = {
   gegich: [{ id: 'oil', name: 'МАСЛО', ico: '🛢️', cd: 9, key: 'E' }, { id: 'ketchup', name: 'КЕТЧУП', ico: '🍅', cd: 15, key: 'Q' }, { id: 'smoke', name: 'ДЫМ', ico: '💨', cd: 18, key: 'X' }],
@@ -4199,6 +4201,19 @@ function makeCarModel(type, o) {
   var pa = V.body.userData.part, seen = {}; for (i = 0; i < pa.length; i++) seen[pa[i]] = 1; for (var k in seen) if (PART_NAME[k]) M.parts[PART_NAME[k]] = true;
   if (gm) M.parts.glass = true;
   return M;
+}
+/* высота земли под каждым колесом (относительно машины): наклон кузова по земле и ход подвески */
+function carGround(car, M) {
+  var ca = Math.cos(car.a), sa = Math.sin(car.a), W = M.wheels, G = M.gnd || (M.gnd = new Float32Array(W.length)), hF = 0, nF = 0, hB = 0, nB = 0, hL = 0, nL = 0, hR = 0, nR = 0;
+  if (!M.wb) { var zs = W.map(function (w) { return w.position.z; }); M.wb = Math.max(1, Math.max.apply(null, zs) - Math.min.apply(null, zs)); }
+  for (var i = 0; i < W.length; i++) {
+    var p = W[i].position, h = rwGroundH(car.x + p.x * ca + p.z * sa, car.z - p.x * sa + p.z * ca, car.y + 0.5) - car.y;
+    h = h < -0.5 ? -0.5 : (h > 0.5 ? 0.5 : h); G[i] = h;
+    if (p.z < 0) { hF += h; nF++; } else { hB += h; nB++; }
+    if (p.x < 0) { hL += h; nL++; } else { hR += h; nR++; }
+  }
+  hF /= nF || 1; hB /= nB || 1; hL /= nL || 1; hR /= nR || 1;
+  return { pitch: Math.atan2(hF - hB, M.wb), roll: -Math.atan2(hL - hR, (M.trackR || 0.75) * 2), dy: (hF + hB) / 2, h: G };
 }
 function buildGegCar() { return makeCarModel('zhiga', { driver: 'gegich' }); }
 function buildCopCar(ci) {
@@ -4682,7 +4697,7 @@ var RACE = {
     this.list = []; this.byId = {}; var ci = 0;
     roster.forEach(function (p) {
       var car;
-      if (p.role === 'gegich' && !self.list.some(function (c) { return c.role === 'gegich'; })) { car = self.mkCar('gegich', RW.spawnG[0], RW.spawnG[1], RW.spawnG[2]); car.M = self.G; }
+      if (p.role === 'gegich' && !self.list.some(function (c) { return c.role === 'gegich'; })) { car = self.mkCar('gegich', RW.spawnG[0], RW.spawnG[1], RW.spawnG[2]); car.M = self.G; car.spec0 = VSPEC.zhiga; }
       else { if (ci >= 4) return; var sp = COPSP[ci]; car = self.mkCar('guard', sp[0], sp[1], sp[2]); car.ci = ci; car.M = self.Cs[ci]; car.spec0 = ci % 2 ? VSPEC.uaz : VSPEC.vesta; ci++; }
       car.id = p.id; car.nick = p.nick || 'Игрок'; car.local = p.id === myId; car.bot = !!solo && p.id === 'bot'; car.remote = !car.local && !car.bot; car.heard = performance.now();
       self.list.push(car); self.byId[p.id] = car;
@@ -4829,27 +4844,16 @@ var RACE = {
     var S = car.spec || car.spec0 || RSPEC[car.role], a = car.a, fx = -Math.sin(a), fz = -Math.cos(a), rx = Math.cos(a), rz = -Math.sin(a);
     var vF = car.vx * fx + car.vz * fz, vR = car.vx * rx + car.vz * rz;
     if (car.wreck > 0) inp = { gas: 0, brake: 1, steer: 0 };
-    car.nOn = false;
-    if (car.nOn && car.boost <= 0) car.nitro = Math.max(0, car.nitro - dt * 0.32); else if (!car.nOn) car.nitro = Math.min(1, car.nitro + dt * 0.04);
-    var max = S.max * (car.flat > 0 ? 0.5 : 1) * (car.bot ? 0.93 : 1) * (car.heliSlow > 0 ? 0.78 : 1) * (car.mud > 0 ? 0.38 : 1) * (car.smoke > 0 ? 0.8 : 1);
+    // нитро (этап 3.3): Shift, двойное нажатие на газ или кнопка-спидометр; у Васи-буста - бесконечное
+    car.nOn = !!inp.nitro && car.nitro > 0.02 && !car.air && car.wreck <= 0 && !(car.emp > 0) && !(car.stall > 0) && !(car.nonitro > 0) && !(car.fly > 0) && (inp.gas > 0 || car.bot);
+    if (car.nOn && car.boost <= 0) car.nitro = Math.max(0, car.nitro - dt * 0.3); else if (!car.nOn) car.nitro = Math.min(1, car.nitro + dt * 0.035);
+    var max = S.max * (car.flat > 0 ? 0.5 : 1) * (car.bot ? 0.93 : 1) * (car.heliSlow > 0 ? 0.78 : 1) * (car.mud > 0 ? 0.38 : 1) * (car.smoke > 0 ? 0.8 : 1) * (car.nOn ? 1.25 : 1);
     car.thr = inp.gas; car.brake = inp.brake; car.hb = !!inp.hb;
     var steerIn = inp.steer; if (car.halu > 0) steerIn = clamp(steerIn + Math.sin(this.t * 1.7) * 0.18, -1, 1);
     car.st += (steerIn - car.st) * Math.min(1, dt * (car.bot ? 6 : 9));
-    if (!car.air || car.fly > 0) {
-      if (inp.gas > 0 && !(car.stall > 0)) { var acc = raceGearAcc(car, S, vF, max, dt); if (vF < -0.5) acc = 30; vF += acc * inp.gas * dt; } else raceGearAcc(car, S, vF, max, dt, true);
-      if (inp.brake > 0) { if (vF > 0.5) vF -= 34 * dt * inp.brake; else vF = Math.max(-11, vF - 13 * dt * inp.brake); }
-      if (!inp.gas && !inp.brake) vF -= vF * 0.55 * dt;
-      if (car.hb) vF -= vF * 0.9 * dt;
-      if (vF > max) vF += (max - vF) * Math.min(1, 2.5 * dt);
-      var spd = Math.abs(vF), sf = clamp(spd / 6, 0, 1) * (1 - 0.42 * clamp(spd / 40, 0, 1)), dir = vF >= -0.3 ? 1 : -1;
-      car.a -= car.st * S.turn * sf * dir * dt * (car.hb ? 1.5 : 1) * (car.flat > 0 ? 0.75 : 1);
-      if (car.spin > 0) car.a += car.spinDir * 5.5 * dt;
-      var grip = (car.hb ? 1.5 : S.grip) * (car.spin > 0 ? 0.15 : 1) * (car.slick > 0 ? 0.2 : 1);
-      vR *= Math.exp(-grip * dt);
-      a = car.a; fx = -Math.sin(a); fz = -Math.cos(a); rx = Math.cos(a); rz = -Math.sin(a);
-    } else car.a -= car.st * 0.6 * dt;
-    car.vF = vF; car.vR = vR; car.slip = Math.abs(vR);
-    car.vx = fx * vF + rx * vR; car.vz = fz * vF + rz * vR;
+    // физика (этап 3.3, src/vehicles/drive.js): рысканье с инерцией, занос по пределу сцепления, помощник дрифта, ручник
+    if (!car.air || car.fly > 0) { var axL = driveGround(car, S, inp, dt, max, { bot: car.bot, onShift: car.local ? function () { RA.click(); } : null }); car.axS = (car.axS || 0) + (axL - (car.axS || 0)) * Math.min(1, dt * 8); }
+    else driveAir(car, inp, dt);
     ['spin', 'flat', 'blind', 'armor', 'emp', 'ghost', 'slick', 'smoke'].forEach(function (k) { if (car[k] > 0) car[k] -= dt; });
     if ((car.local || car.bot) && car.wreck <= 0 && car.hp < 100 && this.t - (car.lastDmg || 0) > 5) car.hp = Math.min(100, car.hp + dt * 1.5);
     var ox = car.x, oz = car.z;
@@ -4914,8 +4918,9 @@ var RACE = {
       var tnx = tx / td, tnz = tz / td; car.x += tnx * best[2]; car.z += tnz * best[2]; px += tnx * best[2]; pz += tnz * best[2];
       var rvn = (car.vx - T.vx) * tnx + (car.vz - T.vz) * tnz;
       if (rvn < 0) {
-        car.vx -= 1.4 * rvn * tnx; car.vz -= 1.4 * rvn * tnz; this.crashFx(car, -rvn, px - tnx * CAR_R, pz - tnz * CAR_R);
-        if (-rvn > 5) { this.damage(car, (-rvn - 5) * 0.9, 'traffic'); if (car.local || car.bot) this.trafficHit(T, (-rvn - 3) * 3); }
+        var Sk = car.spec || car.spec0, mk = Sk && Sk.big ? clamp(1500 / carKg(car), 0.15, 1) : 1; // КамАЗ, автобус и Газель проходят сквозь поток
+        car.vx -= 1.4 * mk * rvn * tnx; car.vz -= 1.4 * mk * rvn * tnz; this.crashFx(car, -rvn * Math.sqrt(mk), px - tnx * CAR_R, pz - tnz * CAR_R);
+        if (-rvn > 5) { this.damage(car, (-rvn - 5) * 0.9 * mk, 'traffic'); if (car.local || car.bot) this.trafficHit(T, (-rvn - 3) * 3 / mk); }
         if (car.local && T.honk <= 0 && -rvn > 4 && T.wreck <= 0) { T.honk = 3; Snd.honk(); this.toast(pick(TRAFFIC_LINES), '#ff8c42'); }
       }
     }
@@ -4923,7 +4928,7 @@ var RACE = {
   crashFx: function (car, imp, x, z) {
     if (imp < 6) return;
     x = x === undefined ? car.x : x; z = z === undefined ? car.z : z;
-    if ((car.local || car.bot) && !this.frozen && !this.ended) carImpact(this, car, x, z, imp);
+    if ((car.local || car.bot) && !this.frozen && !this.ended) { carImpact(this, car, x, z, imp); car.w = (car.w || 0) + (Math.random() - 0.5) * Math.min(imp, 25) * 0.05; }
     this.fx.emit('spark', x, car.y + 0.7, z, '#ffd27a', Math.min(30, imp * 1.5), 6, 0.5, 2);
     if (car.local) { if (imp > 11) Snd.crash(); else Snd.hit(); this.shake = Math.max(this.shake, Math.min(1, imp / 22)); hap(imp > 11 ? 'heavy' : 'medium'); }
     else if (Math.hypot(car.x - this.me.x, car.z - this.me.z) < 40) Snd.smash();
@@ -4951,7 +4956,7 @@ var RACE = {
     var vi = rwNearV(car.x, car.z, function (v) { return !v.round && !rwInWater(v.x, v.z) && v.n.length >= 1; }), v = RW.gv[vi], nb = RW.gv[v.n[0]];
     var dx = nb.x - v.x, dz = nb.z - v.z, l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
     var mv = Math.min(8, l / 2); car.x = v.x + dx * mv - dz * 3.5; car.z = v.z + dz * mv + dx * 3.5; car.y = 0; car.vy = 0; car.air = false; car.vx = car.vz = 0; car.fly = 0;
-    car.a = Math.atan2(-dx, -dz); car.sunk = 0;
+    car.a = Math.atan2(-dx, -dz); car.sunk = 0; car.w = 0; car.nOn = false; car.roll = car.pitch = car.rollV = car.pitchV = 0;
     if (car.hp <= 0) { car.hp = 100; car.wreck = 0; car.armor = 2; carRepair(car); }
     if (car.local) this.camPos = null;
   },
@@ -4988,7 +4993,10 @@ var RACE = {
     var jx = t.jx || 0, jy = t.jy || 0, brk = (k.brake || t.brake) ? 1 : 0, gas = (k.gas || t.gas) ? 1 : 0;
     if (PREF.autogas && IS_TOUCH && !brk && this.me && !this.me.foot) gas = 1;
     var tilt = PREF.tilt && IS_TOUCH && this.me && !this.me.foot ? TILT.v : 0;
-    return { gas: gas, brake: brk, steer: clamp(((k.right || t.right) ? 1 : 0) - ((k.left || t.left) ? 1 : 0) + jx * 1.15 + tilt, -1, 1), hb: !!k.hb, nitro: false, mx: clamp((k.right ? 1 : 0) - (k.left ? 1 : 0) + jx, -1, 1), mz: clamp((k.gas ? 1 : 0) - (k.brake ? 1 : 0) - jy, -1, 1) };
+    var steer = clamp(((k.right || t.right) ? 1 : 0) - ((k.left || t.left) ? 1 : 0) + jx * 1.15 + tilt, -1, 1), hb = !!k.hb;
+    // на телефоне ручника нет: тормоз + руль на скорости = занос (тормозит слабо, срывает зад)
+    if (IS_TOUCH && brk && Math.abs(steer) > 0.5 && this.me && !this.me.foot && Math.abs(this.me.vF || 0) > 11) { hb = true; brk = 0.3; }
+    return { gas: gas, brake: brk, steer: steer, hb: hb, nitro: !!(k.nitro || t.nitro), mx: clamp((k.right ? 1 : 0) - (k.left ? 1 : 0) + jx, -1, 1), mz: clamp((k.gas ? 1 : 0) - (k.brake ? 1 : 0) - jy, -1, 1) };
   },
   nearNode: function (x, z) { return rwNearV(x, z, function (v) { return !rwInWater(v.x, v.z); }); },
   nodePos: function (n) { var v = RW.gv[n]; return [v.x, v.z]; },
@@ -5026,7 +5034,7 @@ var RACE = {
     if (ai.stuck > 1.1) { ai.rev = 1.2; ai.stuck = 0; ai.stuckN = (this.t - (ai.stuckT || -99) < 14 ? ai.stuckN || 0 : 0) + 1; ai.stuckT = this.t; if (ai.stuckN >= 4 && RW.spb) { ai.stuckN = 0; this.respawn(car); } } // застрял насмерть - на ближайшую дорогу
     if (ai.rev > 0) { ai.rev -= dt; inp.gas = 0; inp.brake = 1; inp.steer = -inp.steer || 1; }
     var dO = Math.hypot(other.x - car.x, other.z - car.z);
-    inp.nitro = Math.abs(diff) < 0.25 && (car.role === 'guard' ? dO > 25 : dO < 35) && spd > 12;
+    inp.nitro = Math.abs(diff) < 0.25 && (car.role === 'guard' ? dO > 60 : dO < 35) && spd > 12; // полиция жмёт нитро, только чтобы догнать
     ai.abT -= dt;
     if (ai.abT <= 0 && !this.frozen) {
       ai.abT = 1;
@@ -5170,8 +5178,10 @@ var RACE = {
     if (Math.hypot(px - o.x, pz - o.z) > 14) { o.x = px; o.z = pz; o.a = m.a; o.y = m.y; }
     var k = Math.min(1, dt * 10); o.x += (px - o.x) * k; o.z += (pz - o.z) * k; o.y += (m.y - o.y) * k;
     var da = m.a - o.a; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2; o.a += da * k;
+    var dts = Math.max(dt, 1e-3), vF0 = o.vF || 0; o.w = (o.w || 0) + (da * k / dts - (o.w || 0)) * Math.min(1, dt * 6);
     o.vx = m.vx; o.vz = m.vz; o.st = m.st / 100; o.nOn = !!m.n; o.brake = m.b; o.flat = m.fl ? 1 : 0; o.spin = m.sp ? 1 : 0; o.sunk = m.sk ? 1 : 0;
-    var fx = -Math.sin(o.a), fz = -Math.cos(o.a); o.vF = o.vx * fx + o.vz * fz; o.vR = o.vx * Math.cos(o.a) - o.vz * Math.sin(o.a); o.slip = Math.abs(o.vR); o.thr = m.n ? 1 : 0.6; o.air = o.y > 0.3 && !o.fly && rwGroundH(o.x, o.z, o.y) < o.y - 0.3;
+    var fx = -Math.sin(o.a), fz = -Math.cos(o.a); o.vF = o.vx * fx + o.vz * fz; o.vR = o.vx * Math.cos(o.a) - o.vz * Math.sin(o.a); o.slip = Math.abs(o.vR);
+    o.axS = (o.axS || 0) + (clamp((o.vF - vF0) / dts, -40, 40) - (o.axS || 0)) * Math.min(1, dt * 4); o.thr = m.n ? 1 : 0.6; o.air = o.y > 0.3 && !o.fly && rwGroundH(o.x, o.z, o.y) < o.y - 0.3;
   },
   rules: function (dt) {
     var g = this.geg, auth = this.solo || this.role === 'gegich', self = this;
@@ -5210,9 +5220,10 @@ var RACE = {
       var dx = a.x - b.x, dz = a.z - b.z, d = Math.hypot(dx, dz), rr = CAR_R * 2;
       if (d >= rr || d < 1e-4 || Math.abs(a.y - b.y) > 1.4 || a.wreck > 0 || b.wreck > 0) return;
       var nx = dx / d, nz = dz / d, pen = rr - d, rv = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz;
-      if (b.bot) { a.x += nx * pen / 2; a.z += nz * pen / 2; b.x -= nx * pen / 2; b.z -= nz * pen / 2; } else { a.x += nx * pen; a.z += nz * pen; }
+      var ma = Math.sqrt(carKg(a)), mb = Math.sqrt(carKg(b)), qa = 2 * mb / (ma + mb), qb = 2 * ma / (ma + mb); // тяжёлый толкает лёгкого (мягко - по корню массы)
+      if (b.bot) { a.x += nx * pen / 2 * qa; a.z += nz * pen / 2 * qa; b.x -= nx * pen / 2 * qb; b.z -= nz * pen / 2 * qb; } else { a.x += nx * pen; a.z += nz * pen; }
       if (rv < 0) {
-        var j = -rv * 0.65; a.vx += nx * j; a.vz += nz * j; if (b.bot) { b.vx -= nx * j; b.vz -= nz * j; }
+        var j = -rv * 0.65; a.vx += nx * j * qa; a.vz += nz * j * qa; if (b.bot) { b.vx -= nx * j * qb; b.vz -= nz * j * qb; }
         self.crashFx(a, -rv, a.x - nx * CAR_R, a.z - nz * CAR_R);
         if (!self.frozen && !self.ended) carImpact(self, b, a.x - nx * CAR_R, a.z - nz * CAR_R, -rv, !b.bot); // вмятина и у второй машины (чужой - только вид)
         if (-rv > 6) { self.damage(a, (-rv - 6) * 1.1, 'ram'); if (b.bot) self.damage(b, (-rv - 6) * 1.1, 'ram'); }
@@ -5402,14 +5413,15 @@ var RACE = {
       M.root.visible = (!car.sunk || car.sunk > 1.2) && !(car.ghost > 0 && car !== self.me && Math.hypot(car.x - self.me.x, car.z - self.me.z) > 14);
       M.root.position.set(car.x, car.y + (car.sunk ? -(1.8 - car.sunk) * 1.2 : 0), car.z);
       M.root.rotation.y = car.a;
-      car.roll += (clamp(-(car.vR || 0) * 0.014, -0.13, 0.13) - car.roll) * Math.min(1, dt * 8);
-      var tp = car.air ? clamp(-car.vy * 0.03, -0.35, 0.35) : clamp((car.brake ? 0.05 : 0) - (car.thr ? 0.03 : 0), -0.06, 0.06);
-      car.pitch += (tp - car.pitch) * Math.min(1, dt * 6);
+      // кузов на подвеске (этап 3.3): крен и клевок от ускорений - пружины; наклон и колёса - по земле под колёсами
+      var S3 = car.spec || car.spec0 || RSPEC[car.role] || {}, grd = null;
+      if (M.v3 && !car.air && !(car.fly > 0) && !car.sunk && Math.abs(car.x - self.cam.position.x) + Math.abs(car.z - self.cam.position.z) < 140) grd = carGround(car, M);
+      bodyMotion(car, S3, dt, grd);
       if (car.bounce > 0) car.bounce = Math.max(0, car.bounce - dt * 2);
-      b.rotation.set(car.pitch, 0, car.roll + (car.flat > 0 ? Math.sin(t * 30) * 0.02 : 0) + (car.fly > 0 ? Math.sin(t * 3) * 0.08 : 0)); b.position.y = -(car.bounce || 0) * 0.4 * Math.sin((car.bounce || 0) * 20);
+      b.rotation.set(car.pitch, 0, car.roll + (car.flat > 0 ? Math.sin(t * 30) * 0.02 : 0) + (car.fly > 0 ? Math.sin(t * 3) * 0.08 : 0)); b.position.y = (grd ? grd.dy : 0) - (car.bounce || 0) * 0.4 * Math.sin((car.bounce || 0) * 20);
       car.wr += (car.vF || 0) * dt / (M.v3 ? M.wheels[0].userData.r : 0.36);
       if (M.v3) {
-        for (var wi = 0; wi < M.wheels.length; wi++) { var w = M.wheels[wi], u = w.userData; w.rotation.y = (u.side < 0 ? Math.PI : 0) + (u.steer ? car.st * 0.5 : 0); w.rotation.x = u.side < 0 ? car.wr : -car.wr; w.rotation.z = car.fly > 0 ? 1.3 : (car.hp < 25 ? 0.15 : 0); w.updateMatrix(); u.im.setMatrixAt(u.k, w.matrix); }
+        for (var wi = 0; wi < M.wheels.length; wi++) { var w = M.wheels[wi], u = w.userData; w.position.y = u.y0 + (grd ? clamp(grd.h[wi], -0.15, 0.25) : 0); w.rotation.y = (u.side < 0 ? Math.PI : 0) + (u.steer ? car.st * 0.5 : 0); w.rotation.x = u.side < 0 ? car.wr : -car.wr; w.rotation.z = car.fly > 0 ? 1.3 : (car.hp < 25 ? 0.15 : 0); w.updateMatrix(); u.im.setMatrixAt(u.k, w.matrix); }
         for (wi = 0; wi < M.wim.length; wi++) M.wim[wi].instanceMatrix.needsUpdate = true;
         var ub = M.emM.userData.uBrake; ub.value += ((car.brake ? 1 : 0) - ub.value) * Math.min(1, dt * 14);
       } else M.wheels.forEach(function (w) { w.rotation.x = -car.wr; if (w.position.z < 0) w.rotation.y = car.st * 0.5; w.rotation.z = car.fly > 0 ? (w.position.x < 0 ? -1.3 : 1.3) : (car.hp < 25 ? (w.position.x < 0 ? 0.15 : -0.15) : 0); });
@@ -5426,10 +5438,11 @@ var RACE = {
       if (car.nOn && Math.random() < 0.6) self.fx.emit('spark', car.x + Math.sin(car.a) * 2.4, car.y + 0.35, car.z + Math.cos(car.a) * 2.4, '#5cc8ff', 2, 1, 0.25, 0.5);
       if (car.boost > 0 && Math.random() < 0.7) { var hue = new THREE.Color().setHSL((t * 0.8) % 1, 1, 0.6); self.fx.emit('spark', car.x + Math.sin(car.a) * 2.2, car.y + 0.6, car.z + Math.cos(car.a) * 2.2, '#' + hue.getHexString(), 2, 1.5, 0.6, 0.6); }
       if (car.fly > 0 && Math.random() < 0.8) self.fx.emit('spark', car.x, car.y - 0.2, car.z, '#5cc8ff', 3, 2, 0.4, -4);
-      if (!car.air && car.fly <= 0 && car.slip > 5 && Math.abs(car.vF) > 3) {
-        var trk = M.trackR || 0.8, rzz = M.rearZ || 1.3;
-        for (var s = -1; s <= 1; s += 2) { var wx = car.x + Math.cos(car.a) * trk * s + Math.sin(car.a) * rzz, wz = car.z - Math.sin(car.a) * trk * s + Math.cos(car.a) * rzz; self.fx.skid(wx, wz, car.a, car.y); }
-        if (Math.random() < 0.35) self.fx.emit('smoke', car.x + Math.sin(car.a) * 1.6, car.y + 0.4, car.z + Math.cos(car.a) * 1.6, '#aaa', 1, 1, 1.0, 0.5);
+      // следы и дым шин: занос, ручник, торможение в пол (этап 3.3); след - вдоль скорости, а не кузова
+      if (!car.air && car.fly <= 0 && Math.abs(car.vF) > 3 && !car.sunk && (car.slip > 4.5 || (car.hb && Math.abs(car.vF) > 6) || (car.brake > 0.5 && car.vF > 14))) {
+        var trk = M.trackR || 0.8, rzz = M.rearZ || 1.3, va = Math.atan2(-car.vx, -car.vz);
+        for (var s = -1; s <= 1; s += 2) { var wx = car.x + Math.cos(car.a) * trk * s + Math.sin(car.a) * rzz, wz = car.z - Math.sin(car.a) * trk * s + Math.cos(car.a) * rzz; self.fx.skid(wx, wz, va, car.y); }
+        if (Math.random() < clamp(car.slip / 12, 0.2, 0.8)) self.fx.emit('smoke', car.x + Math.sin(car.a) * 1.6, car.y + 0.4, car.z + Math.cos(car.a) * 1.6, '#aaa', 1, 1, 1.0, 0.5);
       }
       // мотор по уровню повреждений: пар из радиатора -> серый дым -> чёрный дым и огонь под капотом
       var eng = (M.L || 4.1) / 2 - 0.55, ey = (M.H || 1.45) * 0.72, ex = car.x - Math.sin(car.a) * eng, ez = car.z - Math.cos(car.a) * eng;
@@ -5465,7 +5478,9 @@ var RACE = {
     if (race3Camera(this, dt)) return;
     var me = this.me, cam = this.cam, sp = Math.hypot(me.vx, me.vz); if (this.fpGun) this.fpGun.visible = false;
     if (cam.aspect !== window.innerWidth / window.innerHeight) { cam.aspect = window.innerWidth / window.innerHeight; cam.updateProjectionMatrix(); }
-    var da = me.a - this.camA; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2;
+    // в заносе камера смотрит наполовину вдоль скорости - видно, как машину несёт боком (этап 3.3)
+    var dr = sp > 6 && (me.vF || 0) > 3 && !me.air ? clamp(me.beta || 0, -0.8, 0.8) * 0.55 : 0;
+    var da = me.a - dr - this.camA; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2;
     this.camA += da * Math.min(1, dt * (me.air ? 1.5 : 3.2));
     this.camIdle += dt; if (this.camIdle > 1.2 && !this.camDrag) { this.camYaw *= Math.exp(-dt * 2.5); this.camPitch *= Math.exp(-dt * 2.5); }
     var bigL = me.M && me.M.L ? Math.max(0, me.M.L - 4.3) : 0, bigH = me.M && me.M.H ? Math.max(0, me.M.H - 1.5) : 0;
@@ -5585,7 +5600,7 @@ function raceCountdown(seed, roster, solo) {
   step();
 }
 function raceSolo(role) { goFullscreen(); Snd.start(); raceTrack.prime(); netReset(); NET.mode = 'race'; raceCountdown(Math.floor(Math.random() * 1e9), role || 'gegich', true); }
-var RKEYS = { KeyW: 'gas', ArrowUp: 'gas', KeyS: 'brake', ArrowDown: 'brake', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'hb', ControlLeft: 'fire', ControlRight: 'fire' };
+var RKEYS = { KeyW: 'gas', ArrowUp: 'gas', KeyS: 'brake', ArrowDown: 'brake', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'hb', ControlLeft: 'fire', ControlRight: 'fire', ShiftLeft: 'nitro', ShiftRight: 'nitro' };
 window.addEventListener('keydown', function (e) {
   if (!RACE.active || (e.target && e.target.tagName === 'INPUT')) return;
   var a = RKEYS[e.code];
@@ -5604,6 +5619,12 @@ window.addEventListener('keydown', function (e) {
 }, true);
 window.addEventListener('keyup', function (e) { var a = RKEYS[e.code]; if (a) RACE.keys[a] = false; }, true);
 window.addEventListener('blur', function () { RACE.keys = {}; RACE.tc = {}; });
+// нитро на телефоне: двойное нажатие на газ (держать) или нажать на спидометр
+(function () {
+  var g = $('pGas'), sp = $('rSpeed'), upT = 0;
+  if (g) { g.addEventListener('pointerdown', function () { if (performance.now() - upT < 320) RACE.tc.nitro = true; }); ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (ev) { g.addEventListener(ev, function () { RACE.tc.nitro = false; upT = performance.now(); }); }); }
+  if (sp) { sp.addEventListener('pointerdown', function (e) { e.preventDefault(); RACE.tc.nitro = true; RACE.tc.gas = true; try { sp.setPointerCapture(e.pointerId); } catch (er) {} }); ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (ev) { sp.addEventListener(ev, function () { RACE.tc.nitro = false; RACE.tc.gas = false; }); }); }
+})();
 Array.prototype.forEach.call(document.querySelectorAll('#rPads [data-k]'), function (b) {
   var k = b.getAttribute('data-k');
   b.addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); RACE.tc[k] = true; b.classList.add('press'); try { b.setPointerCapture(e.pointerId); } catch (er) {} });
@@ -6218,16 +6239,7 @@ function raceMinimap(R) {
    ядерка, автомойки, грузовые дропы, дискотека, радар, джойстик, коробка передач
    ===================================================================== */
 var VSPEC = VEH; // этап 3: машины трафика и угона - src/vehicles/specs.js (тип по номеру: vehType, цвет: vehCol)
-var GEARS = [0.27, 0.45, 0.63, 0.81, 1.0], GACC = [1.05, 0.74, 0.52, 0.36, 0.26];
-function raceGearAcc(car, S, vF, max, dt, idle) {
-  var g = car.gear || 0, top = GEARS[g] * max;
-  if (car.shift > 0) { car.shift -= dt; return 0; }
-  if (!idle && vF > top * 0.98 && g < 4) { car.gear = g + 1; car.shift = 0.26; if (car.local) RA.click(); return 0; }
-  if (g > 0 && vF < GEARS[g - 1] * max * 0.8) car.gear = g - 1;
-  g = car.gear || 0; top = GEARS[g] * max;
-  var lo = g ? GEARS[g - 1] * max * 0.8 : 0; car.rpm = clamp((vF - lo) / Math.max(1, top - lo), 0, 1);
-  return idle ? 0 : S.acc * GACC[g] * (g === 4 ? 1 - clamp(vF / max, 0, 1) * 0.6 : 1);
-}
+// коробка передач - gearAcc в src/vehicles/drive.js (этап 3.3)
 var NPC_LINES = ['Гегич, верни долг!', 'Опять эти гонки...', 'Это что, Жига летит?!', 'Пышки сегодня свежие!', 'Ты куда без поворотника?!', 'Шаверма лучше пышек!', 'Полиция, он туда поехал!', 'Вася опять что-то раздаёт', 'Я блогер, сними меня!', 'Тише едешь - дальше будешь', 'А ну стой, я свидетель!', 'Мне на работу, а тут погоня', 'Кто разбил фонарь?!', 'Это ваш Гегич? Он должен мне 300 рублей', 'Слышал, на заправке моют бесплатно', 'Говорят, в парке дискотека', 'Не дави газон!', 'Купите семечки!', 'У меня кот в машине остался', 'Сегодня точно что-то бахнет', 'Красивая жига, продашь?', 'Опять менты всех гоняют', 'Я в кино снимаюсь, не мешай'];
 var NPC_SCREAM = ['АААА!', 'МАМОЧКИ!', 'УБИВАЮТ!', 'Я ВСЁ СНЯЛ НА ТЕЛЕФОН!', 'ПОЛИЦИЯ!!!', 'ОСТОРОЖНО!', 'МОЯ НОГА!', 'ТЫ ЧЁ, СЛЕПОЙ?!'];
 var NPC_DRIVER = ['ЭЙ! МОЯ ЛАДА!', 'ВЕРНИ ТАЧКУ!', 'Я ЕЁ В КРЕДИТ БРАЛ!', 'ЛАДНО, ЗАБИРАЙ...', 'ГДЕ МОЯ ШАВЕРМА?!'];
@@ -6432,7 +6444,7 @@ function raceDoor(R) {
     var Q = best.P; Q.taken = true; Q.m.visible = false; Q.box.h = 0.01; me.M = raceCivModel(R, Q.n); me.spec = VSPEC[vehType(Q.n)]; me.vm = 'c' + Q.n; me.hp = 100; me.x = Q.x; me.z = Q.z; me.a = Q.a;
     if (!R.solo) netSend({ t: 'rsteal', pi: best.i }); R.stat('steal', 1); R.toast('УГНАЛ С ПАРКОВКИ: ' + me.spec.n + '!', '#ffd23f');
   }
-  me.foot = false; me.pv = null; me.vx = me.vz = 0; me.vF = 0; me.y = rwGroundH(me.x, me.z, 0); me.gear = 0; me.air = false;
+  me.foot = false; me.pv = null; me.vx = me.vz = 0; me.vF = 0; me.y = rwGroundH(me.x, me.z, 0); me.gear = 0; me.air = false; me.w = 0; me.roll = me.pitch = me.rollV = me.pitchV = 0;
   R.camA = me.a; R.camPos = null; document.body.classList.remove('onfoot'); if (document.pointerLockElement && R.camMode !== 2) try { document.exitPointerLock(); } catch (e) {}
   RA.click(); Snd.honk();
 }
@@ -7076,5 +7088,5 @@ loadMissions();
 Game.init();
 renderMissions();
 // отладочный доступ для тестового стенда: открыть игру с #debug в адресе
-if (/debug/.test(location.hash)) window.__G = { THREE: THREE, renderer: renderer, RACE: RACE, RW: RW, MAP: function () { return MAPID; }, spbRoofH: spbRoofH, NET: NET, Game: Game, raceSolo: raceSolo, raceCountdown: raceCountdown, QL: QL, BENCH: BENCH, applyQualityRuntime: applyQualityRuntime, Notify: Notify, HUD: HUD, PROFILE: PROFILE, PREF: PREF, UI: UI, pauseOpen: pauseOpen, menuRefresh: menuRefresh, POST: POST, LOOK: LOOK, FMAT: FMAT, BATCH_MATS: BATCH_MATS, raceDoor: raceDoor, VSPEC: VSPEC, GAR3D: GAR3D, carImpact: carImpact, carRepair: carRepair };
+if (/debug/.test(location.hash)) window.__G = { THREE: THREE, renderer: renderer, RACE: RACE, RW: RW, MAP: function () { return MAPID; }, spbRoofH: spbRoofH, NET: NET, Game: Game, raceSolo: raceSolo, raceCountdown: raceCountdown, QL: QL, BENCH: BENCH, applyQualityRuntime: applyQualityRuntime, Notify: Notify, HUD: HUD, PROFILE: PROFILE, PREF: PREF, UI: UI, pauseOpen: pauseOpen, menuRefresh: menuRefresh, POST: POST, LOOK: LOOK, FMAT: FMAT, BATCH_MATS: BATCH_MATS, raceDoor: raceDoor, VSPEC: VSPEC, GAR3D: GAR3D, carImpact: carImpact, carRepair: carRepair, rwGroundH: rwGroundH, carGround: carGround };
 })();

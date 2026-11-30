@@ -53,4 +53,4 @@ with sync_playwright() as p:
       return out; })()"""
     res = pg.evaluate(run)
     b.close()
-print(json.dumps({"q": Q, "res": res, "errors": [e for e in errs if 'ERR_FAILED' not in e][:10]}, ensure_ascii=False, indent=1))
+print(json.dumps({"q": Q, "res": res, "errors": [e for e in errs if "ERR_FAILED" not in e and "Failed to load resource" not in e][:10]}, ensure_ascii=False, indent=1))

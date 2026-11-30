@@ -17,7 +17,7 @@ function setT(el, t) { if (el && el.textContent !== t) el.textContent = t; }
 
 export function init(ctx) {
   C = ctx;
-  ['hCard', 'hcTitle', 'hcTag', 'hcL1', 'hcL2a', 'hcL2b', 'hcBarF', 'hcBarT', 'hcHp', 'hPlate', 'hCash', 'hTasks', 'rTasks', 'hStates', 'hSeg', 'rSpdN', 'rGear', 'hNit', 'hBody',
+  ['hCard', 'hcTitle', 'hcTag', 'hcL1', 'hcL2a', 'hcL2b', 'hcBarF', 'hcBarT', 'hcHp', 'hPlate', 'hCash', 'hTasks', 'rTasks', 'hStates', 'hSeg', 'rSpeed', 'rSpdN', 'rGear', 'hNit', 'hBody',
     'hGunN', 'hGunF', 'rAb', 'pDoor', 'rRadarIn', 'hFeed', 'hStamp'].forEach(function (id) { E[id] = $(id); });
   let h = ''; for (let i = 0; i < 18; i++) h += '<i class="' + (i >= 16 ? 'rd' : (i >= 12 ? 'hi0' : '')) + '"></i>';
   E.hSeg.innerHTML = h; E.segs = Array.prototype.slice.call(E.hSeg.children);
@@ -41,8 +41,11 @@ export function start(R) {
   E.rTasks.classList.toggle('open', !C.isTouch && window.innerWidth >= 1100);
   tasksOpenT = 0;
   slow(R);
-  if (!C.isTouch) {
-    Notify.feed('WASD - езда, пробел - ручник', '#d6d9e0', 7000);
+  if (C.isTouch) {
+    Notify.feed('газ два раза или жми спидометр - нитро', '#d6d9e0', 7000);
+    Notify.feed('тормоз в повороте на скорости - занос', '#d6d9e0', 7000);
+  } else {
+    Notify.feed('WASD - езда, пробел - ручник, Shift - нитро', '#d6d9e0', 7000);
     Notify.feed('E Q X - способности, R - предмет, F - ульта', '#d6d9e0', 7000);
     Notify.feed('G - выйти, ЛКМ - огонь, C - камера, Esc - пауза', '#d6d9e0', 7000);
   }
@@ -171,6 +174,7 @@ export function slow(R) {
     setT(E.rGear, (me.vF || 0) < -0.8 ? 'R' : String((me.gear || 0) + 1));
     const nb = Math.round(Math.max(0, Math.min(1, me.nitro || 0)) * 5);
     setT(E.hNit, me.emp > 0 || me.nonitro > 0 ? 'НИТРО --' : 'НИТРО ' + '▮▮▮▮▮'.slice(0, nb) + '▯▯▯▯▯'.slice(0, 5 - nb));
+    const nit = !!me.nOn; if (E.rSpeed._nit !== nit) { E.rSpeed._nit = nit; E.rSpeed.classList.toggle('nit', nit); }
     setT(E.hBody, me.wreck > 0 ? 'КУЗОВ В ХЛАМ' : 'КУЗОВ ' + Math.max(0, Math.round(me.hp)) + '%');
     E.hBody.className = me.hp < 30 || me.wreck > 0 ? 'lo' : '';
   } else {
