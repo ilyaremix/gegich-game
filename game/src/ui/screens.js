@@ -10,7 +10,7 @@ const $ = function (id) { return document.getElementById(id); };
 function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
 /* ---------- загрузка ---------- */
-const LSTEPS = ['code', 'city', 'world', 'cars', 'gpu'];
+const LSTEPS = ['code', 'city', 'world', 'cars', 'people', 'gpu'];
 export const Load = {
   set: function (k, st) {
     const el = document.querySelector('.ld-ln[data-s="' + k + '"]'); if (!el) return;

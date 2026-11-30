@@ -1,0 +1,9 @@
+{
+  "name": "gegich-chars-tools",
+  "private": true,
+  "type": "module",
+  "description": "Упрощение сеток и сжатие буферов персонажей (meshoptimizer, MIT)",
+  "dependencies": {
+    "meshoptimizer": "0.25.0"
+  }
+}

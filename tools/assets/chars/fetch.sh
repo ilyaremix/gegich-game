@@ -1,0 +1,32 @@
+#!/bin/sh
+# Исходники персонажей (этап 4) - CC0-копии паков Quaternius на GitHub (сайт quaternius.com из песочницы недоступен).
+#   sh tools/assets/chars/fetch.sh /tmp/chars_src && python3 -I tools/assets/chars/build.py /tmp/chars_src game/src/assets/chars
+# Universal Base Characters [Standard] и Universal Animation Library [Standard]:
+#   https://github.com/NafisRayan/Animate-Rigged-Humanoid-No-Blender (папки как в архивах Quaternius, License*.txt - CC0)
+# Universal Animation Library 1 и 2 (полные версии, License.txt - CC0):
+#   https://github.com/tilakpatell/tilakverse-assets (quaternius/universal-animation-library*)
+set -e
+D="$1"; [ -n "$D" ] || { echo "usage: fetch.sh <dir>"; exit 1; }
+R=https://raw.githubusercontent.com
+N="NafisRayan/Animate-Rigged-Humanoid-No-Blender/HEAD/Universal%20Base%20Characters%5BStandard%5D/Universal%20Base%20Characters%5BStandard%5D"
+T="tilakpatell/tilakverse-assets/HEAD/quaternius"
+mkdir -p "$D/ubc/hair" "$D/ubc/ngl" "$D/ual"
+curl -fsS -o "$D/ual/UAL1.glb" "$R/$T/universal-animation-library/Unreal-Godot/UAL1.glb"
+curl -fsS -o "$D/ual/UAL2.glb" "$R/$T/universal-animation-library-2/Unreal-Godot/UAL2.glb"
+for f in Superhero_Female_FullBody.bin Superhero_Female_FullBody.gltf Superhero_Male_FullBody.bin Superhero_Male_FullBody.gltf \
+  T_Eye_Brown.png T_Eye_Normal.png T_Superhero_Male_Normal.png T_Superhero_Male_Roughness.png T_Superhero_Female_Normal.png \
+  T_Superhero_Female_Roughness.png T_Hair_1_BaseColor.png T_Hair_1_Normal.png T_Hair_2_BaseColor.png T_Hair_2_Normal.png \
+  T_Superhero_Male_Dark.png T_Superhero_Female_Dark_BaseColor.png; do
+  curl -fsS -o "$D/ubc/$f" "$R/$N/Base%20Characters/Godot%20-%20UE/$f"
+done
+for f in T_Superhero_Male_Ligh.png T_Superhero_Female_Light_BaseColor.png; do curl -fsS -o "$D/ubc/$f" "$R/$N/Base%20Characters/Textures/$f"; done
+for f in T_Superhero_Male_Normal.png T_Superhero_Female_Normal.png T_Hair_1_Normal.png T_Hair_2_Normal.png T_Eye_Normal.png; do
+  curl -fsS -o "$D/ubc/ngl/$f" "$R/$N/Base%20Characters/Textures/Normals%20Unity%20-%20Godot/$f"
+done
+for h in Eyebrows_Female Eyebrows_Regular Hair_Beard Hair_Buns Hair_Buzzed Hair_BuzzedFemale Hair_Long Hair_SimpleParted; do
+  for e in gltf bin; do curl -fsS -o "$D/ubc/hair/$h.$e" "$R/$N/Hairstyles/Rigged%20to%20Head%20Bone/glTF%20(Godot%20-Unreal)/$h.$e"; done
+done
+# glTF тел ссылаются на копии карт с суффиксом _png
+cp "$D/ubc/T_Hair_1_Normal.png" "$D/ubc/T_Hair_1_Normal_png.png"; cp "$D/ubc/T_Eye_Normal.png" "$D/ubc/T_Eye_Normal_png.png"
+cp "$D"/ubc/T_Hair_*.png "$D/ubc/hair/"
+echo "готово: $D"

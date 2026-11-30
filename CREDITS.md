@@ -46,10 +46,18 @@
 | bark_brown_02 | Poly Haven | CC0 | кора деревьев (`bark_*`) |
 | Leaf001 | ambientCG | CC0 | лист, из которого собраны грозди листвы деревьев (`leaves_*`, `tools/assets/foliage.py`) |
 | Атлас петербургских фасадов | свой (рисуется скриптом `tools/assets/facade_atlas.py`) | - | окна, наличники, балконы, витрины, парадные (`facade_*`) |
+| Universal Base Characters [Standard] (тела Superhero Male/Female, причёски, брови, глаза) | Quaternius | CC0 | все люди: Гегич, ДПС, Вася, прохожие, бандиты (`game/src/assets/chars/`, собираются скриптом `tools/assets/chars/build.py`) |
+| Universal Animation Library | Quaternius | CC0 | анимации людей: стойка, ходьба, бег, прицел и стрельба, посадка в машину, падение и вставание, танец, сальто и др. |
+| Universal Animation Library 2 | Quaternius | CC0 | анимации: удар машиной, полёт и падение, вставание, разговор по телефону, бросок, испуг |
+| Одежда, кудри Гегича, фуражка ДПС, кепка Васи, шапки, автомат | свои (генерируются скриптом `tools/assets/chars/build.py` поверх тел Quaternius) | - | наряды персонажей |
 
 Источники: https://polyhaven.com и https://ambientcg.com (все текстуры - CC0). Переведены в WebP 1024 и 512, нормаль и шероховатость
 упакованы в одну карту.
 
-Пока все модели, текстуры (асфальт, лужи, плитка, брусчатка, гранит, вода, окна) и звуки игры (кроме трека)
-генерируются кодом. Новые ассеты добавляются сюда
+Персонажи Quaternius: https://quaternius.com/packs/universalbasecharacters.html, https://quaternius.com/packs/universalanimationlibrary.html,
+https://quaternius.com/packs/universalanimationlibrary2.html (лицензия CC0 1.0 в каждом архиве). Файлы взяты из CC0-копий на GitHub
+(https://github.com/NafisRayan/Animate-Rigged-Humanoid-No-Blender - Universal Base Characters [Standard];
+https://github.com/tilakpatell/tilakverse-assets - Universal Animation Library 1 и 2), скрипт загрузки `tools/assets/chars/fetch.sh`.
+
+Машины, город, вода, окна и звуки игры (кроме трека) генерируются кодом. Новые ассеты добавляются сюда
 с названием, автором, ссылкой и лицензией (только CC0 или свободные для коммерческого использования).

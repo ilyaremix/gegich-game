@@ -96,6 +96,27 @@
     нитро), `spatial` (громкость, панорама по камере, Доплер), `engineInput` (передача и обороты из машины). Время везде явное -
     модуль работает и в OfflineAudioContext. В game.js объект `RA`: 4 мотора (Низко - 2), 2 сирены (Низко - 1); молчащий
     голос отключается от выхода (Web Audio его не считает). Музыка (`Snd.music`) тише, когда полиция вплотную или идёт задержание.
+  - Люди (этап 4.1) - `src/chars/`, модели Quaternius Universal Base Characters + анимации Universal Animation Library 1 и 2 (CC0).
+    Набор `src/assets/chars/kit.bin` + атласы собирает `tools/assets/chars/build.py` (исходники - `tools/assets/chars/fetch.sh`,
+    нужен `cd tools/assets/chars && npm ci` - meshoptimizer): тела мужчины и женщины с более узкими плечами (ключицы сдвинуты
+    вместе с костями), одежда - сглаживание мышц под тканью, «драпировка» (куртка прямо от груди, рукава трубой, джинсы прямые),
+    раздувание по нормалям; цвет и детали (пуговицы, карманы, швы, лампасы, жилет ДПС) рисуются в атлас по 3D-координатам точки
+    тела; кудри Гегича, воротник, пуговицы, фуражка, кепка Васи, шапки прохожих, автомат - генерируются. Атлас: тело - левые 3/4
+    (u*0.75), справа пряди волос и белые образцы для навесок (цвет у вершин). Нормаль атласа: RG - нормаль, B - шероховатость.
+    `kit.js` - загрузка (meshopt-декодер из three/examples), скелеты (65 костей, имена как у UE-манекена), клипы (повороты int16,
+    таз - смещение от позы покоя UAL). `hero.js` - `Hero`: SkinnedMesh + AnimationMixer, ходьба/бег раздельно низ/верх тела
+    (верх может целиться), позы прицела по наклону, разовые клипы `play(name, {fade, speed, hold, then})`, отдача `shot()`.
+    Модель смотрит в +z, внутренний узел повёрнут на 180° (как у машин: вперёд -z). Автомат - вариант 15 в атрибуте `aRV`
+    (виден при `hero.gun = true`), дуло - `hero.muzzle`. `crowd.js` - `Crowd`: прохожие и бандиты InstancedMesh (мужчины/женщины x
+    ближние/дальние = 4 вызова, тень - у ближних), кости запечены в текстуру RGBA16F (23 кости, пальцы слиты с кистью), у экземпляра:
+    кадр клипа и прошлого клипа (переход), цвета верха/низа/обуви/волос (sRGB), тон кожи, причёска, флаги (автомат, шапка,
+    балаклава). `people.js` - загрузка под пресет (`pplLoad`), `pplHero`, `pplCrowd`, внешности `npcLook/banditLook`, `Rider`
+    (выход из машины - встаёт с сиденья, посадка - садится спиной в салон, сбит - падает и встаёт, убит - лежит).
+    В game.js: шаг загрузки `people` (`RACE.prepPeople`), `racePersonTick` (игроки пешком, свои и чужие), `racePeopleDraw`
+    (толпа после камеры), `pplNpcClip/pplNpcAnim` (клипы прохожих и бандитов с переходом), `raceVasyaHero`, `menuHeroTick`.
+    Прохожих по пресету `peds` в quality.js (Низко 12 ... Ультра 56); они иногда стоят и говорят по телефону. Без набора
+    (не загрузился) игра работает со старыми фигурками - все места проверяют `R.crowd` / `PPL.ready`. Витрина без игры:
+    `cd game && npx vite`, `/dev/charview.html#ids=gegich,cop,vasya&anim=walk&speed=1.4` (толпа: `&crowd=24`).
   - `src/core/prefs.js` - настройки игрока (подсказки, автогаз, наклон, вибрация, громкость).
   - `src/ui/` - интерфейс «Протокол» (этап 1, вариант B из макетов): `ui.css` - все экраны и HUD,
     `hud.js` - HUD гонки (читает объект RACE, пишет в DOM), `notify.js` - надписи во время игры,
@@ -130,6 +151,9 @@ python3 -I tools/test/drift.py next/index.html /tmp/drift high  # физика �
 python3 -I tools/test/botrun.py index.html next/index.html 90 3 # боты за рулём: прод против новой (пакеты, скорость, удары, «застрял»)
 python3 -I tools/test/sound.py /tmp/sound [webkit]              # звук без колонок: рендер сцен (game/dev/soundtest.js), WAV + спектрограммы, Доплер, панорама
 python3 -I tools/test/soundgame.py next/index.html high         # звук в игре: голоса, стартер, газ, ручник, сирена, музыка тише рядом с полицией
+python3 -I tools/test/chars.py /tmp/chars ['ids=gegich&anim=walk&speed=1.4']  # витрина персонажей (dev-сервер Vite): наряды, позы, толпа
+python3 -I tools/test/people.py next/index.html /tmp/people high [webkit] [сцены]  # люди в игре: выход/посадка, ходьба, стрельба, падение, прохожие, бандит, Вася, меню
+sh tools/assets/chars/fetch.sh /tmp/chars_src && python3 -I tools/assets/chars/build.py /tmp/chars_src game/src/assets/chars  # пересобрать персонажей
 ```
 Для тестов: `cd tools/test && npm ci` (локальный брокер aedes). Хром: `/usr/bin/google-chrome`.
 

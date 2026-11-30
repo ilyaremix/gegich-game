@@ -66,6 +66,14 @@ try:
             dy = ((sg['me'][0] - sh['other'][0]) ** 2 + (sg['me'][1] - sh['other'][1]) ** 2) ** 0.5
             res['sync_error_m'] = [round(dx, 2), round(dy, 2)]
         host.screenshot(path=str(OUT / 'online_host.png')); guest.screenshot(path=str(OUT / 'online_guest.png'))
+        # этап 4: хост выходит из машины - у гостя появляется его персонаж (Гегич или ДПС) и стоит там же
+        host.evaluate("(() => { const R = window.__G.RACE, me = R.me; me.vx = me.vz = 0; me.vF = 0; window.__G.raceDoor(R); })()")
+        host.wait_for_timeout(3500)
+        res['foot'] = guest.evaluate("""(() => { const R = window.__G.RACE, h = R.list.find((c) => c.remote); if (!h) return null; const P = R.person[h.id];
+          if (P) R.dbgCam = [h.x + 3.5, h.y + 1.6, h.z + 3.5, h.x, h.y + 1, h.z, 45];
+          return { foot: h.foot, hero: !!(P && P.hero), visible: !!(P && P.root.visible), id: P && P.hero ? P.hero.id : null, at: P ? [Math.round(P.root.position.x), Math.round(P.root.position.z)] : null, pos: [Math.round(h.x), Math.round(h.z)] }; })()""")
+        guest.wait_for_timeout(1500); guest.screenshot(path=str(OUT / 'online_guest_foot.png'))
+        guest.evaluate("window.__G.RACE.dbgCam = null")
         # конец гонки у хоста: итог должен прийти и гостю
         host.evaluate("window.__G.RACE.end('gegich', 'time', true)")
         for pg in pages: pg.wait_for_function("!document.getElementById('vsOver').classList.contains('hidden')", timeout=30000)
