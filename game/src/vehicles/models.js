@@ -116,9 +116,10 @@ class Ctx {
   }
   mirror(s, y, xo, m, h) {
     for (let sd = -1; sd <= 1; sd += 2) {
-      box(this.mb, this.m.black, PART.mirror, sd * (xo - 0.04), y - 0.02, this.z(s), 0.1, 0.04, 0.06, 0.012);
-      box(this.mb, m || this.m.black, PART.mirror, sd * (xo + 0.03), y + 0.03, this.z(s) + 0.01, 0.12, (h || 0.1) * 0.8, 0.06, 0.02, 0, sd * 0.12, 0);
-      if (!Q.lite) box(this.mb, this.m.lens, PART.mirror, sd * (xo + 0.03), y + 0.03, this.z(s) + 0.042, 0.1, (h || 0.1) * 0.8 - 0.02, 0.006, 0.003, 0, sd * 0.12, 0);
+      const pm = sd < 0 ? PART.mirror : PART.mirrorR;
+      box(this.mb, this.m.black, pm, sd * (xo - 0.04), y - 0.02, this.z(s), 0.1, 0.04, 0.06, 0.012);
+      box(this.mb, m || this.m.black, pm, sd * (xo + 0.03), y + 0.03, this.z(s) + 0.01, 0.12, (h || 0.1) * 0.8, 0.06, 0.02, 0, sd * 0.12, 0);
+      if (!Q.lite) box(this.mb, this.m.lens, pm, sd * (xo + 0.03), y + 0.03, this.z(s) + 0.042, 0.1, (h || 0.1) * 0.8 - 0.02, 0.006, 0.003, 0, sd * 0.12, 0);
     }
   }
   handles(list, y, m) { const dr = this.H.spec.doors || [0, 0]; list.forEach((s) => { const I = this.H.at(s); for (let sd = -1; sd <= 1; sd += 2) box(this.mb, m || this.m.chrome, s < dr[1] && s > dr[0] ? (sd < 0 ? PART.doorL : PART.doorR) : 0, sd * (I.hw + 0.012), y, this.z(s), 0.025, 0.03, 0.13, 0.01); }); }
@@ -186,7 +187,25 @@ class Ctx {
     box(this.blue, mt('#1e52ff'), PART.bar, w * 0.29, y + 0.1, z, w * 0.36, 0.1, d * 0.92, 0.035);
     this.bar = { red: [-w * 0.29, y + 0.12, z], blue: [w * 0.29, y + 0.12, z] };
   }
+  /** под капотом и в багажнике - мотор и дно (видны, когда деталь оторвало) */
+  bays() {
+    const sp = this.H.spec, m = this.m, eng = mt('#2a2c31', 0.55, 0.6), dark = mt('#121316', 0.8, 0.1);
+    if (sp.hood) {
+      const s0 = sp.hood[0] + 0.12, s1 = sp.hood[1] - 0.06, I = this.H.at((s0 + s1) / 2), yb = I.yb + 0.08, yt = I.yt - 0.07;
+      if (s1 > s0 + 0.2 && yt > yb + 0.1) {
+        box(this.mb, dark, 0, 0, yb + 0.02, this.z((s0 + s1) / 2), I.hw * 2 - 0.12, 0.04, s1 - s0, 0);
+        box(this.mb, eng, 0, 0, (yb + yt) / 2, this.z((s0 + s1) / 2 + 0.05), I.hw * 0.9, (yt - yb) * 0.8, (s1 - s0) * 0.6, 0.04);
+        box(this.mb, mt('#8a8f96', 0.4, 0.8), 0, -I.hw * 0.35, yt - 0.05, this.z(s0 + (s1 - s0) * 0.35), 0.18, 0.08, 0.3, 0.03);
+        box(this.mb, dark, 0, 0, (yb + yt) / 2, this.z(s0 - 0.04), I.hw * 1.6, yt - yb, 0.06, 0);
+      }
+    }
+    if (sp.trunk) {
+      const s0 = sp.trunk[0] + 0.05, s1 = sp.trunk[1] - 0.08, I = this.H.at((s0 + s1) / 2);
+      if (s1 > s0 + 0.2) box(this.mb, dark, 0, 0, I.yb + 0.25, this.z((s0 + s1) / 2), I.hw * 2 - 0.14, 0.04, s1 - s0, 0);
+    }
+  }
   result() {
+    if (this.H) this.bays();
     const o = this.o, glass = this.gb && this.gb.count ? this.gb.build({ pbr: false, color: false }) : null;
     const wheelGeos = this.wheelR.map((w) => wheelGeo(w));
     return {
@@ -211,7 +230,7 @@ export const RECIPES = {
         L: c.L, W: c.W, bot: 0.3, under: 0.03, rb: 0.05, rs: 0.045, rr: 0.06, bulge: 0.012, deck: 0.075, tum: 0.07, hoodCrown: 0.02, roofCrown: 0.02,
         keys: [[0, 0.79, null, 0.955], [0.04, 0.8, null, 0.99], [0.2, 0.81, null, 1], [1.44, 0.875, null, 1], [1.5, 0.885, 0.895, 1], [2.04, 0.905, 1.385, 1], [2.2, 0.91, 1.405, 1], [3.95, 0.93, 1.405, 1], [4.06, 0.93, 1.39, 1], [4.115, 0.93, 1.34, 0.985]],
         botKeys: [[0, 0.37], [0.25, 0.3], [3.85, 0.3], [4.115, 0.37]], arches: [{ s: 0.78, r: 0.35, y: 0.3 }, { s: 3.2, r: 0.35, y: 0.3 }],
-        ws: [1.5, 2.04], sw: [2.07, 3.97], pillars: [[2.94, 3.02], [3.58, 3.66]], rearGlass: true, capRPart: PART.trunk,
+        ws: [1.5, 2.04], sw: [2.07, 3.97], pillars: [[2.94, 3.02], [3.58, 3.66]], rearGlass: true, capRPart: PART.trunk, capRw: 0.57,
         hood: [0, 1.44], doors: [1.52, 2.94], gaps: [1.47, 2.94, 3.62], m: Object.assign({}, m, { pillar: m.paint }),
       });
       const z0 = c.z0, zr = c.z(c.L);
@@ -232,7 +251,7 @@ export const RECIPES = {
       c.plate(0, 0.405, z0 - 0.125, PI, 0, PART.bumpF);
       // зад: вертикальные фонари по углам, номер на двери
       for (let sd = -1; sd <= 1; sd += 2) {
-        box(c.mb, m.black, PART.trunk, sd * 0.7, 0.68, zr + 0.008, 0.2, 0.46, 0.02, 0.01);
+        box(c.mb, m.black, 0, sd * 0.7, 0.68, zr + 0.008, 0.2, 0.46, 0.02, 0.01);
         c.lamp('tl', sd * 0.7, 0.8, c.L + 0.01, 0.16, 0.16, { bezel: false, d: 0.03 });
         c.lamp('turn', sd * 0.7, 0.665, c.L + 0.01, 0.16, 0.08, { bezel: false, d: 0.03, glow: false });
         c.lamp('pos', sd * 0.7, 0.55, c.L + 0.01, 0.16, 0.08, { bezel: false, d: 0.03, glow: false });
@@ -303,7 +322,7 @@ export const RECIPES = {
         L: c.L, W: c.W, bot: 0.53, under: 0.03, rb: 0.06, rs: 0.07, rr: 0.08, bulge: 0.015, deck: 0.06, tum: 0.07, hoodCrown: 0.03, roofCrown: 0.025,
         keys: [[0, 0.96, null, 0.93], [0.06, 1.03, null, 0.985], [0.25, 1.07, null, 1], [1.45, 1.15, null, 1], [1.52, 1.17, 1.18, 1], [2.05, 1.2, 1.79, 1], [2.2, 1.2, 1.84, 1], [4.62, 1.23, 1.84, 1], [4.72, 1.23, 1.82, 1], [4.785, 1.23, 1.76, 0.99]],
         botKeys: [[0, 0.64], [0.4, 0.53], [4.4, 0.53], [4.785, 0.62]], arches: [{ s: 0.98, r: 0.46, y: 0.39 }, { s: 3.74, r: 0.46, y: 0.39 }],
-        ws: [1.52, 2.05], sw: [2.07, 4.66], pillars: [[3.0, 3.09], [3.86, 3.95]], rearGlass: true, capRPart: PART.trunk,
+        ws: [1.52, 2.05], sw: [2.07, 4.66], pillars: [[3.0, 3.09], [3.86, 3.95]], rearGlass: true, capRPart: PART.trunk, capRw: 0.74,
         hood: [0, 1.45], doors: [1.55, 3.0], gaps: [1.48, 1.55, 3.0, 3.86], bands: pol ? [{ y0: 0.8, y1: 0.97, m: blue, s0: 0.2, s1: 4.6 }] : [], m: Object.assign({}, m),
       });
       const z0 = c.z0, zr = c.z(c.L);
@@ -410,7 +429,7 @@ export const RECIPES = {
         L: c.L, W: c.W, bot: 0.3, under: 0.03, rb: 0.05, rs: 0.05, rr: 0.07, bulge: 0.012, deck: 0.065, tum: 0.09, hoodCrown: 0.02, roofCrown: 0.03,
         keys: [[0, 0.61, null, 0.955], [0.04, 0.63, null, 0.99], [0.2, 0.66, null, 1], [1.3, 0.835, null, 1], [1.35, 0.845, 0.855, 1], [2.0, 0.875, 1.33, 1], [2.25, 0.885, 1.375, 1], [3.1, 0.9, 1.37, 1], [3.22, 0.905, 1.345, 1], [3.88, 0.95, 0.965, 1], [3.97, 0.955, null, 0.99], [4.006, 0.94, null, 0.97]],
         botKeys: [[0, 0.33], [0.25, 0.3], [3.75, 0.3], [4.006, 0.34]], arches: [{ s: 0.74, r: 0.345, y: 0.29 }, { s: 3.2, r: 0.345, y: 0.29 }],
-        ws: [1.35, 2.0], sw: [2.03, 3.15], rw: [3.22, 3.88], hatch: true, pillars: [[2.96, 3.03]], hood: [0, 1.3], trunk: [3.22, 4.006], capRPart: PART.trunk, doors: [1.38, 2.96], gaps: [1.33, 1.38, 2.96, 3.22], m: Object.assign({}, m),
+        ws: [1.35, 2.0], sw: [2.03, 3.15], rw: [3.22, 3.88], hatch: true, pillars: [[2.96, 3.03]], hood: [0, 1.3], trunk: [3.22, 4.006], capRPart: PART.trunk, capRw: 0.72, doors: [1.38, 2.96], gaps: [1.33, 1.38, 2.96, 3.22], m: Object.assign({}, m),
       });
       const z0 = c.z0, zr = c.z(c.L);
       box(c.mb, m.grille, 0, 0, 0.565, z0 - 0.01, 0.56, 0.07, 0.03, 0.01);

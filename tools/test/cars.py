@@ -58,5 +58,27 @@ with sync_playwright() as p:
     for i, (name, v) in enumerate(views.items()):
         stats[name] = pg.evaluate(shot, v); pg.wait_for_timeout(300)
         pg.screenshot(path=str(OUT / f"{Q}_{i + 1}_{name}.jpg"), type="jpeg", quality=85, timeout=180000)
+    # повреждения: удары в перёд слева, в левый борт и в зад - вмятины, детали, трещины, дым
+    dmg = pg.evaluate("""(() => { const G = window.__G, R = G.RACE, me = R.me, A = """ + AROUND + """;
+      R.frozen = false; me.armor = 0;
+      const W = (lx, lz) => [me.x + lx * Math.cos(me.a) + lz * Math.sin(me.a), me.z - lx * Math.sin(me.a) + lz * Math.cos(me.a)];
+      [[-0.5, -2.6, 16], [-0.4, -2.6, 20], [0.3, -2.6, 13], [-1.2, 0.2, 17], [-1.2, -0.6, 14], [0.4, 2.6, 15]].forEach((q) => { const w = W(q[0], q[1]); G.carImpact(R, me, w[0], w[1], q[2]); R.damage(me, (q[2] - 6) * 1.5, 'wall'); });
+      for (let k = 0; k < 40; k++) R.tick(1 / 30);
+      return { hp: Math.round(me.hp), off: Object.keys(me.M.off).filter((k) => me.M.off[k]), crack: me.M.crack, zd: me.zd,
+        v: { dmgFront: A(me, -6.5, 1.8, 0.6), dmgSide: A(me, 6, 1.5, -Math.PI / 2 - 0.3), dmgRear: A(me, 6.5, 2.2, 0.5), dmgClose: A(me, -3.6, 1.6, 0.9) } }; })()""")
+    for i, (name, v) in enumerate(dmg['v'].items()):
+        pg.evaluate(shot, v); pg.wait_for_timeout(300)
+        pg.screenshot(path=str(OUT / f"{Q}_d{i + 1}_{name}.jpg"), type="jpeg", quality=85, timeout=180000)
+    stats['damage'] = {k: dmg[k] for k in ('hp', 'off', 'crack', 'zd')}
+    dent = pg.evaluate("""(() => { const G = window.__G, R = G.RACE, me = R.me, c = R.cops[0], M = c.M, A = """ + AROUND + """;
+      M.root.visible = true; c.x = me.x + Math.cos(me.a) * 9; c.z = me.z - Math.sin(me.a) * 9; c.a = me.a; c.y = me.y; c.bot = true; R.frozen = false;
+      const W = (lx, lz) => [c.x + lx * Math.cos(c.a) + lz * Math.sin(c.a), c.z - lx * Math.sin(c.a) + lz * Math.cos(c.a)];
+      [[-0.95, -0.4, 12], [-0.95, 0.6, 11], [0.5, -2.3, 11]].forEach((q) => { const w = W(q[0], q[1]); G.carImpact(R, c, w[0], w[1], q[2]); });
+      for (let k = 0; k < 10; k++) R.tick(1 / 30);
+      c.x = me.x + Math.cos(me.a) * 9; c.z = me.z - Math.sin(me.a) * 9; M.root.position.set(c.x, c.y, c.z); M.root.rotation.y = c.a;
+      return { off: Object.keys(M.off).filter((k) => M.off[k]), v: A(c, 4.2, 1.3, -Math.PI / 2 + 0.35) }; })()""")
+    pg.evaluate(shot, dent['v']); pg.wait_for_timeout(300)
+    pg.screenshot(path=str(OUT / f"{Q}_d9_dent.jpg"), type="jpeg", quality=85, timeout=180000)
+    stats['dent'] = dent['off']
     b.close()
 print(json.dumps({"q": Q, "stats": stats, "errors": errs[:10]}, ensure_ascii=False))

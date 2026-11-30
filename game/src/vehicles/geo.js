@@ -145,7 +145,7 @@ function lin(xs, ys) {
 
 /* ---------- кузов ---------- */
 // Номера деталей (общие для всех машин): по ним отрываются детали и бьются стёкла.
-export const PART = { body: 0, hood: 1, trunk: 2, doorL: 3, doorR: 4, bumpF: 5, bumpR: 6, mirror: 7, glass: 8, rack: 9, packet: 10, hlL: 11, hlR: 12, tlL: 13, tlR: 14, wing: 15, bar: 16 };
+export const PART = { body: 0, hood: 1, trunk: 2, doorL: 3, doorR: 4, bumpF: 5, bumpR: 6, mirror: 7, glass: 8, rack: 9, packet: 10, hlL: 11, hlR: 12, tlL: 13, tlR: 14, wing: 15, bar: 16, mirrorR: 17 };
 export const PART_NAME = Object.keys(PART).reduce(function (a, k) { a[PART[k]] = k; return a; }, []);
 
 const HALF_TAGS = ['', 'U', 'U', 'S', 'S', 'S', 'S', 'S', 'S', 'S', 'S', 'S', 'S', 'S', 'D', 'G', 'G', 'G', 'C', 'C', 'C', 'R', 'R', 'R'];
@@ -296,7 +296,9 @@ export function hull(mb, gb, spec) {
     const tris = THREE.ShapeUtils.triangulateShape(clean, []), z = ring[(i * NR) * 3 + 2], I = info[i];
     tris.forEach((t) => {
       const cy = (clean[t[0]].y + clean[t[1]].y + clean[t[2]].y) / 3;
+      const cx = (clean[t[0]].x + clean[t[1]].x + clean[t[2]].x) / 3;
       let m = M.paint, p = dir < 0 ? (spec.capFPart || 0) : (spec.capRPart || 0);
+      if (dir > 0 && spec.capRw && Math.abs(cx) > spec.capRw) p = 0; // фонари по углам остаются на кузове, дверь - середина
       if (dir > 0 && spec.rearGlass && cy > I.yt + 0.02) m = M.dark || M.under;
       if (M.low && cy < spec.lowY) m = M.low;
       const vs = t.map((k) => mb.vtx(clean[k].x, clean[k].y, z, 0, 0, dir, m, p));

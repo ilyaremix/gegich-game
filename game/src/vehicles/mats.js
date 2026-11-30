@@ -53,6 +53,30 @@ export function carMats(pbr, clearcoat, envK) {
   [out.body, out.em, out.glass, out.dec].forEach(function (m) { m.userData.cached = true; });
   return out;
 }
+/* трещины на стёклах (этап 3.2): лучи и кольца от места удара в координатах машины, радиус растёт с uCrack */
+const CRACK = `
+if ( uCrack > 0.001 ) {
+  vec3 cd = vLP - uCrackP; float cr = length( cd ) + 0.001;
+  float ang = atan( cd.y, cd.x + cd.z * 0.7 ), jit = sin( cr * 9.0 + ang * 3.0 ) * 0.12;
+  float ray = abs( fract( ang * 1.9 + jit ) - 0.5 ) * 2.0;
+  float rayL = 1.0 - smoothstep( 0.0, 0.05 / max( cr, 0.12 ), ray );
+  float ring = ( 1.0 - smoothstep( 0.0, 0.05, abs( fract( cr * 3.2 + jit ) - 0.5 ) ) ) * step( cr, uCrack * 1.4 );
+  float ck = clamp( rayL + ring * 0.5, 0.0, 1.0 ) * smoothstep( uCrack * 2.8, uCrack * 1.5, cr );
+  ck = max( ck, step( 1.0, uCrack ) * 0.35 );
+  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.8, 0.84, 0.88 ), ck * 0.85 );
+  diffuseColor.a = mix( diffuseColor.a, 0.93, ck );
+}`;
+export function crackPatch(m) {
+  m.userData.uCrack = { value: 0 }; m.userData.uCrackP = { value: new THREE.Vector3(0, 1.2, -1) };
+  m.onBeforeCompile = function (sh) {
+    sh.uniforms.uCrack = this.userData.uCrack; sh.uniforms.uCrackP = this.userData.uCrackP;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLP = position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLP;\nuniform float uCrack;\nuniform vec3 uCrackP;')
+      .replace('#include <alphamap_fragment>', '#include <alphamap_fragment>\n' + CRACK);
+  };
+  m.customProgramCacheKey = function () { return 'carglass' + (m.isMeshStandardMaterial ? 's' : 'l'); };
+  return m;
+}
 /** копия материала со своими uniform-ами (clone() в three.js не переносит onBeforeCompile) */
 export function cloneMat(m) {
   const c = m.clone();

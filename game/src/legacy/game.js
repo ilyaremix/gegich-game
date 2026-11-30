@@ -14,7 +14,7 @@ import * as PROFILE from '../ui/profile.js';
 import { Load, menuRefresh, tasksRender, garageRender, garageSel, settingsBind, settingsRender, resultsFill, share, BOT_URL } from '../ui/screens.js';
 import { VERDICT, CASE_LINES, reasonLine } from '../ui/flavor.js';
 import { buildVehicle, decalAtlas } from '../vehicles/models.js';
-import { carMats, cloneMat } from '../vehicles/mats.js';
+import { carMats, cloneMat, crackPatch } from '../vehicles/mats.js';
 import { PART, PART_NAME } from '../vehicles/geo.js';
 import { VEH, vehType, vehCol } from '../vehicles/specs.js';
 Load.set('code', 'ok'); Load.set('city', 'run'); Load.tip();
@@ -3963,7 +3963,8 @@ var RABIL = {
   gegich: [{ id: 'oil', name: 'МАСЛО', ico: '🛢️', cd: 9, key: 'E' }, { id: 'ketchup', name: 'КЕТЧУП', ico: '🍅', cd: 15, key: 'Q' }, { id: 'smoke', name: 'ДЫМ', ico: '💨', cd: 18, key: 'X' }],
   guard: [{ id: 'spikes', name: 'ШИПЫ', ico: '📌', cd: 10, key: 'E' }, { id: 'block', name: 'БЛОКПОСТ', ico: '🚧', cd: 20, key: 'Q' }, { id: 'taser', name: 'ТАЗЕР', ico: '⚡', cd: 16, key: 'X' }]
 };
-var DETACH = [[88, 'mirror'], [72, 'bumpF'], [62, 'hood'], [52, 'doorL'], [48, 'glass'], [40, 'bumpR'], [36, 'rack'], [28, 'trunk'], [18, 'doorR'], [10, 'packet']];
+// [порог здоровья для чужой машины, деталь, порог для своей и бота] - у своих детали отлетают по месту удара (carImpact), это запасной путь (пули, взрывы)
+var DETACH = [[88, 'mirror', 50], [84, 'mirrorR', 46], [72, 'bumpF', 40], [62, 'hood', 32], [52, 'doorL', 28], [48, 'glass', 26], [40, 'bumpR', 22], [36, 'rack', 18], [28, 'trunk', 14], [18, 'doorR', 10], [10, 'packet', 9], [30, 'hlL', 16], [30, 'hlR', 12], [26, 'tlL', 15], [26, 'tlR', 11]];
 var DETACH_SET = { mirror: 1, bumpF: 1, bumpR: 1, rack: 1, packet: 1, hood: 1, trunk: 1, doorL: 1, doorR: 1 };
 function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
 
@@ -4170,10 +4171,11 @@ function makeCarModel(type, o) {
   var bodyM = cloneMat(C.body), emM = cloneMat(C.em);
   var body = new THREE.Mesh(V.body, bodyM); body.castShadow = true; body.receiveShadow = true; out.add(body);
   var em = null; if (V.em) { em = new THREE.Mesh(V.em, emM); out.add(em); }
-  var gm = null; if (V.glass) { var glM = C.glass.clone(); glM.opacity = V.glassOp; if (V.tint) glM.color.set(V.tint); gm = new THREE.Mesh(V.glass, glM); gm.renderOrder = 2; out.add(gm); }
+  var gm = null, glM = null; if (V.glass) { glM = crackPatch(C.glass.clone()); glM.opacity = V.glassOp; if (V.tint) glM.color.set(V.tint); gm = new THREE.Mesh(V.glass, glM); gm.renderOrder = 2; out.add(gm); }
   var dec = null; if (V.dec) { dec = new THREE.Mesh(V.dec, C.dec); dec.receiveShadow = true; out.add(dec); }
   var M = { v3: true, root: root, body: out, V: V, type: type, L: V.L, W: V.W, H: V.H, bodyMesh: body, emMesh: em, glassMesh: gm, decMesh: dec, emM: emM,
-    wheels: [], wim: [], hl: [], br: [], nf: [], jets: [], parts: {}, glass: gm ? [gm] : [], mats: [{ m: bodyM, base: bodyM.color.clone() }], off: {}, hpShown: 100 };
+    wheels: [], wim: [], hl: [], br: [], nf: [], jets: [], parts: {}, glass: gm ? [gm] : [], mats: [{ m: bodyM, base: bodyM.color.clone() }], off: {}, hpShown: 100,
+    glM: glM, zoff: {}, offP: new Uint8Array(32), crack: 0, crackP: glM ? glM.userData.uCrackP.value : new THREE.Vector3() };
   // колёса: невидимые «держатели» (крутит логика) -> матрицы экземпляров
   var byG = new Map();
   V.wheels.forEach(function (w) { var g = V.wheelGeos[w.g]; if (!byG.has(g)) byG.set(g, []); byG.get(g).push(w); });
@@ -4249,6 +4251,12 @@ function carPartSet(R, M, name, off, car) {
     return;
   }
   var pid = PART[name]; if (pid === undefined) return;
+  if (M.offP) M.offP[pid] = off ? 1 : 0;
+  if (name === 'rack' && off && M.bodyMesh && !M.off.packet) { // багажник оторвало - пакет ложится на крышу
+    var bg = M.bodyMesh.geometry, bp = bg.userData.part, ba = bg.attributes.position.array; if (!bg.userData.orig) bg.userData.orig = ba.slice();
+    for (var bv = 0; bv < bp.length; bv++) if (bp[bv] === PART.packet) ba[bv * 3 + 1] -= 0.1;
+    bg.attributes.position.needsUpdate = true;
+  }
   var pieces = [];
   [M.bodyMesh, M.emMesh, M.decMesh, M.glassMesh].forEach(function (ms) {
     if (!ms) return; var g = ms.geometry, P = g.attributes.position, pa = g.userData.part; if (!pa) return;
@@ -4267,8 +4275,123 @@ function carPartSet(R, M, name, off, car) {
   if (pieces.length && R) R.fx.flingPieces(pieces, M.body, car);
 }
 function carRestore(M) {
-  [M.bodyMesh, M.emMesh, M.decMesh, M.glassMesh].forEach(function (ms) { if (!ms) return; var g = ms.geometry, o = g.userData.orig; if (o) { g.attributes.position.array.set(o); g.attributes.position.needsUpdate = true; if (g.userData.dented) { g.computeVertexNormals(); g.userData.dented = false; } } });
+  [M.bodyMesh, M.emMesh, M.decMesh, M.glassMesh].forEach(function (ms) {
+    if (!ms) return; var g = ms.geometry, o = g.userData.orig;
+    if (o) { g.attributes.position.array.set(o); g.attributes.position.needsUpdate = true; }
+    if (g.userData.dented) { if (g.userData.origN) { g.attributes.normal.array.set(g.userData.origN); g.attributes.normal.needsUpdate = true; } g.userData.dented = false; }
+    if (g.userData.dl) g.userData.dl.length = 0;
+  });
   if (M.glassMesh) M.glassMesh.visible = true;
+}
+/* ---------- повреждения (этап 3.2): вмятина в месте удара, детали отлетают по зоне удара (перед, зад, борта),
+   стёкла трескаются от места удара и потом бьются, фары и фонари бьются, дым и огонь - по уровню (placeModels) ---------- */
+var ZONE = { F: [[15, 'bumpF'], [24, 'hl'], [40, 'hood'], [58, 'hl2']], B: [[15, 'bumpR'], [24, 'tl'], [44, 'trunk'], [60, 'tl2']], L: [[8, 'mirror'], [36, 'doorL']], R: [[8, 'mirrorR'], [36, 'doorR']] };
+function hash01(v) { return ((Math.imul(v, 2654435761) >>> 0) % 10007) / 10007; }
+/* продавить кузов: вершины ближе rad к точке (px, py, pz) уходят внутрь по (-nx, -nz) и чуть вверх/вниз (смятие).
+   Шум - по точке сетки сечений (weld), чтобы копии вершины на стыке деталей двигались вместе и швы не расходились. */
+function carDent(M, px, py, pz, nx, nz, D, rad) {
+  var r2 = rad * rad, offP = M.offP;
+  [M.bodyMesh, M.emMesh, M.decMesh, M.glassMesh].forEach(function (ms) {
+    if (!ms) return; var g = ms.geometry, P = g.attributes.position, a = P.array, n = P.count, pa = g.userData.part, W = g.userData.weld, v;
+    if (!g.userData.origN) g.userData.origN = g.attributes.normal.array.slice();
+    var o = g.userData.orig || (g.userData.orig = a.slice()), dl = g.userData.dl || (g.userData.dl = []), d0 = dl.length;
+    for (v = 0; v < n; v++) {
+      if (pa && offP[pa[v]]) continue; // оторванные детали не трогаем (их вершины схлопнуты)
+      var i3 = v * 3, ox = o[i3], oy = o[i3 + 1], oz = o[i3 + 2], dx = ox - px, dy = (oy - py) * 0.7, dz = oz - pz, d2 = dx * dx + dy * dy + dz * dz;
+      if (d2 >= r2) continue;
+      var f = 1 - Math.sqrt(d2) / rad; f *= f * (0.7 + 0.6 * hash01(W && W[v] >= 0 ? W[v] : v));
+      var cx = a[i3] - nx * D * f - ox, cy = a[i3 + 1] + (oy > py + 0.15 ? 0.3 : -0.12) * D * f - oy, cz = a[i3 + 2] - nz * D * f - oz, cl = Math.sqrt(cx * cx + cy * cy + cz * cz);
+      if (cl > 0.3) { var k = 0.3 / cl; cx *= k; cy *= k; cz *= k; }
+      a[i3] = ox + cx; a[i3 + 1] = oy + cy; a[i3 + 2] = oz + cz; dl.push(v);
+    }
+    if (dl.length > d0) { P.needsUpdate = true; g.userData.dented = true; if (ms !== M.glassMesh) M.dirtyN = true; else dl.length = 0; }
+  });
+}
+/* нормали после вмятин - только вокруг сдвинутых вершин (весь кузов пересчитывать дорого: ~20 мс на среднем телефоне):
+   соседние треугольники -> их вершины -> нормаль по всем их треугольникам; копии вершины на стыках деталей - общая нормаль */
+function carAdj(g) {
+  if (g.userData.adj) return g.userData.adj;
+  var I = g.index.array, n = g.attributes.position.count, off = new Int32Array(n + 1), k;
+  for (k = 0; k < I.length; k++) off[I[k] + 1]++;
+  for (k = 0; k < n; k++) off[k + 1] += off[k];
+  var fill = off.slice(0, n), tri = new Int32Array(I.length), W = g.userData.weld, wmap = null;
+  for (k = 0; k < I.length; k++) tri[fill[I[k]]++] = (k / 3) | 0;
+  if (W) { wmap = new Map(); for (k = 0; k < n; k++) if (W[k] >= 0) { var L = wmap.get(W[k]); if (!L) wmap.set(W[k], L = []); L.push(k); } }
+  return (g.userData.adj = { off: off, tri: tri, wmap: wmap, mv: new Uint32Array(n), mt: new Uint32Array(I.length / 3), st: 0 });
+}
+function carNormalsLocal(g) {
+  var dl = g.userData.dl; if (!dl || !dl.length) return;
+  var A = carAdj(g), I = g.index.array, P = g.attributes.position.array, N = g.attributes.normal.array, W = g.userData.weld, st = ++A.st, V = [], k, q, v, u, t;
+  for (k = 0; k < dl.length; k++) { v = dl[k]; for (q = A.off[v]; q < A.off[v + 1]; q++) { t = A.tri[q]; if (A.mt[t] === st) continue; A.mt[t] = st; for (var e = 0; e < 3; e++) { u = I[t * 3 + e]; if (A.mv[u] !== st) { A.mv[u] = st; V.push(u); } } } }
+  dl.length = 0;
+  for (k = 0; k < V.length; k++) {
+    v = V[k]; var sx = 0, sy = 0, sz = 0;
+    for (q = A.off[v]; q < A.off[v + 1]; q++) {
+      var t3 = A.tri[q] * 3, a = I[t3] * 3, b = I[t3 + 1] * 3, c = I[t3 + 2] * 3;
+      var ax = P[b] - P[a], ay = P[b + 1] - P[a + 1], az = P[b + 2] - P[a + 2], bx = P[c] - P[a], by = P[c + 1] - P[a + 1], bz = P[c + 2] - P[a + 2];
+      sx += ay * bz - az * by; sy += az * bx - ax * bz; sz += ax * by - ay * bx;
+    }
+    var l = Math.sqrt(sx * sx + sy * sy + sz * sz); if (l > 1e-12) { N[v * 3] = sx / l; N[v * 3 + 1] = sy / l; N[v * 3 + 2] = sz / l; }
+  }
+  if (A.wmap) {
+    var done = new Set();
+    for (k = 0; k < V.length; k++) {
+      v = V[k]; if (W[v] < 0 || done.has(W[v])) continue; done.add(W[v]);
+      var L = A.wmap.get(W[v]); if (!L || L.length < 2) continue;
+      var nx = 0, ny = 0, nz = 0; for (q = 0; q < L.length; q++) { nx += N[L[q] * 3]; ny += N[L[q] * 3 + 1]; nz += N[L[q] * 3 + 2]; }
+      var ln = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; for (q = 0; q < L.length; q++) { N[L[q] * 3] = nx / ln; N[L[q] * 3 + 1] = ny / ln; N[L[q] * 3 + 2] = nz / ln; }
+    }
+  }
+  g.attributes.normal.needsUpdate = true;
+}
+/* заранее (на экране загрузки): копии исходных позиций и нормалей и соседство треугольников - первый удар без рывка */
+function carPrep(M) {
+  if (!M || !M.v3) return;
+  [M.bodyMesh, M.emMesh, M.decMesh, M.glassMesh].forEach(function (ms) {
+    if (!ms) return; var g = ms.geometry;
+    if (!g.userData.orig) g.userData.orig = g.attributes.position.array.slice();
+    if (!g.userData.origN) g.userData.origN = g.attributes.normal.array.slice();
+    if (ms !== M.glassMesh) carAdj(g);
+  });
+  // прогрев: вмятина нулевой глубины и пересчёт нормалей - функции компилируются заранее, потом всё возвращаем
+  for (var k = 0; k < 4; k++) { carDent(M, 0, 0.6, -M.L / 2, 0, -1, 0, 0.6); carNormals(M); }
+  [M.bodyMesh, M.emMesh, M.decMesh, M.glassMesh].forEach(function (ms) { if (!ms) return; var g = ms.geometry; g.attributes.normal.array.set(g.userData.origN); g.attributes.normal.needsUpdate = true; g.userData.dented = false; if (g.userData.dl) g.userData.dl.length = 0; });
+  M.dirtyN = false;
+}
+function carNormals(M) { [M.bodyMesh, M.emMesh, M.decMesh].forEach(function (ms) { if (ms) carNormalsLocal(ms.geometry); }); }
+function carDetach(R, car, name) {
+  var M = car.M; if (!M || !M.v3 || !M.parts[name] || M.off[name]) return;
+  M.zoff[name] = 1; M.off[name] = 1; carPartSet(R, M, name, true, car);
+  if (/^(hl|tl)/.test(name)) { var p = new THREE.Vector3((name.slice(-1) === 'L' ? -1 : 1) * M.W * 0.33, 0.7, (name[0] === 'h' ? -1 : 1) * M.L * 0.5); M.body.localToWorld(p); R.fx.emit('spark', p.x, p.y, p.z, name[0] === 'h' ? '#eef6ff' : '#ff5040', 10, 3, 0.5, 2); if (car.local) RA.glass(); }
+  else if (name === 'glass' && car.local) RA.glass();
+}
+/* удар в точке (wx, wz) с силой imp: вмятина, урон зоне, детали зоны, трещины стёкол. visual - только вмятина (чужая машина) */
+function carImpact(R, car, wx, wz, imp, visual) {
+  var M = car.M; if (!M || !M.v3 || car.foot || imp < 6.5) return;
+  var dx = wx - car.x, dz = wz - car.z, ca = Math.cos(car.a), sa = Math.sin(car.a);
+  var lx = dx * ca - dz * sa, lz = dx * sa + dz * ca, hx = M.W / 2, hz = M.L / 2;
+  var t = Math.min(hx / Math.max(1e-3, Math.abs(lx)), hz / Math.max(1e-3, Math.abs(lz))), px = lx * t, pz = lz * t, nl = Math.hypot(px, pz) || 1;
+  var S = car.spec || car.spec0 || RSPEC[car.role] || {}, arm = clamp(S.arm || 1, 0.25, 1.4), py = Math.min(M.H * 0.42, 0.75);
+  carDent(M, px, py, pz, px / nl, pz / nl, clamp((imp - 6) * 0.011 * (0.5 + arm * 0.5), 0.008, 0.15), clamp(0.4 + imp * 0.025, 0.45, 1.05));
+  if (visual) return;
+  var zone = Math.abs(lz) / hz > Math.abs(lx) / hx ? (lz < 0 ? 'F' : 'B') : (lx < 0 ? 'L' : 'R');
+  var zd = car.zd || (car.zd = { F: 0, B: 0, L: 0, R: 0 }), add = (imp - 6) * 1.6 * arm, before = zd[zone];
+  zd[zone] += add;
+  ZONE[zone].forEach(function (q) {
+    if (before >= q[0] || zd[zone] < q[0]) return;
+    var nm = q[1];
+    if (nm === 'hl' || nm === 'hl2' || nm === 'tl' || nm === 'tl2') nm = nm.slice(0, 2) + (((lx < 0) === (nm.length === 2)) ? 'L' : 'R');
+    carDetach(R, car, nm);
+  });
+  // стёкла: трещины от места удара, при сильных ударах - вдребезги
+  M.crack = Math.min(1.2, (M.crack || 0) + add / 70); M.crackP.set(px * 0.8, Math.max(py, M.H * 0.6), pz * 0.8);
+  if (M.crack >= 1) carDetach(R, car, 'glass');
+}
+/* ремонт (мойка, возрождение): кузов как новый */
+function carRepair(car) {
+  var M = car.M; if (!M || !M.v3) return;
+  carRestore(M); M.off = {}; M.zoff = {}; M.offP.fill(0); M.crack = 0; M.dirtyN = false; car.zd = null;
+  M.mats.forEach(function (m) { m.m.color.copy(m.base); }); M.hpShown = -1;
 }
 /*
  * Этап 2.2: машины трафика и припаркованные рисуются через BatchedMesh - по одному вызову на материал на все машины
@@ -4507,6 +4630,7 @@ var RACE = {
   prepCars: function () {
     var sc = this.scene;
     this.G = buildGegCar(); sc.add(this.G.root); this.Cs = []; for (var ci = 0; ci < 4; ci++) { var cm = buildCopCar(ci); cm.root.visible = false; sc.add(cm.root); this.Cs.push(cm); } this.C = this.Cs[0];
+    carPrep(this.G); this.Cs.forEach(carPrep);
     this.fx = new RFx(sc);
     this.beacon = buildBeacon(); sc.add(this.beacon);
     this.vasya = { m: buildVasya(), on: false, t: 0, next: 14 }; this.vasya.m.scale.setScalar(1.3); this.vasya.m.visible = false; sc.add(this.vasya.m);
@@ -4799,6 +4923,7 @@ var RACE = {
   crashFx: function (car, imp, x, z) {
     if (imp < 6) return;
     x = x === undefined ? car.x : x; z = z === undefined ? car.z : z;
+    if ((car.local || car.bot) && !this.frozen && !this.ended) carImpact(this, car, x, z, imp);
     this.fx.emit('spark', x, car.y + 0.7, z, '#ffd27a', Math.min(30, imp * 1.5), 6, 0.5, 2);
     if (car.local) { if (imp > 11) Snd.crash(); else Snd.hit(); this.shake = Math.max(this.shake, Math.min(1, imp / 22)); hap(imp > 11 ? 'heavy' : 'medium'); }
     else if (Math.hypot(car.x - this.me.x, car.z - this.me.z) < 40) Snd.smash();
@@ -4827,11 +4952,11 @@ var RACE = {
     var dx = nb.x - v.x, dz = nb.z - v.z, l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
     var mv = Math.min(8, l / 2); car.x = v.x + dx * mv - dz * 3.5; car.z = v.z + dz * mv + dx * 3.5; car.y = 0; car.vy = 0; car.air = false; car.vx = car.vz = 0; car.fly = 0;
     car.a = Math.atan2(-dx, -dz); car.sunk = 0;
-    if (car.hp <= 0) { car.hp = 100; car.wreck = 0; car.armor = 2; }
+    if (car.hp <= 0) { car.hp = 100; car.wreck = 0; car.armor = 2; carRepair(car); }
     if (car.local) this.camPos = null;
   },
   resetModel: function (M) {
-    if (M.v3) { carRestore(M); M.off = {}; M.mats.forEach(function (m) { m.m.color.copy(m.base); }); M.hpShown = 100; M.wrShown = 0; M.body.scale.set(1, 1, 1); return; }
+    if (M.v3) { carRestore(M); M.off = {}; M.zoff = {}; M.offP.fill(0); M.crack = 0; M.dirtyN = false; M.mats.forEach(function (m) { m.m.color.copy(m.base); }); M.hpShown = 100; M.wrShown = 0; M.body.scale.set(1, 1, 1); return; }
     for (var k in M.parts) M.parts[k].forEach(function (p) { p.o.visible = true; });
     M.glass.forEach(function (g) { g.visible = true; }); M.off = {};
     M.mats.forEach(function (m) { m.m.color.copy(m.base); }); M.hpShown = 100; M.body.scale.set(1, 1, 1);
@@ -4839,8 +4964,9 @@ var RACE = {
   updDamage: function (car, M) {
     var hp = car.hp, self = this, wr = car.wreck > 0 ? 1 : 0;
     if (Math.abs(hp - M.hpShown) < 0.5 && M.wrShown === wr) return;
+    var own = car.local || car.bot;
     DETACH.forEach(function (d) {
-      var off = hp < d[0], name = d[1];
+      var name = d[1], off = hp < (M.v3 && own ? d[2] : d[0]) || !!(M.zoff && M.zoff[name]);
       if (off && !M.off[name]) {
         M.off[name] = 1;
         if (M.v3) { if (M.parts[name]) { carPartSet(self, M, name, true, car); if (name === 'glass' && car.local) RA.glass(); } }
@@ -5088,6 +5214,7 @@ var RACE = {
       if (rv < 0) {
         var j = -rv * 0.65; a.vx += nx * j; a.vz += nz * j; if (b.bot) { b.vx -= nx * j; b.vz -= nz * j; }
         self.crashFx(a, -rv, a.x - nx * CAR_R, a.z - nz * CAR_R);
+        if (!self.frozen && !self.ended) carImpact(self, b, a.x - nx * CAR_R, a.z - nz * CAR_R, -rv, !b.bot); // вмятина и у второй машины (чужой - только вид)
         if (-rv > 6) { self.damage(a, (-rv - 6) * 1.1, 'ram'); if (b.bot) self.damage(b, (-rv - 6) * 1.1, 'ram'); }
         if (-rv > 9 && self.ramCd <= 0 && a.role !== b.role) { self.ramCd = 1; self.toast(pick(['ТАРАН!', 'БАБАХ!', 'ЖЕСТЬ, А НЕ ПАРКОВКА!']), '#ff5a5f'); if (self.role === 'guard') self.stat('ram', 1); if (self.solo || self.role === 'gegich') self.ar = Math.min(1, self.ar + 0.2); }
       }
@@ -5286,7 +5413,11 @@ var RACE = {
         for (wi = 0; wi < M.wim.length; wi++) M.wim[wi].instanceMatrix.needsUpdate = true;
         var ub = M.emM.userData.uBrake; ub.value += ((car.brake ? 1 : 0) - ub.value) * Math.min(1, dt * 14);
       } else M.wheels.forEach(function (w) { w.rotation.x = -car.wr; if (w.position.z < 0) w.rotation.y = car.st * 0.5; w.rotation.z = car.fly > 0 ? (w.position.x < 0 ? -1.3 : 1.3) : (car.hp < 25 ? (w.position.x < 0 ? 0.15 : -0.15) : 0); });
-      M.br.forEach(function (s) { s.material.opacity = car.brake ? 1 : 0.35; s.scale.setScalar(car.brake ? 1.6 : 1); });
+      M.br.forEach(function (s, i) { s.material.opacity = car.brake ? 1 : 0.35; s.scale.setScalar(car.brake ? 1.6 : 1); s.visible = !M.off[i ? 'tlR' : 'tlL']; });
+      if (M.v3) {
+        if (M.dirtyN && t - (M.nT || -9) > 0.15) { carNormals(M); M.dirtyN = false; M.nT = t; }
+        if (M.glM) M.glM.userData.uCrack.value = M.off.glass ? 0 : Math.min(1, M.crack || 0);
+      }
       M.nf.forEach(function (s, i) { s.material.opacity = car.nOn ? 0.6 + Math.random() * 0.4 : 0; s.visible = !!car.nOn; s.scale.setScalar((car.nOn ? 1.2 + Math.random() * 0.8 : 1) * (1 - i * 0.3)); });
       M.jets.forEach(function (s) { s.material.opacity = car.fly > 0 ? 0.7 + Math.random() * 0.3 : 0; s.visible = car.fly > 0; s.scale.setScalar(2 + Math.random()); });
       var lit = car.hp > 30 || Math.floor(t * 9) % 3 > 0; M.hl.forEach(function (s, i) { s.visible = lit && !M.off[i ? 'hlR' : 'hlL']; }); M.cone.visible = car.hp > 30;
@@ -5300,9 +5431,11 @@ var RACE = {
         for (var s = -1; s <= 1; s += 2) { var wx = car.x + Math.cos(car.a) * trk * s + Math.sin(car.a) * rzz, wz = car.z - Math.sin(car.a) * trk * s + Math.cos(car.a) * rzz; self.fx.skid(wx, wz, car.a, car.y); }
         if (Math.random() < 0.35) self.fx.emit('smoke', car.x + Math.sin(car.a) * 1.6, car.y + 0.4, car.z + Math.cos(car.a) * 1.6, '#aaa', 1, 1, 1.0, 0.5);
       }
-      var eng = (M.L || 4.1) / 2 - 0.55, ey = (M.H || 1.45) * 0.72;
-      if (car.hp < 55 && Math.random() < (car.hp < 30 ? 0.7 : 0.3)) self.fx.emit('dark', car.x - Math.sin(car.a) * eng, car.y + ey + 0.1, car.z - Math.cos(car.a) * eng, '#333', 1, 0.8, 1.4, 1.5);
-      if (car.hp < 25 && Math.random() < 0.6) self.fx.emit('fire', car.x - Math.sin(car.a) * (eng + 0.1), car.y + ey, car.z - Math.cos(car.a) * (eng + 0.1), '#ff7a1a', 1, 0.6, 0.5, 1.5);
+      // мотор по уровню повреждений: пар из радиатора -> серый дым -> чёрный дым и огонь под капотом
+      var eng = (M.L || 4.1) / 2 - 0.55, ey = (M.H || 1.45) * 0.72, ex = car.x - Math.sin(car.a) * eng, ez = car.z - Math.cos(car.a) * eng;
+      if (car.hp < 72 && car.hp >= 50 && Math.random() < 0.14) self.fx.emit('smoke', ex, car.y + ey, ez, '#dddddd', 1, 0.5, 1.1, 1.3);
+      if (car.hp < 50 && Math.random() < (car.hp < 30 ? 0.75 : 0.35)) self.fx.emit('dark', ex, car.y + ey + 0.1, ez, '#333', 1, 0.8, 1.4, 1.5);
+      if (car.hp < 25 && Math.random() < (car.hp < 12 ? 0.9 : 0.55)) self.fx.emit('fire', car.x - Math.sin(car.a) * (eng + 0.1), car.y + ey, car.z - Math.cos(car.a) * (eng + 0.1), '#ff7a1a', car.hp < 12 ? 2 : 1, 0.6, 0.5, 1.5);
       if (car.flat > 0 && Math.random() < 0.2) self.fx.emit('spark', car.x, car.y + 0.2, car.z, '#ffd27a', 2, 2, 0.3, 1);
       if (car.spin > 0 && Math.random() < 0.5) self.fx.emit('smoke', car.x, car.y + 0.4, car.z, '#999', 1, 1, 0.8, 0.4);
       if (car.armor > 0 && Math.random() < 0.3) self.fx.emit('spark', car.x + rnd(-1, 1), car.y + 1, car.z + rnd(-2, 2), '#7bdff2', 1, 0.5, 0.5, 0.5);
@@ -6586,7 +6719,7 @@ function raceZones(R, dt) {
     if (W.cd > 0) W.cd -= dt;
     var inW = !me.foot && Math.abs(me.x - W.x) < 3.4 && Math.abs(me.z - W.z) < 4.4;
     if (inW && Math.random() < 0.8) R.fx.emit('splash', me.x + rnd(-1.5, 1.5), 2.5, me.z + rnd(-2, 2), '#bfe8ff', 2, 2, 0.8, 1);
-    if (inW && W.cd <= 0 && sp < 9) { W.cd = 15; me.hp = 100; me.flat = 0; R.toast('🧽 АВТОМОЙКА: ТАЧКА КАК НОВАЯ!', '#5cc8ff'); Snd.power(); R.addPts(1); }
+    if (inW && W.cd <= 0 && sp < 9) { W.cd = 15; me.hp = 100; me.flat = 0; carRepair(me); R.toast('🧽 АВТОМОЙКА: ТАЧКА КАК НОВАЯ!', '#5cc8ff'); Snd.power(); R.addPts(1); }
   });
   var D = R.disco, inD = Math.abs(me.x - D.x) < D.w / 2 && Math.abs(me.z - D.z) < D.d / 2;
   R.discoBall.rotation.y += dt * 1.5;
@@ -6943,5 +7076,5 @@ loadMissions();
 Game.init();
 renderMissions();
 // отладочный доступ для тестового стенда: открыть игру с #debug в адресе
-if (/debug/.test(location.hash)) window.__G = { THREE: THREE, renderer: renderer, RACE: RACE, RW: RW, MAP: function () { return MAPID; }, spbRoofH: spbRoofH, NET: NET, Game: Game, raceSolo: raceSolo, raceCountdown: raceCountdown, QL: QL, BENCH: BENCH, applyQualityRuntime: applyQualityRuntime, Notify: Notify, HUD: HUD, PROFILE: PROFILE, PREF: PREF, UI: UI, pauseOpen: pauseOpen, menuRefresh: menuRefresh, POST: POST, LOOK: LOOK, FMAT: FMAT, BATCH_MATS: BATCH_MATS, raceDoor: raceDoor, VSPEC: VSPEC, GAR3D: GAR3D };
+if (/debug/.test(location.hash)) window.__G = { THREE: THREE, renderer: renderer, RACE: RACE, RW: RW, MAP: function () { return MAPID; }, spbRoofH: spbRoofH, NET: NET, Game: Game, raceSolo: raceSolo, raceCountdown: raceCountdown, QL: QL, BENCH: BENCH, applyQualityRuntime: applyQualityRuntime, Notify: Notify, HUD: HUD, PROFILE: PROFILE, PREF: PREF, UI: UI, pauseOpen: pauseOpen, menuRefresh: menuRefresh, POST: POST, LOOK: LOOK, FMAT: FMAT, BATCH_MATS: BATCH_MATS, raceDoor: raceDoor, VSPEC: VSPEC, GAR3D: GAR3D, carImpact: carImpact, carRepair: carRepair };
 })();
