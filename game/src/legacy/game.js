@@ -18,15 +18,16 @@ import { Load, menuRefresh, tasksRender, garageRender, garageSel, garageOpen, ga
 import { VERDICT, CASE_LINES, reasonLine } from '../ui/flavor.js';
 import { buildVehicle, decalAtlas } from '../vehicles/models.js';
 import { carMats, cloneMat, crackPatch } from '../vehicles/mats.js';
-import { PART, PART_NAME } from '../vehicles/geo.js';
+import { PART, PART_NAME, MB, mt as vmt, box as vbox, cyl as vcyl, T as vT } from '../vehicles/geo.js';
 import { VEH, vehType, vehCol } from '../vehicles/specs.js';
 import { driveGround, driveAir, bodyMotion, GEARS } from '../vehicles/drive.js';
 import { EngineVoice, SirenVoice, SquealVoice, NoiseVoice, spatial, starter, engineInput, engineProfile } from '../audio/cars.js';
 import { PPL, pplLoad, pplHero, pplCrowd, npcLook, banditLook, Rider, FLAG as PFLAG } from '../chars/people.js';
 import { playInit, playStart, playOrder, playDeliver, playHit, playEvent, playTick, playResult, playSlots } from '../play/race.js';
-import { cityInit, cityStart, cityStop, cityTick, cityAI, cityOffense, cityWash, cityHud, cityResult, starsTxt } from '../play/city.js';
+import { cityInit, cityStart, cityStop, cityTick, cityAI, cityOffense, cityWash, cityHud, cityResult, starsTxt, cityRoadCut, cityBridgeJump } from '../play/city.js';
 import { SHOP_BY, carSpec, cosOf, modelOpts, modelKey, lookPack, lookUnpack, cosItem, NO_RACK } from '../play/garage.js';
 import { buildGarage } from '../render/garage.js';
+import { findSpans, spansTick, spanGround, spanAt, spanLocal, spanEdges, JUMPA } from '../world/bridges.js';
 Load.set('code', 'ok'); Load.set('city', 'run'); Load.tip();
 /* этап 2.5: карта - центр Петербурга по OpenStreetMap (1:1); старая выдуманная карта - #map=old */
 var MAPID = /[#&]map=old\b/.test(location.hash) ? 'old' : 'spb', SPB = { data: null, err: null };
@@ -3189,6 +3190,7 @@ function rwRoundabouts(bt) {
 /* ---------- вода и земля ---------- */
 function rwCoast(z) { return -335 + 8 * Math.sin(z * 0.035) + 5 * Math.sin(z * 0.011 + 1); }
 function rwInWater(x, z) {
+  if (RW.spanOn) { var sg = spanGround(RW.spans, x, z); if (sg && sg.gap) return true; }
   if (RW.spb) return spbInWater(RW, x, z);
   var i;
   for (i = 0; i < RW.piers.length; i++) { var p = RW.piers[i]; if (x > p.x0 && x < p.x1 && Math.abs(z - p.z) < p.w / 2) return false; }
@@ -3200,7 +3202,9 @@ function rwInWater(x, z) {
 /** Уровень земли без построек и трамплинов: в Петербурге тротуар выше проезжей части на бордюр. */
 function rwBaseY(x, z) { return RW.spb ? spbBase(RW, x, z) : 0; }
 function rwGroundH(x, z, y) {
-  var h = RW.spb ? spbBase(RW, x, z) : 0, i, yy = y === undefined ? 0 : y; // Петербург: тротуары и дворы на бордюр выше
+  var i, yy = y === undefined ? 0 : y;
+  if (RW.spanOn) { var sg = spanGround(RW.spans, x, z); if (sg) { if (sg.gap) return -1.3; return sg.steep && yy < 0.3 && sg.h > 0.15 ? sg.h + 3 : sg.h; } } // этап 5.4: крыло разводного моста или Нева между крыльями
+  var h = RW.spb ? spbBase(RW, x, z) : 0; // Петербург: тротуары и дворы на бордюр выше
   for (i = 0; i < RW.ramps.length; i++) {
     var r = RW.ramps[i], dx = x - r.x, dz = z - r.z;
     if (dx * dx + dz * dz > r.len * r.len) continue;
@@ -3406,6 +3410,7 @@ function rwBuildSpb(sc, bt, whiteM) {
       land: gm.walk, grass: gm.grass, cobble: gm.cobble, granite: gm.granite, road: gm.road, path: gm.path, curb: gm.granite, bridge: mat('#55585f'), rail: mat('#2b2d35'), facade: FAC_RACE, fmat: FMAT, roofs: ROOF_M,
       facadeV: FAC_SPB, roofV: ROOF_SPB, roofCols: ROOF_M.map(function (m) { return m.color; }) } };
   spbLayout(D, K); rwBuildGraph();
+  RW.spans = findSpans(RW.spb.bridges, function (x, z) { return spbInWater(RW, x, z); }); // этап 5.4: разводные пролёты
   RW.spb.stat = spbBuild(sc, K);
   RW.spbBt = bt; rwRoadMeshes(sc, whiteM, RW.spb.minor); RW.spbBt = null;
   spbSpawns(K);
@@ -3413,6 +3418,8 @@ function rwBuildSpb(sc, bt, whiteM) {
   RW.washSpots = [[980, 1180], [760, -1180]].map(function (p) { return spbFindPlace(K, p[0], p[1], 10, 11, 6); }).filter(Boolean);
   if (!RW.washSpots.length) RW.washSpots = null;
   RW.discoSpot = spbFindPlace(K, -1395, 610, 32, 20, 0);
+  // этап 5.4: шаверма-ларьки (ремонт) - на тротуарах у больших улиц
+  RW.shawaSpots = [[640, 1080], [210, 960], [-280, 830], [-820, 690], [-1180, 540], [420, 260], [180, -420], [-640, -640], [560, -930], [-260, 300]].map(function (p) { return spbFindPlace(K, p[0], p[1], 4, 4, 3); }).filter(Boolean);
   rwSpbParked();
   rwSpbExtras(K);
   RW.spb.stat.ms = Math.round(performance.now() - t0);
@@ -4657,7 +4664,7 @@ var RACE = {
     if (PBR) { sc.environment = bakeEnv(renderer, LOOK.raceEnv); sc.environmentIntensity = LOOK.raceEnvK; }
     this.cam = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.1, 520); // дальше 430 м всё равно туман, небо - сфера 470 м
     this.rig = new ChaseRig(CAMW); this.frig = new FootRig(CAMW); this.shk = new Shaker(); this.cine = new Cine(CAMW); // кино-камера (этап 4.2)
-    sc.add(new THREE.HemisphereLight(LOOK.hemi[0], LOOK.hemi[1], LOOK.hemi[2]));
+    sc.add(this.hemi = new THREE.HemisphereLight(LOOK.hemi[0], LOOK.hemi[1], LOOK.hemi[2]));
     var sun = this.sun = new THREE.DirectionalLight(LOOK.moon[0], LOOK.moon[1]); sun.castShadow = true; var ms = QL.Q.p.shadowMap; sun.shadow.mapSize.set(ms, ms);
     var c = sun.shadow.camera; c.left = -48; c.right = 48; c.top = 48; c.bottom = -48; c.near = 1; c.far = 220; sun.shadow.bias = -0.0006; sc.add(sun); sc.add(sun.target);
     this.siren = new THREE.PointLight('#ff2030', 0, 18, 1.6); sc.add(this.siren);
@@ -4790,6 +4797,7 @@ var RACE = {
     RA.start(); RA.ignite(this.me);
     if (this.expSave === undefined) this.expSave = renderer.toneMappingExposure; renderer.toneMappingExposure = LOOK.raceExp;
     bloomTune(QL.Q.p.bloomK || 1, 0.92); GU.uLit.value = LOOK.raceLit;
+    raceWeather(this); // этап 5.4: ночь, белые ночи или дождь
     this.placeModels(0);
   },
   updOt: function () {
@@ -4895,6 +4903,7 @@ var RACE = {
         if (T.wreck <= 0) { setBurnt(T.m, false); T.hp = 60; T.m.scale.set(1, 1, 1); } else continue;
       }
       if (RW.vgrid && this.me && (T.rc -= dt) <= 0) { T.rc = 1.2 + Math.random(); if (Math.hypot(T.x - this.me.x, T.z - this.me.z) > Math.max(260, this.cam.far - 60)) this.trafRespawn(T, this.me); }
+      if (RW.spanOn) { var ah = this.tSample(T, T.s0 + T.sp * this.t + 8), spH = spanAt(RW.spans, ah[0], ah[1], 4); if (spH && spH.st !== 'closed' && !spanAt(RW.spans, T.x, T.z, 0)) T.s0 -= T.sp * dt; } // этап 5.4: ждёт, пока мост сведут
       var s = T.s0 + T.sp * this.t, p = this.tSample(T, s), q = this.tSample(T, s + 2.5), r = this.tSample(T, s - 2.5);
       var x = (p[0] * 2 + q[0] + r[0]) / 4, z = (p[1] * 2 + q[1] + r[1]) / 4;
       T.vx = dt > 0 ? (x - T.x) / dt : 0; T.vz = dt > 0 ? (z - T.z) / dt : 0; T.x = x; T.z = z;
@@ -4933,6 +4942,7 @@ var RACE = {
     var steerIn = inp.steer; if (car.halu > 0) steerIn = clamp(steerIn + Math.sin(this.t * 1.7) * 0.18, -1, 1);
     car.st += (steerIn - car.st) * Math.min(1, dt * (car.bot ? 6 : 9));
     // физика (этап 3.3, src/vehicles/drive.js): рысканье с инерцией, занос по пределу сцепления, помощник дрифта, ручник
+    if (this.wetK < 1 && car.local) { if (!car.wetS || car.wetS.base !== S) car.wetS = Object.assign({}, S, { latG: (S.latG || 36) * this.wetK, grip: S.grip * this.wetK, base: S }); S = car.wetS; } // этап 5.4: дождь - мокрый асфальт
     if (!car.air || car.fly > 0) { var axL = driveGround(car, S, inp, dt, max, { bot: car.bot }); car.axS = (car.axS || 0) + (axL - (car.axS || 0)) * Math.min(1, dt * 8); }
     else driveAir(car, inp, dt);
     ['spin', 'flat', 'blind', 'armor', 'emp', 'ghost', 'slick', 'smoke'].forEach(function (k) { if (car[k] > 0) car[k] -= dt; });
@@ -4947,16 +4957,16 @@ var RACE = {
     var h = rwGroundH(car.x, car.z, car.y);
     if (!car.air && h - car.y > 0.7) { car.x = ox; car.z = oz; car.vx *= -0.3; car.vz *= -0.3; this.crashFx(car, 12, undefined, undefined, 'wall'); h = rwGroundH(ox, oz, car.y); }
     if (rwBridgeClosed(car.x, car.z, CAR_R * 0.8) && car.y < 6) { if (Math.abs(oz) >= RW.CW + 0.3 + CAR_R * 0.8) { car.x = ox; car.z = oz; } else car.z = Math.sign(oz || 1) * (RW.CW + 0.4 + CAR_R * 0.8); var vz0 = Math.abs(car.vz); car.vz *= -0.35; car.vx *= 0.6; this.crashFx(car, vz0, undefined, undefined, 'wall'); }
-    this.collide(car, dt);
+    this.collide(car, dt); bridgeCar(this, car, dt);
     if (!car.air) {
-      if (h < car.y - 0.4) { car.air = true; car.airT = 0; car.vy = clamp(car.slopeV, -2, 15); car.airZ = car.z; car.airX = car.x; }
+      if (h < car.y - 0.4) { car.air = true; car.airT = 0; car.vy = clamp(car.slopeV, -2, 15); car.airZ = car.z; car.airX = car.x; bridgeTakeoff(this, car); }
       else { car.slopeV = dt > 0 ? clamp((h - car.y) / dt, -20, 20) : 0; car.y = h; }
     }
     if (car.air) {
       car.vy -= 25 * dt; car.y += car.vy * dt; car.airT += dt;
       var hh = rwGroundH(car.x, car.z, car.y + 0.5);
       if (car.y <= hh) {
-        var imp = -car.vy; car.y = hh; car.air = false; car.vy = 0; car.slopeV = 0;
+        var imp = -car.vy; car.y = hh; car.air = false; car.vy = 0; car.slopeV = 0; if (car.bj) bridgeLand(this, car, hh);
         if (imp > 5) { if (car.local) { Snd.land(); this.shake = Math.max(this.shake, Math.min(0.6, imp / 32)); this.shk.kick(0, -1, 0, Math.min(0.55, imp * 0.03), { f: 2.4, d: 4.2, rp: -Math.min(0.05, imp * 0.0026), dur: 1.5 }); } this.fx.emit('dust', car.x, hh + 0.25, car.z, '#8c8276', Math.round(6 + Math.min(10, imp * 0.6)), 3 + imp * 0.2, 1.6, 0.5, car.vx * 0.3, car.vz * 0.3, { size: 1.3 }); car.bounce = Math.min(0.5, imp / 30); if (imp > 14) this.damage(car, (imp - 14) * 2, 'land'); }
         if (car.local) raceOnLand(this, car);
       }
@@ -5428,6 +5438,7 @@ var RACE = {
     if (!this.frozen && !this.ended) this.t += dt;
     for (var k in this.cd) if (this.cd[k] > 0) this.cd[k] -= dt;
     if (this.quack > 0) this.quack -= dt; if (this.ramCd > 0) this.ramCd -= dt;
+    bridgeTick(this, dt); // этап 5.4: разводные мосты
     RW.bridgeAng = rwBridgeAngle(this.t);
     RW.leaves.forEach(function (L) { L.piv.rotation.x = L.s * RW.bridgeAng; var ph = ((self.t % 50) + 50) % 50, blink = (ph > 29 && ph < 49) ? (Math.floor(self.t * 4) % 2 ? 0.95 : 0.15) : 0; L.warn[0].material.opacity = L.warn[1].material.opacity = blink; });
     var ph = ((this.t % 50) + 50) % 50;
@@ -5577,7 +5588,7 @@ var RACE = {
       var S3 = car.spec || car.spec0 || RSPEC[car.role] || {}, grd = null;
       if (M.v3 && !car.air && !(car.fly > 0) && !car.sunk && Math.abs(car.x - self.cam.position.x) + Math.abs(car.z - self.cam.position.z) < 140) grd = carGround(car, M);
       bodyMotion(car, S3, dt, grd);
-      if (grd && car === self.me) { var gp = M.gPrev || (M.gPrev = new Float32Array(grd.h.length)), jmp = 0; for (var gi = 0; gi < gp.length; gi++) { jmp = Math.max(jmp, Math.abs(grd.h[gi] - gp[gi])); gp[gi] = grd.h[gi]; } if (jmp > 0.07 && Math.abs(car.vF || 0) > 3) RA.thump(clamp(Math.abs(car.vF) / 15, 0.3, 1)); }
+      if (grd && car === self.me) { var gp = M.gPrev || (M.gPrev = new Float32Array(grd.h.length)), jmp = 0; for (var gi = 0; gi < gp.length; gi++) { jmp = Math.max(jmp, Math.abs(grd.h[gi] - gp[gi])); gp[gi] = grd.h[gi]; } if (jmp > 0.07 && Math.abs(car.vF || 0) > 3) { RA.thump(clamp(Math.abs(car.vF) / 15, 0.3, 1)); if (jmp > 0.09 && Math.abs(car.vF) > 9 && self.t - (self.porebT || -99) > 25 && Math.random() < 0.5) { self.porebT = self.t; self.toast(pick(POREB), '#d6d9e0'); } } } // этап 5.4: «поребрик», а не бордюр
       if (car.bounce > 0) car.bounce = Math.max(0, car.bounce - dt * 2);
       b.rotation.set(car.pitch, 0, car.roll + (car.flat > 0 ? Math.sin(t * 30) * 0.02 : 0) + (car.fly > 0 ? Math.sin(t * 3) * 0.08 : 0)); b.position.y = (grd ? grd.dy : 0) - (car.bounce || 0) * 0.4 * Math.sin((car.bounce || 0) * 20);
       car.wr += (car.vF || 0) * dt / (M.v3 ? M.wheels[0].userData.r : 0.36);
@@ -6439,6 +6450,7 @@ function raceMinimap(R) {
   var CHd = R.city ? cityHud(R) : null; // этап 5.2: зона поиска и вертолёт
   if (CHd && CHd.zone) { x.save(); x.strokeStyle = 'rgba(255,70,60,0.9)'; x.fillStyle = 'rgba(255,70,60,0.13)'; x.lineWidth = 2; x.setLineDash([6, 4]); x.beginPath(); x.arc(X(CHd.zone.x), Y(CHd.zone.z), Math.max(8, CHd.zone.r * s), 0, 7); x.fill(); x.stroke(); x.restore(); }
   if (CHd && CHd.heli) { var hx = X(CHd.heli.x), hy = Y(CHd.heli.z); if (hx > 4 && hx < S - 4 && hy > 4 && hy < S - 4) { x.strokeStyle = '#7bdff2'; x.lineWidth = 2; x.beginPath(); x.moveTo(hx - 6, hy - 6); x.lineTo(hx + 6, hy + 6); x.moveTo(hx + 6, hy - 6); x.lineTo(hx - 6, hy + 6); x.stroke(); } }
+  if (RW.spanOn) (RW.spans || []).forEach(function (sp) { if (sp.st === 'closed') return; x.save(); x.strokeStyle = sp.st === 'warn' ? '#ffd23f' : '#ff2030'; x.lineWidth = 5; x.beginPath(); x.moveTo(X(sp.x - sp.nx * 14), Y(sp.z - sp.nz * 14)); x.lineTo(X(sp.x + sp.nx * 14), Y(sp.z + sp.nz * 14)); x.stroke(); x.restore(); }); // этап 5.4: разводят
   (R.extra || []).forEach(function (e) { var sx = R.spotOf(e.ptr); edge(sx[0], sx[1], '#ff8c42', 5 + Math.sin(t * 6 + 1) * 1.5); }); // этап 5.3: доп. заказы
   var s0 = R.pkSpot(); edge(s0[0], s0[1], '#ffd23f', 6 + Math.sin(t * 6) * 2);
   function car(c, col, isMe, a) {
@@ -6518,6 +6530,21 @@ function race3Prepare(R) {
     var br = []; for (s = -1; s <= 1; s += 2) { var b = mesh(CylG(0.7, 0.7, 3.4, 12), mat('#5cc8ff', { emissive: '#1a4a8a', emissiveIntensity: 0.6 }), s * 2.6, 1.8, 0, g); br.push(b); }
     return { x: p[0], z: p[1], g: g, br: br, cd: 0 };
   });
+  bridgePrep(R); // этап 5.4: крылья разводных мостов
+  // этап 5.4: шаверма-ларьки - одна склеенная модель на все (экземпляры), ремонт и еда для пешего Гегича
+  R.shawa = []; var SP = RW.shawaSpots || [];
+  if (SP.length) {
+    var KG = shawaGeo(), KM = carM().body, KI = new THREE.InstancedMesh(KG, KM, SP.length), KS = new THREE.InstancedMesh(new THREE.PlaneGeometry(2.6, 0.62), new THREE.MeshBasicMaterial({ map: textTex(['ШАВЕРМА 24/7'], '#c4161c', '#ffe9b0', 512, 120, 50), toneMapped: false }), SP.length * 2);
+    var KQ = new THREE.Object3D();
+    SP.forEach(function (p, i) {
+      var rp = rwRoadNearPt(p[0], p[1]) || [p[0], p[1] + 1], a = Math.atan2(rp[0] - p[0], rp[1] - p[1]), y = rwBaseY(p[0], p[1]); // окошком к дороге
+      KQ.position.set(p[0], y, p[1]); KQ.rotation.set(0, a, 0); KQ.updateMatrix(); KI.setMatrixAt(i, KQ.matrix);
+      for (var k = 0; k < 2; k++) { var sg = new THREE.Object3D(); sg.position.set(0, 2.72, k ? -1.03 : 1.03); sg.rotation.y = k ? Math.PI : 0; KQ.add(sg); KQ.updateMatrixWorld(true); KS.setMatrixAt(i * 2 + k, sg.matrixWorld); KQ.remove(sg); }
+      var c = Math.cos(a), sn = Math.sin(a); rwSeg(p[0] - c * 1.3, p[1] + sn * 1.3, p[0] + c * 1.3, p[1] - sn * 1.3, 1.05, 'wall', 2.6);
+      R.shawa.push({ x: p[0], z: p[1], y: y, a: a, cd: 0 });
+    });
+    KI.castShadow = !!QL.Q.p.shadows; KI.receiveShadow = true; sc.add(KI); sc.add(KS); R.shawaM = KI;
+  }
   /* дискотека на площади */
   var dx = RW.discoSpot ? RW.discoSpot[0] : -95, dz = RW.discoSpot ? RW.discoSpot[1] : 0; R.disco = { x: dx, z: dz, w: 30, d: 18 };
   R.discoTiles = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.9, 1.9), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.75 }), 15 * 9);
@@ -7048,6 +7075,16 @@ function raceZones(R, dt) {
     if (inW && Math.random() < 0.8) R.fx.emit('splash', me.x + rnd(-1.5, 1.5), 2.5, me.z + rnd(-2, 2), '#bfe8ff', 2, 2, 0.8, 1);
     if (inW && W.cd <= 0 && sp < 9) { W.cd = 15; me.hp = 100; me.flat = 0; carRepair(me); R.toast('🧽 АВТОМОЙКА: ТАЧКА КАК НОВАЯ!', '#5cc8ff'); Snd.power(); R.addPts(1); if (R.city) cityWash(R); }
   });
+  (R.shawa || []).forEach(function (K) {
+    if (K.cd > 0) { K.cd -= dt; return; }
+    var d = Math.hypot(me.x - K.x, me.z - K.z);
+    if (d < (me.foot ? 3.2 : 6.5) && sp < 2.5 && Math.abs(me.y - K.y) < 2) {
+      K.cd = 30; me.flat = 0;
+      if (me.foot) { me.hp = Math.min(100, me.hp + 60); R.toast('ШАВЕРМА! ГЕГИЧ ОЖИЛ', '#ffd23f', 'b'); }
+      else { me.hp = Math.min(100, me.hp + 45); if (me.hp > 70) carRepair(me); R.toast('ШАВЕРМА: +45 К КУЗОВУ', '#ffd23f', 'b'); }
+      R.toast(pick(SHAWA), '#ffe9b0'); Snd.coin(); hap('light'); R.fx.emit('steam', K.x, K.y + 2.4, K.z, '#ffffff', 10, 1, 1.6, 1.2);
+    }
+  });
   var D = R.disco, inD = Math.abs(me.x - D.x) < D.w / 2 && Math.abs(me.z - D.z) < D.d / 2;
   R.discoBall.rotation.y += dt * 1.5;
   R.discoBeams.forEach(function (b, i) { var a = t * 1.3 + i * Math.PI / 2; b.rotation.set(Math.sin(a) * 0.6, 0, Math.cos(a) * 0.6); b.material.color.setHSL((t * 0.3 + i * 0.25) % 1, 1, 0.6); });
@@ -7296,7 +7333,7 @@ function carRepaint(M, hex) {
 }
 cityInit({ RW: RW, los: function (x0, y0, z0, x1, y1, z1) { return rwLOS(x0, y0, z0, x1, y1, z1); }, roadDist: rwRoadDist, inWater: rwInWater, clear: rwClear,
   unitAdd: cityUnitAdd, unitDrop: cityUnitDrop, haz: function (R, h) { h.o = 'police'; R.addHaz(h, false); },
-  cap: function () { return { low: 3, medium: 4, high: 5, ultra: 6 }[QL.Q.id] || 4; }, prof: function () { return { lvl: PROFILE.level(PROFILE.PROF.xp).lvl, evaded: PROFILE.PROF.evaded || 0, busted: PROFILE.PROF.busted || 0 }; },
+  cap: function () { return { low: 3, medium: 4, high: 5, ultra: 6 }[QL.Q.id] || 4; }, nearWall: function (x, z) { if (!RW.spb) return false; for (var a = 0; a < 6; a++) if (spbRoofH(RW, x + Math.cos(a * 1.047) * 1.7, z + Math.sin(a * 1.047) * 1.7) > 3) return true; return false; }, // этап 5.4: парадные prof: function () { return { lvl: PROFILE.level(PROFILE.PROF.xp).lvl, evaded: PROFILE.PROF.evaded || 0, busted: PROFILE.PROF.busted || 0 }; },
   snd: { radio: function () { RA.radio(1); }, power: function () { Snd.power(); } }, hap: hap, repaint: carRepaint, style: function (R, k, p) { playEvent(R, k, p); } });
 playInit({ RW: RW, streetAt: raceStreetAt, hap: hap, snd: { coin: function () { Snd.coin(); }, power: function () { Snd.power(); }, whoosh: function () { Snd.whoosh(); }, ping: function () { RA.ping(); } } });
 HUD.init({
@@ -7429,6 +7466,142 @@ function carDispose(M) {
    Соло: машина из гаража (прокачка - в spec0, роль - в perk). Онлайн: стоковая Жига (прокачка не решает), но с внешним
    видом игрока; вид уходит в сеть полем lk сообщения rs (старая версия его не читает и видит обычную Жигу). */
 function carWrecked(id) { var n = (VSPEC[id] || VSPEC.zhiga).n, g = { uazC: 'Й', merc: 'Й', paz: 'Й', sport: 'Й', kamaz: 'Й', taxi: 'О' }[id]; return id && id !== 'zhiga' ? n + (g === 'Й' ? ' РАЗБИТ' : (g === 'О' ? ' РАЗБИТО' : ' РАЗБИТА')) : 'ЖИГА РАЗБИТА'; }
+/* ---------- этап 5.4: погода - ночь, белые ночи, дождь (по зерну гонки: у всех в комнате одинаково) ----------
+   Белые ночи: небо светлое (сиреневое с персиковым низом), туман светлее и дальше, меньше окон горит.
+   Дождь: косые струи вокруг камеры (одна линия на каплю, движение - в шейдере), туман ближе, отражения огней ярче;
+   в одиночной игре на мокром асфальте шины держат на 10% хуже. */
+var WEATHER = {
+  night: { sky: null, fog: null, near: 80, far: 430, exp: 1, hemi: 1, moon: 1, lit: 1, streak: 1 },
+  white: { sky: ['#6f7fb4', '#c9a6c6', '#f4c9a2'], fog: '#a597b8', near: 110, far: 470, exp: 1.45, hemi: 2.4, moon: 1.8, lit: 0.45, streak: 0.5, say: 'БЕЛЫЕ НОЧИ: светло почти как днём' },
+  rain: { sky: ['#0a0d18', '#232838', '#3d3f55'], fog: '#262a36', near: 50, far: 330, exp: 1, hemi: 0.85, moon: 0.6, lit: 1.15, streak: 1.7, rain: 1, say: 'ДОЖДЬ: мокро, заносит сильнее' },
+};
+function raceWeather(R) {
+  var k = R.mode === 'rally' ? 'night' : (R.weatherForce || ['night', 'night', 'white', 'rain', 'night', 'white', 'rain', 'night'][((R.seed >>> 3) ^ (R.seed >>> 11)) & 7]), W = WEATHER[k], N = WEATHER.night;
+  R.weather = k; var U = R.sky.material.uniforms, sky = W.sky || LOOK.raceSky;
+  U.top.value.set(sky[0]); U.mid.value.set(sky[1]); U.bot.value.set(sky[2]);
+  R.scene.fog.color.set(W.fog || LOOK.raceFog); R.scene.fog.near = W.near; R.scene.fog.far = W.far;
+  renderer.toneMappingExposure = LOOK.raceExp * W.exp;
+  if (R.hemi) R.hemi.intensity = LOOK.hemi[2] * W.hemi;
+  if (R.sun) R.sun.intensity = LOOK.moon[1] * W.moon;
+  GU.uLit.value = LOOK.raceLit * W.lit;
+  if (R.carStreak) R.carStreak.material.uniforms.uK.value = LOOK.carStreak * W.streak;
+  if (!R.rain) { R.rain = rainMesh(); R.scene.add(R.rain); }
+  R.rain.visible = !!W.rain; R.wetK = W.rain && R.solo ? 0.9 : 1;
+  if (W.say) R.toast(W.say, k === 'rain' ? '#7bdff2' : '#ffe9b0');
+}
+function rainMesh() {
+  var N = QL.Q.id === 'low' ? 500 : 1300, pos = new Float32Array(N * 6), off = new Float32Array(N * 2);
+  for (var i = 0; i < N; i++) { var x = Math.random() * 60 - 30, y = Math.random() * 26, z = Math.random() * 60 - 30; pos.set([x, y, z, x, y, z], i * 6); off[i * 2] = 0; off[i * 2 + 1] = 1; }
+  var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aOff', new THREE.BufferAttribute(off, 1));
+  var m = new THREE.ShaderMaterial({
+    uniforms: { uT: GU.uTime, uC: { value: new THREE.Vector3() } },
+    vertexShader: 'attribute float aOff; uniform float uT; uniform vec3 uC; varying float vA; void main() { vec3 p = position;'
+      + ' p.x = uC.x + mod(p.x - uC.x + 30.0, 60.0) - 30.0 + aOff * 0.08; p.z = uC.z + mod(p.z - uC.z + 30.0, 60.0) - 30.0 - aOff * 0.05;'
+      + ' p.y = uC.y - 7.0 + mod(p.y - uT * 23.0, 26.0) - aOff * 0.85; vec4 mv = modelViewMatrix * vec4(p, 1.0);'
+      + ' vA = (1.0 - smoothstep(10.0, 30.0, -mv.z)) * (1.0 - aOff * 0.7); gl_Position = projectionMatrix * mv; }',
+    fragmentShader: 'varying float vA; void main() { gl_FragColor = vec4(0.62, 0.72, 0.86, 0.34 * vA); }',
+    transparent: true, depthWrite: false,
+  });
+  var L = new THREE.LineSegments(g, m); L.frustumCulled = false; L.renderOrder = 4; L.visible = false;
+  L.onBeforeRender = function (r, s, cam) { m.uniforms.uC.value.copy(cam.position); };
+  return L;
+}
+/* ---------- этап 5.4: разводные мосты - крылья пролёта, расписание, события, перекрытие маршрутов полиции ----------
+   Пролёты находит src/world/bridges.js (findSpans), земля и вода на них - spanGround в rwGroundH/rwInWater.
+   Разводятся только в одиночной игре (RW.spanOn): в онлайне у старой версии мосты сведены - не разъедемся. */
+var BR_M = new THREE.Matrix4(), BR_Q = new THREE.Quaternion(), BR_P = new THREE.Vector3(), BR_S = new THREE.Vector3(), BR_X = new THREE.Vector3(), BR_Y = new THREE.Vector3(), BR_Z = new THREE.Vector3(), BR_F = new THREE.Matrix4(), BR_L = new THREE.Matrix4();
+function bridgePrep(R) {
+  var S = RW.spans || []; if (!S.length) return;
+  var unit = new THREE.BoxGeometry(1, 1, 1), lamp = new THREE.SphereGeometry(0.16, 10, 8), dm = mat('#55585f'), rm = mat('#2b2d35'), lm = new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 0.25, 0.2), toneMapped: false });
+  // у каждого моста свои меши: дальние мосты отсекаются по камере и дальности (вызовов отрисовки - только у видимого)
+  R.leaf = S.map(function (sp) {
+    var D = new THREE.InstancedMesh(unit, dm, 2), Rr = new THREE.InstancedMesh(unit, rm, 4), Lm = new THREE.InstancedMesh(lamp, lm, 4), bs = new THREE.Sphere(new THREE.Vector3(sp.x, 8, sp.z), sp.L + sp.hw + 6);
+    [D, Rr, Lm].forEach(function (m) { m.boundingSphere = bs; m.castShadow = m !== Lm && !!QL.Q.p.shadows; m.receiveShadow = m !== Lm; R.scene.add(m); });
+    return { D: D, R: Rr, L: Lm, a: -1, on: -1 };
+  });
+  R.spanE = null; R.spanCut = S.map(function () { return false; });
+  bridgeDraw(R, 0);
+}
+/* матрицы крыльев: шарнир у конца пролёта, крыло тянется к середине и поднимается на угол sp.a */
+function bridgeDraw(R, t) {
+  var S = RW.spans || []; if (!R.leaf) return;
+  var cam = R.cam ? R.cam.position : null;
+  S.forEach(function (sp, i) {
+    var M = R.leaf[i], vis = !cam || Math.hypot(cam.x - sp.x, cam.z - sp.z) < 520, on = sp.st !== 'closed' && Math.floor(t * 3) % 2 === 0 ? 1 : 0; // огни на концах крыльев мигают, пока мост разводят
+    M.D.visible = M.R.visible = vis; M.L.visible = vis && sp.st !== 'closed';
+    if (!vis || (M.a === sp.a && M.on === on)) return;
+    M.a = sp.a; M.on = on;
+    for (var k = 0; k < 2; k++) {
+      var sd = k ? 1 : -1, a = sp.a, ux = -sd * sp.ux, uz = -sd * sp.uz; // направление от шарнира к середине
+      BR_P.set(sp.x + sd * sp.ux * sp.L, 0, sp.z + sd * sp.uz * sp.L);
+      BR_X.set(ux * Math.cos(a), Math.sin(a), uz * Math.cos(a)); BR_Y.set(-ux * Math.sin(a), Math.cos(a), -uz * Math.sin(a)); BR_Z.crossVectors(BR_X, BR_Y);
+      BR_F.makeBasis(BR_X, BR_Y, BR_Z).setPosition(BR_P);
+      BR_L.compose(BR_S.set(sp.L / 2, -0.55, 0), BR_Q.identity(), BR_P.set(sp.L + 0.02, 1.1, sp.hw * 2)); BR_M.multiplyMatrices(BR_F, BR_L); M.D.setMatrixAt(k, BR_M);
+      for (var q = 0; q < 2; q++) {
+        BR_L.compose(BR_S.set(sp.L / 2, 0.5, (q ? 1 : -1) * (sp.hw - 0.12)), BR_Q, BR_P.set(sp.L, 1.0, 0.22)); BR_M.multiplyMatrices(BR_F, BR_L); M.R.setMatrixAt(k * 2 + q, BR_M);
+        BR_L.compose(BR_S.set(sp.L - 0.3, 1.15, (q ? 1 : -1) * (sp.hw - 0.12)), BR_Q, BR_P.setScalar(on ? 1 : 0.001)); BR_M.multiplyMatrices(BR_F, BR_L); M.L.setMatrixAt(k * 2 + q, BR_M);
+      }
+    }
+    M.D.instanceMatrix.needsUpdate = M.R.instanceMatrix.needsUpdate = M.L.instanceMatrix.needsUpdate = true;
+  });
+}
+function bridgeTick(R, dt) {
+  var S = RW.spans || []; if (!S.length || !R.leaf) return;
+  RW.spanOn = !!R.solo && MAPID === 'spb' && R.mode !== 'rally';
+  spansTick(S, R.t, RW.spanOn);
+  var me = R.me;
+  S.forEach(function (sp, i) {
+    if (sp.prev !== sp.st && sp.prev && !R.frozen) {
+      var d = Math.hypot(sp.x - me.x, sp.z - me.z);
+      if (sp.st === 'warn' && d < 900) R.toast('РАЗВОДЯТ ' + sp.short + ' · ' + Math.ceil(sp.left) + ' С', '#FF8A1F', 'b');
+      else if (sp.st === 'rise' && d < 700) R.toast(sp.short.toLowerCase() + ' разводится - разгонись и перепрыгни', '#ffd23f');
+      else if (sp.st === 'closed' && d < 700) R.toast(sp.short.toLowerCase() + ' мост свели', '#d6d9e0');
+    }
+    // полиция не строит маршрут через разведённый мост (Дейкстра в city.js)
+    var cut = sp.st !== 'closed' && sp.st !== 'warn';
+    if (R.city && cut !== R.spanCut[i]) { if (!R.spanE) R.spanE = spanEdges(S, RW.gv); cityRoadCut(R.spanE[i], cut); R.spanCut[i] = cut; }
+  });
+  bridgeDraw(R, R.t);
+}
+/* машина на крутом крыле сползает вниз; прыжок с крыла и приземление на другой стороне - бонус */
+function bridgeCar(R, car, dt) {
+  if (!RW.spanOn || car.foot) return;
+  if (!car.air) {
+    var g = spanGround(RW.spans, car.x, car.z);
+    if (g && !g.gap && g.sp.a > 0.32 && g.h > 0.2) { var k = 9.8 * Math.sin(g.sp.a) * dt * 0.8; car.vx += g.side * g.sp.ux * k; car.vz += g.side * g.sp.uz * k; }
+  }
+}
+function bridgeTakeoff(R, car) {
+  if (!RW.spanOn || !car.local) return;
+  var sp = spanAt(RW.spans, car.x, car.z, 3); if (!sp || sp.a < JUMPA) { car.bj = null; return; }
+  car.bj = { sp: sp, side: spanLocal(sp, car.x, car.z).s < 0 ? -1 : 1, x: car.x, z: car.z, a: sp.a };
+}
+function bridgeLand(R, car, h) {
+  var B = car.bj; car.bj = null; if (!B || h < -0.5) return;
+  var q = spanLocal(B.sp, car.x, car.z); if ((q.s < 0 ? -1 : 1) === B.side || Math.abs(q.l) > B.sp.hw + 6) return;
+  R.bridgeN = (R.bridgeN || 0) + 1; var pay = 1500; R.earn = (R.earn || 0) + pay; R.bridgePay = (R.bridgePay || 0) + pay;
+  playEvent(R, 'bridge'); R.toast('+' + PROFILE.rub(pay) + ' · ' + B.sp.short.toLowerCase() + ' позади', '#12A150');
+  if (R.city && cityBridgeJump(R, B.x, B.z)) R.toast('ПОГОНЯ ОСТАЛАСЬ НА ТОМ БЕРЕГУ', '#9be564', 'b');
+  RA.melody(0.6); hap('heavy');
+}
+/* этап 5.4: шаверма-ларёк - бело-синий киоск с окошком, вертелом и козырьком (одна геометрия, цвета в вершинах) */
+var SHAWA = ['шаверма - топливо Петербурга', 'с собой, двойной сыр', 'в Москве это шаурма. мы не в Москве', 'шаверма лечит всё, кроме розыска', 'Гегич взял две - вторая Васе'];
+var SHAWA_G = null;
+function shawaGeo() {
+  if (SHAWA_G) return SHAWA_G;
+  var mb = new MB(), W = vmt('#eef0ec', 0.55, 0.1), B = vmt('#1e4fa0', 0.45, 0.2), D = vmt('#2a2d33', 0.6, 0.3), G = vmt('#ffd98a', 0.2, 0), M = vmt('#8a4a22', 0.7, 0), R = vmt('#c4161c', 0.5, 0);
+  vbox(mb, W, 0, 0, 1.2, 0, 2.6, 2.4, 2.0, 0.04);          // корпус
+  vbox(mb, B, 0, 0, 0.18, 0, 2.66, 0.36, 2.06, 0.02);       // синий цоколь
+  vbox(mb, B, 0, 0, 2.46, 0, 2.7, 0.14, 2.1, 0.02);         // синий пояс под козырьком
+  vbox(mb, R, 0, 0, 2.58, 0.3, 3.0, 0.08, 2.9, 0.02);       // красный козырёк над окошком
+  vbox(mb, G, 0, 0, 1.45, 1.005, 1.7, 0.8, 0.02, 0);        // окошко (тёплый свет изнутри)
+  vbox(mb, D, 0, 0, 1.02, 1.12, 1.9, 0.06, 0.26, 0.01);     // прилавок
+  vcyl(mb, M, 0, vT(0.45, 1.45, 0.75), 0.05, 0.17, 0.62, 10); // вертел с мясом за стеклом
+  vbox(mb, D, 0, 0, 1.0, -1.005, 0.8, 1.9, 0.02, 0);        // дверь сзади
+  SHAWA_G = mb.build(); return SHAWA_G;
+}
+function rwRoadNearPt(x, z) { var best = null, bd = 1e9; RW.gv.forEach(function (v) { var d = (v.x - x) * (v.x - x) + (v.z - z) * (v.z - z); if (d < bd) { bd = d; best = [v.x, v.z]; } }); return best; }
+var POREB = ['ПОРЕБРИК! не бордюр, а поребрик', 'поребрик посчитал - подвеска запомнила', 'это не бордюр. это поребрик', 'ПОРЕБРИК. Москвичи не поймут', 'поребрик сказал: «здравствуйте»'];
 var NOPERK = {}, STOCK_COS = { p: 'stock', r: 'stock', s: 'none', k: 'bag' };
 function racePerk(car) { return car && car.perk && !car.foot && (!car.vm || car.vm === 'own') ? car.perk : NOPERK; }
 /** модель машины Гегича: R.G0 - стоковая Жига (строится при загрузке), R.Gc - своя (одна, прошлая выбрасывается) */

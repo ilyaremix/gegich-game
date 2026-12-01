@@ -15,6 +15,7 @@ export class RoadNet {
       for (let q = 0; q < v.n.length; q++) { const j = v.n[q]; this.adj[e] = j; this.len[e] = Math.hypot(V[j].x - v.x, V[j].z - v.z) || 0.1; e++; }
     }
     this.off[N] = e;
+    this.cut = new Uint8Array(E); // этап 5.4: перекрытые рёбра (разведённый мост) - Дейкстра их не проходит
     this.cell = 48; this.grid = new Map();
     for (let i = 0; i < N; i++) { const k = this.key(this.x[i], this.z[i]); let L = this.grid.get(k); if (!L) this.grid.set(k, L = []); L.push(i); }
     // куча для Дейкстры
@@ -55,7 +56,7 @@ export class RoadNet {
   /* поле расстояний по улицам до src (Дейкстра, до maxD метров; дальше - Infinity) */
   field(src, out, maxD) {
     const N = this.N; out = out || new Float32Array(N); out.fill(Infinity); if (src < 0) return out;
-    maxD = maxD || 2500; const hk = this.hk, hv = this.hv, off = this.off, adj = this.adj, len = this.len;
+    maxD = maxD || 2500; const hk = this.hk, hv = this.hv, off = this.off, adj = this.adj, len = this.len, cut = this.cut;
     let n = 0;
     const push = function (k, v) { let i = n++; while (i > 0) { const p = (i - 1) >> 1; if (hk[p] <= k) break; hk[i] = hk[p]; hv[i] = hv[p]; i = p; } hk[i] = k; hv[i] = v; };
     const pop = function () { const v = hv[0], k = hk[--n], w = hv[n]; let i = 0; for (;;) { let c = 2 * i + 1; if (c >= n) break; if (c + 1 < n && hk[c + 1] < hk[c]) c++; if (hk[c] >= k) break; hk[i] = hk[c]; hv[i] = hv[c]; i = c; } hk[i] = k; hv[i] = w; return v; };
@@ -63,10 +64,12 @@ export class RoadNet {
     while (n > 0) {
       const d0 = hk[0], v = pop(); if (d0 > out[v]) continue; if (d0 > maxD) break;
       // fround: в куче то же число, что ляжет в Float32Array, иначе при извлечении d0 > out[v] и вершина не раскрывается
-      for (let e = off[v]; e < off[v + 1]; e++) { const u = adj[e], nd = Math.fround(d0 + len[e]); if (nd < out[u]) { out[u] = nd; if (n < hk.length - 1) push(nd, u); } }
+      for (let e = off[v]; e < off[v + 1]; e++) { if (cut[e]) continue; const u = adj[e], nd = Math.fround(d0 + len[e]); if (nd < out[u]) { out[u] = nd; if (n < hk.length - 1) push(nd, u); } }
     }
     return out;
   }
+  /** перекрыть или открыть рёбра: list - [[вершина, номер соседа]] (порядок соседей - как в V[i].n) */
+  setCut(list, on) { for (let k = 0; k < list.length; k++) { const e = this.off[list[k][0]] + list[k][1]; if (e < this.off[list[k][0] + 1]) this.cut[e] = on ? 1 : 0; } }
   /* шаг по полю: сосед с меньшим расстоянием до цели (prev - откуда пришли, не возвращаться) */
   next(F, v, prev) {
     let best = -1, bd = F[v];

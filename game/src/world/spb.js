@@ -333,12 +333,19 @@ export function spbBuild(sc, K) {
     for (let i = 0; i < r.pts.length - 1; i++) {
       const a = r.pts[i], b = r.pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz); if (L < 0.5) continue;
       const ang = -Math.atan2(dz, dx), mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, px = -dz / L, pz = dx / L, o = r.w / 2 + 0.45;
-      CH.add('bridge', MT.bridge, K.unitBox, mx, mz, boxM(mx, -0.56, mz, ang, L + 0.4, 1.1, r.w + 1.4));
+      // этап 5.4: на разводном пролёте настил и перила - у крыльев (game.js), здесь их пропускаем
+      const spans = RW.spans || [], inSpan = function (x, z) { for (let q = 0; q < spans.length; q++) { const sp = spans[q], ddx = x - sp.x, ddz = z - sp.z; if (Math.abs(ddx * sp.nx + ddz * sp.nz) <= sp.hw + 1.2 && Math.abs(ddx * sp.ux + ddz * sp.uz) <= sp.L) return true; } return false; };
+      const nd = Math.max(1, Math.ceil(L / 3)); let d0 = -1;
+      for (let k = 0; k <= nd; k++) {
+        const t = k / nd, cut = k < nd && inSpan(a[0] + dx * (t + 0.5 / nd), a[1] + dz * (t + 0.5 / nd));
+        if (!cut && d0 < 0 && k < nd) d0 = k;
+        if ((cut || k === nd) && d0 >= 0) { const t0 = d0 / nd, t1 = k / nd, cx = a[0] + dx * (t0 + t1) / 2, cz = a[1] + dz * (t0 + t1) / 2; CH.add('bridge', MT.bridge, K.unitBox, cx, cz, boxM(cx, -0.56, cz, ang, L * (t1 - t0) + (t0 === 0 || t1 === 1 ? 0.4 : 0.02), 1.1, r.w + 1.4)); d0 = -1; }
+      }
       for (let sd = -1; sd <= 1; sd += 2) {
         const np = Math.max(1, Math.ceil(L / 2)); let r0 = -1;
         for (let k = 0; k <= np; k++) {
           const t = (k + 0.5) / np, x = a[0] + dx * t + px * o * sd, z = a[1] + dz * t + pz * o * sd;
-          const gap = k === np || !spbInWater(RW, x + px * sd * 1.6, z + pz * sd * 1.6) || otherBr(x, z, r);
+          const gap = k === np || !spbInWater(RW, x + px * sd * 1.6, z + pz * sd * 1.6) || otherBr(x, z, r) || inSpan(x, z);
           if (!gap && r0 < 0) r0 = k;
           if (gap && r0 >= 0) {
             const t0 = r0 / np, t1 = k / np, ax = a[0] + dx * t0 + px * o * sd, az = a[1] + dz * t0 + pz * o * sd, bx = a[0] + dx * t1 + px * o * sd, bz = a[1] + dz * t1 + pz * o * sd;

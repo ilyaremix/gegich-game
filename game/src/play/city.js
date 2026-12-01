@@ -26,6 +26,15 @@ function canopy(x, z) {
   return n >= 4;
 }
 
+/* ---------- этап 5.4: разводные мосты - перекрыть рёбра графа и «погоня осталась на том берегу» ---------- */
+export function cityRoadCut(list, on) { net().setCut(list, on); }
+export function cityBridgeJump(R, x, z) {
+  const C = R.city; if (!C) return false; const W = C.W;
+  if (W.state !== 'pursuit' && W.state !== 'search') return false;
+  W.state = 'search'; W.lostT = Math.max(W.lostT, 9); W.ev = Math.max(W.ev, 0.5); W.lx = x; W.lz = z; C.seen = false;
+  return true;
+}
+
 /* ---------- старт смены ---------- */
 export function cityStart(R) {
   const N = net(), prof = K.prof ? K.prof() : {};
@@ -65,18 +74,21 @@ export function cityTick(R, dt) {
   C.sightT -= dt;
   if (C.sightT <= 0) {
     C.sightT = 0.2; C.seen = false; C.seenBy = null;
+    const door = me.foot && sp < 1.2 && K.nearWall && K.nearWall(me.x, me.z); // этап 5.4: пеший Гегич в парадной
     const pk = me.perk && !me.foot && (!me.vm || me.vm === 'own') ? me.perk : null, tint = pk && pk.sightK ? pk.sightK : 1; // этап 5.3: тонировка Приоры
     const cy = me.y + 1;
     for (let i = 0; i < C.units.length; i++) {
       const u = C.units[i]; if (u.wreck > 0 || u.sunk) continue;
       const d = Math.hypot(u.x - me.x, u.z - me.z), rng = u.calm ? 60 * tint : 95;
+      if (door && d > 7) continue; // в парадной видно, только если подошли вплотную
       if (d < rng && (d < 8 || K.los(u.x, u.y + 1.3, u.z, me.x, cy, me.z))) { C.seen = true; C.seenBy = u; break; }
     }
     const H = C.heli; H.seen = false;
     if (H.on && Math.hypot(H.x - me.x, H.z - me.z) < 120 && !canopy(me.x, me.z)) { H.seen = true; C.seen = true; }
     // укрытие: под деревьями, во дворе (дальше 10 м от проезжей части), стоишь тихо
     const cn = canopy(me.x, me.z), yard = K.roadDist(me.x, me.z) > 10, still = sp < 3;
-    C.hide = (cn ? 2.5 : 1) * (yard ? 1.8 : 1) * (still ? 1.3 : 1); C.hideK = cn ? 'под деревьями' : (yard ? 'во дворе' : '');
+    C.hide = (cn ? 2.5 : 1) * (yard ? 1.8 : 1) * (still ? 1.3 : 1) * (door ? 3 : 1); C.hideK = door ? 'в парадной' : (cn ? 'под деревьями' : (yard ? 'во дворе' : ''));
+    if (door && !C.doorSaid && W.state !== 'calm') { C.doorSaid = true; R.toast('ГЕГИЧ НЫРНУЛ В ПАРАДНУЮ', '#9be564'); } if (!door) C.doorSaid = false;
   }
   if (live) {
     // превышение на глазах у патруля - повод начать погоню (в погоне все гонят, жар от этого не растёт)
