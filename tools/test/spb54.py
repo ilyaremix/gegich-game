@@ -1,6 +1,8 @@
 """Петербургские фишки (этап 5.4): погода (ночь, белые ночи, дождь), шаверма-ларьки, парадные, разводные мосты, ралли, онбординг.
 
-python3 -I tools/test/spb54.py next/index.html /tmp/s54 high [webkit] [сцены через запятую: weather,shawa,door,bridge,rally,onb]
+python3 -I tools/test/spb54.py next/index.html /tmp/s54 high [webkit] [сцены через запятую: weather,shawa,door,bridge,rally,onb,voices]
+voices пишет docs/voices.md; voiceplay - запись вместо синтеза, обрезка тишины, громкость, мегафон: нужна сборка с тестовыми
+записями (как её сделать - CLAUDE.md, «голоса друзей»)
 """
 import functools, http.server, json, socketserver, sys, threading
 from pathlib import Path
@@ -124,11 +126,54 @@ with sync_playwright() as p:
     if 'voices' in SC:
         L = J("__G.voiceList()"); n_v = len([x for x in L if x['id'].startswith('vasya_')]); n_d = len([x for x in L if x['id'].startswith('dps_')])
         ok(n_v > 20 and n_d >= 3 and L[0]['id'] == 'vasya_01' and 'Казанской' in L[0]['text'], f'фраз для записи: Вася {n_v}, ДПС {n_d}')
-        md = ['# Голоса друзей: фразы для записи (этап 5.4)', '', 'Файл называется по id: `vasya_01.mp3` (подойдут `.ogg`, `.m4a`, `.webm`, `.wav`) и кладётся в `game/src/assets/voice/`.',
-              'Есть запись - игра играет её вместо синтеза речи, нет - говорит синтезом. Моно, без тишины по краям, громкость ровная.', '', '| id | кто | фраза |', '|---|---|---|']
+        md = ['# Голоса друзей: фразы для записи (этап 5.4)', '',
+              'Каждая фраза - отдельный файл, имя файла = id из таблицы: `vasya_01.m4a`, `dps_03.mp3` (подойдут `.mp3`, `.m4a`, `.ogg`, `.webm`, `.wav`).',
+              'Записывать можно прямо на телефон: тишину в начале и в конце и громкость игра выровняет сама. Фразы ДПС - обычным голосом, звук мегафона игра добавит сама.',
+              'Есть запись - игра играет её вместо синтеза речи, нет - говорит синтезом.', '',
+              'Для разработчика: присланные файлы перегнать в mp3 (моно, 64-96 кбит/с - mp3 играют все браузеры) и положить в `game/src/assets/voice/`.', '',
+              '| id | кто | фраза |', '|---|---|---|']
         md += [f"| {x['id']} | {x['who']} | {x['text']} |" for x in L]
         Path(sys.argv[1]).resolve().parent.parent.joinpath('docs', 'voices.md').write_text('\n'.join(md) + '\n', encoding='utf-8')
         print('  docs/voices.md:', len(L), 'фраз')
+    if 'voiceplay' in SC:  # нужна сборка с тестовыми записями (CLAUDE.md, «голоса друзей»): vasya_01.wav, dps_01.mp3, vasya_02.m4a, vasya_03.ogg
+        pg.keyboard.press('z'); J("__G.Snd.init(); __G.Snd.ctx && __G.Snd.ctx.resume()")
+        try: pg.wait_for_function("__G.Snd.ctx && __G.Snd.ctx.state === 'running'", timeout=8000)
+        except Exception: pass
+        st = J("__G.Snd.ctx ? __G.Snd.ctx.state : 'нет'"); ok(st == 'running', f'звук включился: {st}')
+        synth = J("!!(window.speechSynthesis && window.SpeechSynthesisUtterance)")
+        # заглушка на прототипе: WebKit может пересоздать обёртку speechSynthesis, и свойство на ней пропадёт
+        J("window.__spk = 0; try { SpeechSynthesis.prototype.speak = function () { window.__spk++; }; } catch (e) {}")
+        L = {x['id']: x for x in J("__G.voiceList()")}
+        nf = J("__G.voiceFiles()"); ok(nf >= 4, f'тестовых записей в сборке: {nf}')
+        EXP = {'vasya_01': dict(lead=0.8, sig=1.2, fx=None, k=(3, 8)), 'dps_01': dict(lead=0.3, sig=1.0, fx='mega', k=(0.2, 0.6)),
+               'vasya_02': dict(lead=0.5, sig=1.0, fx=None, k=(0.6, 2.5)), 'vasya_03': dict(lead=0.5, sig=1.0, fx=None, k=(0.6, 2.5))}
+        bad = []
+        for vid, e in EXP.items():
+            if vid not in L or not L[vid]['has']: ok(False, f'{vid}: нет в сборке'); continue
+            say = f"window.__spk = 0; __G.rSay({json.dumps(L[vid]['text'])}, 1, 1)"
+            J(say); pg.wait_for_function(f"__G.voiceState({json.dumps(vid)}) !== 'wait'", timeout=15000)
+            if J(f"__G.voiceState({json.dumps(vid)})") == 'fail':
+                J(say); spk = J("window.__spk"); bad.append(vid)
+                # wav и mp3 обязаны играть везде; m4a/ogg не декодирует WebKit для Linux (на iPhone играют) - тогда фразу говорит синтез
+                ok(WK and vid in ('vasya_02', 'vasya_03') and (spk == 1 or not synth), f'{vid}: не декодировалась - говорит синтез ({spk})'); continue
+            pg.wait_for_timeout(100); v = J("__G.voiceLast()"); spk = J("window.__spk")
+            good = v and v['id'] == vid and v['fx'] == e['fx'] and e['lead'] - 0.16 <= v['t0'] <= e['lead'] and e['sig'] <= v['dur'] <= e['sig'] + 0.4 and e['k'][0] <= v['k'] <= e['k'][1] and spk == 0
+            ok(good, f'{vid}: запись вместо синтеза, обрезка и громкость {v}, синтез {spk}')
+        if bad: print('  не декодировались в этом браузере:', bad)
+        if 'vasya_04' in L and L['vasya_04']['has']:  # битый файл: в первый раз тишина, дальше фразу говорит синтез
+            say = f"window.__spk = 0; __G.rSay({json.dumps(L['vasya_04']['text'])}, 1, 1)"
+            J(say); pg.wait_for_function("__G.voiceState('vasya_04') !== 'wait'", timeout=15000); s4 = J("__G.voiceState('vasya_04')"); J(say); spk = J("window.__spk")
+            ok(s4 == 'fail' and (spk == 1 or not synth), f'битая запись: {s4}, второй раз - синтез ({spk})')
+        t = L['vasya_05']['text']; J(f"window.__spk = 0; __G.rSay({json.dumps(t)}, 1, 1)"); spk = J("window.__spk")
+        ok(spk == 1 or not synth, f'фраза без записи - синтез ({spk}, синтез в браузере: {synth})')
+        # оффлайн-рендер той же цепочки: тихая и громкая записи выходят одной громкости, мегафон не глушит и не рвёт звук
+        RND = """async (a) => { const E = __G.voiceBuf(a.id); if (!E) return null; const sr = E.b.sampleRate, oc = new OfflineAudioContext(1, Math.ceil(sr * E.m.dur), sr);
+          const s = __G.voiceChain(oc, oc.destination, E.b, E.m, 1, 1, a.fx); s.start(0, E.m.t0, E.m.dur); const r = await oc.startRendering(), d = r.getChannelData(0);
+          let s2 = 0, pk = 0; for (let i = 0; i < d.length; i++) { const v = d[i]; s2 += v * v; if (Math.abs(v) > pk) pk = Math.abs(v); }
+          return { rms: Math.round(Math.sqrt(s2 / d.length) * 1000) / 1000, peak: Math.round(pk * 100) / 100 }; }"""
+        q = J(f"({RND})({json.dumps({'id': 'vasya_01', 'fx': None})})"); lo = J(f"({RND})({json.dumps({'id': 'dps_01', 'fx': None})})"); mg = J(f"({RND})({json.dumps({'id': 'dps_01', 'fx': 'mega'})})")
+        ok(q and lo and 0.04 <= q['rms'] <= 0.12 and 0.7 <= q['rms'] / max(lo['rms'], 1e-6) <= 1.4 and q['peak'] <= 1 and lo['peak'] <= 1, f'тихая и громкая запись после выравнивания: {q} / {lo}')
+        ok(mg and 0.02 <= mg['rms'] <= 0.2 and mg['peak'] <= 1, f'мегафон: {mg}')
     print('ошибки консоли:', [e for e in errors if 'ERR_FAILED' not in e][:6] or 'нет')
     b.close()
 if fails: print('ПРОВАЛЕНО:', len(fails)); sys.exit(1)

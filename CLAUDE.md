@@ -211,7 +211,13 @@
     Онбординг - первая смена (`onbStart/onbTick`, localStorage `gegich_onb`): звонок Васи `#onbCall` (Сенная за краем карты - «на Казанской»),
     газ и руль → первый заказ → 1 звезда → способности → уход → «Красава. Дальше сам»; потом подсказка, только если 75 с без заказа.
     Голоса друзей - `src/audio/voices.js`: записи `src/assets/voice/<id>.mp3|ogg|m4a|webm|wav` играются вместо синтеза (`rSay`), id и фразы -
-    `docs/voices.md` (Вася `vasya_NN`, мегафон ДПС `dps_NN`; регистрация - `voiceRegister` после списков фраз в game.js).
+    `docs/voices.md` (Вася `vasya_NN`, мегафон ДПС `dps_NN`; регистрация - `voiceRegister(who, lines, label, fx)` после списков фраз в game.js).
+    Записи с телефона подходят как есть: `voiceTrim` обрезает тишину по краям (окна 20 мс, порог -20 дБ) и выравнивает громкость речи
+    (0,09 RMS, пики ≤ 0,95), у ДПС (`fx = 'mega'`) - мегафон (полоса 450-3600 Гц + мягкий перегруз). Не декодировалась - `voicePlay`
+    вернёт false, и фразу скажет синтез. Присланные записи перегонять в mp3 (моно, 64-96 кбит/с): mp3 играют все браузеры.
+    Проверка с настоящими файлами: положить тестовые записи в `src/assets/voice/`, `cd game && npx vite build --outDir /tmp/vtest/site
+    --emptyOutDir`, удалить их, `spb54.py /tmp/vtest/site/index.html /tmp/vt high [webkit] voiceplay` (файлы: vasya_01.wav - тихо,
+    0,8 с тишины в начале; dps_01.mp3 - громко; vasya_02.m4a, vasya_03.ogg; vasya_04.mp3 - битый; генерация - ffmpeg aevalsrc, журнал 5.4).
     Переделки (5.5): на телефоне в наклейках 2 способности, предмет и ульта (третья способность и гудок - класс `tx`, только клавишами на ПК);
     `pDoor` (ВЫЙТИ/СЕСТЬ) виден, только когда почти стоишь или рядом с машиной, `pFire` (ОГОНЬ) - только с патронами. Патроны: `R.gun.mag` +
     запас `R.gun.res` (24 на старте), ящик «?» даёт +48 (и предмет), без запаса не перезарядить. Валюты для игрока: деньги, репутация (бывший
@@ -262,7 +268,7 @@ node tools/test/garage.mjs                                       # гараж б
 python3 -I tools/test/garage.py next/index.html /tmp/gar high [webkit] [calls] [port]  # гараж в игре: вызовы фона, покупка, прокачка, вид, образ, смена на Газели (2 заказа)
 node tools/test/bridges.mjs && node tools/test/rally.mjs         # разводные мосты и ралли без браузера
 python3 -I tools/test/rework55.py next/index.html /tmp/r55 [webkit]  # 5.5: кнопки на телефоне, ВЫЙТИ/ОГОНЬ по ситуации, патроны из ящиков, репутация
-python3 -I tools/test/spb54.py next/index.html /tmp/s54 high [webkit] [weather,shawa,door,bridge,rally,onb,voices]  # 5.4 в игре; voices пишет docs/voices.md
+python3 -I tools/test/spb54.py next/index.html /tmp/s54 high [webkit] [weather,shawa,door,bridge,rally,onb,voices]  # 5.4 в игре; voices пишет docs/voices.md (voiceplay - см. «голоса друзей»)
 python3 -I tools/test/city.py next/index.html /tmp/city high [webkit]  # «Свободный город»: патруль, погоня 1/3/5 звёзд, ПИТ, уход, мойка, арест, сдать смену, вызовы отрисовки
 python3 -I tools/test/orders.py next/index.html /tmp/orders high [webkit]  # заказы и стиль в игре: бот развозит, карточки условий, впритирку, между патрульными, хрупкое, итог
 sh tools/assets/chars/fetch.sh /tmp/chars_src && python3 -I tools/assets/chars/build.py /tmp/chars_src game/src/assets/chars  # пересобрать персонажей
