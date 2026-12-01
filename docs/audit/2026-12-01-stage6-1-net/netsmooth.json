@@ -1,0 +1,61 @@
+{
+ "net": [
+  "80",
+  "40",
+  "0.02",
+  "300"
+ ],
+ "old": {
+  "build": "/home/claude/gegich-game/index.html",
+  "smooth": {
+   "p99": 790.9,
+   "p50": 38.6,
+   "lag_ms": 300,
+   "shape_m": 0.54,
+   "now_m": 2.74,
+   "fps": 13.2,
+   "n": 159
+  },
+  "drop": {
+   "back_s": null,
+   "race_on": false,
+   "mq_guest": "0",
+   "mq_host": "0"
+  },
+  "errors": []
+ },
+ "new": {
+  "build": "/home/claude/gegich-game/next/index.html",
+  "smooth": {
+   "p99": 269.9,
+   "p50": 21.9,
+   "lag_ms": 210,
+   "shape_m": 0.8,
+   "now_m": 2.71,
+   "fps": 13.7,
+   "n": 163
+  },
+  "drop": {
+   "back_s": 5.8,
+   "race_on": true,
+   "mq_guest": "1",
+   "mq_host": "1"
+  },
+  "hole": {
+   "back_s": 8.6,
+   "race_on": true,
+   "mq_guest": "1",
+   "mq_host": "1"
+  },
+  "errors": []
+ },
+ "checks": {
+  "плавнее (рывков вдвое меньше)": true,
+  "отставание не больше прежнего + 30 мс": true,
+  "ближе к настоящему месту": true,
+  "сеть пропала на 4 с - вернулся и гонка идёт": true,
+  "соединения молча умерли - вернулся и гонка идёт": true,
+  "без ошибок": true
+ },
+ "ok": true
+}

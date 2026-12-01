@@ -31,6 +31,7 @@ import { findSpans, spansTick, spanGround, spanAt, spanLocal, spanEdges, JUMPA }
 import { ROUTES, routePath, checkpoints, RallyRun, Ghost, fmtT, fmtD, rallyPay } from '../play/rally.js';
 import { RoadNet } from '../play/roadnet.js';
 import { voiceRegister, voiceUrl, voiceFx, voicePlay, voiceList, voiceFiles, voiceLast, voiceState, voiceBuf, voiceChain } from '../audio/voices.js';
+import { NetTrack, netTs } from '../net/interp.js';
 Load.set('code', 'ok'); Load.set('city', 'run'); Load.tip();
 /* этап 2.5: карта - центр Петербурга по OpenStreetMap (1:1); старая выдуманная карта - #map=old */
 var MAPID = /[#&]map=old\b/.test(location.hash) ? 'old' : 'spb', SPB = { data: null, err: null };
@@ -1299,7 +1300,8 @@ var ICE = { iceServers: [
   { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' }
 ] };
 // резервные каналы связи: публичные MQTT-брокеры по WSS (работают через любой NAT и мобильный интернет)
-var BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt', 'wss://mqtt.eclipseprojects.io:443/mqtt', 'wss://broker-cn.emqx.io:8084/mqtt'];
+// этап 6.1: без китайского broker-cn.emqx.io - сообщения идут по всем брокерам сразу, лишний только добавлял трафика (старые версии шлют и туда, но остальные четыре у нас общие)
+var BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt', 'wss://mqtt.eclipseprojects.io:443/mqtt'];
 (function () { var m = location.hash.match(/broker=([^&]+)/); if (m) BROKERS = [decodeURIComponent(m[1])]; })();
 var CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 function genCode() { var s = ''; for (var i = 0; i < 5; i++) s += CODE_ABC[Math.floor(Math.random() * CODE_ABC.length)]; return s; }
@@ -1313,15 +1315,16 @@ function netPeerId() { return (MAPID === 'spb' ? 'gegich-ps-' : 'gegich-pr-') + 
 /* --- мини-клиент MQTT 3.1.1 поверх WebSocket --- */
 function MqttWS(url, onMsg, onOpen, onClose) {
   var self = this, ws, buf = new Uint8Array(0), pid = 1, ping = null, te = new TextEncoder(), td = new TextDecoder();
-  self.open = false; self.dead = false; self.url = url;
+  self.open = false; self.dead = false; self.url = url; self.lastRx = 0; self.lastTx = 0; // этап 6.1: для поиска «тихо умершего» соединения
   function str(s) { var b = te.encode(s), o = new Uint8Array(2 + b.length); o[0] = b.length >> 8; o[1] = b.length & 255; o.set(b, 2); return o; }
   function vlen(n) { var a = []; do { var d = n % 128; n = Math.floor(n / 128); if (n > 0) d |= 128; a.push(d); } while (n > 0); return a; }
   function pkt(type, parts) { var len = 0; parts.forEach(function (p) { len += p.length; }); var h = [type].concat(vlen(len)), o = new Uint8Array(h.length + len), off = h.length; o.set(h, 0); parts.forEach(function (p) { o.set(p, off); off += p.length; }); return o; }
   self.sub = function (topic) { try { ws.send(pkt(0x82, [new Uint8Array([pid >> 8, pid & 255]), str(topic), new Uint8Array([0])])); pid++; } catch (e) {} };
-  self.pub = function (topic, s) { if (!self.open) return; try { ws.send(pkt(0x30, [str(topic), te.encode(s)])); } catch (e) {} };
+  self.pub = function (topic, s) { if (!self.open) return; self.lastTx = performance.now(); try { ws.send(pkt(0x30, [str(topic), te.encode(s)])); } catch (e) {} };
+  self.kill = function () { try { ws.close(); } catch (e) {} fail(); }; // оборвать и переподключиться (onClose)
   self.close = function () { self.dead = true; self.open = false; clearInterval(ping); try { ws.send(new Uint8Array([0xE0, 0])); ws.close(); } catch (e) {} };
   function handle(type, flags, body) {
-    if (type === 2) { if (body[1] !== 0) { fail(); return; } self.open = true; ping = setInterval(function () { try { ws.send(new Uint8Array([0xC0, 0])); } catch (e) {} }, 20000); if (onOpen) onOpen(self); }
+    if (type === 2) { if (body[1] !== 0) { fail(); return; } self.open = true; self.lastRx = performance.now(); ping = setInterval(function () { try { ws.send(new Uint8Array([0xC0, 0])); } catch (e) {} }, 20000); if (onOpen) onOpen(self); }
     else if (type === 3) { var tl = (body[0] << 8) | body[1], off = 2 + tl; if (((flags >> 1) & 3) > 0) off += 2; onMsg(td.decode(body.subarray(2, 2 + tl)), td.decode(body.subarray(off))); }
   }
   function parse() {
@@ -1337,7 +1340,7 @@ function MqttWS(url, onMsg, onOpen, onClose) {
   try { ws = new WebSocket(url, ['mqtt']); } catch (e) { setTimeout(fail, 0); return; }
   ws.binaryType = 'arraybuffer';
   ws.onopen = function () { ws.send(pkt(0x10, [str('MQTT'), new Uint8Array([4, 2, 0, 30]), str('gp' + Math.random().toString(36).slice(2, 12))])); };
-  ws.onmessage = function (ev) { var d = new Uint8Array(ev.data), nb = new Uint8Array(buf.length + d.length); nb.set(buf); nb.set(d, buf.length); buf = nb; parse(); };
+  ws.onmessage = function (ev) { self.lastRx = performance.now(); var d = new Uint8Array(ev.data), nb = new Uint8Array(buf.length + d.length); nb.set(buf); nb.set(d, buf.length); buf = nb; parse(); };
   ws.onclose = fail; ws.onerror = fail;
   setTimeout(function () { if (!self.open) { try { ws.close(); } catch (e) {} fail(); } }, 9000);
 }
@@ -1376,7 +1379,8 @@ function netRecv(s, fromConn) {
 function netChannels() { var n = 0; NET.mq.forEach(function (c) { if (c.open) n++; }); if ((NET.conn && NET.conn.open) || NET.conns.some(function (c) { return c.open; })) n++; if (NET.bc) n++; return n; }
 function netReset() {
   NET.timers.forEach(function (t) { clearInterval(t); clearTimeout(t); }); NET.timers = [];
-  NET.mq.forEach(function (c) { c.close(); }); NET.mq = [];
+  NET.gen = (NET.gen || 0) + 1; // этап 6.1: отложенные переподключения прошлой комнаты не сработают
+  NET.mq.forEach(function (c) { clearTimeout(c.retry); c.close(); }); NET.mq = [];
   try { if (NET.conn) NET.conn.close(); } catch (e) {}
   NET.conns.forEach(function (c) { try { c.close(); } catch (e) {} });
   try { if (NET.peer) NET.peer.destroy(); } catch (e) {}
@@ -1467,11 +1471,29 @@ function chanStatus() {
     else if (!NET.inRoom) lobbyStatus(n ? 'Ищу комнату ' + NET.code + '...' : 'Подключаюсь к серверам связи...');
   }
 }
-function startChannels() {
-  BROKERS.forEach(function (url) {
-    var c = new MqttWS(url, function (topic, payload) { netRecv(payload); }, function (cc) { cc.sub(topicName()); chanStatus(); }, function () { chanStatus(); });
-    NET.mq.push(c);
+/* этап 6.1: брокер отвалился (сеть моргнула, телефон уснул) - переподключаемся через 1; 1,5; 2; 2; 3; 5; 8 с (гонка ждёт игрока 16 с); комнату закрыли - нет */
+var MQ_RETRY = [1000, 1500, 2000, 2000, 3000, 5000, 8000];
+function mqOpen(url, i, gen, tries) {
+  var c = new MqttWS(url, function (topic, payload) { netRecv(payload); }, function (cc) { cc.tries = 0; cc.sub(topicName()); chanStatus(); }, function (cc) {
+    chanStatus();
+    if (NET.gen !== gen || NET.mq[i] !== cc) return;
+    cc.retry = setTimeout(function () { if (NET.gen === gen && NET.mq[i] === cc) mqOpen(url, i, gen, (cc.tries || 0) + 1); }, MQ_RETRY[Math.min(MQ_RETRY.length - 1, cc.tries || 0)]);
   });
+  c.tries = tries || 0; NET.mq[i] = c;
+}
+/* вернулись из фона или в сеть: умершие брокеры - сразу заново, у живых проверяем, что они правда отвечают */
+function netWake() {
+  if (!NET.mq.length) return;
+  var now = performance.now();
+  NET.mq.forEach(function (c, i) { if (!c) return; if (c.dead) { clearTimeout(c.retry); mqOpen(c.url, i, NET.gen, 0); } else if (c.open) c.lastRx = Math.min(c.lastRx, now - 3000); });
+  if (RACE.active && !RACE.solo) { try { RACE.send(); } catch (e) {} }
+  chanStatus();
+}
+document.addEventListener('visibilitychange', function () { if (!document.hidden) netWake(); });
+window.addEventListener('online', netWake);
+function startChannels() {
+  var gen = NET.gen;
+  BROKERS.forEach(function (url, i) { mqOpen(url, i, gen, 0); });
   if (typeof Peer !== 'undefined') {
     try {
       if (NET.host) {
@@ -1493,6 +1515,7 @@ function startTimers() {
   var tick = 0;
   NET.timers.push(setInterval(function () {
     tick++; var now = performance.now(), gap = now - (NET.lastTick || now); NET.lastTick = now;
+    NET.mq.forEach(function (c) { if (c && c.open && c.lastTx && now - c.lastTx < 2500 && now - c.lastRx > 6000) c.kill(); }); // этап 6.1: брокер молчит, хотя мы шлём - обрываем и переподключаемся
     if (gap > 2500) { for (var pk in NET.peers) NET.peers[pk].heard = Math.max(NET.peers[pk].heard, now - 1000); NET.hostHeard = Math.max(NET.hostHeard, now - 1000); }
     var lim = (RACE.active || (VS && !VS.ended)) ? 16000 : 9000;
     if (NET.host) {
@@ -5246,7 +5269,7 @@ var RACE = {
   },
   send: function () {
     var m = this.me, r2 = function (v) { return Math.round(v * 100) / 100; };
-    var p = { t: 'rs', x: r2(m.x), z: r2(m.z), y: r2(m.y), a: r2(m.a), vx: r2(m.vx), vz: r2(m.vz), st: Math.round(m.st * 100), n: m.nOn ? 1 : 0, b: m.brake ? 1 : 0, sp: m.spin > 0 ? 1 : 0, fl: m.flat > 0 ? 1 : 0, sk: m.sunk ? 1 : 0, tm: r2(this.t),
+    var p = { t: 'rs', x: r2(m.x), z: r2(m.z), y: r2(m.y), a: r2(m.a), vx: r2(m.vx), vz: r2(m.vz), st: Math.round(m.st * 100), n: m.nOn ? 1 : 0, b: m.brake ? 1 : 0, sp: m.spin > 0 ? 1 : 0, fl: m.flat > 0 ? 1 : 0, sk: m.sunk ? 1 : 0, tm: r2(this.t), ts: Math.round(performance.now()),
       hp: Math.round(m.hp), wr: m.wreck > 0 ? 1 : 0, fy: m.fly > 0 ? 1 : 0, gh: m.ghost > 0 ? 1 : 0, bo: m.boost > 0 ? 1 : 0, ar2: m.armor > 0 ? 1 : 0, tk: this.tasksDone || 0, ft: m.foot ? 1 : 0, vm: m.vm || 'own', sht: this.firing ? 1 : 0 };
     if (m.foot && m.pv) p.pv = m.pv;
     if (m.lkS && (this.lkN = (this.lkN || 0) + 1) % 30 === 1) p.lk = m.lkS; // этап 5.3: внешний вид (старые версии поле не читают)
@@ -5258,7 +5281,8 @@ var RACE = {
     var o = this.byId[m._f];
     if (m.t === 'rs') {
       if (!o || o.local) return;
-      o.heard = performance.now(); o.net = m; o.netAt = performance.now();
+      var nowR = performance.now(); o.heard = nowR; o.net = m; o.netAt = nowR;
+      (o.trk || (o.trk = new NetTrack())).push(netTs(m), nowR, m); /* этап 6.1: буфер состояний по часам отправителя */
       if (o.role === 'gegich' && this.role === 'guard' && m.ar !== undefined) { this.ar = m.ar; this.pk = m.pk; this.pkPtr = m.pp; if (Math.abs(m.tm - this.t) > 1.5) this.t += (m.tm - this.t) * 0.2; }
       if (m.wr && !(o.wreck > 0)) { this.boom(o.x, o.y + 0.8, o.z, 1); o.wreck = 1; if (o.role === 'guard' && this.me.role === 'gegich' && o.lastRamBy === this.me.id && this.t - (o.lastRamT || -9) < 2.5) playEvent(this, 'takedown'); } else if (!m.wr) o.wreck = 0;
       if (m.lk && o.role === 'gegich' && typeof m.lk === 'string' && m.lk.length < 64 && m.lk !== o.lkS) raceRemoteLook(this, o, m.lk);
@@ -5280,16 +5304,16 @@ var RACE = {
     if (race3Net(this, m)) return;
     raceExtrasNet(this, m);
   },
-  netFollow: function (o, dt) {
+  netFollow: function (o, dt) { // этап 6.1: по часам друга с досчётом по дуге и пружиной (net/interp.js)
     var m = o.net; if (!m) return;
-    var age = Math.min(0.35, (performance.now() - o.netAt) / 1000), px = m.x + m.vx * age, pz = m.z + m.vz * age;
-    if (Math.hypot(px - o.x, pz - o.z) > 14) { o.x = px; o.z = pz; o.a = m.a; o.y = m.y; }
-    var k = Math.min(1, dt * 10); o.x += (px - o.x) * k; o.z += (pz - o.z) * k; o.y += (m.y - o.y) * k;
-    var da = m.a - o.a; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2; o.a += da * k;
-    var dts = Math.max(dt, 1e-3), vF0 = o.vF || 0; o.w = (o.w || 0) + (da * k / dts - (o.w || 0)) * Math.min(1, dt * 6);
-    o.vx = m.vx; o.vz = m.vz; o.st = m.st / 100; o.nOn = !!m.n; o.brake = m.b; o.flat = m.fl ? 1 : 0; o.spin = m.sp ? 1 : 0; o.sunk = m.sk ? 1 : 0;
+    var S = o.trk ? o.trk.sample(performance.now(), dt) : null; if (!S) return;
+    var dts = Math.max(dt, 1e-3), vF0 = o.vF || 0, q = S.m || m;
+    o.x = S.x; o.z = S.z; o.y = S.y; o.a = S.a;
+    o.w = (o.w || 0) + (S.w - (o.w || 0)) * Math.min(1, dt * 6);
+    o.vx = S.vx; o.vz = S.vz; o.st = q.st / 100; o.nOn = !!q.n; o.brake = q.b; o.flat = q.fl ? 1 : 0; o.spin = q.sp ? 1 : 0; o.sunk = q.sk ? 1 : 0;
+    if (o.foot && S.pv) o.pv = S.pv;
     var fx = -Math.sin(o.a), fz = -Math.cos(o.a); o.vF = o.vx * fx + o.vz * fz; o.vR = o.vx * Math.cos(o.a) - o.vz * Math.sin(o.a); o.slip = Math.abs(o.vR);
-    o.axS = (o.axS || 0) + (clamp((o.vF - vF0) / dts, -40, 40) - (o.axS || 0)) * Math.min(1, dt * 4); o.thr = m.n ? 1 : 0.6; o.air = o.y > 0.3 && !o.fly && rwGroundH(o.x, o.z, o.y) < o.y - 0.3;
+    o.axS = (o.axS || 0) + (clamp((o.vF - vF0) / dts, -40, 40) - (o.axS || 0)) * Math.min(1, dt * 4); o.thr = q.n ? 1 : 0.6; o.air = o.y > 0.3 && !o.fly && rwGroundH(o.x, o.z, o.y) < o.y - 0.3;
   },
   rules: function (dt) {
     var g = this.geg, auth = this.solo || this.role === 'gegich', self = this;
