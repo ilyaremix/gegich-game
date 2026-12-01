@@ -1,8 +1,10 @@
-// Профиль игрока: деньги, опыт, уровень, задания дня. Всё в localStorage, сервера нет.
+// Профиль игрока: деньги, опыт, уровень, задания дня, гараж (этап 5.3). Всё в localStorage, сервера нет.
+import { garDefaults } from '../play/garage.js';
 const KEY = 'gegich_profile';
 
-export const PROF = { v: 1, money: 0, xp: 0, races: 0, wins: 0, daily: null };
+export const PROF = { v: 1, money: 0, xp: 0, races: 0, wins: 0, daily: null, gar: null };
 try { Object.assign(PROF, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* приватный режим */ }
+PROF.gar = garDefaults(PROF.gar);
 export function save() { try { localStorage.setItem(KEY, JSON.stringify(PROF)); } catch (e) { /* ничего */ } }
 
 let tgName = '';
@@ -58,6 +60,11 @@ const POOL = [
   { k: 'races', t: 'Сыграй {n} гонки', ns: [3], pay: 300, f: function () { return 1; } },
   { k: 'evade', t: 'Уйди от погони {n} раза в «Свободном городе»', ns: [2, 3], pay: 600, f: function (r) { return r.evaded || 0; } },
   { k: 'stars', t: 'Доживи до {n} звёзд розыска', ns: [3, 4], pay: 700, max: true, f: function (r) { return r.maxStars || 0; } },
+  // этап 5.3: гараж. g - прогресс из гаража (dailyBump), need - выпадает, только если выполнимо
+  { k: 'buyup', t: 'Поставь {n} улучшения в гараже', ns: [1, 2], pay: 400, g: true, f: function () { return 0; } },
+  { k: 'look', t: 'Обнови вид машины: краска, диски, наклейки или багажник', ns: [1], pay: 300, g: true, f: function () { return 0; } },
+  { k: 'carshift', t: 'Отработай смену в «Свободном городе» не на Жиге', ns: [1], pay: 700, need: function (g) { return g.own.length >= 2; }, f: function (r) { return r.mode === 'city' && r.car && r.car !== 'zhiga' ? 1 : 0; } },
+  { k: 'cargo', t: 'Развези {n} заказов на Газели или ПАЗике', ns: [5, 8], pay: 800, need: function (g) { return g.own.indexOf('gazel') >= 0 || g.own.indexOf('paz') >= 0; }, f: function (r) { return r.car === 'gazel' || r.car === 'paz' ? (r.pk || 0) : 0; } },
 ];
 
 function today() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
@@ -69,6 +76,7 @@ export function daily() {
     const rnd = seeded('gegich' + d), pool = POOL.slice(), list = [];
     while (list.length < 3 && pool.length) {
       const p = pool.splice(Math.floor(rnd() * pool.length), 1)[0];
+      if (p.need && !p.need(PROF.gar)) continue;
       if (list.some(function (x) { return (x.k === 'winG' || x.k === 'winC') && (p.k === 'winG' || p.k === 'winC'); })) continue;
       const n = p.ns[Math.floor(rnd() * p.ns.length)];
       list.push({ k: p.k, n: n, p: 0, done: false });
@@ -79,6 +87,18 @@ export function daily() {
     const p = POOL.filter(function (q) { return q.k === x.k; })[0];
     return { k: x.k, n: x.n, p: Math.min(x.p, x.n), done: x.done, pay: p ? p.pay : 300, text: p ? p.t.replace('{n}', x.n) : x.k };
   });
+}
+
+// этап 5.3: прогресс заданий из гаража (покупка улучшения, смена вида). Возвращает выполненные - для штампа.
+export function dailyBump(k, v) {
+  daily(); const done = [];
+  PROF.daily.list.forEach(function (x) {
+    if (x.done || x.k !== k) return;
+    const p = POOL.filter(function (q) { return q.k === x.k; })[0]; if (!p) return;
+    x.p += v || 1;
+    if (x.p >= x.n) { x.p = x.n; x.done = true; PROF.money += p.pay; PROF.xp += 100; done.push({ text: p.t.replace('{n}', x.n), pay: p.pay }); }
+  });
+  save(); return done;
 }
 
 // итог гонки: деньги, опыт, задания дня. Возвращает, что изменилось, для экрана результатов.

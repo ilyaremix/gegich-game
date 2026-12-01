@@ -8,7 +8,7 @@ const PI = Math.PI;
 const WHITE = mt('#ffffff', 0.45, 0);
 
 /* ---------- атлас надписей: номера, «ПОЛИЦИЯ», «ДПС», шашечки, маршрутка, тент ---------- */
-const AW = 1024, AH = 512;
+const AW = 1024, AH = 768; // этап 5.3: нижние 256 пикселей - наклейки гаража
 let ATLAS = null;
 export const DEC = {};
 function rect(x, y, w, h) { return [x / AW, 1 - (y + h) / AH, (x + w) / AW, 1 - y / AH]; }
@@ -60,8 +60,43 @@ export function decalAtlas() {
   DEC.tent = rect(512, 272, 512, 96);
   text('omonW', 'ОМОН', 0, 368, 384, 96, '#ffffff', 82); // этап 5.2: «буханка» ОМОН
   text('polY', 'ПОЛИЦИЯ', 384, 368, 384, 72, '#ffd23f', 54);
+  stickersDraw(x, F, rr);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   ATLAS = t; return t;
+}
+
+/* ---------- этап 5.3: наклейки гаража (рисуются кодом, без логотипов) ---------- */
+function stickersDraw(x, F, rr) {
+  const Y = 512;
+  // «ПАКЕТНЫЙ РЕЖИМ» - штамп красной рамкой, как в протоколе
+  x.save(); x.translate(4, Y + 6);
+  x.strokeStyle = '#d61f26'; x.lineWidth = 7; rr(0, 0, 500, 84, 8); x.stroke(); x.lineWidth = 3; rr(10, 10, 480, 64, 5); x.stroke();
+  x.fillStyle = '#d61f26'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = F(900, 46); x.fillText('ПАКЕТНЫЙ РЕЖИМ', 250, 45, 460);
+  x.restore(); DEC.st_paket = rect(4, Y + 6, 500, 84);
+  // «ПИТЕР»: белые буквы на тёмно-синей плашке с флажком
+  x.save(); x.translate(516, Y + 6); rr(0, 0, 240, 84, 14); x.fillStyle = '#14254a'; x.fill(); x.lineWidth = 4; x.strokeStyle = '#ffffff'; x.stroke();
+  x.fillStyle = '#ffffff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = F(900, 48); x.fillText('ПИТЕР', 120, 46, 210);
+  x.restore(); DEC.st_spb = rect(516, Y + 6, 240, 84);
+  // «ПРОДАЮ» - бумажка на стекле
+  x.save(); x.translate(768, Y + 4); x.fillStyle = '#f4f1e6'; x.fillRect(0, 0, 250, 124); x.strokeStyle = '#141414'; x.lineWidth = 3; x.strokeRect(2, 2, 246, 120);
+  x.fillStyle = '#141414'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = F(900, 48); x.fillText('ПРОДАЮ', 125, 44, 230);
+  x.font = F(700, 26); x.fillText('8-800-ПАКЕТ', 125, 96, 230); x.restore(); DEC.st_sale = rect(768, Y + 4, 250, 124);
+  // гоночный номер «04» в круге (Жига-2104)
+  x.save(); x.translate(4, Y + 128); x.fillStyle = '#ffffff'; x.beginPath(); x.arc(60, 60, 58, 0, 7); x.fill(); x.lineWidth = 6; x.strokeStyle = '#141414'; x.stroke();
+  x.fillStyle = '#141414'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = F(900, 64); x.fillText('04', 60, 64, 100); x.restore(); DEC.st_num = rect(4, Y + 128, 120, 120);
+  // «ГЕГИЧ ЗА РУЛЁМ» - жёлтый ромб, как «ребёнок в машине»
+  x.save(); x.translate(132 + 62, Y + 128 + 62); x.rotate(Math.PI / 4); x.fillStyle = '#ffd23f'; x.fillRect(-42, -42, 84, 84); x.lineWidth = 5; x.strokeStyle = '#141414'; x.strokeRect(-38, -38, 76, 76); x.restore();
+  x.save(); x.fillStyle = '#141414'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = F(900, 19); x.fillText('ГЕГИЧ', 194, Y + 180, 70); x.font = F(800, 13); x.fillText('ЗА РУЛЁМ', 194, Y + 202, 64); x.restore();
+  DEC.st_gegich = rect(132, Y + 128, 124, 124);
+  // пламя: языки от правого края (перед машины) назад
+  x.save(); x.translate(264, Y + 132);
+  const W = 500, H = 116, g = x.createLinearGradient(W, 0, 0, 0);
+  g.addColorStop(0, '#fff1a8'); g.addColorStop(0.25, '#ffc21f'); g.addColorStop(0.6, '#ff6a12'); g.addColorStop(1, '#c41a10');
+  x.fillStyle = g; x.beginPath(); x.moveTo(W, H * 0.2);
+  const tongues = [[0.05, 0.12], [0.18, 0.36], [0.0, 0.55], [0.22, 0.72], [0.1, 0.9]];
+  tongues.forEach(function (t, k) { const y0 = H * (0.12 + k * 0.17), y1 = H * (0.2 + k * 0.17), tx = W * t[0], ty = H * t[1]; x.bezierCurveTo(W * 0.55, y0 - 8, tx + 70, ty - 18, tx, ty); x.bezierCurveTo(tx + 110, ty + 4, W * 0.62, y1, W * 0.8, y1 + 6); });
+  x.lineTo(W, H * 0.92); x.closePath(); x.fill(); x.lineWidth = 3; x.strokeStyle = '#7a0d08'; x.stroke(); x.restore();
+  DEC.st_flame = rect(264, Y + 132, 500, 116);
 }
 /* наклейка: прямоугольник w x h в плоскости XY, смотрит в +Z (после матрицы) */
 function dq(mb, mtx, w, h, r, part) {
@@ -133,6 +168,79 @@ class Ctx {
     const bul = this.H.spec.bulge === undefined ? 0.02 : this.H.spec.bulge;
     for (let sd = -1; sd <= 1; sd += 2) this.decal(name, T(sd * (I.hw + bul * 0.9 + 0.006), y, this.z(s), 0, sd * PI / 2, 0), w, h, part === 'door' ? (sd < 0 ? PART.doorL : PART.doorR) : (part || 0));
   }
+
+  /* ---------- этап 5.3: груз на крыше и наклейки ---------- */
+  /** груз на багажнике: kind (bag, boxes, checked, mattress, tree), низ груза на высоте y0, центр (x, z) */
+  cargo(kind, x, y0, z) {
+    const mb = this.mb, P = PART.packet;
+    if (kind === 'bag') box(mb, mt('#f2bd2e', 0.55, 0), P, x, y0 + 0.22, z, 0.74, 0.44, 0.5, 0.12, 0, 0.2, 0);
+    else if (kind === 'boxes') {
+      const kr = mt('#a8784a', 0.85, 0), tape = mt('#d9c49a', 0.6, 0);
+      [[-0.22, 0, 0.5, 0.34, 0.6, 0.15], [0.26, 0.05, 0.42, 0.3, 0.5, -0.2], [-0.05, 0.34, 0.4, 0.26, 0.44, 0.35]].forEach(function (b) {
+        box(mb, kr, P, x + b[0], y0 + b[1] + b[3] / 2, z, b[2], b[3], b[4], 0.01, 0, b[5], 0);
+        box(mb, tape, P, x + b[0], y0 + b[1] + b[3] + 0.002, z, b[2] * 0.2, 0.006, b[4] * 1.01, 0, 0, b[5], 0);
+      });
+    } else if (kind === 'checked') {
+      const w = 0.9, h = 0.5, d = 0.62, base = mt('#e9e4da', 0.8, 0), red = mt('#c2262e', 0.8, 0), blu = mt('#24479c', 0.8, 0);
+      box(mb, base, P, x, y0 + h / 2, z, w, h, d, 0.08);
+      for (let k = -1; k <= 1; k += 2) {
+        box(mb, red, P, x + k * w * 0.22, y0 + h / 2, z, 0.09, h + 0.012, d + 0.012, 0.04); box(mb, blu, P, x + k * w * 0.36, y0 + h / 2, z, 0.05, h + 0.01, d + 0.01, 0.02);
+        box(mb, red, P, x, y0 + h / 2, z + k * d * 0.2, w + 0.012, h + 0.014, 0.08, 0.04); box(mb, blu, P, x, y0 + h * 0.5, z + k * d * 0.34, w + 0.01, h + 0.012, 0.045, 0.02);
+      }
+      box(mb, mt('#1b1b1e', 0.6, 0), P, x, y0 + h + 0.03, z, 0.5, 0.04, 0.05, 0.015); // ручки
+    } else if (kind === 'mattress') {
+      const w = 1.0, h = 0.17, d = 1.85, m = mt('#dfe4ee', 0.9, 0), st = mt('#3d5ea8', 0.85, 0), rope = mt('#3a2f22', 0.9, 0);
+      box(mb, m, P, x, y0 + h / 2, z, w, h, d, 0.07);
+      for (let k = -3; k <= 3; k++) box(mb, st, P, x + k * 0.13, y0 + h + 0.001, z, 0.035, 0.004, d * 0.97, 0);
+      for (let k = -1; k <= 1; k += 2) box(mb, rope, P, x, y0 + h / 2, z + k * 0.5, w + 0.04, h + 0.03, 0.03, 0.012);
+    } else if (kind === 'tree') {
+      const nd = mt('#1f4a2a', 0.9, 0), nd2 = mt('#2b5e35', 0.9, 0), tr = mt('#5a3d26', 0.9, 0), rope = mt('#c9b48a', 0.9, 0);
+      // ёлка лежит вдоль машины макушкой вперёд, привязана верёвками
+      cyl(mb, tr, P, T(x, y0 + 0.2, z + 0.95, PI / 2, 0, 0), 0.05, 0.06, 0.5, 8);
+      [[0.42, 0.37, 1.0], [0.02, 0.31, 0.92], [-0.36, 0.25, 0.8], [-0.7, 0.17, 0.62], [-0.98, 0.09, 0.4]].forEach(function (c, k) { cyl(mb, k % 2 ? nd2 : nd, P, T(x, y0 + 0.25 - k * 0.012, z + c[0], -PI / 2, 0, 0), 0.01, c[1], c[2], 11); });
+      for (let k = -1; k <= 1; k += 2) box(mb, rope, P, x, y0 + 0.22, z + k * 0.35, 0.62, 0.42, 0.025, 0.012);
+    }
+  }
+  /** багажник на крышу (у машин, где его нет в рецепте) + груз */
+  roofRack(kind) {
+    if (!this.H || !kind || kind === 'none') return;
+    const H = this.H, L = H.L; let s0 = -1, s1 = -1;
+    for (let k = 0; k <= 100; k++) { const s = L * k / 100, I = H.at(s); if (I.yr > I.yt + 0.25) { if (s0 < 0) s0 = s; s1 = s; } }
+    if (s0 < 0 || s1 - s0 < 0.8) return;
+    const a = s0 + 0.12, b = s1 - 0.12, I = H.at((a + b) / 2), y = I.yr, hw = Math.min(I.hw * 0.78, 0.66), m = this.m, sc = H.z0 - this.z0;
+    for (let sd = -1; sd <= 1; sd += 2) {
+      box(this.mb, m.black, PART.rack, sd * hw, y + 0.085, this.z(sc + (a + b) / 2), 0.05, 0.05, b - a, 0.015);
+      for (let k = 0; k < 3; k++) { const s = a + (b - a) * (0.15 + k * 0.35), J = H.at(s); box(this.mb, m.black, PART.rack, sd * hw, (J.yr + y + 0.085) / 2, this.z(sc + s), 0.06, Math.max(0.06, y + 0.085 - J.yr), 0.08, 0.01); }
+    }
+    for (let k = 0; k < 3; k++) box(this.mb, m.black, PART.rack, 0, y + 0.105, this.z(sc + a + (b - a) * (0.2 + k * 0.3)), hw * 2 + 0.06, 0.035, 0.05, 0.01);
+    this.cargo(kind, 0.03, y + 0.125, this.z(sc + (a + b) / 2));
+  }
+  /** наклейки гаража: по бокам между арками колёс (и на стекле - «ПРОДАЮ») */
+  stickers(name) {
+    if (!this.H || !name || name === 'none') return;
+    const H = this.H, sp = H.spec, ar = sp.arches || [], sc = H.z0 - this.z0;
+    const a0 = ar[0] || { s: H.L * 0.2, r: 0.35, y: 0.3 }, a1 = ar[ar.length - 1] || { s: H.L * 0.8, r: 0.35, y: 0.3 };
+    const s0 = a0.s + a0.r + 0.06, s1 = Math.max(s0 + 0.6, Math.min(a1.s - a1.r - 0.06, s0 + 2.2)), sm = (s0 + s1) / 2, I = H.at(sm);
+    const ymid = (Math.max(I.yb, a0.y + a0.r * 0.6) + I.yt) / 2, bul = sp.bulge === undefined ? 0.02 : sp.bulge;
+    const side = (key, s, y, w, h, mirror) => {
+      const J = H.at(s), r = DEC[key]; if (!r) return;
+      for (let sd = -1; sd <= 1; sd += 2) {
+        const rr = mirror && sd < 0 ? [r[2], r[1], r[0], r[3]] : r;
+        dq(this.dec, T(sd * (J.hw + bul * 0.9 + 0.008), y, this.z(sc + s), 0, sd * PI / 2, 0), w, h, rr, 0);
+      }
+    };
+    const room = s1 - s0, bandH = Math.max(0.16, I.yt - Math.max(I.yb, a0.y + a0.r * 0.6));
+    if (name === 'paket') { const w = Math.min(1.5, room * 0.9); side('st_paket', sm, ymid, w, Math.min(w * 0.168, bandH * 0.8)); }
+    else if (name === 'spb') { const w = Math.min(0.62, room * 0.5); side('st_spb', sm, ymid, w, Math.min(w * 0.35, bandH * 0.8)); }
+    else if (name === 'num') { const d = Math.min(0.5, bandH * 0.92, room * 0.5); side('st_num', sm, ymid, d, d); }
+    else if (name === 'gegich') { const d = Math.min(0.42, bandH * 0.95); side('st_gegich', s0 + d * 0.6, ymid, d, d); }
+    else if (name === 'flame') { const w = Math.min(2.0, room), h = Math.min(w * 0.232, bandH * 0.9); side('st_flame', s0 + w / 2, ymid, w, h, true); }
+    else if (name === 'sale') {
+      const sw = sp.sw; if (!sw) { side('st_sale', sm, ymid, 0.5, 0.25); return; }
+      const s = Math.max(sw[0] + 0.3, sw[1] - 0.38), J = H.at(s), y = J.yt + (J.yr - J.yt) * 0.42, r = DEC.st_sale, x = ((J.gwb || J.hw) + (J.gwt || J.hw)) / 2 + 0.02;
+      for (let sd = -1; sd <= 1; sd += 2) dq(this.dec, T(sd * x, y, this.z(sc + s), 0, sd * PI / 2, 0), 0.42, 0.21, r, 0);
+    }
+  }
   /** салон: «ванна» до линии окон, торпедо, сиденья, руль, водитель */
   interior(s0, s1, yF, yT, xh, o) {
     o = o || {};
@@ -159,7 +267,7 @@ class Ctx {
       if (o.driver === 'gegich') sph(this.mb, mt('#2b1d14', 0.95), 0, T(wx, hy + 0.025, hz + 0.01, 0.35, 0, 0), 0.125, 12, 8, 0, PI * 0.55);
       else if (o.driver === 'cop') { cyl(this.mb, mt('#1d2a4a', 0.7), 0, T(wx, hy + 0.1, hz), 0.13, 0.12, 0.07, 14); box(this.mb, mt('#1d2a4a', 0.7), 0, wx, hy + 0.075, hz - 0.12, 0.2, 0.02, 0.1, 0.01); }
       else sph(this.mb, mt(o.hair || '#3a2a1e', 0.95), 0, T(wx, hy + 0.03, hz + 0.01, 0.3, 0, 0), 0.12, 10, 6, 0, PI * 0.5);
-      box(this.mb, mt(o.shirt || '#d8d8d8', 0.9), 0, wx, yT + 0.22, hz + 0.05, 0.36, 0.3, 0.2, 0.06);
+      box(this.mb, mt((o.driver === 'gegich' && this.o.shirt) || o.shirt || '#d8d8d8', 0.9), 0, wx, yT + 0.22, hz + 0.05, 0.36, 0.3, 0.2, 0.06);
     }
   }
   /** колёса: оси [{s, x - полуколея, r, w, dual, steer}], ниши колёс изнутри */
@@ -175,6 +283,8 @@ class Ctx {
       }
       box(this.mb, this.m.under, 0, 0, (a.ay || a.r) + 0.05, this.z(a.s), Math.max(0.3, (a.x - a.w) * 2 - 0.15), 0.2, 0.45, 0);
     });
+    const ov = this.o.rims; // этап 5.3: диски из гаража
+    if (ov && rimO) rimO = rimO.rim === 'truck' ? Object.assign({}, rimO, { rimC: ov.rimC, rimR: ov.rimR, rimM: ov.rimM }) : Object.assign({}, ov);
     this.wheel = Object.assign({ r: list[0].r, w: list[0].w }, rimO || {});
     this.wheelR = list.map((a) => Object.assign({ r: a.r, w: a.w }, rimO || {}));
   }
@@ -267,7 +377,7 @@ export const RECIPES = {
       // багажник на крыше и пакет
       for (let sd = -1; sd <= 1; sd += 2) { box(c.mb, m.black, PART.rack, sd * 0.6, 1.49, c.z(3.05), 0.05, 0.05, 2.2, 0.015); for (let k = 0; k < 3; k++) box(c.mb, m.black, PART.rack, sd * 0.6, 1.44, c.z(2.2 + k * 0.85), 0.06, 0.07, 0.08, 0.01); }
       for (let k = 0; k < 3; k++) box(c.mb, m.black, PART.rack, 0, 1.51, c.z(2.3 + k * 0.78), 1.26, 0.035, 0.05, 0.01);
-      if (o.packet !== false) box(c.mb, mt('#f2bd2e', 0.55, 0), PART.packet, 0.05, 1.74, c.z(2.75), 0.74, 0.44, 0.5, 0.12, 0, 0.2, 0);
+      c.cargo(o.rack || (o.packet !== false ? 'bag' : 'none'), 0.05, 1.52, c.z(2.75)); // этап 5.3: груз - из гаража (по умолчанию пакет)
       c.interior(1.55, 3.95, 0.42, 0.88, 0.7, { driver: o.driver, dash: 1.55, rows: [2.45, 3.3], bench: false });
       c.axles([{ s: 0.78, x: 0.69, r: 0.29, w: 0.18, steer: true }, { s: 3.2, x: 0.67, r: 0.29, w: 0.18 }], { rim: 'steel', rimC: '#9ca2aa', rimK: 0.55 });
     },
@@ -688,6 +798,8 @@ export function buildVehicle(type, o) {
     const c = new Ctx(type, R, o);
     if (o.lite) o.driver = null;
     R.build(c, o);
+    if (o.rack && type !== 'zhiga') c.roofRack(o.rack); // этап 5.3
+    if (o.sticker) c.stickers(o.sticker);
     return c.result();
   } finally { Q.lite = false; }
 }

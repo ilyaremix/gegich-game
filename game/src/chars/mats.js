@@ -13,12 +13,35 @@ const NRM = `
 #endif
 `;
 
+/* этап 5.3: образ Гегича - перекраска белой куртки, синих джинсов и белых кроссовок. Область - по высоте точки
+   в позе покоя (до скиннинга) и по цвету атласа: белое выше колен - куртка, белое ниже середины голени - кроссовки,
+   синее - джинсы. Тени и складки атласа сохраняются (новый цвет x яркость / яркость исходной ткани). */
+const LOOK_FRAG = `
+if ( uTop.a + uBot.a + uShoe.a > 0.0 ) {
+  vec3 cc = diffuseColor.rgb; float lum = dot( cc, vec3( 0.2126, 0.7152, 0.0722 ) );
+  float sat = max( cc.r, max( cc.g, cc.b ) ) - min( cc.r, min( cc.g, cc.b ) );
+  float wht = ( 1.0 - smoothstep( 0.1, 0.22, sat ) ) * smoothstep( 0.06, 0.2, lum );
+  float blu = smoothstep( 0.05, 0.12, cc.b - max( cc.r, cc.g ) ) * step( vH, uReg.y );
+  float top = wht * step( uReg.x, vH ) * step( vH, uReg.y + 0.06 ) * uTop.a, sho = wht * step( vH, uReg.z ) * uShoe.a, bot = blu * uBot.a;
+  cc = mix( cc, uTop.rgb * clamp( lum / 0.8, 0.0, 1.3 ), top );
+  cc = mix( cc, uShoe.rgb * clamp( lum / 0.8, 0.0, 1.3 ), sho );
+  cc = mix( cc, uBot.rgb * clamp( lum / 0.11, 0.0, 1.6 ), bot );
+  diffuseColor.rgb = cc;
+}`;
+function lookUniforms(u) {
+  u.uTop = { value: new THREE.Vector4(1, 1, 1, 0) }; u.uBot = { value: new THREE.Vector4(1, 1, 1, 0) }; u.uShoe = { value: new THREE.Vector4(1, 1, 1, 0) };
+  u.uReg = { value: new THREE.Vector3(0.5, 1.5, 0.2) }; // колени, шея, середина голени (м, в позе покоя)
+  return u;
+}
+
 /** Общая часть: нормаль и шероховатость из одной карты (как у текстур земли), оружие прячется по варианту 15 */
 function patch(sh, u) {
-  sh.uniforms.uGun = u.uGun;
-  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aRV;\nuniform float uGun;')
-    .replace('#include <begin_vertex>', '#include <begin_vertex>\nif ( floor( aRV / 16.0 + 0.01 ) > 14.5 && uGun < 0.5 ) transformed = vec3( 0.0 );');
-  sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', NRM)
+  sh.uniforms.uGun = u.uGun; sh.uniforms.uTop = u.uTop; sh.uniforms.uBot = u.uBot; sh.uniforms.uShoe = u.uShoe; sh.uniforms.uReg = u.uReg;
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aRV;\nuniform float uGun;\nvarying float vH;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvH = position.y;\nif ( floor( aRV / 16.0 + 0.01 ) > 14.5 && uGun < 0.5 ) transformed = vec3( 0.0 );');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vH;\nuniform vec4 uTop, uBot, uShoe;\nuniform vec3 uReg;')
+    .replace('#include <color_fragment>', '#include <color_fragment>\n' + LOOK_FRAG)
+    .replace('#include <normal_fragment_maps>', NRM)
     .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n#ifdef USE_NORMALMAP_TANGENTSPACE\nroughnessFactor = texture2D( normalMap, vNormalMapUv ).b;\n#endif');
 }
 
@@ -26,13 +49,13 @@ function patch(sh, u) {
 export function heroMat(pbr, albedo, nmap) {
   const p = { map: albedo, vertexColors: true };
   const m = pbr ? new THREE.MeshStandardMaterial(Object.assign(p, { normalMap: nmap || null, roughness: 1, metalness: 0, envMapIntensity: 0.55 })) : new THREE.MeshLambertMaterial(p);
-  m.userData.uGun = { value: 0 };
+  m.userData.uGun = { value: 0 }; lookUniforms(m.userData);
   m.onBeforeCompile = function (sh) { patch(sh, this.userData); };
   m.customProgramCacheKey = function () { return 'hero' + (pbr ? 'p' : 'l') + (nmap ? 'n' : ''); };
   return m;
 }
 export function cloneHeroMat(m) {
-  const c = m.clone(); c.userData = { uGun: { value: 0 } };
+  const c = m.clone(); c.userData = lookUniforms({ uGun: { value: 0 } });
   c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey;
   return c;
 }

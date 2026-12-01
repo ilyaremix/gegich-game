@@ -1,0 +1,32 @@
+{
+ "до (улица раннера)": {
+  "high": {
+   "menu": 446,
+   "garage": 1705
+  },
+  "low": {
+   "menu": 152,
+   "garage": 1161
+  }
+ },
+ "после (бокс ГСК)": {
+  "high": {
+   "menu": 446,
+   "garage": 54,
+   "garage_tuned": 54
+  },
+  "medium": {
+   "menu": 381,
+   "garage": 34
+  },
+  "low": {
+   "menu": 152,
+   "garage": 17
+  }
+ },
+ "webkit high": {
+  "menu": 435,
+  "garage": 54,
+  "garage_tuned": 54
+ }
+}

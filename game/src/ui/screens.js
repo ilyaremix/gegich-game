@@ -2,9 +2,10 @@
 // про подсказки/звук/управление), итог гонки, «поделиться». Сетевую и игровую логику
 // не трогает - её дёргает legacy/game.js.
 import { P, set as setPref } from '../core/prefs.js';
-import { PROF, level, rub, daily, name } from './profile.js';
+import { PROF, level, rub, daily, name, save as profSave } from './profile.js';
 import { TIPS } from './flavor.js';
-import { VEH, GARAGE } from '../vehicles/specs.js';
+import { VEH } from '../vehicles/specs.js';
+import { SHOP, SHOP_BY, SERVICE, UPG, UPG_MAX, NO_RACK, COS, cosOf, upOf, upgPrice, buyCar, selectCar, buyUpg, equip, owns } from '../play/garage.js';
 
 const $ = function (id) { return document.getElementById(id); };
 function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -60,35 +61,107 @@ export function tasksRender(rec) {
     + 'за Жигу: ' + (rec.gW || 0) + ' побед / ' + (rec.gL || 0) + ' пораж.<br>за полицию: ' + (rec.cW || 0) + ' / ' + (rec.cL || 0);
 }
 
-/* ---------- гараж: все машины игры на круге (этап 3); своя - Жига, остальные угоняются в гонке ---------- */
-let garSel = 'zhiga', garTab = 'up';
-const GAR_WHERE = { vesta: 'Патрульная машина: на ней ездит полиция', uaz: 'Патрульный УАЗ: второй экипаж ДПС', omon: 'ОМОН на «буханке»: приезжает за Жигой на пять звёзд в «Свободном городе»', paz: 'Ходит по маршруту - угони на остановке', kamaz: 'Едет по делам - угони, если догонишь', gazel: 'Грузоперевозки: в потоке и на парковках' };
+/* ---------- гараж (этап 5.3): покупка машин, прокачка, внешний вид, образы Гегича ---------- */
+// вкладки: car - машина (техпаспорт, роль, купить/взять), up - прокачка, look - краска/диски/наклейки/багажник, geg - образ
+const GAR_LIST = SHOP.map(function (c) { return c.id; }).concat(Object.keys(SERVICE));
+let garSel = PROF.gar.cur, garTab = 'car', garAsk = null, garMsg = '';
+function hooks() { return garageRender.hooks || {}; }
+function bars5(v, cls) { let h = '<span class="bk' + (cls ? ' ' + cls : '') + '">'; for (let i = 0; i < 5; i++) h += '<i' + (i < v ? ' class="x"' : '') + '></i>'; return h + '</span>'; }
+function garAfter(changedModel) { profSave(); $('garCash').textContent = rub(PROF.money); garageRender(garageRender._spec); if (changedModel && garageRender.onSel) garageRender.onSel(garSel); }
+function garFail(r) { garMsg = r.need ? 'не хватает ' + rub(r.need) : (r.err || 'нельзя'); if (hooks().fail) hooks().fail(); garageRender(garageRender._spec); }
 export function garageRender(spec) {
+  const g = PROF.gar, shop = SHOP_BY[garSel], mine = shop && owns(g, garSel);
   $('garCash').textContent = rub(PROF.money);
-  $('garList').innerHTML = GARAGE.map(function (id) {
-    const c = VEH[id], mine = id === 'zhiga';
-    return '<button type="button" class="gtag' + (id === garSel ? ' on' : '') + (mine ? '' : ' lock') + '" data-car="' + id + '"><span>' + esc(c.name)
-      + '<small>' + esc(c.note || '') + '</small></span><span' + (mine ? ' class="hw"' : '') + '>' + (mine ? 'моя' : '') + '</span></button>';
+  $('garList').innerHTML = GAR_LIST.map(function (id) {
+    const c = VEH[id], sh = SHOP_BY[id], own = sh && owns(g, id), cur = id === g.cur;
+    const right = cur ? '<span class="hw gt-cur">в работе</span>' : (own ? '<span class="hw">моя</span>' : (sh ? '<span class="gt-pr">' + rub(sh.price) + '</span>' : '<span class="gt-pr">-</span>'));
+    return '<button type="button" class="gtag' + (id === garSel ? ' on' : '') + (own ? '' : ' lock') + '" data-car="' + id + '"><span>' + esc(c.name)
+      + '<small>' + esc(sh ? sh.short : 'служебная') + '</small></span>' + right + '</button>';
   }).join('');
-  Array.prototype.forEach.call($('garList').children, function (b) { b.addEventListener('click', function () { garSel = b.getAttribute('data-car'); garageRender(spec); if (garageRender.onSel) garageRender.onSel(garSel); }); });
-  document.querySelectorAll('#garage .tabs button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === garTab); });
-  const car = VEH[garSel] || VEH.zhiga, mine = garSel === 'zhiga', sp = garageRender.specOf ? garageRender.specOf(garSel) : spec;
-  function bars(v) { let h = '<span class="bk">'; for (let i = 0; i < 5; i++) h += '<i' + (i < v ? ' class="x"' : '') + '></i>'; return h + '</span>'; }
-  let body = '<div class="tp-h"><span class="hd">ТЕХПАСПОРТ</span><span class="mono">' + esc(car.cls) + '</span></div>';
-  body += '<div class="slr"><span>Скорость</span>' + bars(sp.sp) + '<span>' + sp.kmh + ' км/ч</span></div>'
-    + '<div class="slr"><span>Разгон</span>' + bars(sp.acc) + '<span>' + (sp.hp ? sp.hp + ' л.с.' : '') + '</span></div>'
-    + '<div class="slr"><span>Управление</span>' + bars(sp.turn) + '<span></span></div>'
-    + '<div class="slr"><span>Прочность</span>' + bars(sp.arm) + '<span>' + (sp.kg ? sp.kg + ' кг' : '') + '</span></div>';
-  body += '<div class="gar-sep"></div>';
-  if (mine) {
-    if (garTab === 'up') body += ['Мотор', 'Шины', 'Броня', 'Нитро'].map(function (n) { return '<div class="slr"><span>' + n + '</span><span class="mono">0/5</span><span></span></div>'; }).join('');
-    else body += '<div class="slr"><span>' + (garTab === 'paint' ? 'Цвет' : 'Наклейки') + '</span><span class="mono">' + (garTab === 'paint' ? 'вишнёвый' : 'нет') + '</span><span></span></div>';
-    body += '<div class="gar-soon">Прокачка и покраска - <b>в следующем обновлении</b>. Деньги за гонки уже копятся</div>';
-  } else body += '<div class="gar-soon">' + esc(GAR_WHERE[garSel] || 'Угоняется в гонке: выйди из Жиги рядом и садись') + '. Своей станет - <b>в следующем обновлении</b></div>';
-  $('garBody').innerHTML = body;
+  Array.prototype.forEach.call($('garList').children, function (b) {
+    b.addEventListener('click', function () { garSel = b.getAttribute('data-car'); garAsk = null; garMsg = ''; if (!SHOP_BY[garSel] && garTab !== 'car') garTab = 'car'; garageRender(spec); if (garageRender.onSel) garageRender.onSel(garSel); });
+  });
+  document.querySelectorAll('#garage .tabs button').forEach(function (b) { const t = b.getAttribute('data-tab'); b.classList.toggle('on', t === garTab); b.classList.toggle('off', !shop && t !== 'car' && t !== 'geg'); });
+  const car = VEH[garSel] || VEH.zhiga, sp = garageRender.specOf ? garageRender.specOf(garSel) : spec;
+  let body = '';
+  if (garTab === 'car') {
+    body += '<div class="tp-h"><span class="hd">ТЕХПАСПОРТ</span><span class="mono">' + esc(car.cls) + '</span></div>';
+    body += '<div class="slr"><span>Скорость</span>' + bars5(sp.sp) + '<span>' + sp.kmh + ' км/ч</span></div>'
+      + '<div class="slr"><span>Разгон</span>' + bars5(sp.acc) + '<span>' + (sp.hp ? sp.hp + ' л.с.' : '') + '</span></div>'
+      + '<div class="slr"><span>Управление</span>' + bars5(sp.turn) + '<span></span></div>'
+      + '<div class="slr"><span>Прочность</span>' + bars5(sp.arm) + '<span>' + (sp.kg ? sp.kg + ' кг' : '') + '</span></div>';
+    body += '<div class="gar-sep"></div><div class="gar-role">' + esc(shop ? shop.role : SERVICE[garSel] || '') + '</div>';
+    if (shop) {
+      let act;
+      if (g.cur === garSel) act = '<span class="hd gar-stamp">В РАБОТЕ</span>';
+      else if (mine) act = '<button type="button" class="hd gar-btn" data-act="sel">ВЗЯТЬ В РАБОТУ</button>';
+      else if (garAsk === garSel) act = '<button type="button" class="hd gar-btn ask" data-act="buy">ТОЧНО? · ' + esc(rub(shop.price)) + '</button>';
+      else act = '<button type="button" class="hd gar-btn' + (PROF.money < shop.price ? ' poor' : '') + '" data-act="ask">КУПИТЬ · ' + esc(rub(shop.price)) + '</button>';
+      body += '<div class="gar-act">' + act + '</div>';
+    }
+    body += '<div class="gar-msg">' + esc(garMsg) + '</div><div class="gar-note">в онлайне все едут на стоковой Жиге: прокачка не решает, внешний вид видят все</div>';
+  } else if (garTab === 'up') {
+    const u = upOf(g, garSel);
+    body += '<div class="tp-h"><span class="hd">ПРОКАЧКА</span><span class="mono">' + esc(car.name) + '</span></div>';
+    body += UPG.map(function (x) {
+      const lv = u[x.k], pr = upgPrice(garSel, lv), max = pr === null;
+      return '<div class="up-r"><span class="up-n">' + esc(x.n) + '<small>' + esc(x.d) + '</small></span>' + bars5(lv, 'up5')
+        + '<button type="button" class="up-b' + (max ? ' max' : (PROF.money < pr ? ' poor' : '')) + '" data-up="' + x.k + '"' + (max || !mine ? ' disabled' : '') + '>' + (max ? 'МАКС' : '+' + esc(rub(pr))) + '</button></div>';
+    }).join('');
+    body += '<div class="gar-msg">' + esc(mine ? garMsg : 'сначала купи эту машину') + '</div>';
+  } else if (garTab === 'look') {
+    const c = cosOf(g, garSel);
+    body += '<div class="tp-h"><span class="hd">ВНЕШНИЙ ВИД</span><span class="mono">' + esc(car.name) + '</span></div>';
+    const sec = function (kind, title) {
+      let h = '<div class="lk-h hd">' + title + '</div><div class="' + (kind === 'p' ? 'sw' : 'chips') + '">';
+      COS[kind].forEach(function (it) {
+        const have = g.have[kind].indexOf(it.id) >= 0, on = c[kind] === it.id, dis = !mine || (kind === 'k' && NO_RACK[garSel] && it.id !== 'none');
+        const pr = have ? '' : '<em>' + esc(kind === 'p' ? kRub(it.price) : rub(it.price)) + '</em>';
+        if (kind === 'p') h += '<button type="button" class="swb' + (on ? ' on' : '') + '" data-k="p" data-i="' + it.id + '"' + (dis ? ' disabled' : '') + ' title="' + esc(it.n) + '"><i style="background:' + (it.c || VEH[garSel] && garStock(garSel)) + '"></i>' + pr + '</button>';
+        else h += '<button type="button" class="chip' + (on ? ' on' : '') + '" data-k="' + kind + '" data-i="' + it.id + '"' + (dis ? ' disabled' : '') + '>' + esc(it.n) + pr + '</button>';
+      });
+      return h + '</div>';
+    };
+    const pn = COS.p.filter(function (x) { return x.id === c.p; })[0];
+    body += sec('p', 'КРАСКА · ' + esc(pn ? pn.n : '')) + sec('r', 'ДИСКИ') + sec('s', 'НАКЛЕЙКИ') + (NO_RACK[garSel] ? '<div class="lk-h hd">БАГАЖНИК</div><div class="gar-msg">на крышу не встанет</div>' : sec('k', 'НА КРЫШЕ'));
+    body += '<div class="gar-msg">' + esc(mine ? garMsg : 'сначала купи эту машину') + '</div>';
+  } else {
+    body += '<div class="tp-h"><span class="hd">ОБРАЗ ГЕГИЧА</span><span class="mono">виден всем</span></div><div class="looks">';
+    COS.o.forEach(function (it) {
+      const have = g.have.o.indexOf(it.id) >= 0, on = g.look === it.id;
+      body += '<button type="button" class="lkb' + (on ? ' on' : '') + '" data-k="o" data-i="' + it.id + '"><i style="background:linear-gradient(' + (it.top || '#f2f0ea') + ' 0 55%,' + (it.bot || '#3a5a8f') + ' 55% 100%)"></i><span>' + esc(it.n) + '<small>' + esc(it.d) + '</small></span>' + (have ? (on ? '<b>✓</b>' : '') : '<em>' + esc(rub(it.price)) + '</em>') + '</button>';
+    });
+    body += '</div><div class="gar-msg">' + esc(garMsg) + '</div>';
+  }
+  const gb = $('garBody'); gb.innerHTML = body;
+  gb.querySelectorAll('[data-act]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      const a = b.getAttribute('data-act');
+      if (a === 'sel') { selectCar(g, garSel); garMsg = ''; garAfter(true); return; }
+      if (a === 'ask') { if (PROF.money < shop.price) { garFail({ need: shop.price - PROF.money }); return; } garAsk = garSel; garMsg = ''; garageRender(spec); setTimeout(function () { if (garAsk === garSel) { garAsk = null; garageRender(garageRender._spec); } }, 3500); return; }
+      if (a === 'buy') { const r = buyCar(g, garSel, PROF.money); garAsk = null; if (!r.ok) { garFail(r); return; } PROF.money -= r.price; garMsg = 'куплено! теперь она в работе'; if (hooks().buy) hooks().buy('car'); garAfter(true); }
+    });
+  });
+  gb.querySelectorAll('[data-up]').forEach(function (b) {
+    b.addEventListener('click', function () { const r = buyUpg(g, garSel, b.getAttribute('data-up'), PROF.money); if (!r.ok) { garFail(r); return; } PROF.money -= r.price; garMsg = ''; if (hooks().buy) hooks().buy('upg'); garAfter(false); });
+  });
+  gb.querySelectorAll('[data-k]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      const k = b.getAttribute('data-k'), it = b.getAttribute('data-i'), was = k === 'o' ? g.look : cosOf(g, garSel)[k];
+      const r = equip(g, garSel, k, it, PROF.money); if (!r.ok) { garFail(r); return; }
+      PROF.money -= r.price; garMsg = '';
+      if (r.price && hooks().buy) hooks().buy(k); else if (was !== it && hooks().change) hooks().change(k);
+      if (k === 'o' && hooks().look) hooks().look(it);
+      garAfter(true);
+    });
+  });
 }
+function kRub(n) { return n >= 1000 ? (Math.round(n / 100) / 10).toString().replace('.', ',') + 'к' : String(n); }
+function garStock(id) { const st = { zhiga: '#7d0f12', nine: '#545b63', priora: '#0e0f11', taxi: '#f2c12e', gazel: '#eceeea', uazC: '#3d5a3c', merc: '#0a0a0c', paz: '#e89a24', sport: '#ff5a12', kamaz: '#e5720e' }; return st[id] || '#888'; }
 export function garageSel() { return garSel; }
-document.querySelectorAll('#garage .tabs button').forEach(function (b) { b.addEventListener('click', function () { garTab = b.getAttribute('data-tab'); garageRender(garageRender._spec); }); });
+export function garageTab() { return garTab; }
+export function garageOpen() { garSel = PROF.gar.cur; garAsk = null; garMsg = ''; }
+document.querySelectorAll('#garage .tabs button').forEach(function (b) { b.addEventListener('click', function () { if (b.classList.contains('off')) return; garTab = b.getAttribute('data-tab'); garAsk = null; garMsg = ''; garageRender(garageRender._spec); }); });
 
 /* ---------- настройки: подсказки, звук, управление ---------- */
 let setHooks = {};

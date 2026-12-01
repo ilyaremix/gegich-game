@@ -15,6 +15,24 @@ export { rub, mmss };
 export function playStart(R) {
   R.sty = new Style(); R.ordKey = ''; R.ord = null; R.ordPay = 0; R.ordTips = 0; R.ordLate = 0; R.ordBroke = 0; R.ordClean = 0;
   R.nmCd = 0; R.btCd = 0; R.arPk = 0; R.styPrev = null; R.tenSaid = false;
+  R.extra = []; R.xSeq = 0; R.payAdd = 0; // этап 5.3: доп. заказы (Газель, ПАЗик) и надбавка такси
+}
+
+/* ---------- этап 5.3: несколько заказов сразу (Газель - 2, ПАЗик - 3), только в одиночной игре ----------
+   Основной заказ - как раньше (pkPtr, у всех в комнате одинаковый), дополнительные - R.extra: { ptr, ord }.
+   Точки не повторяются: R.spotBusy(k) - занята ли точка основным или другим доп. заказом. */
+export function playSlots(R) {
+  const want = Math.max(1, R.slots || 1) - 1, g = R.geg || R.me; if (!R.pkSeq || !g || !K.RW) return;
+  while (R.extra.length > want) R.extra.pop();
+  let guard = 0;
+  while (R.extra.length < want && guard++ < 8) {
+    let from = R.pkPtr; R.extra.forEach(function (e) { from = Math.max(from, e.ptr); });
+    const ptr = R.nextPk(from + 1, g), si = R.pkSeq[ptr % R.pkSeq.length], s = K.RW.spots[si];
+    if (R.spotBusy(ptr)) break;
+    const ord = makeOrder({ spot: si, seq: R.pk + 700 + (R.xSeq++), x: s[0], z: s[1], fx: g.x, fz: g.z, t: R.t, street: K.streetAt(s[0], s[1]) });
+    R.extra.push({ ptr: ptr, ord: ord });
+    if (R.me === g && ord.cond) R.toast('ещё заказ: ' + condHint(ord), '#ff8c42');
+  }
 }
 
 /* ---------- текущий заказ: выводится из точки (pkPtr) и номера (pk) - одинаково у всех в комнате ---------- */
@@ -31,12 +49,13 @@ export function playOrder(R) {
 }
 
 /* ---------- доставка (только у того, кто ведёт Жигу) ---------- */
-export function playDeliver(R, g) {
-  const o = playOrder(R); if (!o) return null;
+export function playDeliver(R, g, oX) {
+  const o = oX || playOrder(R); if (!o) return null;
   let copD = 1e9; (R.cops || []).forEach(function (c) { if (!(c.wreck > 0)) copD = Math.min(copD, Math.hypot(c.x - g.x, c.z - g.z)); });
   if (o.cond === 'style' && R.sty) o.sty += R.sty.chain; // цепочка, которая ещё не ушла в банк, тоже считается
   const pr = orderPay(o, { t: R.t, mult: R.sty ? R.sty.mult : 1, copD: copD });
   if (!g.local) return pr;
+  if (R.payK > 1 && !pr.broke) { const add = Math.round(pr.total * (R.payK - 1)); pr.total += add; pr.lines.push(['шашечки', add]); R.payAdd += add; } // этап 5.3: такси
   R.earn = (R.earn || 0) + pr.total; R.ordPay += pr.total; R.ordTips += Math.max(0, pr.tip);
   if (pr.late) R.ordLate++; if (pr.broke) R.ordBroke++; if (o.cond === 'fragile' && !pr.broke && !o.hits) R.ordClean++;
   R.toast((pr.broke ? 'РАЗБИЛ - НЕ ЗАПЛАТИЛИ' : 'ЗАКАЗ ' + (R.pk + 1) + (isFinite(R.pkMax) ? '/' + R.pkMax : '') + ' · +' + rub(pr.total)), pr.broke ? '#D9261C' : '#12A150', 'b');
@@ -50,11 +69,12 @@ export function playDeliver(R, g) {
 /* ---------- удар по машине игрока: хрупкий груз и цепочка стиля ---------- */
 export function playHit(R, imp, wall) {
   if (!R.sty || R.frozen || R.ended) return;
-  const o = R.role === 'gegich' ? R.ord : null;
-  if (o && orderHit(o, R.t, imp)) {
+  const list = R.role === 'gegich' ? [R.ord].concat((R.extra || []).map(function (e) { return e.ord; })) : [];
+  list.forEach(function (o) {
+    if (!o || !orderHit(o, R.t, imp)) return;
     if (o.hits >= CONDS.fragile.hits) { R.toast('РАЗБИЛ: ' + o.item.toUpperCase(), '#D9261C', 'b'); K.hap('heavy'); }
     else R.toast('ХРУПКОЕ! ' + o.item + ' - ещё ' + (CONDS.fragile.hits - o.hits) + ' удар' + (CONDS.fragile.hits - o.hits > 1 ? 'а' : ''), '#ff5a5f');
-  }
+  });
   if (wall && imp > 12) { const lost = R.sty.crash(); if (lost >= 150) R.toast('ЦЕПОЧКА СОРВАНА -' + lost, '#ff5a5f'); }
 }
 
@@ -99,7 +119,7 @@ export function playTick(R, dt) {
   for (let i = 0; i < ev.length; i++) {
     const e = ev[i];
     if (e.e === 'bank') {
-      if (R.ord && R.ord.cond === 'style' && R.role === 'gegich') R.ord.sty += e.pts;
+      if (R.role === 'gegich') [R.ord].concat((R.extra || []).map(function (x) { return x.ord; })).forEach(function (o) { if (o && o.cond === 'style') o.sty += e.pts; });
       if (e.pts >= 100) { R.toast('СТИЛЬ +' + e.pts, '#12A150'); snd('coin'); }
     } else if (e.e === 'lv') { R.toast('СТИЛЬ ×' + fmtMult(e.mult), '#FFD400', 'b'); snd('ping'); }
     else if (e.e === 'holdEnd' && e.pts >= 50) R.toast(STY[e.kind].t + ' +' + e.pts, '#FFD400');

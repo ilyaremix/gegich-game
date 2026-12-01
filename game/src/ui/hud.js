@@ -4,6 +4,7 @@
 import * as Notify from './notify.js';
 import { TASK_PAY, rub } from './profile.js';
 import { timeLeft, condLine, fmtMult } from '../play/orders.js';
+import { cosItem } from '../play/garage.js';
 
 let C = null;            // контекст из legacy: константы и колбэки
 const E = {};            // кэш элементов
@@ -18,7 +19,7 @@ function setT(el, t) { if (el && el.textContent !== t) el.textContent = t; }
 export function init(ctx) {
   C = ctx;
   ['hCard', 'hcTitle', 'hcTag', 'hcL1', 'hcL2a', 'hcL2b', 'hcBarF', 'hcBarT', 'hcHp', 'hPlate', 'hCash', 'hTasks', 'rTasks', 'hStates', 'hSeg', 'rSpeed', 'rSpdN', 'rGear', 'hNit', 'hBody',
-    'hGunN', 'hGunF', 'rAb', 'pDoor', 'rRadarIn', 'hFeed', 'hStamp', 'hcWho', 'hcTm', 'hcPh', 'hcDist', 'hcTb', 'hcTbF', 'hStyle', 'hsMul', 'hsCh'].forEach(function (id) { E[id] = $(id); });
+    'hGunN', 'hGunF', 'rAb', 'pDoor', 'rRadarIn', 'hFeed', 'hStamp', 'hcWho', 'hcTm', 'hcPh', 'hcDist', 'hcTb', 'hcTbF', 'hStyle', 'hsMul', 'hsCh', 'hcX'].forEach(function (id) { E[id] = $(id); });
   let h = ''; for (let i = 0; i < 18; i++) h += '<i class="' + (i >= 16 ? 'rd' : (i >= 12 ? 'hi0' : '')) + '"></i>';
   E.hSeg.innerHTML = h; E.segs = Array.prototype.slice.call(E.hSeg.children);
   E.hp = Array.prototype.slice.call(E.hcHp.children);
@@ -135,11 +136,14 @@ export function slow(R) {
       if (E.hcL2a._h !== ch) { E.hcL2a._h = ch; E.hcL2a.innerHTML = ch; } E.hcL2a.className = '';
       setT(E.hcL2b, '+' + rub(Math.round(o.base * (R.sty ? R.sty.mult : 1))));
     }
+    // этап 5.3: ещё заказы в кузове (Газель, ПАЗик)
+    const xs = R.extra && R.extra.length ? R.extra.map(function (e) { const sp = R.spotOf(e.ptr); return '<span>+ ' + esc(e.ord.addr) + '</span><b>' + Math.round(Math.hypot(sp[0] - me.x, sp[1] - me.z)) + ' м</b>'; }).join('') : '';
+    if (E.hcX && E.hcX._h !== xs) { E.hcX._h = xs; E.hcX.innerHTML = xs; E.hcX.classList.toggle('on', !!xs); }
   } else {
     const dg = g ? Math.round(Math.hypot(g.x - me.x, g.z - me.z)) : 0;
     setT(E.hcTitle, foot ? 'ПАТРУЛЬНЫЙ' : 'ОРИЕНТИРОВКА');
     setT(E.hcTag, dg + ' м');
-    setT(E.hcWho, !g ? '' : (g.foot ? 'Гегич пешком' : (g.spec ? 'угнал: ' + String(g.spec.n).toLowerCase() : 'ВАЗ-2104, вишнёвая'))); setT(E.hcTm, '');
+    setT(E.hcWho, !g ? '' : (g.foot ? 'Гегич пешком' : (g.spec ? 'угнал: ' + String(g.spec.n).toLowerCase() : 'ВАЗ-2104, ' + (g.lk && g.lk.p && g.lk.p !== 'stock' ? cosItem('p', g.lk.p).n : 'вишнёвая')))); setT(E.hcTm, '');
     setT(E.hcL1, o ? 'везёт: ' + o.addr : ''); setT(E.hcDist, '');
     let st = '● видно', bad = false;
     if (g && g.ghost > 0) { st = '● невидимка'; bad = true; } else if (R.decoyT > 0) { st = '● двоится на радаре'; bad = true; } else if (dg < 40) st = '● сидишь на хвосте';
@@ -273,6 +277,7 @@ export function radar(R) {
   const dirs = ['С', 'В', 'Ю', 'З'], ang = [0, -Math.PI / 2, Math.PI, Math.PI / 2];
   for (let i = 0; i < 4; i++) { let b = ang[i] - cy; while (b > Math.PI) b -= Math.PI * 2; while (b < -Math.PI) b += Math.PI * 2; if (Math.abs(b) < Math.PI / 2) html += '<i style="left:' + ((0.5 - b / Math.PI) * W).toFixed(0) + 'px">' + dirs[i] + '</i>'; }
   const s0 = R.pkSpot(); add(s0[0], s0[1], 'pk', Math.round(Math.hypot(s0[0] - me.x, s0[1] - me.z)) + 'м', R.role !== 'guard');
+  if (R.role !== 'guard') (R.extra || []).forEach(function (e) { const sp = R.spotOf(e.ptr); add(sp[0], sp[1], 'pk2', Math.round(Math.hypot(sp[0] - me.x, sp[1] - me.z)) + 'м'); });
   if (R.drop && R.drop.on) add(R.drop.x, R.drop.z, 'dr', 'ДРОП');
   (R.nukes || []).forEach(function (N) { if (!N.boom) add(N.x, N.z, 'nk', 'БОМБА', true); });
   if (R.vasya && R.vasya.on && Math.hypot(R.vasya.x - me.x, R.vasya.z - me.z) < 160) add(R.vasya.x, R.vasya.z, 'vs', 'ВАСЯ');

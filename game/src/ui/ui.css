@@ -161,6 +161,41 @@ body.touch .mn-ctrl { display: none; }
 .gar-sep { border-top: 2px dashed #b9b3a4; margin: 4px 0 2px; }
 .gar-soon { margin-top: auto; font: 700 18px/1.05 var(--f-hand); color: var(--muted); }
 .gar-soon b { color: var(--red); }
+/* этап 5.3: гараж - покупка, прокачка, внешний вид, образы */
+#garBody { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; display: flex; flex-direction: column; gap: 4px; padding-bottom: 6px; }
+#garBody::-webkit-scrollbar { display: none; }
+.tabs button.off { opacity: .35; pointer-events: none; }
+.gtag .gt-pr { font: 700 12px var(--f-mono); white-space: nowrap; } .gtag .gt-cur { color: var(--red); }
+.gar-role { font: 700 19px/1.05 var(--f-hand); color: var(--ink); }
+.gar-act { display: flex; justify-content: center; padding: 4px 0 2px; }
+.gar-btn { min-height: 44px; padding: 6px 14px; border: 2px solid var(--ink); background: var(--yel); color: var(--ink); font-size: 13px; box-shadow: 3px 3px 0 var(--ink); cursor: pointer; transform: rotate(-1deg); }
+.gar-btn.ask { background: var(--red); color: var(--paper); animation: garPulse .5s ease-in-out infinite alternate; }
+.gar-btn.poor { background: var(--paper2); color: var(--muted); }
+@keyframes garPulse { to { transform: rotate(1deg) scale(1.04); } }
+.gar-stamp { display: inline-block; padding: 4px 12px; border: 3px solid var(--red); color: var(--red); font-size: 16px; transform: rotate(-4deg); opacity: .9; }
+.gar-msg { min-height: 18px; font: 700 17px/1 var(--f-hand); color: var(--red); }
+.gar-note { font: 700 10px/1.2 var(--f-mono); color: var(--muted2); text-transform: uppercase; }
+.up-r { display: grid; grid-template-columns: minmax(0, 1fr) auto 86px; align-items: center; gap: 6px; min-height: 40px; border-bottom: 1px dashed #c9c1ad; }
+.up-n { font: 700 13px/1.1 var(--f-mono); } .up-n small { display: block; font: 700 14px/1 var(--f-hand); color: var(--muted); }
+.bk.up5 i { width: 11px; height: 14px; } .bk.up5 i.x { background: var(--red); border-color: var(--red); }
+.up-b { min-height: 34px; border: 2px solid var(--ink); background: var(--yel); font: 700 12px var(--f-mono); cursor: pointer; }
+.up-b.poor { background: var(--paper2); color: var(--muted); } .up-b.max { background: var(--ink); color: var(--yel); } .up-b:disabled { cursor: default; }
+.lk-h { font-size: 10px; margin-top: 4px; color: var(--muted); }
+.sw { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.swb { position: relative; height: 34px; padding: 0; border: 2px solid var(--ink); background: var(--paper); cursor: pointer; }
+.swb i { position: absolute; inset: 3px; display: block; }
+.swb em { position: absolute; left: -2px; right: -2px; bottom: -2px; font: 700 8px/12px var(--f-mono); font-style: normal; background: var(--ink); color: var(--yel); text-align: center; }
+.swb.on { box-shadow: 0 0 0 3px var(--yel), 0 0 0 5px var(--ink); }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.chip { min-height: 32px; padding: 3px 9px; border: 2px solid var(--ink); background: var(--paper); font: 700 12px var(--f-mono); cursor: pointer; }
+.chip em, .lkb em { font-style: normal; margin-left: 6px; padding: 1px 4px; background: var(--ink); color: var(--yel); font: 700 10px var(--f-mono); }
+.chip.on, .lkb.on { background: var(--yel); box-shadow: 2px 2px 0 var(--ink); }
+.chip:disabled, .swb:disabled { opacity: .45; cursor: default; }
+.looks { display: flex; flex-direction: column; gap: 6px; }
+.lkb { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 44px; padding: 3px 8px; border: 2px solid var(--ink); background: var(--paper); text-align: left; cursor: pointer; }
+.lkb i { display: block; width: 26px; height: 34px; border: 2px solid var(--ink); box-sizing: border-box; }
+.lkb span { font: 700 13px/1.05 var(--f-mono); } .lkb small { display: block; font: 700 14px/1 var(--f-hand); color: var(--muted); }
+.lkb b { font: 700 16px var(--f-mono); color: var(--green); }
 
 /* ---------- задания ---------- */
 #tasks .cols { max-width: 860px; margin: 0 auto; max-height: 400px; }
@@ -485,8 +520,9 @@ body.port .set-card { overflow: visible; }
 body.port .set-card .grid2 { grid-template-columns: 1fr; gap: 12px; }
 body.port .res-l { width: auto; }
 body.port #vsOver .cols { margin-top: calc(var(--st) + 24px); }
-body.port .gar-list { position: relative; left: auto; top: auto; bottom: auto; width: auto; margin: calc(var(--st) + 52px) var(--sr) 0 var(--sl); display: grid; grid-template-columns: 1fr 1fr; overflow: visible; }
-body.port .gar-card { position: relative; right: auto; top: auto; bottom: auto; width: auto; margin: 16px var(--sr) 24px var(--sl); min-height: 330px; }
+body.port .gar-list { position: relative; left: auto; top: auto; bottom: auto; width: auto; margin: calc(var(--st) + 52px) var(--sr) 0 var(--sl); display: flex; flex-direction: row; overflow-x: auto; overflow-y: hidden; padding: 4px 2px 10px; }
+body.port .gar-list .gtag { flex: 0 0 172px; transform: none; } /* этап 5.3: машины - лентой, чтобы под ней была видна машина на круге */
+body.port .gar-card { position: relative; right: auto; top: auto; bottom: auto; width: auto; margin: 430px var(--sr) 24px var(--sl); min-height: 330px; }
 body.port .bench-card { width: calc(100% - 32px); }
 
 /* пауза и итог гонки: HUD не просвечивает */
@@ -495,3 +531,8 @@ body.paused #rHud, body.results #rHud, body.paused #vasBubble, body.results #vas
 .rules { display: flex; flex-direction: column; gap: 4px; font: 700 12px/1.35 var(--f-mono); color: var(--ink); }
 .rules b { font: 400 10px var(--f-hd); }
 .rules .g { color: var(--red); } .rules .c { color: var(--blue); }
+
+/* этап 5.3: доп. заказы в карточке (Газель, ПАЗик) и на рулетке */
+.hc-x { display: none; grid-template-columns: minmax(0, 1fr) auto; gap: 0 6px; font: 700 11px/1.35 var(--f-mono); color: #b4520f; }
+.hc-x.on { display: grid; } .hc-x span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .hc-x b { font-weight: 700; }
+#rRadarIn .rm.pk2 { background: #ff8c42; }

@@ -14,7 +14,7 @@ import { P as PREF } from '../core/prefs.js';
 import * as Notify from '../ui/notify.js';
 import * as HUD from '../ui/hud.js';
 import * as PROFILE from '../ui/profile.js';
-import { Load, menuRefresh, tasksRender, garageRender, garageSel, settingsBind, settingsRender, resultsFill, share, BOT_URL } from '../ui/screens.js';
+import { Load, menuRefresh, tasksRender, garageRender, garageSel, garageOpen, garageTab, settingsBind, settingsRender, resultsFill, share, BOT_URL } from '../ui/screens.js';
 import { VERDICT, CASE_LINES, reasonLine } from '../ui/flavor.js';
 import { buildVehicle, decalAtlas } from '../vehicles/models.js';
 import { carMats, cloneMat, crackPatch } from '../vehicles/mats.js';
@@ -23,8 +23,10 @@ import { VEH, vehType, vehCol } from '../vehicles/specs.js';
 import { driveGround, driveAir, bodyMotion, GEARS } from '../vehicles/drive.js';
 import { EngineVoice, SirenVoice, SquealVoice, NoiseVoice, spatial, starter, engineInput, engineProfile } from '../audio/cars.js';
 import { PPL, pplLoad, pplHero, pplCrowd, npcLook, banditLook, Rider, FLAG as PFLAG } from '../chars/people.js';
-import { playInit, playStart, playOrder, playDeliver, playHit, playEvent, playTick, playResult } from '../play/race.js';
+import { playInit, playStart, playOrder, playDeliver, playHit, playEvent, playTick, playResult, playSlots } from '../play/race.js';
 import { cityInit, cityStart, cityStop, cityTick, cityAI, cityOffense, cityWash, cityHud, cityResult, starsTxt } from '../play/city.js';
+import { SHOP_BY, carSpec, cosOf, modelOpts, modelKey, lookPack, lookUnpack, cosItem, NO_RACK } from '../play/garage.js';
+import { buildGarage } from '../render/garage.js';
 Load.set('code', 'ok'); Load.set('city', 'run'); Load.tip();
 /* этап 2.5: карта - центр Петербурга по OpenStreetMap (1:1); старая выдуманная карта - #map=old */
 var MAPID = /[#&]map=old\b/.test(location.hash) ? 'old' : 'spb', SPB = { data: null, err: null };
@@ -2212,11 +2214,12 @@ var Game = {
       var dm = this.demo; dm.t += dt; t = dm.t;
       if (!g || this.screen === 'menu') {
         Snd.intense = false;
+        // этап 5.3: гараж - своя сцена (бокс ГСК), улица раннера не обновляется и не рисуется
+        if (UI.garage) { garTick(dt); this.updateCam(null, dt, true); renderFrame(renderer, GAR3D.room.scene, camera, dt); return; }
         updateCity(dm.dist, dt);
         applyTOD(0.3 + Math.sin(t * 0.05) * 0.02);
         GUARD.visible = false;
         this.menuIdle(dt, t);
-        if (UI.garage) { GEG.root.visible = false; CAR.visible = false; if (MENU_HERO) MENU_HERO.root.visible = false; if (!GAR3D.cur) garShow('zhiga'); var G3 = GAR3D.cur.root; G3.visible = true; G3.position.set(0, 0, -6); G3.rotation.set(0, t * 0.45, 0); }
         updateFx(dt, 0);
         this.updateCam(null, dt, true);
       } else {
@@ -4668,6 +4671,8 @@ var RACE = {
     carPrep(this.G); this.Cs.forEach(carPrep); this.Om.forEach(carPrep);
     this.fx = new RFx(sc); this.nukeFx = new NukeFx(sc, noiseTex()); // этап 4.3
     this.beacon = buildBeacon(); sc.add(this.beacon);
+    // этап 5.3: маяки доп. заказов (Газель, ПАЗик) - оранжевые
+    this.beaconX = [0, 1].map(function () { var b = buildBeacon(); b.traverse(function (o) { if (o.isMesh && o.material && o.material.blending === THREE.AdditiveBlending) { o.material = o.material.clone(); o.material.color.set('#ff8a3a'); } }); b.userData.ring.material = b.userData.ring.material.clone(); b.userData.ring.material.color.set('#ff8c42'); b.visible = false; sc.add(b); return b; });
     this.vasya = { m: buildVasya(), on: false, t: 0, next: 14 }; this.vasya.m.scale.setScalar(1.3); this.vasya.m.visible = false; sc.add(this.vasya.m);
     var nn = RW.nitroSpots.length;
     this.nitroM = new THREE.InstancedMesh(CylG(0.4, 0.4, 1.0, 14), mat('#d62828', { emissive: '#5a0000', emissiveIntensity: 0.6 }), nn);
@@ -4720,7 +4725,7 @@ var RACE = {
       var tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTex(['ВАСЯ НАРКОМАН'], 'rgba(20,20,30,0.75)', '#ffd23f', 512, 96, 44), depthTest: false })); tag.scale.set(3.2, 0.6, 1); tag.position.y = 2.45; vh.root.add(tag);
       vh.root.refs = { wbag: bag }; ['armL', 'armR', 'legL', 'legR', 'head', 'upper', 'pelvis'].forEach(function (k) { vh.root.refs[k] = new THREE.Object3D(); }); V.m = vh.root; V.h = vh;
       // меню: новый Гегич вместо большеголового
-      if (!MENU_HERO) { MENU_HERO = pplHero('gegich'); MENU_HERO.root.scale.setScalar(1.32); MENU_HERO.gun = false; MENU_HERO.menuI = -1; MENU_HERO.menuT = 0; scene.add(MENU_HERO.root); MENU_HERO.root.visible = false; }
+      if (!MENU_HERO) { MENU_HERO = pplHero('gegich'); MENU_HERO.root.scale.setScalar(1.32); MENU_HERO.gun = false; MENU_HERO.menuI = -1; MENU_HERO.menuT = 0; scene.add(MENU_HERO.root); MENU_HERO.root.visible = false; heroLook(MENU_HERO, PROFILE.PROF.gar.look); }
       // прогрев шейдеров: герои и толпа видимы на время prepGpu
       this.warmP = [pplHero('gegich'), pplHero('cop')];
       this.warmP.forEach(function (h, i) { h.root.position.set(i * 2, -50, 0); h.gun = true; h.update(0.01); sc.add(h.root); });
@@ -4760,6 +4765,7 @@ var RACE = {
     this.geg = this.list.filter(function (c) { return c.role === 'gegich'; })[0];
     this.cops = this.list.filter(function (c) { return c.role === 'guard'; });
     this.cars = { gegich: this.geg, guard: this.cops[0] };
+    raceGarage(this, !!solo); // этап 5.3: машина Гегича из гаража (соло) или стоковая Жига с внешним видом игрока (онлайн)
     this.Cs.forEach(function (M, i) { M.root.visible = i < self.cops.length; M.used = i < self.cops.length; }); this.Om.forEach(function (M) { M.root.visible = false; M.used = false; });
     this.list.forEach(function (c) { self.resetModel(c.M); self.nameTag(c); });
     this.updOt(); race3Start(this);
@@ -4768,7 +4774,8 @@ var RACE = {
     (this.haz || []).forEach(function (h) { if (h.mesh) self.scene.remove(h.mesh); }); this.haz = [];
     var idx = RW.spots.map(function (_, i) { return i; }), rr = seededRand(seed ^ 0x9e37);
     for (var i = idx.length - 1; i > 0; i--) { var j = Math.floor(rr() * (i + 1)), tmp = idx[i]; idx[i] = idx[j]; idx[j] = tmp; }
-    this.pkSeq = idx; this.pkPtr = this.nextPk(0, this.geg); this.pkMax = RACE_PK; playStart(this); // этап 5.1: заказы и стиль
+    this.extra = []; this.pkSeq = idx; this.pkPtr = this.nextPk(0, this.geg); this.pkMax = RACE_PK; playStart(this); // этап 5.1: заказы и стиль
+    playSlots(this); // этап 5.3: Газель и ПАЗик берут несколько заказов
     if (this.mode === 'city') { this.pkMax = Infinity; cityStart(this); } this.arK = 1;
     this.nitro = RW.nitroSpots.map(function () { return 0; });
     this.resetProps();
@@ -4822,11 +4829,20 @@ var RACE = {
   },
   nextPk: function (from, car) {
     var n = this.pkSeq.length;
-    for (var k = from; k < from + n; k++) { var s = RW.spots[this.pkSeq[k % n]], d = Math.hypot(s[0] - car.x, s[1] - car.z); if (d > 100 && d < 270) return k; }
-    for (k = from; k < from + n; k++) { s = RW.spots[this.pkSeq[k % n]]; if (Math.hypot(s[0] - car.x, s[1] - car.z) > 70) return k; }
+    for (var k = from; k < from + n; k++) { if (this.spotBusy(k)) continue; var s = RW.spots[this.pkSeq[k % n]], d = Math.hypot(s[0] - car.x, s[1] - car.z); if (d > 100 && d < 270) return k; }
+    for (k = from; k < from + n; k++) { if (this.spotBusy(k)) continue; s = RW.spots[this.pkSeq[k % n]]; if (Math.hypot(s[0] - car.x, s[1] - car.z) > 70) return k; }
     return from;
   },
+  // этап 5.3: точка занята другим заказом (у Газели и ПАЗика заказов несколько; в онлайне extra пустой)
+  spotBusy: function (k) {
+    if (!this.extra || !this.extra.length) return false;
+    var n = this.pkSeq.length, si = this.pkSeq[k % n];
+    if (k !== this.pkPtr && this.pkSeq[this.pkPtr % n] === si) return true;
+    for (var i = 0; i < this.extra.length; i++) if (this.extra[i].ptr !== k && this.pkSeq[this.extra[i].ptr % n] === si) return true;
+    return false;
+  },
   pkSpot: function () { return RW.spots[this.pkSeq[this.pkPtr % this.pkSeq.length]]; },
+  spotOf: function (ptr) { return RW.spots[this.pkSeq[ptr % this.pkSeq.length]]; },
   buildTraffic: function (seed) {
     var rr = seededRand(seed ^ 0x51ED), V = RW.gv, self = this;
     var ok = this.tOk = function (i) { var v = V[i]; return !v.round && v.k !== 'park' && v.k !== 'pier'; };
@@ -4911,7 +4927,7 @@ var RACE = {
     if (car.wreck > 0) inp = { gas: 0, brake: 1, steer: 0 };
     // нитро (этап 3.3): Shift, двойное нажатие на газ или кнопка-спидометр; у Васи-буста - бесконечное
     car.nOn = !!inp.nitro && car.nitro > 0.02 && !car.air && car.wreck <= 0 && !(car.emp > 0) && !(car.stall > 0) && !(car.nonitro > 0) && !(car.fly > 0) && (inp.gas > 0 || car.bot);
-    if (car.nOn && car.boost <= 0) car.nitro = Math.max(0, car.nitro - dt * 0.3); else if (!car.nOn) car.nitro = Math.min(1, car.nitro + dt * (car.local ? 0.024 : 0.035)); // этап 5.1: у игрока остальное заряжает стиль
+    if (car.nOn && car.boost <= 0) car.nitro = Math.max(0, car.nitro - dt * 0.3 * (S.nitD || 1)); else if (!car.nOn) car.nitro = Math.min(1, car.nitro + dt * (car.local ? 0.024 : 0.035) * (S.nitC || 1)); // этап 5.1: у игрока остальное заряжает стиль; 5.3: прокачка нитро
     var max = S.max * (car.flat > 0 ? 0.5 : 1) * (car.bot ? 0.93 : 1) * (car.spK || 1) * (car.heliSlow > 0 ? 0.78 : 1) * (car.mud > 0 ? 0.38 : 1) * (car.smoke > 0 ? 0.8 : 1) * (car.nOn ? 1.25 : 1);
     car.thr = inp.gas; car.brake = inp.brake; car.hb = !!inp.hb;
     var steerIn = inp.steer; if (car.halu > 0) steerIn = clamp(steerIn + Math.sin(this.t * 1.7) * 0.18, -1, 1);
@@ -5192,6 +5208,7 @@ var RACE = {
         if (!car || car.air || car.fly > 0 || (H.hit[car.id] || 0) > self.t) return;
         var d = Math.hypot(car.x - H.x, car.z - H.z);
         if (H.k === 'oil' && car.role === 'guard' && d < 2.8) { H.hit[car.id] = self.t + 2; car.spin = 1.4; car.spinDir = Math.random() < 0.5 ? -1 : 1; Snd.whoosh(); self.hazHit(car, 'oil', H.o); }
+        if (H.k === 'spikes' && car.role === 'gegich' && d < 2.4 && racePerk(car).spikes) { H.hit[car.id] = self.t + 3; if (car.local && !(self.cd.spkMsg > 0)) { self.cd.spkMsg = 4; self.toast('УАЗУ ШИПЫ НЕ СТРАШНЫ', '#9be564'); } return; } // этап 5.3
         if ((H.k === 'spikes' && car.role === 'gegich' && d < 2.4) || (H.k === 'nails' && car.role === 'guard' && d < 3.2)) { H.hit[car.id] = self.t + 3; car.flat = 3.5; RA.pop(); self.damage(car, 8, 'spikes'); self.fx.emit('smoke', car.x, 0.5, car.z, '#888', 14, 3, 1, 1); self.hazHit(car, H.k, H.o); H.life = Math.min(H.life, 1.5); }
         if (H.k === 'smoke' && car.role === 'guard' && d < 6.5) { car.smoke = 0.4; if (car.local && !(self.cd.smokeMsg > 0)) { self.cd.smokeMsg = 3; $('rSmoke').classList.add('on'); setTimeout(function () { $('rSmoke').classList.remove('on'); }, 2400); self.toast('НИЧЕГО НЕ ВИДНО!', '#aab0bc'); } if (car.bot) car.blind = 2; }
       });
@@ -5216,6 +5233,7 @@ var RACE = {
     var p = { t: 'rs', x: r2(m.x), z: r2(m.z), y: r2(m.y), a: r2(m.a), vx: r2(m.vx), vz: r2(m.vz), st: Math.round(m.st * 100), n: m.nOn ? 1 : 0, b: m.brake ? 1 : 0, sp: m.spin > 0 ? 1 : 0, fl: m.flat > 0 ? 1 : 0, sk: m.sunk ? 1 : 0, tm: r2(this.t),
       hp: Math.round(m.hp), wr: m.wreck > 0 ? 1 : 0, fy: m.fly > 0 ? 1 : 0, gh: m.ghost > 0 ? 1 : 0, bo: m.boost > 0 ? 1 : 0, ar2: m.armor > 0 ? 1 : 0, tk: this.tasksDone || 0, ft: m.foot ? 1 : 0, vm: m.vm || 'own', sht: this.firing ? 1 : 0 };
     if (m.foot && m.pv) p.pv = m.pv;
+    if (m.lkS && (this.lkN = (this.lkN || 0) + 1) % 30 === 1) p.lk = m.lkS; // этап 5.3: внешний вид (старые версии поле не читают)
     if (this.role === 'gegich') { p.ar = r2(this.ar); p.pk = this.pk; p.pp = this.pkPtr; }
     netSend(p);
   },
@@ -5227,6 +5245,7 @@ var RACE = {
       o.heard = performance.now(); o.net = m; o.netAt = performance.now();
       if (o.role === 'gegich' && this.role === 'guard' && m.ar !== undefined) { this.ar = m.ar; this.pk = m.pk; this.pkPtr = m.pp; if (Math.abs(m.tm - this.t) > 1.5) this.t += (m.tm - this.t) * 0.2; }
       if (m.wr && !(o.wreck > 0)) { this.boom(o.x, o.y + 0.8, o.z, 1); o.wreck = 1; if (o.role === 'guard' && this.me.role === 'gegich' && o.lastRamBy === this.me.id && this.t - (o.lastRamT || -9) < 2.5) playEvent(this, 'takedown'); } else if (!m.wr) o.wreck = 0;
+      if (m.lk && o.role === 'gegich' && typeof m.lk === 'string' && m.lk.length < 64 && m.lk !== o.lkS) raceRemoteLook(this, o, m.lk);
       o.foot = !!m.ft; o.shooting = !!m.sht; o.pv = m.pv || null; if ((m.vm || 'own') !== o.vm) race3RemoteModel(this, o, m.vm || 'own');
       o.hp = m.hp; o.fly = m.fy ? 1 : 0; o.ghost = m.gh ? 1 : 0; o.boost = m.bo ? 1 : 0; o.armor = m.ar2 ? 1 : 0; o.tk = m.tk || 0;
       return;
@@ -5268,6 +5287,18 @@ var RACE = {
       if (!this.solo) netSend({ t: 'rpk', n: this.pk, p: this.pkPtr });
       if (this.city && g.local) cityOffense(this, 'order');
       if (this.pk >= RACE_PK && this.mode !== 'city') { this.end('gegich', 'packages', true); return; }
+      playSlots(this);
+    }
+    // этап 5.3: дополнительные заказы (Газель, ПАЗик) - только у своей машины в одиночной игре
+    if (auth && g && g.local && this.extra.length && !g.air && g.wreck <= 0) for (var xi = 0; xi < this.extra.length; xi++) {
+      var xe = this.extra[xi], xs = RW.spots[this.pkSeq[xe.ptr % this.pkSeq.length]];
+      if (Math.hypot(g.x - xs[0], g.z - xs[1]) < 4.2 && Math.abs(g.y - (xs[2] || 0)) < 2) {
+        playDeliver(this, g, xe.ord); this.pk++; Snd.steal(); Snd.coin(); this.fx.emit('spark', xs[0], (xs[2] || 0) + 2, xs[1], '#ff8c42', 40, 7, 0.9, 5); this.addPts(1);
+        this.extra.splice(xi, 1); playSlots(this);
+        if (this.city) cityOffense(this, 'order');
+        if (this.pk >= RACE_PK && this.mode !== 'city') { this.end('gegich', 'packages', true); return; }
+        break;
+      }
     }
     for (var i = 0; i < RW.nitroSpots.length; i++) {
       if (this.nitro[i] > 0) { this.nitro[i] -= dt; continue; }
@@ -5280,7 +5311,7 @@ var RACE = {
     if (!auth || !g) return;
     var gs = Math.hypot(g.vx, g.vz), near = 0;
     this.cops.forEach(function (c) { if (c.wreck <= 0 && !c.calm && Math.hypot(g.x - c.x, g.z - c.z) < 7.5 && Math.abs(g.y - c.y) < 2) near++; });
-    if (near && !g.air && !g.sunk && g.fly <= 0) this.ar += dt * (gs < 7 ? 0.55 : (gs < 14 ? 0.2 : 0.05)) * (1 + 0.5 * (near - 1)) * (this.arK || 1);
+    if (near && !g.air && !g.sunk && g.fly <= 0) this.ar += dt * (gs < 7 ? 0.55 : (gs < 14 ? 0.2 : 0.05)) * (1 + 0.5 * (near - 1)) * (this.arK || 1) * (racePerk(g).arrestK || 1);
     else this.ar -= dt * 0.2;
     this.ar = clamp(this.ar, 0, 1);
     if (this.ar >= 1) { this.end('guard', 'arrest', true); return; }
@@ -5336,7 +5367,7 @@ var RACE = {
     var win = w === this.role, st; try { st = JSON.parse(localStorage.getItem('gegich_race') || '{}'); } catch (e) { st = {}; }
     var key = (this.role === 'gegich' ? 'g' : 'c') + (win ? 'W' : 'L'); st[key] = (st[key] || 0) + 1; try { localStorage.setItem('gegich_race', JSON.stringify(st)); } catch (e) {}
     var me = this.me, rst = this.st || {}, kmh = Math.round(this.maxSpd * 3.6), self = this;
-    var res = { role: this.role, win: win, solo: this.solo, pk: this.pk, tasks: this.tasksDone || 0, kmh: kmh, st: rst, reason: r, t: this.t };
+    var res = { role: this.role, win: win, solo: this.solo, pk: this.pk, tasks: this.tasksDone || 0, kmh: kmh, st: rst, reason: r, t: this.t, car: this.geg && this.geg.local ? this.geg.carId : undefined, payAdd: this.payAdd || 0 };
     playResult(this, res); // этап 5.1: деньги за заказы, стиль, чаевые
     var pay = PROFILE.applyRace(res); this.lastRes = res;
     var lines = [['время', fmt(Math.min(this.t, RACE_LIMIT))], ['заказы', this.pk + '/' + RACE_PK + (res.orderPay !== undefined ? ' · ' + PROFILE.rub(res.orderPay) : '')], ['задания', (this.tasksDone || 0) + '/' + TASKS_WIN], ['макс. скорость', kmh + ' км/ч']];
@@ -5361,17 +5392,18 @@ var RACE = {
   cityResults: function (w, r) {
     // разбилась без погони - эвакуатор, без штрафа; задержали или разнесли в погоне - штраф 30% выручки
     var lost = w !== 'gegich', busted = lost && !(r === 'wreck' && this.city && this.city.W.state === 'calm'), rst = this.st || {}, kmh = Math.round(this.maxSpd * 3.6);
-    var res = { role: 'gegich', win: !lost, solo: true, pk: this.pk, tasks: this.tasksDone || 0, kmh: kmh, st: rst, reason: r, t: this.t };
+    var res = { role: 'gegich', win: !lost, solo: true, pk: this.pk, tasks: this.tasksDone || 0, kmh: kmh, st: rst, reason: r, t: this.t, car: this.geg ? this.geg.carId : 'zhiga', payAdd: this.payAdd || 0 };
     playResult(this, res); cityResult(this, res, busted);
     var pay = PROFILE.applyRace(res); this.lastRes = res;
     var lines = [['время смены', fmt(this.t)], ['заказы', this.pk + ' · ' + PROFILE.rub(res.orderPay || 0)]];
+    if (res.car && res.car !== 'zhiga') lines.splice(1, 0, ['машина', (VSPEC[res.car] || VSPEC.zhiga).name + (res.payAdd ? ' · шашечки +' + PROFILE.rub(res.payAdd) : '')]);
     if (res.pursuits > 0) lines.push(['ушёл от погони', res.evaded + ' из ' + res.pursuits + (res.evadeMoney ? ' · ' + PROFILE.rub(res.evadeMoney) : '')]);
     lines.push(['макс. розыск', res.maxStars ? starsTxt(res.maxStars) : 'не искали']);
     if (res.style > 0) lines.push(['стиль', res.style + (res.styleBest ? ' · лучшая цепочка ' + res.styleBest : '')]);
     if (res.fine > 0) lines.push(['штраф', '-' + PROFILE.rub(res.fine)]);
     if (res.washN > 0 && lines.length < 7) lines.push(['перекрасился', String(res.washN)]);
     if (lines.length < 7) lines.push(['макс. скорость', kmh + ' км/ч']);
-    resultsFill({ verdict: busted ? 'ГЕГИЧ ЗАДЕРЖАН' : (lost ? 'ЖИГА РАЗБИТА' : 'СМЕНА СДАНА'), win: !lost, who: 'свободный город · смена ' + fmt(this.t),
+    resultsFill({ verdict: busted ? 'ГЕГИЧ ЗАДЕРЖАН' : (lost ? carWrecked(res.car) : 'СМЕНА СДАНА'), win: !lost, who: 'свободный город · смена ' + fmt(this.t),
       sub: busted ? (r === 'wreck' ? 'Жигу разнесли на глазах у полиции' : 'полиция прижала Жигу') + ' · штраф 30% выручки' : (lost ? 'эвакуатор увёз Жигу, выручка в кармане' : 'смена сдана, выручка в кармане'),
       money: pay.money, xp: pay.xp, lvl: pay.lvl, up: pay.up, daily: pay.daily, lines: lines,
       players: [{ g: true, nick: 'Ты', note: 'заказы ' + this.pk }, { g: false, nick: 'ДПС города', note: 'погонь ' + (res.pursuits || 0) }],
@@ -5596,6 +5628,7 @@ var RACE = {
     if (this.boomL > 0) { var bp = this.boomP; this.siren.position.set(bp[0], bp[1], bp[2]); this.siren.color.set('#ff9a40'); this.siren.intensity = this.boomL * this.boomL * 26 * POINT_K; this.siren.distance = 55; this.boomL -= dt * 2.6; }
     else if (this.siren.distance !== 18) this.siren.distance = 18;
     var s0 = this.pkSpot(); this.beacon.position.set(s0[0], s0[2] || 0, s0[1]); this.beacon.visible = !this.ended;
+    for (var bxi = 0; bxi < this.beaconX.length; bxi++) { var bX = this.beaconX[bxi], eX = this.extra && this.extra[bxi]; bX.visible = !!eX && !this.ended; if (eX) { var sX = this.spotOf(eX.ptr); bX.position.set(sX[0], sX[2] || 0, sX[1]); bX.userData.bag.rotation.y = -t * 2; bX.userData.bag.position.y = 2 + Math.sin(t * 3 + bxi) * 0.3; } }
     var bu = this.beacon.userData; bu.bag.rotation.y = t * 2; bu.bag.position.y = 2 + Math.sin(t * 3) * 0.3; bu.ring.scale.setScalar(1 + Math.sin(t * 4) * 0.08);
     var Mx = new THREE.Matrix4(), Rm4 = new THREE.Matrix4(), Zm = new THREE.Matrix4().makeScale(0, 0, 0), gp = this.nitroG.geometry.attributes.position.array;
     for (var i = 0; i < RW.nitroSpots.length; i++) {
@@ -6155,7 +6188,7 @@ function raceShooters(R, dt) {
     }
     // цель
     var best = null, bd = 64;
-    cars.forEach(function (car) { if (car.wreck > 0 || car.sunk || (car.ghost > 0 && car !== me)) return; var d = Math.hypot(car.x - s.x, car.z - s.z); if (d < bd && Math.abs(car.y - s.y) < 14) { bd = d; best = car; } });
+    cars.forEach(function (car) { if (car.wreck > 0 || car.sunk || (car.ghost > 0 && car !== me) || racePerk(car).bandit) return; var d = Math.hypot(car.x - s.x, car.z - s.z); if (d < bd && Math.abs(car.y - s.y) < 14) { bd = d; best = car; } });
     if (R.crowd) { pplNpcClip(s, s.burst > 0 ? 'shoot' : best && s.los ? 'aim' : 'look'); pplNpcAnim(s, dt, 0); }
     if (!best) { s.burst = 0; return; }
     s.losT -= dt; if (s.losT <= 0) { s.losT = 0.4; s.los = rwLOS(s.x, s.y + 1.5, s.z, best.x, best.y + 0.9, best.z); }
@@ -6406,6 +6439,7 @@ function raceMinimap(R) {
   var CHd = R.city ? cityHud(R) : null; // этап 5.2: зона поиска и вертолёт
   if (CHd && CHd.zone) { x.save(); x.strokeStyle = 'rgba(255,70,60,0.9)'; x.fillStyle = 'rgba(255,70,60,0.13)'; x.lineWidth = 2; x.setLineDash([6, 4]); x.beginPath(); x.arc(X(CHd.zone.x), Y(CHd.zone.z), Math.max(8, CHd.zone.r * s), 0, 7); x.fill(); x.stroke(); x.restore(); }
   if (CHd && CHd.heli) { var hx = X(CHd.heli.x), hy = Y(CHd.heli.z); if (hx > 4 && hx < S - 4 && hy > 4 && hy < S - 4) { x.strokeStyle = '#7bdff2'; x.lineWidth = 2; x.beginPath(); x.moveTo(hx - 6, hy - 6); x.lineTo(hx + 6, hy + 6); x.moveTo(hx + 6, hy - 6); x.lineTo(hx - 6, hy + 6); x.stroke(); } }
+  (R.extra || []).forEach(function (e) { var sx = R.spotOf(e.ptr); edge(sx[0], sx[1], '#ff8c42', 5 + Math.sin(t * 6 + 1) * 1.5); }); // этап 5.3: доп. заказы
   var s0 = R.pkSpot(); edge(s0[0], s0[1], '#ffd23f', 6 + Math.sin(t * 6) * 2);
   function car(c, col, isMe, a) {
     var ex = X(c.x), ey = Y(c.z);
@@ -6848,7 +6882,7 @@ function racePersonTick(R, c, dt) {
   var me = R.me, P = R.person[c.id];
   if (!P) {
     if (!c.foot) return;
-    var h = pplHero(c.role === 'gegich' ? 'gegich' : 'cop'); h.root.visible = false; R.scene.add(h.root);
+    var h = pplHero(c.role === 'gegich' ? 'gegich' : 'cop'); h.root.visible = false; R.scene.add(h.root); if (c.role === 'gegich') heroLook(h, c.lk ? c.lk.o : 'classic');
     P = R.person[c.id] = { root: h.root, hero: h, rider: new Rider(h), foot: false };
     P.rider.mode = 'car';
   }
@@ -7368,21 +7402,118 @@ settingsBind({ volume: function () { Snd.applyVol(); }, tilt: tiltAsk });
 settingsRender();
 
 /* гараж и задания */
-/* гараж: выбранная машина на поворотном круге (модели строятся при первом показе) */
-var GAR3D = { cur: null, id: '', cache: {} };
-function garShow(id) {
-  if (GAR3D.id === id && GAR3D.cur) return;
-  if (GAR3D.cur) GAR3D.cur.root.visible = false;
-  var M = GAR3D.cache[id], pol = id === 'vesta' || id === 'uaz' || id === 'omon';
-  if (!M) { M = GAR3D.cache[id] = makeCarModel(id, { driver: id === 'zhiga' ? 'gegich' : (pol ? 'cop' : 'civ'), police: pol }); M.cone.visible = false; M.jets.concat(M.nf).forEach(function (s) { s.visible = false; }); scene.add(M.root); }
-  M.root.visible = false; GAR3D.cur = M; GAR3D.id = id;
+/* этап 5.3: гараж - бокс ГСК «Пакет» (своя сцена, ~20 вызовов отрисовки вместо ~1 750 улицы раннера), машина на
+   поворотном круге во всём, что куплено (краска, диски, наклейки, груз на крыше), рядом Гегич в выбранном образе */
+var GAR3D = { cur: null, id: '', key: '', cache: {}, order: [], room: null, hero: null, t: 0 };
+function garRoom() {
+  if (GAR3D.room) return GAR3D.room;
+  var tx = PBR && TEX_READY && TEX.concrete && TEX.concrete.a ? { floor: TEX.concrete.a, wall: TEX.plaster && TEX.plaster.a } : null;
+  GAR3D.room = buildGarage({ pbr: PBR, shadows: !!QL.Q.p.shadows, env: PBR ? scene.environment : null, tex: tx, glow: GLOW });
+  if (PPL.ready) { try { var h = GAR3D.hero = pplHero('gegich'); h.gun = false; h.root.position.set(2.55, 0, -3.35); h.root.rotation.y = 0.35; h.root.scale.setScalar(1.02); GAR3D.room.scene.add(h.root); heroLook(h, PROFILE.PROF.gar.look); } catch (e) { GAR3D.hero = null; } }
+  return GAR3D.room;
 }
-function garSpec(id) { var s = VSPEC[id] || VSPEC.zhiga, b = function (v, lo, hi) { return clamp(Math.round((v - lo) / (hi - lo) * 5), 1, 5); }; return { kmh: s.kmh || Math.round(s.max * 3.6), sp: b(s.max, 22, 42), acc: b(s.acc, 9, 24), turn: b(s.turn, 1.4, 2.8), arm: b(1.6 - s.arm, 0.2, 1.4), hp: s.hp, kg: s.kg }; }
+/** образ Гегича на герое (пешком, в меню, в гараже) */
+function heroLook(h, id) { if (!h || !h.setLook) return; var L = cosItem('o', id || 'classic'); h.setLook(L.top, L.bot, L.shoe); }
+/** модель машины для гаража и гонки: Гегич за рулём, всё купленное на ней */
+function garModel(id, cos, look) {
+  var pol = id === 'vesta' || id === 'uaz' || id === 'omon', shop = !!SHOP_BY[id];
+  var o = Object.assign({ driver: shop ? 'gegich' : (pol ? 'cop' : 'civ'), police: pol }, shop ? modelOpts(id, cos, look) : {});
+  return makeCarModel(id, o);
+}
+function carDispose(M) {
+  if (!M) return; if (M.root.parent) M.root.parent.remove(M.root);
+  [M.bodyMesh, M.emMesh, M.glassMesh, M.decMesh].forEach(function (ms) { if (ms) ms.geometry.dispose(); });
+  [M.mats[0] && M.mats[0].m, M.emM, M.glM].forEach(function (m) { if (m) m.dispose(); });
+}
+/* ---------- этап 5.3: машина Гегича в гонке ----------
+   Соло: машина из гаража (прокачка - в spec0, роль - в perk). Онлайн: стоковая Жига (прокачка не решает), но с внешним
+   видом игрока; вид уходит в сеть полем lk сообщения rs (старая версия его не читает и видит обычную Жигу). */
+function carWrecked(id) { var n = (VSPEC[id] || VSPEC.zhiga).n, g = { uazC: 'Й', merc: 'Й', paz: 'Й', sport: 'Й', kamaz: 'Й', taxi: 'О' }[id]; return id && id !== 'zhiga' ? n + (g === 'Й' ? ' РАЗБИТ' : (g === 'О' ? ' РАЗБИТО' : ' РАЗБИТА')) : 'ЖИГА РАЗБИТА'; }
+var NOPERK = {}, STOCK_COS = { p: 'stock', r: 'stock', s: 'none', k: 'bag' };
+function racePerk(car) { return car && car.perk && !car.foot && (!car.vm || car.vm === 'own') ? car.perk : NOPERK; }
+/** модель машины Гегича: R.G0 - стоковая Жига (строится при загрузке), R.Gc - своя (одна, прошлая выбрасывается) */
+function raceUseG(R, id, cos, look) {
+  var key = modelKey(id, cos, look), M;
+  if (!R.G0) { R.G0 = R.G; R.G0.key = modelKey('zhiga', STOCK_COS, 'classic'); R.G0.glowScanned = true; }
+  if (R.G.key === key) return R.G;
+  var prev = R.Gc;
+  if (R.G0.key === key) M = R.G0;
+  else if (R.Gc && R.Gc.key === key) M = R.Gc;
+  else { M = garModel(id, cos, look); M.key = key; carPrep(M); M.root.visible = false; R.scene.add(M.root); R.Gc = M; }
+  var old = R.G;
+  if (old !== M) {
+    old.root.visible = false;
+    if (old.spot) { var sp = old.spot, hz = -M.L / 2 - 0.25; M.body.add(sp); M.body.add(sp.target); sp.position.set(0, 0.75, hz); sp.target.position.set(0, -0.3, hz - 14); M.spot = sp; old.spot = null; old.cone.material.visible = true; M.cone.material.visible = false; }
+    if (!M.glowScanned && R.glowB) { R.glowB.scan([M.root]); M.glowScanned = true; }
+    R.G = M;
+  }
+  if (prev && prev !== M && prev !== R.G0) {
+    if (R.glowB) R.glowB.list = R.glowB.list.filter(function (sp) { for (var o = sp; o; o = o.parent) if (o === prev.root) return false; return true; });
+    carDispose(prev); if (R.Gc === prev) R.Gc = null;
+  }
+  return M;
+}
+function raceGarage(R, solo) {
+  var g = R.geg; R.slots = 1; R.payK = 1; if (!g) return;
+  var gar = PROFILE.PROF.gar, id = 'zhiga', cos = STOCK_COS, look = 'classic', spec = VSPEC.zhiga, perk = NOPERK;
+  if (g.local) {
+    look = gar.look;
+    if (solo) { id = gar.cur; perk = SHOP_BY[id] ? SHOP_BY[id].perk : NOPERK; spec = carSpec(VSPEC[id] || VSPEC.zhiga, gar.up[id], perk); spec.n = (VSPEC[id] || VSPEC.zhiga).n; }
+    cos = cosOf(gar, id); g.lkS = lookPack(gar, id);
+  } else g.lkS = '';
+  g.carId = id; g.perk = perk; g.spec0 = spec; g.lk = { p: cos.p, r: cos.r, s: cos.s, k: cos.k, o: look };
+  try { g.M = raceUseG(R, id, cos, look); } catch (e) { if (window.console) console.error(e); g.M = R.G; }
+  if (g.local && solo) { R.slots = perk.slots || 1; R.payK = perk.payK || 1; }
+}
+/** вид чужого Гегича пришёл по сети: Жига в его краске, дисках, наклейках, с его грузом; образ - на герое пешком */
+function raceRemoteLook(R, o, s) {
+  var u = lookUnpack(s); o.lk = u; o.lkS = s;
+  try { var M = raceUseG(R, 'zhiga', { p: u.p, r: u.r, s: u.s, k: u.k }, u.o); if (o.M0 !== M) { var was = o.M; o.M0 = M; if (!o.vm || o.vm === 'own') { o.M = M; R.resetModel(M); M.root.visible = true; R.nameTag(o); if (was && was !== M) was.root.visible = false; } } } catch (e) { if (window.console) console.error(e); }
+  var P = R.person && R.person[o.id]; if (P && P.hero) heroLook(P.hero, u.o);
+}
+function garKey(id) { var g = PROFILE.PROF.gar; return SHOP_BY[id] ? modelKey(id, cosOf(g, id), g.look) : id; }
+function garShow(id) {
+  var key = garKey(id), room = garRoom();
+  if (GAR3D.key === key && GAR3D.cur) return;
+  if (GAR3D.cur) GAR3D.cur.root.visible = false;
+  var M = GAR3D.cache[key];
+  if (!M) {
+    var g = PROFILE.PROF.gar; M = GAR3D.cache[key] = garModel(id, cosOf(g, id), g.look);
+    M.cone.visible = false; M.jets.concat(M.nf).forEach(function (s) { s.visible = false; }); room.scene.add(M.root);
+    GAR3D.order.push(key);
+    while (GAR3D.order.length > 4) { var old = GAR3D.order.shift(); if (old !== key) { carDispose(GAR3D.cache[old]); delete GAR3D.cache[old]; } }
+  }
+  M.root.visible = false; GAR3D.cur = M; GAR3D.id = id; GAR3D.key = key;
+}
+function garTick(dt) {
+  var room = garRoom(); GAR3D.t += dt; room.update(GAR3D.t, dt);
+  if (!GAR3D.cur) garShow(garageSel());
+  var M = GAR3D.cur; M.root.visible = true; M.root.position.set(0, 0, room.carZ); M.root.rotation.set(0, GAR3D.t * 0.45, 0);
+  var h = GAR3D.hero; if (h) {
+    // на вкладке «ГЕГИЧ» он выходит вперёд, к камере; иначе стоит сбоку (у длинных машин - не помещается)
+    var geg = garageTab() === 'geg', big = M.W > 2.05 || M.L > 5.2; h.root.visible = geg || !big;
+    var tx = geg ? 1.35 : M.W / 2 + 1.55, tz = geg ? room.carZ + 3.3 : room.carZ + 0.9; h.gx = h.gx === undefined ? tx : h.gx + (tx - h.gx) * Math.min(1, dt * 4); h.gz = h.gz === undefined ? tz : h.gz + (tz - h.gz) * Math.min(1, dt * 4);
+    var sp = Math.hypot(tx - h.gx, tz - h.gz) > 0.05 ? 1.4 : 0; h.root.position.set(h.gx, 0, h.gz); h.root.rotation.y = geg ? 0.05 : -0.3; h.move(sp, 0, 0, 0); h.update(dt);
+  }
+}
+function garSpec(id) {
+  var g = PROFILE.PROF.gar, own = g.own.indexOf(id) >= 0, s = SHOP_BY[id] && own ? carSpec(VSPEC[id], g.up[id], SHOP_BY[id].perk) : (VSPEC[id] || VSPEC.zhiga);
+  var b = function (v, lo, hi) { return clamp(Math.round((v - lo) / (hi - lo) * 5), 1, 5); };
+  return { kmh: s.kmh || Math.round(s.max * 3.6), sp: b(s.max, 22, 42), acc: b(s.acc, 9, 24), turn: b(s.turn, 1.4, 2.8), arm: b(1.6 - s.arm, 0.2, 1.4), hp: s.hp, kg: s.kg };
+}
 var GAR_SPEC = garSpec('zhiga');
+garageRender.hooks = {
+  // покупка: звук, вибро, задания дня из гаража; смена вида - перестроить модель на круге
+  buy: function (what) { Snd.coin(); hap('medium'); var d = what === 'upg' ? PROFILE.dailyBump('buyup', 1) : (/^[prsk]$/.test(what) ? PROFILE.dailyBump('look', 1) : []); d.forEach(function (x) { Notify.stamp('ЗАДАНИЕ ДНЯ · +' + PROFILE.rub(x.pay), '#12A150'); }); },
+  change: function (what) { if (/^[prsk]$/.test(what)) { var d = PROFILE.dailyBump('look', 1); d.forEach(function (x) { Notify.stamp('ЗАДАНИЕ ДНЯ · +' + PROFILE.rub(x.pay), '#12A150'); }); } },
+  fail: function () { Snd.hit && Snd.hit(); hap('light'); },
+  look: function (id) { heroLook(GAR3D.hero, id); heroLook(MENU_HERO, id); },
+  sel: function (id) { garShow(id); },
+};
 function raceRec() { try { return JSON.parse(localStorage.getItem('gegich_race') || '{}'); } catch (e) { return {}; } }
 garageRender.specOf = garSpec; garageRender.onSel = garShow;
-$('garageBtn').addEventListener('click', function () { $('menu').classList.add('hidden'); $('garage').classList.remove('hidden'); UI.garage = true; garageRender._spec = GAR_SPEC; garageRender(GAR_SPEC); garShow(garageSel()); });
-$('garBack').addEventListener('click', function () { $('garage').classList.add('hidden'); $('menu').classList.remove('hidden'); UI.garage = false; if (GAR3D.cur) GAR3D.cur.root.visible = false; });
+$('garageBtn').addEventListener('click', function () { garageOpen(); $('menu').classList.add('hidden'); $('garage').classList.remove('hidden'); UI.garage = true; garageRender._spec = GAR_SPEC; garageRender(GAR_SPEC); garShow(garageSel()); });
+$('garBack').addEventListener('click', function () { $('garage').classList.add('hidden'); $('menu').classList.remove('hidden'); UI.garage = false; if (GAR3D.cur) GAR3D.cur.root.visible = false; menuRefresh(); });
 function openTasks() { $('menu').classList.add('hidden'); $('tasks').classList.remove('hidden'); tasksRender(raceRec()); }
 $('tasksBtn').addEventListener('click', openTasks);
 $('mnDaily').addEventListener('click', openTasks);
@@ -7401,5 +7532,5 @@ loadMissions();
 Game.init();
 renderMissions();
 // отладочный доступ для тестового стенда: открыть игру с #debug в адресе
-if (/debug/.test(location.hash)) window.__G = { THREE: THREE, playEvent: playEvent, playOrder: playOrder, playTick: playTick, raceCity: raceCity, cityHud: cityHud, cityOffense: cityOffense, carRepaint: carRepaint, renderer: renderer, RACE: RACE, RW: RW, MAP: function () { return MAPID; }, spbRoofH: spbRoofH, NET: NET, Game: Game, raceSolo: raceSolo, raceCountdown: raceCountdown, QL: QL, BENCH: BENCH, applyQualityRuntime: applyQualityRuntime, Notify: Notify, HUD: HUD, PROFILE: PROFILE, PREF: PREF, UI: UI, pauseOpen: pauseOpen, menuRefresh: menuRefresh, POST: POST, LOOK: LOOK, FMAT: FMAT, BATCH_MATS: BATCH_MATS, raceDoor: raceDoor, VSPEC: VSPEC, GAR3D: GAR3D, carImpact: carImpact, carRepair: carRepair, rwGroundH: rwGroundH, carGround: carGround, Snd: Snd, RA: RA, CAMW: CAMW, raceNuke: raceNuke, rwLOS: rwLOS };
+if (/debug/.test(location.hash)) window.__G = { THREE: THREE, playEvent: playEvent, playOrder: playOrder, playTick: playTick, raceCity: raceCity, cityHud: cityHud, cityOffense: cityOffense, carRepaint: carRepaint, renderer: renderer, RACE: RACE, RW: RW, MAP: function () { return MAPID; }, spbRoofH: spbRoofH, NET: NET, Game: Game, raceSolo: raceSolo, raceCountdown: raceCountdown, QL: QL, BENCH: BENCH, applyQualityRuntime: applyQualityRuntime, Notify: Notify, HUD: HUD, PROFILE: PROFILE, PREF: PREF, UI: UI, pauseOpen: pauseOpen, menuRefresh: menuRefresh, POST: POST, LOOK: LOOK, FMAT: FMAT, BATCH_MATS: BATCH_MATS, raceDoor: raceDoor, VSPEC: VSPEC, GAR3D: GAR3D, carImpact: carImpact, carRepair: carRepair, rwGroundH: rwGroundH, carGround: carGround, Snd: Snd, RA: RA, CAMW: CAMW, raceNuke: raceNuke, rwLOS: rwLOS, garModel: garModel, carPrep: carPrep };
 })();

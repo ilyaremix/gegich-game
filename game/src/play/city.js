@@ -65,10 +65,11 @@ export function cityTick(R, dt) {
   C.sightT -= dt;
   if (C.sightT <= 0) {
     C.sightT = 0.2; C.seen = false; C.seenBy = null;
+    const pk = me.perk && !me.foot && (!me.vm || me.vm === 'own') ? me.perk : null, tint = pk && pk.sightK ? pk.sightK : 1; // этап 5.3: тонировка Приоры
     const cy = me.y + 1;
     for (let i = 0; i < C.units.length; i++) {
       const u = C.units[i]; if (u.wreck > 0 || u.sunk) continue;
-      const d = Math.hypot(u.x - me.x, u.z - me.z), rng = u.calm ? 60 : 95;
+      const d = Math.hypot(u.x - me.x, u.z - me.z), rng = u.calm ? 60 * tint : 95;
       if (d < rng && (d < 8 || K.los(u.x, u.y + 1.3, u.z, me.x, cy, me.z))) { C.seen = true; C.seenBy = u; break; }
     }
     const H = C.heli; H.seen = false;

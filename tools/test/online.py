@@ -27,6 +27,8 @@ try:
         for name in ("host", "guest"):
             ctx = b.new_context(viewport={"width": 915, "height": 412})
             ctx.route("**/*", lambda r: r.continue_() if r.request.url.startswith("http://127.0.0.1") else r.abort())
+            # этап 5.3: в гараже у обоих Газель с прокачкой и тюнингованная Жига (в онлайне должна ехать стоковая Жига, но в своём виде)
+            ctx.add_init_script("try { if (!localStorage.getItem('gegich_t53')) { localStorage.setItem('gegich_t53', '1'); localStorage.setItem('gegich_profile', JSON.stringify({ money: 5000, gar: { cur: 'gazel', own: ['zhiga', 'gazel'], up: { zhiga: { eng: 5, arm: 5 }, gazel: { eng: 3 } }, cos: { zhiga: { p: 'gold', r: 'chrome', s: 'flame', k: 'tree' } }, have: { p: ['stock', 'gold'], r: ['stock', 'chrome'], s: ['none', 'flame'], k: ['none', 'bag', 'tree'], o: ['classic', 'courier'] }, look: 'courier' } })); } } catch (e) {}")
             pg = ctx.new_page(); pg.on("pageerror", lambda e, n=name: errs.append(n + ": " + str(e)))
             pg.goto(url, wait_until="load"); pages.append(pg)
         host, guest = pages
@@ -66,6 +68,10 @@ try:
             dy = ((sg['me'][0] - sh['other'][0]) ** 2 + (sg['me'][1] - sh['other'][1]) ** 2) ** 0.5
             res['sync_error_m'] = [round(dx, 2), round(dy, 2)]
         host.screenshot(path=str(OUT / 'online_host.png')); guest.screenshot(path=str(OUT / 'online_guest.png'))
+        # этап 5.3: у Жиги в онлайне стоковые характеристики, а вид (золото, хром, пламя, ёлка, образ курьера) видят оба
+        LK = "(() => { const R = window.__G.RACE, g = R.geg; return g && { local: !!g.local, car: g.carId || 'zhiga', max: (g.spec || g.spec0).max, arm: (g.spec || g.spec0).arm, key: g.M && g.M.key, slots: R.slots || 1 }; })()"
+        res['look'] = [host.evaluate(LK), guest.evaluate(LK)]
+        res['look_ok'] = all(x and x['car'] == 'zhiga' and abs(x['max'] - 33) < 1e-6 and x['arm'] == 1 and x['slots'] == 1 and 'gold' in (x['key'] or '') and 'tree' in (x['key'] or '') and 'courier' in (x['key'] or '') for x in res['look'])
         # этап 5.1: заказ у обоих один и тот же (клиент, адрес, условие выводятся из точки), доставка у Жиги - новый заказ у полиции
         ORD = "(() => { const R = window.__G.RACE, o = window.__G.playOrder(R); return o && [R.pk, o.who, o.addr, o.cond, o.phrase].join(' | '); })()"
         res['order_before'] = [host.evaluate(ORD), guest.evaluate(ORD)]
@@ -94,7 +100,7 @@ finally:
     out = broker.communicate(timeout=5)[0]
 res['broker_log'] = out.strip().splitlines()[-3:]
 res['errors'] = errs
-ok = bool(res.get('host') and res.get('guest') and res['host']['seed'] == res['guest']['seed'] and res.get('sync_error_m') and max(res['sync_error_m']) < 6 and len(res.get('results') or []) == 2 and res.get('order_same'))
+ok = bool(res.get('host') and res.get('guest') and res['host']['seed'] == res['guest']['seed'] and res.get('sync_error_m') and max(res['sync_error_m']) < 6 and len(res.get('results') or []) == 2 and res.get('order_same') and res.get('look_ok'))
 res['ok'] = ok
 print(json.dumps(res, ensure_ascii=False, indent=1))
 sys.exit(0 if ok else 1)

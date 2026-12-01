@@ -57,6 +57,16 @@ export class Hero {
     this.muzzle = new THREE.Object3D(); this.bones.hand_r.add(this.muzzle);
     const mz = kit.muzzle || [0, 0.1, 0.25]; this.muzzle.position.fromArray(mz);
     this.idleKind = 'idle';
+    // этап 5.3: высоты колен, шеи и голени в позе покоя - границы перекраски образа (см. mats.js)
+    this.root.updateMatrixWorld(true);
+    const by = (n, d) => { const b = this.bones[n]; return b ? b.getWorldPosition(new THREE.Vector3()).y : d; };
+    const knee = by('calf_l', 0.5), foot = by('foot_l', 0.09);
+    this.mat.userData.uReg.value.set(knee + 0.04, by('neck_01', 1.5), foot + (knee - foot) * 0.42);
+  }
+  /** образ: цвета верха, низа и обуви (hex или null - как в атласе) */
+  setLook(top, bot, shoe) {
+    const U = this.mat.userData, set = (u, hex) => { if (hex) { const c = new THREE.Color(hex); u.value.set(c.r, c.g, c.b, 1); } else u.value.w = 0; };
+    set(U.uTop, top); set(U.uBot, bot); set(U.uShoe, shoe);
   }
   set gun(v) { this.mat.userData.uGun.value = v ? 1 : 0; }
   get gun() { return this.mat.userData.uGun.value > 0.5; }
