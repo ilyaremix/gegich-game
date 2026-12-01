@@ -69,6 +69,7 @@ const POOL = [
   { k: 'evade', t: 'Уйди от погони {n} раза в «Свободном городе»', ns: [2, 3], pay: 600, f: function (r) { return r.evaded || 0; } },
   { k: 'stars', t: 'Доживи до {n} звёзд розыска', ns: [3, 4], pay: 700, max: true, f: function (r) { return r.maxStars || 0; } },
   { k: 'srwin', t: 'Обгони {n} уличных гонщиков в «Свободном городе»', ns: [2], pay: 700, f: function (r) { return r.srWon || 0; } }, // этап 7.2
+  { k: 'stash', t: 'Найди {n} заначки Гегича в «Свободном городе»', ns: [2], pay: 600, need: function () { return !Array.isArray(PROF.stash) || PROF.stash.length < 23; }, f: function (r) { return r.stashN || 0; } }, // этап 7.4
   // этап 5.3: гараж. g - прогресс из гаража (dailyBump), need - выпадает, только если выполнимо
   { k: 'buyup', t: 'Поставь {n} улучшения в гараже', ns: [1, 2], pay: 400, g: true, f: function () { return 0; } },
   { k: 'look', t: 'Обнови вид машины: краска, диски, наклейки или багажник', ns: [1], pay: 300, g: true, f: function () { return 0; } },
@@ -98,6 +99,9 @@ export function daily() {
     return { k: x.k, n: x.n, p: Math.min(x.p, x.n), done: x.done, pay: p ? p.pay : 300, text: p ? p.t.replace('{n}', x.n) : x.k };
   });
 }
+
+// этап 7.4: найденные заначки (номера мест) - в профиле, уезжают в облако вместе с ним
+export function stashFound(id) { if (!Array.isArray(PROF.stash)) PROF.stash = []; if (PROF.stash.indexOf(id) < 0) { PROF.stash.push(id); save(); } return PROF.stash.length; }
 
 // этап 5.3: прогресс заданий из гаража (покупка улучшения, смена вида). Возвращает выполненные - для штампа.
 export function dailyBump(k, v) {

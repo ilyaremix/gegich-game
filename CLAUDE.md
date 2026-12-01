@@ -324,6 +324,15 @@
     4-13 м проезжая часть, ~30% стен, не больше 900; над витринами на SW + 3,3 м), отражения - `makeStreaks` с цветом экземпляра (только PBR).
     `makeHaze` - фонари: пятно лампы (вместо прежних точек `lampPts` - не рисуются, их массив позиций общий) и мягкая дымка - один квадрат.
     Погода - `SKYL` в game.js (окна дали, дымка, яркость неона, дымка фонарей); без HDR-буфера неон не ярче 1,25.
+  - Заначки (этап 7.4) - `src/play/stash.js` (без зависимостей, `node tools/test/stash.mjs`): 24 места `pickStashes` (зерно 7744, не ближе 230 м
+    друг к другу, ~60% дворов) из кандидатов `stashCands` в game.js - концы дворовых проездов `RW.spb.minor` и вершины дорожек садов `S.paths`;
+    `stashOk` - не в воде и не в доме, в 16 м вокруг нет проезжей части. Считаются в конце `rwBuild` (`stashList`, `RW.stash`) - до того, как
+    данные карты (`S.paths` и др.) освобождаются: после этого их нет. Состояние в гонке - `R.stz` (`R.st` - статистика гонки, не путать!),
+    только в «Свободном городе». Пакеты - одна пачка экземпляров `R.stashM` (найденные - масштаб 0, покачивание 20 раз в секунду), искры у
+    ближних. Нашёл (ближе 4 м) - `stashGot`: деньги в `R.earn`, бонус (`fix` ремонт, `hp`, `nitro`, `ammo`), `PROFILE.stashFound(id)` -
+    `PROF.stash` (облако), стиль `stash`; все - «ПАКЕТ ПАКЕТОВ» +25 000 ₽ (`PROF.stashAll`). Подсказка раз в 100-140 с (без погони и гонки):
+    `nearestHidden` дальше 140 м, `hintCircle` 70 м - жёлтый круг на миникарте (за краем - стрелка `edge`), «ЗАНАЧКА?» на рулетке.
+    Итог смены - строка «заначки», задание дня `stash`.
   - `src/core/prefs.js` - настройки игрока (подсказки, автогаз, наклон, вибрация, громкость, кино-камера, тряска).
   - `src/ui/` - интерфейс «Протокол» (этап 1, вариант B из макетов): `ui.css` - все экраны и HUD,
     `hud.js` - HUD гонки (читает объект RACE, пишет в DOM), `notify.js` - надписи во время игры,
@@ -375,6 +384,7 @@ python3 -I tools/test/netsmooth.py index.html next/index.html /tmp/ns [80 40 0.0
 node tools/test/netroom.mjs                                      # 6.2 без браузера: коды брокеров, выбор 2 брокеров, выборы хоста и спор хостов, досчёт отправителя = досчёт друга
 node tools/test/cloud.mjs && python3 -I tools/test/cloudsync.py next/index.html /tmp/cloud  # 7.1: облако Telegram - модель и два «устройства» в браузерах
 node tools/test/street.mjs && python3 -I tools/test/street.py next/index.html /tmp/street high [webkit] [offer,false,lose,bot,ideal,stuck,wreck,pursuit,ram,results]  # 7.2: уличные гонщики
+node tools/test/stash.mjs && python3 -I tools/test/stash.py next/index.html /tmp/stash high [webkit]  # 7.4: заначки - места, находка, подсказка, после перезапуска, итог смены
 node tools/test/netsign.mjs                                      # 6.3 без браузера: SHA-256/HMAC против node:crypto, подпись JSON и двоичного, раздача ключа (ECDH), двоичное = JSON
 python3 -I tools/test/netroom.py index.html next/index.html /tmp/nr [traffic,host,back,lobby,arrest,mixed,keys,forge,reload,bots,webkit]  # в браузерах: трафик прод/новая, хост ушёл, хост пропал и вернулся, лобби, задержание, старая+новая, ключ комнаты, подделки, перезапуск страницы, боты, Safari
                                                                  # прод для сравнения - копия прошлой сборки внутри репозитория (папка не коммитится, .git/info/exclude), например .prod62/index.html

@@ -312,6 +312,7 @@ export function radar(R) {
   if (R.vasya && R.vasya.on && Math.hypot(R.vasya.x - me.x, R.vasya.z - me.z) < 160) add(R.vasya.x, R.vasya.z, 'vs', 'ВАСЯ');
   const SR = R.sr, SRc = SR && SR.car && !SR.car.gone && SR.ph !== 'done' ? SR.car : null; // этап 7.2: уличный гонщик
   if (SRc) add(SRc.x, SRc.z, 'sr', SR.ph === 'offer' ? 'ГОНКА ' + Math.round(Math.hypot(SRc.x - me.x, SRc.z - me.z)) + 'м' : SR.rc.n.toUpperCase(), SR.ph === 'offer');
+  const STh = R.stz && R.stz.hint; if (STh) add(STh.x, STh.z, 'stz', 'ЗАНАЧКА? ' + Math.round(Math.hypot(STh.x - me.x, STh.z - me.z)) + 'м'); // этап 7.4: подсказка Васи
   if (me.role === 'guard') {
     const g = R.geg; if (g) add(g.x, g.z, 'gg', 'ЖИГА ' + Math.round(Math.hypot(g.x - me.x, g.z - me.z)), true);
     (R.fakes || []).forEach(function (f) { add(f.x, f.z, 'gg', 'ЖИГА?', true); });

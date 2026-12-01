@@ -27,6 +27,8 @@ import { playInit, playStart, playOrder, playDeliver, playHit, playEvent, playTi
 import { cityInit, cityStart, cityStop, cityTick, cityAI, cityOffense, cityWash, cityHud, cityResult, starsTxt, cityRoadCut, cityBridgeJump, cityNet } from '../play/city.js';
 import { makeSkyline, makeFarMarks, skylineUpdate } from '../render/skyline.js';
 import { neonAtlas, makeNeon, makeHaze, NEON_WORDS } from '../render/neon.js';
+import { STASH_N, STASH_ALL, pickStashes, foundSet, hintCircle, nearestHidden } from '../play/stash.js';
+import { shortStreet } from '../play/orders.js';
 import { RACERS, SR, srNextIn, pickRacer, pickFinish, remain as srRemain, lead as srLead, lossOf, band as srBand, pathTo as srPath } from '../play/street.js';
 import { policeDrive, unitState } from '../play/police.js';
 import { SHOP_BY, carSpec, cosOf, modelOpts, modelKey, lookPack, lookUnpack, cosItem, NO_RACK } from '../play/garage.js';
@@ -3871,7 +3873,7 @@ function rwBuild(sc) {
   rwSpots();
   rwMinimap();
   BATCH_GEO.clear(); // исходные геометрии уже скопированы в батчи
-  if (RW.spb) { rwWetMask(); var S = RW.spb; S.D = S.b = S.parts = S.land = S.walk = S.grass = S.paths = S.cob = S.trees = null; SPB.data = null; } // данные карты больше не нужны - память телефона
+  if (RW.spb) { rwWetMask(); stashList(); /* этап 7.4: места заначек - пока дорожки садов ещё в памяти */ var S = RW.spb; S.D = S.b = S.parts = S.land = S.walk = S.grass = S.paths = S.cob = S.trees = null; SPB.data = null; } // данные карты больше не нужны - память телефона
 }
 /* разметка и асфальт по графу */
 function rwRoadMeshes(sc, whiteM, extra) {
@@ -5092,7 +5094,7 @@ var RACE = {
     for (var i = idx.length - 1; i > 0; i--) { var j = Math.floor(rr() * (i + 1)), tmp = idx[i]; idx[i] = idx[j]; idx[j] = tmp; }
     this.extra = []; this.pkSeq = idx; this.pkPtr = this.nextPk(0, this.geg); this.pkMax = RACE_PK; playStart(this); // этап 5.1: заказы и стиль
     playSlots(this); // этап 5.3: Газель и ПАЗик берут несколько заказов
-    if (this.sr) streetStop(this); if (this.mode === 'city') { this.pkMax = Infinity; cityStart(this); streetStart(this); } this.arK = 1;
+    if (this.sr) streetStop(this); if (this.stz) stashStop(this); if (this.mode === 'city') { this.pkMax = Infinity; cityStart(this); streetStart(this); stashStart(this); } this.arK = 1;
     if (this.mode === 'rally') { this.pkMax = Infinity; rallyStart(this); } // этап 5.4
     this.nitro = RW.nitroSpots.map(function () { return 0; });
     this.resetProps();
@@ -5141,7 +5143,7 @@ var RACE = {
     if (PAUSE.on) pauseClose(true);
     document.body.classList.remove('results');
     if (!this.active) return; this.active = false; this.paused = false; RA.stop(); raceExtrasStop(this); Notify.clear();
-    if (this.city) { cityStop(this); this.city = null; } if (this.sr) streetStop(this);
+    if (this.city) { cityStop(this); this.city = null; } if (this.sr) streetStop(this); if (this.stz) stashStop(this);
     if (this.expSave !== undefined) { renderer.toneMappingExposure = this.expSave; this.expSave = undefined; }
     bloomTune(0.85, 1.0); GU.uLit.value = LOOK.menuLit;
     $('rHud').classList.add('hidden'); $('vasBubble').classList.remove('show');
@@ -5790,6 +5792,7 @@ var RACE = {
     var lost = w !== 'gegich', busted = lost && !(r === 'wreck' && this.city && this.city.W.state === 'calm'), rst = this.st || {}, kmh = Math.round(this.maxSpd * 3.6);
     var res = { role: 'gegich', win: !lost, solo: true, pk: this.pk, tasks: this.tasksDone || 0, kmh: kmh, st: rst, reason: r, t: this.t, car: this.geg ? this.geg.carId : 'zhiga', payAdd: this.payAdd || 0 };
     var SRr = this.srRes; if (SRr) { res.srN = SRr.n; res.srWon = SRr.won; res.srMoney = SRr.money; } // этап 7.2: уличные гонки (задание дня)
+    var STr = this.stRes; if (STr) { res.stashN = STr.n; res.stashMoney = STr.money; } // этап 7.4: заначки
     playResult(this, res); cityResult(this, res, busted);
     var pay = PROFILE.applyRace(res); this.lastRes = res;
     var lines = [['время смены', fmt(this.t)], ['заказы', this.pk + ' · ' + PROFILE.rub(res.orderPay || 0)]];
@@ -5799,6 +5802,7 @@ var RACE = {
     if (res.style > 0) lines.push(['стиль', res.style + (res.styleBest ? ' · лучшая цепочка ' + res.styleBest : '')]);
     if (res.fine > 0) lines.push(['штраф', '-' + PROFILE.rub(res.fine)]);
     if (res.washN > 0 && lines.length < 7) lines.push(['перекрасился', String(res.washN)]);
+    if (STr && STr.n && lines.length < 7) lines.push(['заначки', '+' + STr.n + ' · всего ' + STr.total + '/' + STASH_N + (STr.money ? ' · +' + PROFILE.rub(STr.money) : '')]); // этап 7.4
     if (SRr && SRr.n && lines.length < 7) lines.push(['уличные гонки', SRr.won + ' из ' + SRr.n + (SRr.money ? ' · ' + (SRr.money > 0 ? '+' : '-') + PROFILE.rub(Math.abs(SRr.money)) : '')]); // этап 7.2
     if (lines.length < 7) lines.push(['макс. скорость', kmh + ' км/ч']);
     resultsFill({ verdict: busted ? 'ГЕГИЧ ЗАДЕРЖАН' : (lost ? carWrecked(res.car) : 'СМЕНА СДАНА'), win: !lost, who: 'свободный город · смена ' + fmt(this.t),
@@ -5849,6 +5853,7 @@ var RACE = {
     playTick(this, dt); // этап 5.1: таймер заказа и шкала стиля
     if (this.city) cityTick(this, dt); // этап 5.2: розыск и полиция
     if (this.city) streetTick(this, dt); // этап 7.2: уличные гонщики
+    if (this.stz) stashTick(this, dt); // этап 7.4: заначки (R.st - статистика гонки, не путать)
     if (this.rally) rallyTick(this, dt); // этап 5.4: ралли
     onbTick(this, dt); // этап 5.4: онбординг и подсказки, если застрял
     this.maxSpd = Math.max(this.maxSpd, Math.abs(me.vF || 0));
@@ -6854,6 +6859,8 @@ function raceMinimap(R) {
   if (CHd && CHd.heli) { var hx = X(CHd.heli.x), hy = Y(CHd.heli.z); if (hx > 4 && hx < S - 4 && hy > 4 && hy < S - 4) { x.strokeStyle = '#7bdff2'; x.lineWidth = 2; x.beginPath(); x.moveTo(hx - 6, hy - 6); x.lineTo(hx + 6, hy + 6); x.moveTo(hx + 6, hy - 6); x.lineTo(hx - 6, hy + 6); x.stroke(); } }
   if (RW.spanOn) (RW.spans || []).forEach(function (sp) { if (sp.st === 'closed') return; x.save(); x.strokeStyle = sp.st === 'warn' ? '#ffd23f' : '#ff2030'; x.lineWidth = 5; x.beginPath(); x.moveTo(X(sp.x - sp.nx * 14), Y(sp.z - sp.nz * 14)); x.lineTo(X(sp.x + sp.nx * 14), Y(sp.z + sp.nz * 14)); x.stroke(); x.restore(); }); // этап 5.4: разводят
   (R.extra || []).forEach(function (e) { var sx = R.spotOf(e.ptr); edge(sx[0], sx[1], '#ff8c42', 5 + Math.sin(t * 6 + 1) * 1.5); }); // этап 5.3: доп. заказы
+  var STh = R.stz && R.stz.hint; // этап 7.4: подсказка, где заначка
+  if (STh) { x.save(); x.strokeStyle = 'rgba(255,225,74,0.95)'; x.fillStyle = 'rgba(255,225,74,0.12)'; x.lineWidth = 2; x.setLineDash([5, 4]); x.beginPath(); x.arc(X(STh.x), Y(STh.z), Math.max(7, STh.r * s), 0, 7); x.fill(); x.stroke(); x.restore(); if (Math.hypot(STh.x - cx, STh.z - cz) > VW / 2 - 12) edge(STh.x, STh.z, '#ffe14a', 5); } // круг за краем - стрелка
   var SRp = srOn(R) ? R.sr.path : null; // этап 7.2: маршрут уличной гонки
   if (SRp && SRp.length > 3) { x.save(); x.strokeStyle = 'rgba(216,255,58,0.9)'; x.lineWidth = 3; x.lineJoin = 'round'; x.beginPath(); x.moveTo(X(SRp[0]), Y(SRp[1])); for (var pi = 2; pi < SRp.length; pi += 2) x.lineTo(X(SRp[pi]), Y(SRp[pi + 1])); x.stroke(); x.restore(); }
   var s0 = R.pkSpot(); edge(s0[0], s0[1], SRp ? '#d8ff3a' : '#ffd23f', 6 + Math.sin(t * 6) * 2);
@@ -7877,6 +7884,83 @@ function streetAI(R, car, dt) {
   inp.ram = false;
   return inp;
 }
+/* этап 7.4: заначки Гегича (play/stash.js) - 24 места в тупиках дворовых проездов и в садах, подальше от больших улиц; места считаются из
+   карты одним способом (зерно), найденные - PROF.stash (облако). Пакет с заначкой - один вызов на все (экземпляры, найденные - нулевой масштаб),
+   рядом искрит. Подсказка раз в ~2 мин (без погони и гонки): Вася - «где-то у <улица>», на миникарте жёлтый круг 70 м, на рулетке метка. */
+function stashCands() {
+  var S = RW.spb, out = [], R0 = S.R - 70;
+  S.minor.forEach(function (r) { var P = r.pts; if (P.length < 2) return; [P[0], P[P.length - 1]].forEach(function (p) { if (Math.hypot(p[0], p[1]) < R0) out.push({ x: p[0], z: p[1], k: 'yard' }); }); });
+  (S.paths || []).forEach(function (poly) { (poly[0] || []).forEach(function (p, i) { if (i % 3 === 0 && Math.hypot(p[0], p[1]) < R0) out.push({ x: p[0], z: p[1], k: 'park' }); }); });
+  return out;
+}
+function stashOk(x, z) { // не в воде и не в доме, до большой улицы дальше 16 м (во дворе или в саду)
+  if (rwInWater(x, z) || rwInBuilding(x, z, 1)) return false;
+  for (var k = 0; k < 10; k++) { var a = k / 10 * Math.PI * 2, qx = x + Math.cos(a) * 16, qz = z + Math.sin(a) * 16; if (spbOnRoad(RW, qx, qz) && !rwInWater(qx, qz)) return false; }
+  return true;
+}
+function stashList() {
+  if (!RW.spb) return [];
+  if (!RW.stash) { RW.stash = pickStashes(stashCands(), STASH_N, 7744, stashOk, 230); RW.stash.forEach(function (s) { s.y = rwBaseY(s.x, s.z); }); }
+  return RW.stash;
+}
+function stashMesh(R, L) {
+  if (R.stashM) return R.stashM;
+  var g = geoMerge([{ geo: new THREE.BoxGeometry(0.62, 0.7, 0.42), y: 0.35 }, { geo: new THREE.TorusGeometry(0.15, 0.035, 6, 12, Math.PI), y: 0.7 }, { geo: new THREE.BoxGeometry(0.66, 0.08, 0.46), y: 0.5 }]); // пакет: тело, ручка, полоска
+  var m = new THREE.MeshStandardMaterial({ color: '#ffd84a', emissive: '#ffb020', emissiveIntensity: PBR ? 0.9 : 0.6, roughness: 0.55 });
+  var im = new THREE.InstancedMesh(g, m, Math.max(1, L.length)); im.frustumCulled = false; im.userData.dyn = true; im.name = 'stash'; R.scene.add(im);
+  return (R.stashM = im);
+}
+function stashPlace(R, now) {
+  var S = R.stz, M = R.stashM, Mx = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), Sc = new THREE.Vector3(), E = new THREE.Euler();
+  S.list.forEach(function (s, i) {
+    if (S.found.has(s.id)) Sc.set(0, 0, 0); else Sc.set(1.25, 1.25, 1.25);
+    E.set(0, now * 1.3 + i, 0); Q.setFromEuler(E); P.set(s.x, s.y + 0.15 + Math.sin(now * 2 + i) * 0.08, s.z); Mx.compose(P, Q, Sc); M.setMatrixAt(i, Mx);
+  });
+  M.instanceMatrix.needsUpdate = true;
+}
+function stashStart(R) {
+  var L = stashList(); if (!L.length) { R.stz = null; return; }
+  var F = foundSet(PROFILE.PROF.stash);
+  R.stz = { list: L, found: F, total0: F.size, n: 0, money: 0, hintT: 50, hint: null, sparkT: 0, placeT: 0 }; R.stRes = { n: 0, money: 0, total: F.size };
+  stashMesh(R, L).visible = true; stashPlace(R, 0);
+}
+function stashStop(R) { if (R.stashM) R.stashM.visible = false; R.stz = null; }
+function stashTick(R, dt) {
+  var S = R.stz, me = R.me; if (!S || R.ended) return;
+  var now = R.t;
+  if ((S.placeT -= dt) <= 0) { S.placeT = 1 / 20; stashPlace(R, now); } // покачивание - 20 раз в секунду хватает
+  // нашёл: подъехал или подошёл ближе 4 м
+  for (var i = 0; i < S.list.length; i++) {
+    var s = S.list[i]; if (S.found.has(s.id)) continue;
+    var d = Math.hypot(me.x - s.x, me.z - s.z);
+    if (d < 50 && (S.sparkT -= dt / S.list.length) <= 0) { S.sparkT = 0.5; R.fx.emit('spark', s.x, s.y + 1.1, s.z, '#ffe14a', 3, 1.4, 0.7, 1.5); }
+    if (d < 4 && Math.abs(me.y - s.y) < 2.5 && !R.frozen) { stashGot(R, S, s); break; }
+  }
+  // подсказка
+  if (S.hint && (S.hint.t -= dt) <= 0 || (S.hint && S.found.has(S.hint.id))) S.hint = null;
+  if (!S.hint && (S.hintT -= dt) <= 0) {
+    S.hintT = 100 + Math.random() * 40;
+    var calm = !R.city || R.city.W.state === 'calm', busy = R.sr && R.sr.ph !== 'idle';
+    if (calm && !busy && !R.onb && S.found.size < S.list.length) {
+      var h = nearestHidden(S.list, S.found, me.x, me.z, 140);
+      if (h) { S.hint = hintCircle(h, Math.random, 70); S.hint.t = 75; var st = raceStreetAt(S.hint.x, S.hint.z); R.toast('Вася: заначка ' + (st ? 'у «' + shortStreet(st) + '»' : 'где-то рядом'), '#ffe14a'); R.toast('где-то в жёлтом круге на миникарте', '#fff1b0'); RA.ping && RA.ping(); }
+    }
+  }
+}
+function stashGot(R, S, s) {
+  var it = s.it, me = R.me;
+  S.found.add(s.id); var total = PROFILE.stashFound(s.id); S.n++; S.money += it.pay; R.earn = (R.earn || 0) + it.pay;
+  R.stRes = { n: S.n, money: S.money, total: total };
+  if (it.fx === 'fix') { me.hp = Math.min(100, me.hp + 40); if (!me.foot && me.hp > 70) carRepair(me); }
+  else if (it.fx === 'hp') me.hp = Math.min(100, me.hp + (me.foot ? 60 : 25));
+  else if (it.fx === 'nitro') me.nitro = 1;
+  else if (it.fx === 'ammo' && R.gun) R.gun.res = Math.min(144, (R.gun.res || 0) + 48);
+  R.toast('ЗАНАЧКА ' + total + '/' + S.list.length, '#ffe14a', 'b'); R.toast(it.t + ' · +' + PROFILE.rub(it.pay) + ({ fix: ' · ремонт', hp: ' · подкрепился', nitro: ' · нитро', ammo: ' · патроны' }[it.fx] || ''), '#fff1b0');
+  Snd.coin(); hap('medium'); R.fx.emit('spark', s.x, s.y + 1, s.z, '#ffe14a', 30, 5, 0.9, 4); playEvent(R, 'stash');
+  if (S.hint && S.hint.id === s.id) S.hint = null;
+  if (total >= S.list.length && !PROFILE.PROF.stashAll) { PROFILE.PROF.stashAll = 1; PROFILE.save(); R.earn += STASH_ALL; S.money += STASH_ALL; R.stRes.money = S.money; R.toast('ПАКЕТ ПАКЕТОВ! ВСЕ ЗАНАЧКИ · +' + PROFILE.rub(STASH_ALL), '#ffd23f', 'b'); }
+  stashPlace(R, R.t);
+}
 /* перекраска своей машины: основная краска - вершины с признаком pbr.z = 1 (мойка в «Свободном городе», позже - гараж) */
 function carRepaint(M, hex) {
   if (!M || !M.bodyMesh) return; var g = M.bodyMesh.geometry, col = g.attributes.color, pb = g.attributes.pbr; if (!col || !pb) return;
@@ -8419,5 +8503,5 @@ loadMissions();
 Game.init();
 renderMissions();
 // отладочный доступ для тестового стенда: открыть игру с #debug в адресе
-if (/debug/.test(location.hash)) window.__G = { srDrive: function (car, vK) { if (!car.srU) car.srU = unitState(); car.srVK = vK || 1; var sv = RACE.sr.car; RACE.sr.car = car; var inp = streetAI(RACE, car, 1 / 30); RACE.sr.car = sv; return inp; }, CLOUD: CLOUD, cloudTick: cloudTick, netKeyId: function () { return NET.K ? keyId(NET.K) : null; }, THREE: THREE, playEvent: playEvent, playOrder: playOrder, playTick: playTick, raceCity: raceCity, cityHud: cityHud, cityOffense: cityOffense, carRepaint: carRepaint, renderer: renderer, RACE: RACE, RW: RW, MAP: function () { return MAPID; }, spbRoofH: spbRoofH, NET: NET, Game: Game, raceSolo: raceSolo, raceCountdown: raceCountdown, QL: QL, BENCH: BENCH, applyQualityRuntime: applyQualityRuntime, Notify: Notify, HUD: HUD, PROFILE: PROFILE, PREF: PREF, UI: UI, pauseOpen: pauseOpen, menuRefresh: menuRefresh, POST: POST, LOOK: LOOK, FMAT: FMAT, BATCH_MATS: BATCH_MATS, raceDoor: raceDoor, VSPEC: VSPEC, GAR3D: GAR3D, carImpact: carImpact, carRepair: carRepair, rwGroundH: rwGroundH, carGround: carGround, Snd: Snd, RA: RA, CAMW: CAMW, raceNuke: raceNuke, rwLOS: rwLOS, garModel: garModel, carPrep: carPrep, raceRally: raceRally, rallyRecs: rallyRecs, voiceList: voiceList, voiceFiles: voiceFiles, voiceLast: voiceLast, voiceState: voiceState, voiceBuf: voiceBuf, voiceChain: voiceChain, rSay: rSay };
+if (/debug/.test(location.hash)) window.__G = { rwInWater: rwInWater, rwInBuilding: rwInBuilding, srDrive: function (car, vK) { if (!car.srU) car.srU = unitState(); car.srVK = vK || 1; var sv = RACE.sr.car; RACE.sr.car = car; var inp = streetAI(RACE, car, 1 / 30); RACE.sr.car = sv; return inp; }, CLOUD: CLOUD, cloudTick: cloudTick, netKeyId: function () { return NET.K ? keyId(NET.K) : null; }, THREE: THREE, playEvent: playEvent, playOrder: playOrder, playTick: playTick, raceCity: raceCity, cityHud: cityHud, cityOffense: cityOffense, carRepaint: carRepaint, renderer: renderer, RACE: RACE, RW: RW, MAP: function () { return MAPID; }, spbRoofH: spbRoofH, NET: NET, Game: Game, raceSolo: raceSolo, raceCountdown: raceCountdown, QL: QL, BENCH: BENCH, applyQualityRuntime: applyQualityRuntime, Notify: Notify, HUD: HUD, PROFILE: PROFILE, PREF: PREF, UI: UI, pauseOpen: pauseOpen, menuRefresh: menuRefresh, POST: POST, LOOK: LOOK, FMAT: FMAT, BATCH_MATS: BATCH_MATS, raceDoor: raceDoor, VSPEC: VSPEC, GAR3D: GAR3D, carImpact: carImpact, carRepair: carRepair, rwGroundH: rwGroundH, carGround: carGround, Snd: Snd, RA: RA, CAMW: CAMW, raceNuke: raceNuke, rwLOS: rwLOS, garModel: garModel, carPrep: carPrep, raceRally: raceRally, rallyRecs: rallyRecs, voiceList: voiceList, voiceFiles: voiceFiles, voiceLast: voiceLast, voiceState: voiceState, voiceBuf: voiceBuf, voiceChain: voiceChain, rSay: rSay };
 })();
