@@ -35,6 +35,7 @@ import { NetTrack, netTs } from '../net/interp.js';
 import { NV, bkCode, bkHas, hostBeats, liveCount, electPick, rosterAfterElect, stateRoute, stateBin, rosterKeyed, hostMoveOk, drRates, drDue } from '../net/room.js';
 import { hmacKey, signJson, checkJson, tagBin, checkBin, ekNew, kWrap, kUnwrap, keyId, b64, b64d } from '../net/sign.js';
 import { rsEncode, rsDecode, RS_BIN } from '../net/wire.js';
+import { bundle as cloudBundle, decide as cloudDecide, cloudMeta, cloudPull, cloudPush, applyBundle } from '../core/cloud.js';
 Load.set('code', 'ok'); Load.set('city', 'run'); Load.tip();
 /* этап 2.5: карта - центр Петербурга по OpenStreetMap (1:1); старая выдуманная карта - #map=old */
 var MAPID = /[#&]map=old\b/.test(location.hash) ? 'old' : 'spb', SPB = { data: null, err: null };
@@ -7742,8 +7743,52 @@ function bootRace() {
     setTimeout(step, 30);
   });
 }
+/* этап 7.1: прогресс в облаке Telegram (core/cloud.js). При старте - сверка с облаком: пришло новее (с другого устройства) -
+   берём его и перечитываем профиль; своё новее - отправляем. Потом раз в 5 с: что-то поменялось - отправляем (не чаще раза в
+   10 с) и сразу при уходе в фон. Вне Telegram облака нет - всё как раньше. Тесты подставляют window.__cloudMock (только #debug). */
+var CLOUD = { store: null, meta: null, h: '', busy: false, lastPush: 0, state: 'off', pulls: 0, pushes: 0 };
+function cloudStore() {
+  try { var tg = window.Telegram && window.Telegram.WebApp; if (tg && tg.CloudStorage && tg.initData && (!tg.isVersionAtLeast || tg.isVersionAtLeast('6.9'))) return tg.CloudStorage; } catch (e) {}
+  return /[#&]debug\b/.test(location.hash) && window.__cloudMock ? window.__cloudMock : null;
+}
+function cloudLocal() { var b = cloudBundle(localStorage), at = 0; try { at = +(localStorage.getItem('gegich_cloud_at') || 0); } catch (e) {} return { b: b, at: at, first: !at, empty: !b.d.gegich_profile }; }
+function cloudMark(at, h) { CLOUD.h = h; CLOUD.state = 'ok'; try { localStorage.setItem('gegich_cloud_at', String(at)); } catch (e) {} cloudUi(); }
+function cloudUi() { var e = $('setCloud'); if (e) e.textContent = { off: 'прогресс хранится на этом устройстве', sync: 'прогресс: сверяю с облаком Telegram...', ok: 'прогресс сохраняется в облаке Telegram ✓', err: 'облако Telegram недоступно - прогресс на этом устройстве' }[CLOUD.state] || ''; }
+function cloudInit() {
+  var st = cloudStore(); if (!st) return;
+  CLOUD.store = st; CLOUD.state = 'sync';
+  var L0 = cloudLocal();
+  cloudMeta(st).then(function (meta) {
+    CLOUD.meta = meta;
+    var L = cloudLocal(); if (L.b.h !== L0.b.h) return cloudPushNow(Date.now()); // пока читали облако, игрок что-то поменял - своё новее
+    var dec = cloudDecide({ at: L.at, first: L.first, h: L.b.h, xp: L.b.xp, empty: L.empty }, meta);
+    if (dec === 'pull') return cloudPull(st, meta).then(function (r) {
+      if (!r) { CLOUD.state = 'err'; return; }
+      if (cloudLocal().b.h !== L0.b.h) return cloudPushNow(Date.now());
+      applyBundle(localStorage, r.d); cloudMark(meta.at, meta.h); CLOUD.pulls++; CLOUD.state = 'ok';
+      PROFILE.reload(); loadMissions(); try { $('nickIn').value = localStorage.getItem('gegich_nick') || ''; } catch (e) {} menuRefresh(); // прогресс с другого устройства
+    });
+    if (dec === 'push') return cloudPushNow(L.at || Date.now());
+    cloudMark(L.at || (meta && meta.at) || Date.now(), L.b.h); CLOUD.state = 'ok';
+  }).catch(function () { CLOUD.state = 'err'; cloudUi(); });
+  setInterval(function () { cloudTick(false); cloudUi(); }, 5000); cloudUi();
+  document.addEventListener('visibilitychange', function () { if (document.hidden) cloudTick(true); });
+}
+function cloudTick(now) {
+  if (!CLOUD.store || CLOUD.state === 'sync' || CLOUD.busy) return;
+  var L = cloudLocal(); if (L.b.h === CLOUD.h || L.empty) return;
+  var t = performance.now(); if (!now && t - CLOUD.lastPush < 10000) return;
+  cloudPushNow(Date.now());
+}
+function cloudPushNow(at) {
+  if (!CLOUD.store || CLOUD.busy) return; var b = cloudBundle(localStorage); if (!b.d.gegich_profile) { CLOUD.state = 'ok'; return; }
+  CLOUD.busy = true; CLOUD.lastPush = performance.now();
+  return cloudPush(CLOUD.store, b, at, CLOUD.meta).then(function (meta) { CLOUD.meta = meta; cloudMark(at, b.h); CLOUD.busy = false; CLOUD.pushes++; CLOUD.state = 'ok'; },
+    function () { CLOUD.busy = false; CLOUD.state = 'err'; cloudUi(); });
+}
 function afterBoot() {
   menuRefresh();
+  cloudInit();
   var rj = netSessLoad(); // этап 6.4: страницу перезапустили посреди онлайна - возвращаемся туда же
   if (rj && (!BOOT_ROOM || BOOT_ROOM === rj.code)) {
     BOOT_ROOM = '';
@@ -8198,5 +8243,5 @@ loadMissions();
 Game.init();
 renderMissions();
 // отладочный доступ для тестового стенда: открыть игру с #debug в адресе
-if (/debug/.test(location.hash)) window.__G = { netKeyId: function () { return NET.K ? keyId(NET.K) : null; }, THREE: THREE, playEvent: playEvent, playOrder: playOrder, playTick: playTick, raceCity: raceCity, cityHud: cityHud, cityOffense: cityOffense, carRepaint: carRepaint, renderer: renderer, RACE: RACE, RW: RW, MAP: function () { return MAPID; }, spbRoofH: spbRoofH, NET: NET, Game: Game, raceSolo: raceSolo, raceCountdown: raceCountdown, QL: QL, BENCH: BENCH, applyQualityRuntime: applyQualityRuntime, Notify: Notify, HUD: HUD, PROFILE: PROFILE, PREF: PREF, UI: UI, pauseOpen: pauseOpen, menuRefresh: menuRefresh, POST: POST, LOOK: LOOK, FMAT: FMAT, BATCH_MATS: BATCH_MATS, raceDoor: raceDoor, VSPEC: VSPEC, GAR3D: GAR3D, carImpact: carImpact, carRepair: carRepair, rwGroundH: rwGroundH, carGround: carGround, Snd: Snd, RA: RA, CAMW: CAMW, raceNuke: raceNuke, rwLOS: rwLOS, garModel: garModel, carPrep: carPrep, raceRally: raceRally, rallyRecs: rallyRecs, voiceList: voiceList, voiceFiles: voiceFiles, voiceLast: voiceLast, voiceState: voiceState, voiceBuf: voiceBuf, voiceChain: voiceChain, rSay: rSay };
+if (/debug/.test(location.hash)) window.__G = { CLOUD: CLOUD, cloudTick: cloudTick, netKeyId: function () { return NET.K ? keyId(NET.K) : null; }, THREE: THREE, playEvent: playEvent, playOrder: playOrder, playTick: playTick, raceCity: raceCity, cityHud: cityHud, cityOffense: cityOffense, carRepaint: carRepaint, renderer: renderer, RACE: RACE, RW: RW, MAP: function () { return MAPID; }, spbRoofH: spbRoofH, NET: NET, Game: Game, raceSolo: raceSolo, raceCountdown: raceCountdown, QL: QL, BENCH: BENCH, applyQualityRuntime: applyQualityRuntime, Notify: Notify, HUD: HUD, PROFILE: PROFILE, PREF: PREF, UI: UI, pauseOpen: pauseOpen, menuRefresh: menuRefresh, POST: POST, LOOK: LOOK, FMAT: FMAT, BATCH_MATS: BATCH_MATS, raceDoor: raceDoor, VSPEC: VSPEC, GAR3D: GAR3D, carImpact: carImpact, carRepair: carRepair, rwGroundH: rwGroundH, carGround: carGround, Snd: Snd, RA: RA, CAMW: CAMW, raceNuke: raceNuke, rwLOS: rwLOS, garModel: garModel, carPrep: carPrep, raceRally: raceRally, rallyRecs: rallyRecs, voiceList: voiceList, voiceFiles: voiceFiles, voiceLast: voiceLast, voiceState: voiceState, voiceBuf: voiceBuf, voiceChain: voiceChain, rSay: rSay };
 })();

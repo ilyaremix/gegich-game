@@ -6,6 +6,13 @@ export const PROF = { v: 1, money: 0, xp: 0, races: 0, wins: 0, daily: null, gar
 try { Object.assign(PROF, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* приватный режим */ }
 PROF.gar = garDefaults(PROF.gar);
 export function save() { try { localStorage.setItem(KEY, JSON.stringify(PROF)); } catch (e) { /* ничего */ } }
+/** этап 7.1: перечитать профиль (пришёл из облака Telegram) */
+export function reload() {
+  const fresh = { v: 1, money: 0, xp: 0, races: 0, wins: 0, daily: null, gar: null };
+  try { Object.assign(fresh, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* ничего */ }
+  for (const k of Object.keys(PROF)) delete PROF[k];
+  Object.assign(PROF, fresh); PROF.gar = garDefaults(PROF.gar);
+}
 
 let tgName = '';
 export function setTgName(n) { tgName = String(n || '').slice(0, 14); }

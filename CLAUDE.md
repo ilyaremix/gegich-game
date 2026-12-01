@@ -292,6 +292,14 @@
     Бот толкается с машинами друзей у хоста (`botContact`), шипы/блокпост/тазер бота уходят всем; кетчуп, ЭМИ и выстрел друга в бота
     (`to` = id бота) обрабатывает хост (`raceBotHit`), двойник Жиги сбивает и ботов. Хост сменился - ботов ведёт новый (`netHostMoved`:
     номера с последнего + 300). Возврат после перезапуска (6.4) сохраняет и ботов. Тест - `netroom.py ... bots`.
+  - Прогресс в облаке Telegram (этап 7.1) - `src/core/cloud.js` (без зависимостей, `node tools/test/cloud.mjs`): ключи игры `CLOUD_KEYS`
+    (профиль, статистика, ник, онбординг, задания раннера, рекорды и призраки ралли) - одним пакетом, куски по 4000 знаков в слот a/b
+    (`gc_a_0...`), заголовок `gc_meta` { at, h, n, g, xp } пишется последним. Кто новее - по `at` (localStorage `gegich_cloud_at`);
+    у устройства без `at` (первое знакомство) - у кого больше опыта. В game.js: `cloudInit` в `afterBoot` (сверка; пришло новее -
+    `applyBundle` + `PROFILE.reload()` + `loadMissions()` + `menuRefresh()`), `cloudTick` раз в 5 с (поменялось - отправить, не чаще
+    раза в 10 с) и при уходе в фон; строка `#setCloud` в настройках. Облако - `Telegram.WebApp.CloudStorage` (есть initData, версия 6.9+),
+    в тестах (#debug) - `window.__cloudMock`. Настройки (`gegich_prefs`, пресет графики) не синхронизируются - у устройств свои.
+    Тест в браузерах - `tools/test/cloudsync.py` (два «устройства», одно облако-заглушка).
   - `src/core/prefs.js` - настройки игрока (подсказки, автогаз, наклон, вибрация, громкость, кино-камера, тряска).
   - `src/ui/` - интерфейс «Протокол» (этап 1, вариант B из макетов): `ui.css` - все экраны и HUD,
     `hud.js` - HUD гонки (читает объект RACE, пишет в DOM), `notify.js` - надписи во время игры,
@@ -341,6 +349,7 @@ python3 -I tools/test/spb54.py next/index.html /tmp/s54 high [webkit] [weather,s
 node tools/test/netinterp.mjs                                    # онлайн без браузера: чужие машины на модели сети (хорошая, мобильная, плохая, удары, тормозящий телефон) - было/стало
 python3 -I tools/test/netsmooth.py index.html next/index.html /tmp/ns [80 40 0.02 300]  # онлайн при плохой сети в двух браузерах: прод против новой, обрыв и «тихая смерть» соединения
 node tools/test/netroom.mjs                                      # 6.2 без браузера: коды брокеров, выбор 2 брокеров, выборы хоста и спор хостов, досчёт отправителя = досчёт друга
+node tools/test/cloud.mjs && python3 -I tools/test/cloudsync.py next/index.html /tmp/cloud  # 7.1: облако Telegram - модель и два «устройства» в браузерах
 node tools/test/netsign.mjs                                      # 6.3 без браузера: SHA-256/HMAC против node:crypto, подпись JSON и двоичного, раздача ключа (ECDH), двоичное = JSON
 python3 -I tools/test/netroom.py index.html next/index.html /tmp/nr [traffic,host,back,lobby,arrest,mixed,keys,forge,reload,bots,webkit]  # в браузерах: трафик прод/новая, хост ушёл, хост пропал и вернулся, лобби, задержание, старая+новая, ключ комнаты, подделки, перезапуск страницы, боты, Safari
                                                                  # прод для сравнения - копия прошлой сборки внутри репозитория (папка не коммитится, .git/info/exclude), например .prod62/index.html

@@ -1,0 +1,61 @@
+{
+ "pc": {
+  "money": 48250,
+  "xp": 3100,
+  "own": "zhiga,gazel",
+  "nick": "Илья 😎",
+  "cloud": "ok",
+  "pulls": 0,
+  "pushes": 2,
+  "menuMoney": "0 ₽",
+  "set": "прогресс сохраняется в облаке Telegram ✓"
+ },
+ "phone_after_pull": {
+  "money": 48250,
+  "xp": 3100,
+  "own": "zhiga,gazel",
+  "nick": "Илья 😎",
+  "cloud": "ok",
+  "pulls": 1,
+  "pushes": 0,
+  "menuMoney": "48 250 ₽",
+  "set": "прогресс сохраняется в облаке Telegram ✓"
+ },
+ "pc_after_phone": {
+  "money": 49250,
+  "xp": 3300,
+  "own": "zhiga,gazel",
+  "nick": "Илья 😎",
+  "cloud": "ok",
+  "pulls": 1,
+  "pushes": 0,
+  "menuMoney": "49 250 ₽",
+  "set": "прогресс сохраняется в облаке Telegram ✓"
+ },
+ "no_telegram": {
+  "money": 0,
+  "xp": 0,
+  "own": "zhiga",
+  "nick": null,
+  "cloud": "off",
+  "pulls": 0,
+  "pushes": 0,
+  "menuMoney": "0 ₽",
+  "set": "прогресс хранится на этом устройстве"
+ },
+ "times": {
+  "push_s": 0.3,
+  "phone_pull_s": 0.4,
+  "pc_pull_s": 0.4
+ },
+ "errors": [],
+ "checks": {
+  "ПК отправил прогресс в облако": true,
+  "новый телефон взял из облака деньги, опыт, гараж, ник": true,
+  "в настройках - «сохраняется в облаке Telegram»": true,
+  "поиграл на телефоне - ПК при запуске взял прогресс с телефона": true,
+  "вне Telegram облака нет, всё как раньше": true,
+  "без ошибок на страницах": true
+ },
+ "ok": true
+}
