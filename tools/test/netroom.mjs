@@ -1,6 +1,6 @@
 // Этап 6.2: правила комнаты без браузера. node tools/test/netroom.mjs
 // Коды брокеров, выбор двух брокеров для состояния, выборы нового хоста и спор хостов, досчёт отправителя = досчёт друга.
-import { NV, bkCode, bkHas, hostBeats, liveCount, electPick, rosterAfterElect, stateRoute, drRates, drPredict, drDue, DR } from '../../game/src/net/room.js';
+import { NV, bkCode, bkHas, hostBeats, liveCount, electPick, rosterAfterElect, stateRoute, drRates, drPredict, drDue, DR, svcSlim, svcProbe, SVC } from '../../game/src/net/room.js';
 import { NetTrack } from '../../game/src/net/interp.js';
 
 let fails = 0, n = 0;
@@ -84,5 +84,21 @@ ok(stateRoute(C4, [], {}, now) === null, 'некому слать - как ра�
   ok(drDue(null, Cur, 0), 'первый снимок - шлём');
 }
 ok(NV >= 3, 'версия сетевых правил 3+ (6.3)');
+{ // этап 7.8: экономные room/hb
+  const t = 100000, C5 = { a: { nv: 5, bk: 'h1h2', at: t - 1000 }, b: { nv: 5, bk: 'h1h2', at: t - 7000 } };
+  ok(NV >= 5, 'версия сетевых правил 5+ (7.8)');
+  ok(svcSlim(['a', 'b'], C5, t), 'все 5+ и сообщали за 8 с - экономно');
+  ok(!svcSlim(['a', 'b', 'c'], C5, t), 'про игрока ничего не известно - как раньше');
+  ok(!svcSlim(['a'], { a: { nv: 4, bk: 'h1', at: t } }, t), 'версия 6.5 (nv 4) в комнате - как раньше');
+  ok(!svcSlim(['a'], { a: { nv: 5, bk: 'h1', at: t - 9000 } }, t), 'давно молчит - как раньше');
+  ok(!svcSlim([], C5, t), 'один в комнате - как раньше (все брокеры)');
+  const probes = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(svcProbe);
+  ok(probes.join() === '1,5,9', 'каждое 4-е служебное (и первое) - во все брокеры: ' + probes.join());
+  ok(SVC.hhT > 2 * 1000 * SVC.hbEvery * 0.99 && SVC.staleT >= 2 * SVC.roomRace * 1000, 'пределы свежести переживают одно потерянное hb/room');
+  // выборы при hb раз в 2 с: друг слышит хоста, его hb 4 с назад - с SVC.hhT ещё «ждём», с прежними 3 с начались бы выборы
+  const caps = { h: { nv: 5, at: t - 9000 }, me: { nv: 5, at: t }, b: { nv: 5, hh: 1, at: t - 4000 } }, seen = { b: t - 200 };
+  const R3 = [{ id: 'h' }, { id: 'me' }, { id: 'b' }];
+  ok(electPick(R3, 'me', 'h', caps, seen, t, { hhT: SVC.hhT }) === 'wait', 'hb друга (слышит хоста) 4 с назад - выборов нет');
+}
 console.log(fails ? `ПРОВАЛ ${fails} из ${n}` : `все ${n} проверок пройдены`);
 process.exit(fails ? 1 : 0);

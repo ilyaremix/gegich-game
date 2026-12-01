@@ -39,7 +39,7 @@ import { ROUTES, routePath, checkpoints, RallyRun, Ghost, fmtT, fmtD, rallyPay }
 import { RoadNet } from '../play/roadnet.js';
 import { voiceRegister, voiceUrl, voiceFx, voicePlay, voiceList, voiceFiles, voiceLast, voiceState, voiceBuf, voiceChain } from '../audio/voices.js';
 import { NetTrack, netTs } from '../net/interp.js';
-import { NV, bkCode, bkHas, hostBeats, liveCount, electPick, rosterAfterElect, stateRoute, stateBin, rosterKeyed, hostMoveOk, drRates, drDue } from '../net/room.js';
+import { NV, bkCode, bkHas, hostBeats, liveCount, electPick, rosterAfterElect, stateRoute, stateBin, rosterKeyed, hostMoveOk, drRates, drDue, svcSlim, svcProbe, SVC } from '../net/room.js';
 import { hmacKey, signJson, checkJson, tagBin, checkBin, ekNew, kWrap, kUnwrap, keyId, b64, b64d } from '../net/sign.js';
 import { rsEncode, rsDecode, RS_BIN } from '../net/wire.js';
 import { bundle as cloudBundle, decide as cloudDecide, cloudMeta, cloudPull, cloudPush, applyBundle } from '../core/cloud.js';
@@ -1370,11 +1370,24 @@ function netNick() { var n = ''; try { n = localStorage.getItem('gegich_nick') |
 function escH(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 /* этап 6.3: есть ключ комнаты - каждое сообщение уходит с подписью (поле g, net/sign.js; старые версии его не читают) */
 function netWire(env) { var s = JSON.stringify(env); return NET.mac ? signJson(NET.mac, s) : s; }
-function netSend(m) {
+function netSend(m, T) { // T - в какие брокеры (этап 7.8: экономные room/hb); без него - во все открытые
   var s = netWire({ f: NET.id, s: ++NET.seq, m: m });
   if (m.t !== 'rs') NET.sentAt[NET.seq] = performance.now(); // этап 6.2: по своему эху - задержка каждого брокера
-  for (var i = 0; i < NET.mq.length; i++) if (NET.mq[i] && NET.mq[i].open) NET.mq[i].pub(topicName(), s);
+  T = T || NET.mq;
+  for (var i = 0; i < T.length; i++) if (T[i] && T[i].open) T[i].pub(topicName(), s);
   netSendP2P(s);
+}
+/* этап 7.8: служебные room/hb - основная часть трафика после 6.3 (уходили во все 4 брокера и возвращались эхом каждому).
+   Если все остальные в комнате - версии 5+ (svcSlim), room/hb идут в два общих брокера, как состояние машины, а каждое 4-е -
+   во все (по эху меряется задержка всех брокеров, «тихую смерть» соединения по-прежнему видно); hb - раз в 2 с, room в
+   гонке - раз в 4 с (хоста и так слышно по его машине). Со старой версией в комнате - как раньше. */
+function netPeerIds() { return NET.roster.filter(function (x) { return x.id !== NET.id; }).map(function (x) { return x.id; }); }
+function netSlim(now) { return NET.mq.length >= 2 && svcSlim(netPeerIds(), NET.caps, now || performance.now()); }
+function netSendSvc(m) {
+  var now = performance.now(), T = null;
+  if (netSlim(now)) { NET.svcN = (NET.svcN || 0) + 1; if (!svcProbe(NET.svcN)) T = stateRoute(NET.mq, netPeerIds(), NET.caps, now, SVC.staleT); NET.svcR = T ? 2 : 4; }
+  else NET.svcR = 0;
+  netSend(m, T);
 }
 function netSendP2P(s) {
   if (NET.conn && NET.conn.open) { try { NET.conn.send(s); } catch (e) {} }
@@ -1388,7 +1401,7 @@ function netSendP2P(s) {
 function netStatePeers() { return RACE.list.filter(function (c) { return c.remote && !c.gone && !c.nbot; }).map(function (c) { return c.id; }); } // боты - не получатели
 function netStateRoute(ids) {
   if (NET.mq.length < 2 || !RACE.active || RACE.solo) return null;
-  return stateRoute(NET.mq, ids, NET.caps, performance.now());
+  var now = performance.now(); return stateRoute(NET.mq, ids, NET.caps, now, netSlim(now) ? SVC.staleT : 5000); // этап 7.8: hb реже - свежесть дольше
 }
 /* этап 6.3: если все в гонке - новой версии, состояние в подтеме идёт двоичным (net/wire.js): ~35-40 байт с подписью вместо
    ~150-230 JSON. С версией 6.2 в гонке - JSON в подтеме, со старыми - JSON в общей теме (как раньше). Запасные каналы
@@ -1584,7 +1597,7 @@ function roomBroadcast() {
   var m = { t: 'room', mode: NET.mode, roster: NET.roster, max: netMax(), nv: NV, bk: bkMine(), ep: NET.ep, rk: NET.rk, lv: netLive() }, kw = netKw();
   if (NET.K) m.kh = 1; if (kw) { m.ek = NET.ekp.pub; m.kw = kw; } // этап 6.3: у хоста есть ключ комнаты; ключ тем, у кого его нет
   var nb = NET.mode === 'race' && netBotsOk() ? Math.min(NET.bots, netBotsFree()) : 0; if (nb) m.bots = nb; NET.roomBots = nb; // этап 6.5
-  netSend(m); afterRoster();
+  netSendSvc(m); afterRoster();
 }
 function netLive() { if (NET.rjT && performance.now() - NET.rjT < 10000) return 1; return liveCount(NET.roster, NET.id, NET.seen, performance.now()); } // этап 6.4: вернулся после перезапуска - первые 10 с «слышу только себя»: если без меня выбрали хоста, спор выигрывает он
 function afterRoster() {
@@ -1633,7 +1646,7 @@ function playerLeft(id, nick) {
    кто вернулся раньше, продолжает гонку. Никого не слышу - жду до обычного предела и держу комнату сам (гонка при этом
    кончается, как раньше). */
 function netElect(now, late) { // правила - electPick в net/room.js; late - тишина дольше обычного предела
-  var el = electPick(NET.roster, NET.id, NET.hostId, NET.caps, NET.seen, now);
+  var el = electPick(NET.roster, NET.id, NET.hostId, NET.caps, NET.seen, now, netSlim(now) ? { hhT: SVC.hhT } : null); // этап 7.8: hb раз в 2 с - «слышит хоста» свежее 5 с
   if (el === 'host' || (el === 'alone' && late)) { becomeHost(now); return 'host'; } // никого не слышу давно - комнату держу я (сам ушёл - мою комнату перебьют по lv)
   return el;
 }
@@ -1772,11 +1785,12 @@ function startTimers() {
       gone.forEach(function (x) { delete NET.peers[x.id]; playerLeft(x.id, x.nick); });
       if (NET.mode === 'race' && NET.roster.length && !NET.roster.some(function (x) { return x.role === 'gegich'; })) NET.roster[0].role = 'gegich';
       if (NET.mode === 'run' && NET.roster.length === 2 && NET.roster[0].role === NET.roster[1].role) NET.roster[1].role = otherRole(NET.roster[0].role);
-      if (gone.length || tick % 2 === 0) roomBroadcast(); else chanStatus();
+      var rEv = netSlim(now) && RACE.active && !RACE.solo ? SVC.roomRace : 2; // этап 7.8: в гонке хоста слышно по его машине
+      if (gone.length || tick % rEv === 0) roomBroadcast(); else chanStatus();
     } else {
       if (!NET.inRoom) netSend(netHi({ t: 'join', nick: NET.nick, nv: NV, bk: bkMine() }));
       else {
-        netSend(netHi({ t: 'hb', nv: NV, bk: bkMine(), hh: now - NET.hostHeard < 3000 ? 1 : 0 }));
+        if (!netSlim(now) || tick % SVC.hbEvery === 0 || !NET.mac) netSendSvc(netHi({ t: 'hb', nv: NV, bk: bkMine(), hh: now - NET.hostHeard < 3000 ? 1 : 0 })); // этап 7.8: без ключа комнаты - каждую секунду (ключ быстрее)
         var sil = now - NET.hostHeard, onT = NET.online ? now - (NET.onlineSince || 0) : 0; // хоста не слышно, а у меня связь есть уже 3 с - выборы (этап 6.2)
         var el = sil > ((RACE.active || (VS && !VS.ended)) ? 8000 : 6000) && onT > 3000 ? netElect(now, sil > lim) : null;
         if (el !== 'host' && sil > lim) hostLost();

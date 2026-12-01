@@ -100,7 +100,7 @@ def join(pg, nick, code):
 NETST = """(() => { const N = window.__G.NET, R = window.__G.RACE; return { id: N.id, host: N.host, hostId: N.hostId, ep: N.ep, roster: N.roster.map((x) => x.id), kk: N.roster.map((x) => x.kk ? 1 : 0),
   key: window.__G.netKeyId ? window.__G.netKeyId() : null, bad: N.bad || 0, authN: N.authN || 0, stB: N.stB || 0, seed: R.active ? R.seed : null, pk: R.active ? R.pk : null, ar: R.active ? R.ar : null,
   inRoom: N.inRoom, connected: N.connected, active: R.active, ended: !!R.ended, list: R.active ? R.list.map((c) => c.id) : [], role: R.active ? R.role : null,
-  stR: N.stR, sends: R.sends || 0, t: R.t, mq: N.mq.map((c) => (c && c.open ? 1 : 0)).join(''), rtt: N.mq.map((c) => (c && c.rtt != null ? Math.round(c.rtt) : null)), moves: N.hostMoves || 0,
+  stR: N.stR, sends: R.sends || 0, t: R.t, mq: N.mq.map((c) => (c && c.open ? 1 : 0)).join(''), rtt: N.mq.map((c) => (c && c.rtt != null ? Math.round(c.rtt) : null)), moves: N.hostMoves || 0, svcR: N.svcR || 0, capsNv: Object.fromEntries(Object.entries(N.caps || {}).map(([k, v]) => [k, v.nv])),
   vsAgain: !document.getElementById('vsAgain').classList.contains('hidden') && !document.getElementById('vsOver').classList.contains('hidden') }; })()"""
 def st(pg): return pg.evaluate(NETST)
 
@@ -164,7 +164,7 @@ def sc_traffic(b):
                         'air_KBs': round((up + down + 70 * (upP + downP)) / dt / 1024, 1), 'MB_hour': round((up + down + 70 * (upP + downP)) / dt * 3600 / 1048576)})
         # 'rs' в секунду: у новой - счётчик игры, у прода - пакеты наверх в один брокер минус hb/room
         rs = [round((s1[k] - s0[k]) / dt, 1) for k in range(2)] if tag == 'new' else [round(per[k]['up_pkt_s'] / 4 - (1.5 if k == 0 else 1.0), 1) for k in range(2)]
-        out[tag] = {'players': per, 'rs_per_s': rs, 'fps': fps, 'route': [st(h)['stR'], st(g)['stR']], 'rtt': st(h)['rtt'], 'state_bytes': [st(h)['stB'], st(g)['stB']], 'bad': [st(h)['bad'], st(g)['bad']]}
+        out[tag] = {'players': per, 'rs_per_s': rs, 'fps': fps, 'route': [st(h)['stR'], st(g)['stR']], 'rtt': st(h)['rtt'], 'state_bytes': [st(h)['stB'], st(g)['stB']], 'bad': [st(h)['bad'], st(g)['bad']], 'svcR': [st(h)['svcR'], st(g)['svcR']]}
         for pg in pgs: close(pg)
     o, n = out['prod']['players'], out['new']['players']
     out['ratio_air'] = [round(o[i]['air_KBs'] / max(0.01, n[i]['air_KBs']), 2) for i in range(2)]
@@ -172,6 +172,7 @@ def sc_traffic(b):
     out['checks'] = {
         'трафик игрока меньше прода (в эфире)': all(n[i]['air_KBs'] < o[i]['air_KBs'] for i in range(2)) if not RATIO else all(n[i]['air_KBs'] * RATIO <= o[i]['air_KBs'] for i in range(2)),
         'состояние идёт двоичным по подтеме в 2 брокера (6.3)': out['new']['route'] == [3, 3],
+        'служебные room/hb - экономно: в 2 брокера, каждое 4-е во все (7.8)': all(v in (2, 4) for v in out['new']['svcR']),
         'двоичное состояние с подписью - до 48 байт': all(0 < v <= 48 for v in out['new']['state_bytes']),
         'подпись у всех верна (отброшенных 0)': out['new']['bad'] == [0, 0],
         'задержки брокеров измерены по эху': all(v is not None for v in out['new']['rtt']),
@@ -285,6 +286,17 @@ def sc_arrest(b):
     return out
 
 
+PRODNV = {}
+def prod_nv(b):
+    """версия сетевых правил прода (что он сообщает в nv) - проверки «как было в проде» зависят от неё (этап 7.8: прод уже 6.5+)"""
+    if 'v' not in PRODNV:
+        pgs, _ = room(b, [NEW, PROD], ['Хост', 'Гость'], start=False); pgs[0].wait_for_timeout(2500)
+        S = st(pgs[0]); PRODNV['v'] = S['capsNv'].get(st(pgs[1])['id'], 0)
+        for pg in pgs: close(pg)
+        print('версия сетевых правил прода:', PRODNV['v'], flush=True)
+    return PRODNV['v']
+
+
 def sc_mixed(b):
     out = {}
     for tag, builds in (('прод-хост, новая гостем', [PROD, NEW]), ('новый хост, прод гостем', [NEW, PROD])):
@@ -297,11 +309,13 @@ def sc_mixed(b):
         a1, b1 = g.evaluate(pos, idh), h.evaluate(pos, idg)
         mv = lambda p, q: round(math.hypot(q[0] - p[0], q[1] - p[1]), 1) if p and q else None
         newpg = g if builds[1] == NEW else h
-        out[tag] = {'guest_sees_host_move_m': mv(a0, a1), 'host_sees_guest_move_m': mv(b0, b1), 'new_route': st(newpg)['stR'], 'race_on': all(st(p)['active'] and not st(p)['ended'] for p in pgs), 'bad': st(newpg)['bad']}
+        sn = st(newpg); pnv = sn['capsNv'].get(st(g if newpg is h else h)['id'], 0)
+        out[tag] = {'guest_sees_host_move_m': mv(a0, a1), 'host_sees_guest_move_m': mv(b0, b1), 'new_route': sn['stR'], 'race_on': all(st(p)['active'] and not st(p)['ended'] for p in pgs), 'bad': sn['bad'], 'prod_nv': pnv, 'svcR': sn['svcR']}
         for pg in pgs: close(pg)
     out['checks'] = {
         'старая и новая версии видят, как ездят друг друга': all((v['guest_sees_host_move_m'] or 0) > 5 and (v['host_sees_guest_move_m'] or 0) > 5 for v in out.values() if isinstance(v, dict)),
-        'новая с продом шлёт JSON (прод не поймёт двоичное)': all(v['new_route'] in (0, 2) for v in out.values() if isinstance(v, dict)),
+        'новая с продом шлёт состояние так, как прод понимает (JSON, если прод старше 6.3)': all(v['new_route'] in ((0, 2) if v['prod_nv'] < 3 else (0, 2, 3)) for v in out.values() if isinstance(v, dict)),
+        'с продом (правила < 5) служебные room/hb - во все брокеры, как раньше (7.8)': all(v['svcR'] == 0 for v in out.values() if isinstance(v, dict) and v['prod_nv'] < 5),
         'гонка идёт': all(v['race_on'] for v in out.values() if isinstance(v, dict)),
         'новая не отбрасывает сообщения прода (без подписи)': all(v['bad'] == 0 for v in out.values() if isinstance(v, dict)),
     }
@@ -468,7 +482,7 @@ def sc_forge(b):
         'новая: состав без Жиги (своё и подправленное настоящее) - Жига в комнате': N['kick']['jiga_inRoom'] and not N['kick']['jiga_ended'] and N.get('kick_tampered', {}).get('jiga_inRoom') is True,
         'новая: «хост» не из состава - хост прежний': all(h == N['hijack']['real_host'] for h in N['hijack']['hostIds']),
         'новая: гонка у всех идёт, подделки отброшены': all(x['active'] and not x['ended'] and (x['inRoom'] or x['host']) for x in fin) and sum(1 for x in fin if x['host']) == 1 and sum(x['bad'] for x in fin) > 10,
-        'прод: подделки срабатывали (было)': P['rpk']['cop_got_fake_rpk'] and P['arrest']['ar_after'] > 0.3 and P['start']['seed_guest_after'] == 12345 and P['rend']['host_ended'] and P['kick']['jiga_ended'],
+        'прод: подделки срабатывали (было) - или прод уже с подписью (6.3+)': prod_nv(b) >= 3 or (P['rpk']['cop_got_fake_rpk'] and P['arrest']['ar_after'] > 0.3 and P['start']['seed_guest_after'] == 12345 and P['rend']['host_ended'] and P['kick']['jiga_ended']),
     }
     out['prod_hijack_worked'] = any(h == 'evil12345' for h in P['hijack']['hostIds'])
     return out
@@ -609,7 +623,7 @@ def sc_bots(b):
         'боты у стоящей Жиги - задержание': max(R_['arrest_ar']) > 0.5,
         'кетчуп Жиги в бота дошёл до хоста': (out.get('ketchup_bot_blind_at_host') or 0) > 0,
         'хост ушёл - ботов ведёт Жига, они едут': H['new_host_s'] is not None and all(H['jiga_drives_bots']) and len(H['jiga_drives_bots']) == 2 and all(m > 5 for m in H['bots_moved_m']) and H['bot_sends_B'] > 10,
-        'с игроком прод-версии кнопка ботов недоступна': out['with_prod']['btn_disabled'],
+        'с игроком прод-версии без ботов (6.5-) кнопка недоступна': out['with_prod']['btn_disabled'] or prod_nv(b) >= 4,
     }
     return out
 

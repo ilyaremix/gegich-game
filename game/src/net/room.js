@@ -12,7 +12,7 @@
 // спор двух хостов решает hostBeats: кого слышит больше игроков, потом больше эпоха... Так игрок, у которого пропадала
 // сеть и который успел сам себе стать хостом, вернувшись, не уводит работающую комнату (у него lv = 1).
 
-export const NV = 4; // версия сетевых правил: 2 - подтемы для 'rs', два брокера, передача хоста; 3 - двоичное 'rs' (net/wire.js), подпись (net/sign.js); 4 - боты хоста в онлайн-погоне
+export const NV = 5; // версия сетевых правил: 2 - подтемы для 'rs', два брокера, передача хоста; 3 - двоичное 'rs' (net/wire.js), подпись (net/sign.js); 4 - боты хоста в онлайн-погоне; 5 - экономные служебные room/hb (svcSlim)
 
 /** короткий код брокера по адресу (2 знака) - у всех версий с одним списком брокеров совпадает */
 export function bkCode(url) {
@@ -122,3 +122,15 @@ export function drDue(L, C, h) {
   const P = drPredict(L, h);
   return Math.hypot(P.x - C.x, P.z - C.z) > DR.pos || Math.hypot(P.vx - C.vx, P.vz - C.vz) > DR.vel || Math.abs(wrap(P.a - C.a)) > DR.ang;
 }
+
+/** Этап 7.8: экономные служебные сообщения (room, hb). Можно, если все остальные в комнате - версии 5+ и недавно о себе
+ *  сообщали: тогда room/hb идут в два общих брокера (stateRoute), каждое 4-е - во все (замер задержки и «живости» остальных),
+ *  hb - раз в 2 с, room в гонке - раз в 4 с. Со старой версией в комнате - как раньше (все брокеры, hb раз в секунду). */
+export const SVC = { nv: 5, staleT: 8000, probe: 4, hbEvery: 2, roomRace: 4, hhT: 5000 };
+export function svcSlim(peers, caps, now) {
+  if (!peers.length) return false;
+  for (const id of peers) { const C = caps[id]; if (!C || !(C.nv >= SVC.nv) || now - C.at > SVC.staleT) return false; }
+  return true;
+}
+/** Номер служебного сообщения n (с 1) идёт во все брокеры? Первое и каждое SVC.probe-е - да. */
+export function svcProbe(n) { return n % SVC.probe === 1; }
