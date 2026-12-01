@@ -20,7 +20,7 @@ function setT(el, t) { if (el && el.textContent !== t) el.textContent = t; }
 export function init(ctx) {
   C = ctx;
   ['hCard', 'hcTitle', 'hcTag', 'hcL1', 'hcL2a', 'hcL2b', 'hcBarF', 'hcBarT', 'hcHp', 'hPlate', 'hCash', 'hTasks', 'rTasks', 'hStates', 'hSeg', 'rSpeed', 'rSpdN', 'rGear', 'hNit', 'hBody',
-    'hGunN', 'hGunF', 'rAb', 'pDoor', 'rRadarIn', 'hFeed', 'hStamp', 'hcWho', 'hcTm', 'hcPh', 'hcDist', 'hcTb', 'hcTbF', 'hStyle', 'hsMul', 'hsCh', 'hcX'].forEach(function (id) { E[id] = $(id); });
+    'hGunN', 'hGunF', 'rAb', 'pDoor', 'rRadarIn', 'hFeed', 'hStamp', 'hcWho', 'hcTm', 'hcPh', 'hcDist', 'hcTb', 'hcTbF', 'hStyle', 'hsMul', 'hsCh', 'hcX', 'pFire'].forEach(function (id) { E[id] = $(id); });
   let h = ''; for (let i = 0; i < 18; i++) h += '<i class="' + (i >= 16 ? 'rd' : (i >= 12 ? 'hi0' : '')) + '"></i>';
   E.hSeg.innerHTML = h; E.segs = Array.prototype.slice.call(E.hSeg.children);
   E.hp = Array.prototype.slice.call(E.hcHp.children);
@@ -85,6 +85,8 @@ export function renderAbil(R) {
     b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   });
   E.ab = btns; E.nAb = defs.length;
+  // этап 5.5: на телефоне - газ/тормоз, 2 способности, ульта и предмет; третья способность и гудок - только клавишами на ПК
+  if (C.isTouch) { if (btns[2] && defs.length > 2) btns[2].classList.add('tx'); btns[btns.length - 1].classList.add('tx'); }
 }
 function updAbil(R) {
   const me = R.me, defs = C.RABIL[R.role], b = E.ab; if (!b) return;
@@ -214,14 +216,16 @@ export function slow(R) {
     const G = R.gun;
     if (G) {
       if (G.rel > 0) { setT(E.hGunN, 'ПЕРЕЗАР.'); E.hGunF.style.width = Math.round((1 - G.rel / 1.7) * 100) + '%'; }
-      else { if (E.hGunN._m !== G.mag) { E.hGunN._m = G.mag; E.hGunN.innerHTML = G.mag + '<small>/∞</small>'; } E.hGunF.style.width = '0'; }
+      else { const key = G.mag + '/' + (G.res || 0); if (E.hGunN._m !== key) { E.hGunN._m = key; E.hGunN.innerHTML = G.mag + '<small>/' + (G.res || 0) + '</small>'; } E.hGunF.style.width = '0'; } // этап 5.5: патроны из ящиков
     }
   }
   // кнопка двери
   if (E.pDoor) {
     const nc = foot ? nearCar(R) : '';
-    setT(E.pDoor, foot ? (nc === 'steal' ? 'УГНАТЬ' + (C.isTouch ? '' : ' · G') : (nc === 'own' ? 'СЕСТЬ' : 'СЕСТЬ?')) : 'ВЫЙТИ');
-    E.pDoor.style.opacity = foot && !nc ? '.55' : '';
+    setT(E.pDoor, foot ? (nc === 'steal' ? 'УГНАТЬ' + (C.isTouch ? '' : ' · G') : 'СЕСТЬ') : 'ВЫЙТИ');
+    // этап 5.5: кнопка только когда нужна - пешком рядом с машиной, в машине - когда почти стоишь
+    const dv = foot ? !!nc : Math.hypot(me.vx || 0, me.vz || 0) < 2.5 && !(me.air) && !R.frozen; if (E.pDoor._v !== dv) { E.pDoor._v = dv; E.pDoor.classList.toggle('off', !dv); }
+    const G2 = R.gun, fv = !!G2 && (G2.mag > 0 || (G2.res || 0) > 0 || G2.rel > 0); if (E.pFire && E.pFire._v !== fv) { E.pFire._v = fv; E.pFire.classList.toggle('off', !fv); }
   }
   styleMeter(R);
   states(R);

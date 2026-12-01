@@ -552,3 +552,7 @@ body.paused #rHud, body.results #rHud, body.paused #vasBubble, body.results #vas
 .oc-t b { font-size: 13px; } .oc-t .mono { margin-left: 8px; font: 700 10px var(--f-mono); color: var(--green); text-transform: uppercase; } .oc-t p { margin: 2px 0 0; font-size: 19px; line-height: 1.05; }
 #onbSkip { border: 2px solid var(--ink); background: var(--paper2); font-size: 9px; padding: 8px 6px; min-height: 40px; cursor: pointer; }
 @keyframes ocRing { to { transform: translateX(-50%) rotate(1.5deg); } }
+/* этап 5.5: лишние кнопки на телефоне спрятаны; ВЫЙТИ/СЕСТЬ и ОГОНЬ - только когда нужны */
+body.touch #rAb .st.tx { display: none; }
+.pad.door.off, .pad.fire.off { opacity: 0; pointer-events: none; transform: scale(.85); transition: opacity .2s, transform .2s; }
+.pad.door, .pad.fire { transition: opacity .2s, transform .2s; }

@@ -32,7 +32,7 @@ export const Load = {
 /* ---------- меню ---------- */
 export function menuRefresh() {
   const lv = level(PROF.xp), d = daily(), done = d.filter(function (x) { return x.done; }).length;
-  const pass = $('mnPass'); if (pass) pass.textContent = 'ПРОПУСК: ' + name() + ' · ур. ' + lv.lvl;
+  const pass = $('mnPass'); if (pass) pass.textContent = 'ПРОПУСК: ' + name() + ' · репутация ' + lv.lvl;
   const cash = $('mnCash'); if (cash) cash.textContent = rub(PROF.money);
   const tc = $('tasksCnt'); if (tc) tc.textContent = done + '/' + d.length;
   const cur = d.filter(function (x) { return !x.done; })[0], note = $('mnDaily');
@@ -57,7 +57,7 @@ export function tasksRender(rec) {
       + '<div class="tk-b"><i style="width:' + Math.round(x.p / x.n * 100) + '%"></i></div></div>';
   }).join('');
   const lv = level(PROF.xp);
-  $('tasksRec').innerHTML = 'уровень ' + lv.lvl + ' · опыт ' + lv.cur + '/' + lv.need + '<br>гонок ' + PROF.races + ' · побед ' + PROF.wins + '<br>'
+  $('tasksRec').innerHTML = 'репутация: уровень ' + lv.lvl + ' · ' + lv.cur + '/' + lv.need + '<br>гонок ' + PROF.races + ' · побед ' + PROF.wins + '<br>'
     + 'за Жигу: ' + (rec.gW || 0) + ' побед / ' + (rec.gL || 0) + ' пораж.<br>за полицию: ' + (rec.cW || 0) + ' / ' + (rec.cL || 0);
 }
 
@@ -186,6 +186,7 @@ export function settingsBind(hooks) {
   $('cVibro').addEventListener('change', function () { setPref('vibro', $('cVibro').checked); });
   $('cCine').addEventListener('change', function () { setPref('cine', $('cCine').checked); });
   $('cShake').addEventListener('change', function () { setPref('shake', $('cShake').checked); });
+  $('cGlitch').addEventListener('change', function () { setPref('glitch', $('cGlitch').checked); }); // этап 5.5
   $('cTilt').addEventListener('change', function () {
     const on = $('cTilt').checked;
     if (!on) { setPref('tilt', false); return; }
@@ -198,7 +199,7 @@ export function settingsBind(hooks) {
 }
 export function settingsRender() {
   [['vMusic', 'music'], ['vSfx', 'sfx'], ['vVoice', 'voice']].forEach(function (a) { const v = Math.round(P[a[1]] * 100); $(a[0]).value = v; $(a[0] + 'N').textContent = v + '%'; });
-  $('cAutogas').checked = !!P.autogas; $('cVibro').checked = !!P.vibro; $('cTilt').checked = !!P.tilt; $('cCine').checked = P.cine !== false; $('cShake').checked = P.shake !== false;
+  $('cAutogas').checked = !!P.autogas; $('cVibro').checked = !!P.vibro; $('cTilt').checked = !!P.tilt; $('cCine').checked = P.cine !== false; $('cShake').checked = P.shake !== false; $('cGlitch').checked = P.glitch !== false;
   const touch = document.body.classList.contains('touch');
   $('cAutogas').parentNode.classList.toggle('off', !touch); $('cTilt').parentNode.classList.toggle('off', !touch);
   Array.prototype.forEach.call($('hintBtns').querySelectorAll('[data-h]'), function (b) { b.classList.toggle('on', b.getAttribute('data-h') === P.hints); });
@@ -214,9 +215,9 @@ export function resultsFill(o) {
   $('vsRole').textContent = o.who;
   $('vsSub').textContent = o.sub;
   $('resMoney').textContent = '+' + rub(o.money);
-  $('resXp').textContent = '+' + o.xp + ' ОПЫТА';
+  $('resXp').textContent = '+' + o.xp + ' РЕПУТАЦИИ'; // этап 5.5: валюты - деньги, репутация и шкала ульты
   $('resLvl').textContent = 'уровень ' + o.lvl.lvl + (o.up ? ' - новый!' : '');
-  $('resNext').textContent = 'до ' + (o.lvl.lvl + 1) + '-го: ' + (o.lvl.need - o.lvl.cur) + ' опыта';
+  $('resNext').textContent = 'до ' + (o.lvl.lvl + 1) + '-го: ' + (o.lvl.need - o.lvl.cur) + ' репутации';
   const f = $('resLvlF'); f.style.transition = 'none'; f.style.width = '0'; void f.offsetWidth; f.style.transition = ''; f.style.width = Math.round(o.lvl.cur / o.lvl.need * 100) + '%';
   $('resDaily').innerHTML = (o.daily || []).map(function (d) { return '<span>задание дня: ' + esc(d.text) + ' · +' + esc(rub(d.pay)) + '</span>'; }).join('');
   $('vsRec').innerHTML = o.lines.map(function (l) { return '<div class="ln"><span>' + esc(l[0]) + '</span><i></i><span>' + esc(l[1]) + '</span></div>'; }).join('');
