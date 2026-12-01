@@ -33,7 +33,7 @@ import { RoadNet } from '../play/roadnet.js';
 import { voiceRegister, voiceUrl, voiceFx, voicePlay, voiceList, voiceFiles, voiceLast, voiceState, voiceBuf, voiceChain } from '../audio/voices.js';
 import { NetTrack, netTs } from '../net/interp.js';
 import { NV, bkCode, bkHas, hostBeats, liveCount, electPick, rosterAfterElect, stateRoute, stateBin, rosterKeyed, hostMoveOk, drRates, drDue } from '../net/room.js';
-import { hmacKey, signJson, checkJson, tagBin, checkBin, ekNew, kWrap, kUnwrap, keyId } from '../net/sign.js';
+import { hmacKey, signJson, checkJson, tagBin, checkBin, ekNew, kWrap, kUnwrap, keyId, b64, b64d } from '../net/sign.js';
 import { rsEncode, rsDecode, RS_BIN } from '../net/wire.js';
 Load.set('code', 'ok'); Load.set('city', 'run'); Load.tip();
 /* этап 2.5: карта - центр Петербурга по OpenStreetMap (1:1); старая выдуманная карта - #map=old */
@@ -1452,7 +1452,7 @@ function netAuth(f, raw, bin) {
 function netHi(m) { if (!NET.mac && NET.ekp && (m.t === 'join' || NET.hkh)) m.ek = NET.ekp.pub; return m; } // join/hb: пока нет ключа комнаты - своя открытая половина (в hb - если у хоста ключ есть: kh в 'room')
 function netKeysInit(host) {
   var S = netSubtle(); if (!S) return;
-  if (host) { NET.K = window.crypto.getRandomValues(new Uint8Array(32)); NET.mac = hmacKey(NET.K); }
+  if (host && !NET.K) { NET.K = window.crypto.getRandomValues(new Uint8Array(32)); NET.mac = hmacKey(NET.K); }
   var gen = NET.gen;
   ekNew(S).then(function (e) { if (NET.gen !== gen) return; NET.ekp = e; if (NET.host) NET.roster.forEach(function (x) { netWrapFor(x.id); }); }, function () {});
 }
@@ -1482,8 +1482,57 @@ function netKeyedNow(f) { // хост: подпись игрока верна - 
   if (!NET.host) return; var e = NET.roster.filter(function (x) { return x.id === f; })[0];
   if (!e || e.kk) return; e.kk = 1; delete NET.kw[f]; setTimeout(roomBroadcast, 0);
 }
+/* этап 6.4: возврат в гонку после перезапуска. Telegram на iPhone выгружает тяжёлую страницу в фоне и открывает её заново -
+   раньше игрок выпадал из гонки (Жига - гонка кончалась у всех). Теперь раз в секунду (и при уходе в фон) комната, свой id, ключ
+   комнаты, номер сообщений и своя машина сохраняются; игра открылась в течение 30 с - тот же игрок возвращается в ту же гонку
+   (остальные ждут его 16 с, как при обрыве сети) или в лобби комнаты. Сетевые сообщения те же - работает и со старыми версиями. */
+var RJ_KEY = 'gegich_rj';
+function netSessSave() {
+  if (!NET.code || !(NET.inRoom || NET.host) || !NET.id || !NET.timers.length) return; // комната работает (её таймеры идут; вышли - netReset их снял)
+  var o = { v: 1, at: Date.now(), code: NET.code, id: NET.id, nick: NET.nick, host: !!NET.host, hostId: NET.hostId, ep: NET.ep, rk: NET.rk, hrk: NET.hrk, hlv: NET.hlv,
+    mode: NET.mode, roster: NET.roster, seq: NET.seq, K: NET.K ? b64(NET.K) : null, race: null };
+  var R = RACE;
+  if (R.active && !R.solo && !R.ended && R.netRoster && R.me) {
+    var m = R.me;
+    o.race = { seed: R.seed, roster: R.netRoster, t: R.t, pk: R.pk, pkPtr: R.pkPtr, ar: R.ar, tk: R.tasksDone || 0,
+      me: { x: m.x, z: m.z, y: m.y, a: m.a, hp: m.hp, foot: !!m.foot, pv: m.pv || null } };
+  }
+  try { localStorage.setItem(RJ_KEY, JSON.stringify(o)); } catch (e) {}
+}
+function netSessLoad() {
+  try { var o = JSON.parse(localStorage.getItem(RJ_KEY) || 'null'), dt = o ? Date.now() - o.at : 1e9; return o && o.v === 1 && dt < 30000 && dt > -5000 && /^[A-Z0-9]{5}$/.test(o.code) && typeof o.id === 'string' ? o : null; } catch (e) { return null; }
+}
+function netSessClear() { try { localStorage.removeItem(RJ_KEY); } catch (e) {} }
+document.addEventListener('visibilitychange', function () { if (document.hidden) netSessSave(); });
+window.addEventListener('pagehide', function () { netSessSave(); });
+function raceRejoin(rj) {
+  netReset();
+  NET.id = rj.id; NET.code = rj.code; NET.nick = rj.nick || netNick(); NET.host = !!rj.host; NET.hostId = rj.host ? null : rj.hostId;
+  NET.seq = (rj.seq | 0) + 2000; // всё, что ушло после последнего сохранения, - позади: у друзей номера идут дальше
+  NET.ep = rj.ep | 0; NET.rk = rj.rk | 0; NET.hrk = rj.hrk | 0; NET.hlv = rj.hlv | 0;
+  NET.roster = Array.isArray(rj.roster) ? rj.roster : []; NET.inRoom = !NET.host; NET.hostHeard = performance.now();
+  var now = performance.now(); NET.peers = {}; if (NET.host) NET.roster.forEach(function (x) { if (x.id !== NET.id) NET.peers[x.id] = { heard: now }; });
+  var K = rj.K ? b64d(rj.K) : null; if (K && K.length === 32) { NET.K = K; NET.mac = hmacKey(K); }
+  netKeysInit(false); // своя пара ECDH - новая (хосту - раздавать ключ вошедшим)
+  setLobbyMode(rj.mode || 'race'); showLobby(); $('lobbyMain').classList.add('hidden'); $('lobbyRoom').classList.remove('hidden'); $('roomCode').textContent = NET.code;
+  afterRoster(); startChannels(); startTimers(); chanStatus();
+  NET.rejoins = (NET.rejoins || 0) + 1; NET.rjT = performance.now();
+  var g = rj.race;
+  if (!g || !Array.isArray(g.roster) || !g.roster.some(function (x) { return x.id === NET.id; })) { lobbyStatus('Вернулся в комнату ' + NET.code, '#9be564'); return; }
+  ['lobby', 'vsOver', 'menu', 'over', 'garage', 'tasks', 'rally', 'settings', 'benchRes'].forEach(function (id) { $(id).classList.add('hidden'); }); UI.garage = false;
+  RACE.start(g.seed, g.roster, false);
+  var R = RACE, m = R.me, s0 = g.me || {}, lag = Math.min(30, Math.max(0, (Date.now() - rj.at) / 1000));
+  R.t = Math.max(0, +g.t || 0) + lag;
+  if (R.role === 'gegich') { R.pk = g.pk | 0; R.pkPtr = g.pkPtr | 0; R.ar = Math.min(1, Math.max(0, +g.ar || 0)); R.tasksDone = g.tk | 0; } // Жига сама считает заказы и задержание
+  var px = s0.foot && s0.pv ? s0.pv[0] : s0.x, pz = s0.foot && s0.pv ? s0.pv[1] : s0.z;
+  if (isFinite(px) && isFinite(pz)) { m.x = px; m.z = pz; m.a = isFinite(s0.a) ? s0.a : m.a; m.y = rwGroundH(m.x, m.z, (s0.y || 0) + 1); m.vx = m.vz = 0; m.vF = 0; if (isFinite(s0.hp)) m.hp = Math.max(5, s0.hp); }
+  R.camA = m.a; R.camPos = null; R.frozen = false;
+  R.toast('ВЕРНУЛСЯ В ГОНКУ', '#12A150', 'b');
+  try { R.send(); } catch (e) {}
+}
 function netChannels() { var n = 0; NET.mq.forEach(function (c) { if (c.open) n++; }); if ((NET.conn && NET.conn.open) || NET.conns.some(function (c) { return c.open; })) n++; if (NET.bc) n++; return n; }
 function netReset() {
+  netSessClear(); // этап 6.4: из комнаты вышли - возвращаться некуда
   NET.timers.forEach(function (t) { clearInterval(t); clearTimeout(t); }); NET.timers = [];
   NET.gen = (NET.gen || 0) + 1; // этап 6.1: отложенные переподключения прошлой комнаты не сработают
   NET.mq.forEach(function (c) { clearTimeout(c.retry); c.close(); }); NET.mq = [];
@@ -1495,6 +1544,7 @@ function netReset() {
   NET.roster = []; NET.peers = {}; NET.hostId = null; NET.hostHeard = 0;
   NET.seen = {}; NET.caps = {}; NET.sentAt = {}; NET.ep = 0; NET.rk = 0; NET.hrk = 0; NET.hlv = 0; NET.stR = 0; NET.online = false; NET.onlineSince = 0;
   NET.K = null; NET.mac = null; NET.ekp = null; NET.ekOf = {}; NET.kw = {}; NET.kwBusy = {}; NET.unwr = 0; NET.bad = 0; NET.authN = 0; NET.stB = 0; NET.hkh = false; // этап 6.3
+  NET.rjT = 0; // этап 6.4
   NET.id = Math.random().toString(36).slice(2, 12);
 }
 /* хост: кто-то стучится в комнату */
@@ -1514,7 +1564,7 @@ function roomBroadcast() {
   if (NET.K) m.kh = 1; if (kw) { m.ek = NET.ekp.pub; m.kw = kw; } // этап 6.3: у хоста есть ключ комнаты; ключ тем, у кого его нет
   netSend(m); afterRoster();
 }
-function netLive() { return liveCount(NET.roster, NET.id, NET.seen, performance.now()); }
+function netLive() { if (NET.rjT && performance.now() - NET.rjT < 10000) return 1; return liveCount(NET.roster, NET.id, NET.seen, performance.now()); } // этап 6.4: вернулся после перезапуска - первые 10 с «слышу только себя»: если без меня выбрали хоста, спор выигрывает он
 function afterRoster() {
   var me = NET.roster.filter(function (x) { return x.id === NET.id; })[0];
   if (me) NET.role = me.role;
@@ -1700,6 +1750,7 @@ function startTimers() {
       chanStatus();
     }
     if (tick % 5 === 0) for (var sq in NET.sentAt) if (now - NET.sentAt[sq] > 6000) delete NET.sentAt[sq];
+    netSessSave(); // этап 6.4: на случай, если Telegram перезапустит страницу
   }, NET.bc ? 500 : 1000));
   NET.timers.push(setTimeout(function () { if (!NET.inRoom && !NET.host) lobbyStatus('Комната не отвечает. Проверь код и что хост не закрыл комнату', '#ff8c42'); }, 15000));
 }
@@ -4956,6 +5007,7 @@ var RACE = {
     if (this.rally) rallyStop(this); this.rally = null;
     var myId = solo ? 'me' : NET.id;
     this.active = true; this.solo = !!solo; this.frozen = true; this.ended = false; this.t = 0; this.seed = seed;
+    this.netRoster = solo ? null : roster.map(function (x) { return { id: x.id, role: x.role, nick: x.nick }; }); // этап 6.4: для возврата после перезапуска
     this.rng = seededRand(seed ^ 0x2104);
     var COPSP = RW.spawnC;
     this.list = []; this.byId = {}; var ci = 0;
@@ -7602,6 +7654,11 @@ function bootRace() {
 }
 function afterBoot() {
   menuRefresh();
+  var rj = netSessLoad(); // этап 6.4: страницу перезапустили посреди онлайна - возвращаемся туда же
+  if (rj && (!BOOT_ROOM || BOOT_ROOM === rj.code)) {
+    BOOT_ROOM = '';
+    try { raceRejoin(rj); return; } catch (e) { if (window.console) console.error(e); try { if (RACE.active) RACE.stop(); } catch (e2) {} netReset(); $('lobby').classList.add('hidden'); $('menu').classList.remove('hidden'); Game.screen = 'menu'; }
+  }
   if (BOOT_ROOM) { var c = BOOT_ROOM; BOOT_ROOM = ''; $('onlineBtn').click(); $('codeIn').value = c; lobbyJoin(); }
 }
 

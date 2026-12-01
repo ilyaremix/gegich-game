@@ -1,7 +1,7 @@
 """Этапы 6.2-6.3: онлайн-комната в браузерах - трафик, передача хоста, задержание по двум взглядам, старая и новая версии вместе,
 ключ комнаты и подделки.
 
-python3 -I tools/test/netroom.py index.html next/index.html /tmp/nr [traffic,host,back,lobby,arrest,mixed,keys,forge,webkit]
+python3 -I tools/test/netroom.py index.html next/index.html /tmp/nr [traffic,host,back,lobby,arrest,mixed,keys,forge,reload,webkit]
 4 локальных брокера (broker.mjs), у каждого игрока - свои 4 прокси (netsim.mjs: «мобильная» сеть 60 мс ± 25, счёт байт).
 Адреса публичных брокеров в игре подменяются на прокси (WebSocket в init-скрипте) - проверяется настоящий список BROKERS
 (у прода параметр #broker= понимает только один брокер).
@@ -17,6 +17,8 @@ python3 -I tools/test/netroom.py index.html next/index.html /tmp/nr [traffic,hos
   forge   - (6.3) «чужой с кодом комнаты» (netforge.mjs - голый MQTT-клиент, читает весь трафик) подделывает: заказ от Жиги, полицейского
             вплотную к Жиге (задержание; JSON и двоичное), старт от хоста, конец гонки от Жиги, состав без Жиги (своё и подправленное
             настоящее сообщение хоста), «нового хоста» с lv 99. Новая версия: ничего не сработало. Прод: сработало (было);
+  reload  - (6.4) посреди гонки перезапустили страницу Жиги, потом хоста: тот же игрок возвращается в ту же гонку (id, роль, заказы,
+            ключ комнаты), остальные снова видят, как он едет; запись старше 30 с - в меню;
   webkit  - хост в движке Safari (WebKit), гость в Chrome: подтемы, два брокера, машины ездят у обоих, хост уходит - хостом становится гость.
 """
 import functools, http.server, json, math, socketserver, subprocess, sys, threading, time
@@ -26,7 +28,7 @@ from playwright.sync_api import sync_playwright
 A = sys.argv[1:]
 PROD, NEW = Path(A[0]).resolve(), Path(A[1]).resolve()
 OUT = Path(A[2]).resolve(); OUT.mkdir(parents=True, exist_ok=True)
-SCENES = (A[3] if len(A) > 3 else 'traffic,host,back,lobby,arrest,mixed,keys,forge,webkit').split(',')
+SCENES = (A[3] if len(A) > 3 else 'traffic,host,back,lobby,arrest,mixed,keys,forge,reload,webkit').split(',')
 HERE = Path(__file__).resolve().parent
 ROOT = Path(__file__).resolve().parents[2]
 GL = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
@@ -466,6 +468,68 @@ def sc_forge(b):
         'прод: подделки срабатывали (было)': P['rpk']['cop_got_fake_rpk'] and P['arrest']['ar_after'] > 0.3 and P['start']['seed_guest_after'] == 12345 and P['rend']['host_ended'] and P['kick']['jiga_ended'],
     }
     out['prod_hijack_worked'] = any(h == 'evil12345' for h in P['hijack']['hostIds'])
+    return out
+
+
+def sc_reload(b):
+    pgs, code = room(b, [NEW] * 3, ['Хост', 'Жига', 'Мент'], zhiga=1)
+    A, B, C = pgs; ida, idb, idc = st(A)['id'], st(B)['id'], st(C)['id']
+    pos = "(id) => { const c = window.__G.RACE.byId[id]; return c ? [Math.round(c.x * 10) / 10, Math.round(c.z * 10) / 10] : null; }"
+    mv = lambda p, q: round(math.hypot(q[0] - p[0], q[1] - p[1]), 1) if p and q else None
+    B.keyboard.down("ArrowUp"); A.wait_for_timeout(3000); B.keyboard.up("ArrowUp"); A.wait_for_timeout(1500)
+    B.evaluate("window.__G.RACE.pk = 2, window.__G.RACE.pkPtr = 17")  # «развезла два заказа»
+    A.wait_for_timeout(1500)
+    before = {'B': st(B), 'posB_at_A': A.evaluate(pos, idb), 'myB': B.evaluate(pos, idb)}
+    # Жига: Telegram перезапустил страницу. Остальным на время загрузки - пауза отрисовки (сеть работает): в песочнице все браузеры
+    # делят один процессор, а на телефонах друзей своя загрузка их не тормозит
+    for x in (A, C): x.evaluate("window.__G.Game.hold = true")
+    t0 = time.time(); B.reload(wait_until='load')
+    try: B.wait_for_function("window.__G && window.__G.RACE && window.__G.RACE.active && window.__G.NET.rejoins > 0", timeout=60000)
+    except Exception:
+        print('DBG', B.evaluate("({ g: !!window.__G, rj: localStorage.getItem('gegich_rj'), active: window.__G && window.__G.RACE.active, rejoins: window.__G && window.__G.NET.rejoins, loading: document.getElementById('loading').className, screen: window.__G && window.__G.Game.screen })"), flush=True)
+        raise
+    tb = round(time.time() - t0, 1)
+    for x in (A, C): x.evaluate("window.__G.Game.hold = false")
+    B.wait_for_timeout(1500)
+    sB = st(B); back_pos = B.evaluate(pos, idb)
+    a0 = A.evaluate(pos, idb); B.keyboard.down("ArrowUp"); B.wait_for_timeout(4000); B.keyboard.up("ArrowUp"); B.wait_for_timeout(800); a1 = A.evaluate(pos, idb); c1 = C.evaluate(pos, idb)
+    sA, sC = st(A), st(C)
+    out = {'jiga_back_s': tb, 'jiga': {k: sB[k] for k in ('id', 'role', 'active', 'ended', 'seed', 'pk', 'key', 'bad', 'inRoom')}, 'jiga_pos_before': before['myB'], 'jiga_pos_after_reload': back_pos,
+           'host_sees_jiga_move_m': mv(a0, a1), 'cop_sees_jiga_at': c1, 'host_pk_view': sA['pk'], 'others': [{k: x[k] for k in ('active', 'ended', 'list', 'bad')} for x in (sA, sC)]}
+    # хост: тоже перезапустили
+    for x in (B, C): x.evaluate("window.__G.Game.hold = true")
+    t1 = time.time(); A.reload(wait_until='load')
+    A.wait_for_function("window.__G && window.__G.RACE && window.__G.RACE.active && window.__G.NET.rejoins > 0", timeout=90000)
+    ta = round(time.time() - t1, 1)
+    for x in (B, C): x.evaluate("window.__G.Game.hold = false")
+    A.wait_for_timeout(12000)  # если без хоста успели выбрать нового - спор решится за ~10 с
+    s2 = [st(x) for x in (A, B, C)]
+    out.update({'host_back_s': ta, 'after_host': [{k: x[k] for k in ('host', 'hostId', 'active', 'ended', 'list', 'bad', 'key')} for x in s2]})
+    # хост перезапустился, но сеть вернулась только через 10 с - без него уже выбрали нового: вернувшийся уступает и едет гостем
+    for x in (B, C): x.evaluate("window.__G.Game.hold = true")
+    simcmd('drop 10000 ' + ' '.join(str(pport(0, j)) for j in range(4)), 'drop'); t2 = time.time(); A.reload(wait_until='load')
+    A.wait_for_function("window.__G && window.__G.RACE && window.__G.RACE.active && window.__G.NET.rejoins > 0", timeout=90000)
+    for x in (B, C): x.evaluate("window.__G.Game.hold = false")
+    tn, s3 = wait_until([A, B, C], lambda s: (not s[0]['host']) and s[0]['hostId'] == idb and s[1]['host'] and len(s[0]['list']) == 3, 30)
+    tn = round(time.time() - t2, 1) if tn is not None else None
+    A.wait_for_timeout(3000); s3 = [st(x) for x in (A, B, C)]
+    out.update({'host_late_yield_s': tn, 'after_late': [{k: x[k] for k in ('host', 'hostId', 'active', 'ended', 'list', 'bad')} for x in s3]})
+    # запись старше 30 с - в меню, не в гонку
+    C.evaluate("(() => { const o = JSON.parse(localStorage.getItem('gegich_rj')); window.__G.NET.code = ''; o.at -= 40000; localStorage.setItem('gegich_rj', JSON.stringify(o)); })()")  # NET.code = '' - страница перед уходом не перезапишет запись
+    C.reload(wait_until='load'); C.wait_for_function("document.getElementById('loading').classList.contains('hidden')", timeout=90000); C.wait_for_timeout(1500)
+    sC2 = C.evaluate("({ active: window.__G.RACE.active, menu: !document.getElementById('menu').classList.contains('hidden') })")
+    out['stale'] = sC2
+    for pg in pgs: close(pg)
+    out['checks'] = {
+        'Жига вернулась в ту же гонку тем же игроком (до 16 с - столько ждёт гонка)': tb <= 16 and sB['id'] == idb and sB['role'] == 'gegich' and sB['active'] and not sB['ended'] and sB['seed'] == before['B']['seed'],
+        'заказы Жиги и ключ комнаты на месте': sB['pk'] == 2 and sB['key'] == before['B']['key'] and sB['key'] is not None,
+        'Жига там же, где была': mv(before['myB'], back_pos) is not None and mv(before['myB'], back_pos) < 3,
+        'остальные снова видят, как Жига едет': (out['host_sees_jiga_move_m'] or 0) > 5 and out['host_pk_view'] == 2,
+        'у остальных гонка не кончилась, подписи верны': all(x['active'] and not x['ended'] and idb in x['list'] and x['bad'] == 0 for x in (sA, sC)),
+        'хост вернулся: гонка у всех идёт, все трое в гонке, хост один': all(x['active'] and not x['ended'] and len(x['list']) == 3 for x in s2) and sum(1 for x in s2 if x['host']) == 1 and all(x['bad'] == 0 for x in s2),
+        'хост вернулся, когда уже выбрали нового: уступил и едет гостем, все трое в гонке': tn is not None and all(x['active'] and not x['ended'] and len(x['list']) == 3 and x['bad'] == 0 for x in s3) and sum(1 for x in s3 if x['host']) == 1 and s3[1]['host'],
+        'запись старше 30 с - в меню': sC2['menu'] and not sC2['active'],
+    }
     return out
 
 
