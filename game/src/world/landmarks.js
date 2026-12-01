@@ -432,6 +432,43 @@ export function buildLandmarks(X) {
     });
   }
 
+  /* --- этап 7.7: проезд под аркой - простенки с полукруглым проёмом на обоих фасадах, свод и стены прохода, коллизия по простенкам.
+         Блок арки в OSM поднят на 6,8 м (spb.js рисует его от этой высоты и не ставит ему стен для машины). --- */
+  function archPassage(fe, be, by, top, mF, mIn) {
+    const R0 = 4, ys = Math.max(1.2, top - 0.4 - R0), N = 14; // проём 8 м, пята свода, сегментов полуокружности
+    const face = function (e) {
+      const L = e.L, ux = (e.bx - e.ax) / L, uz = (e.bz - e.az) / L, mx = (e.ax + e.bx) / 2, mz = (e.az + e.bz) / 2;
+      const sh = new THREE.Shape(); sh.moveTo(-L / 2, 0); sh.lineTo(-R0, 0); sh.lineTo(-R0, ys);
+      for (let k = 1; k < N; k++) { const a = Math.PI - Math.PI * k / N; sh.lineTo(Math.cos(a) * R0, ys + Math.sin(a) * R0); }
+      sh.lineTo(R0, ys); sh.lineTo(R0, 0); sh.lineTo(L / 2, 0); sh.lineTo(L / 2, top); sh.lineTo(-L / 2, top); sh.closePath();
+      const g = new THREE.ShapeGeometry(sh), m = new THREE.Matrix4().makeBasis(new THREE.Vector3(ux, 0, uz), new THREE.Vector3(0, 1, 0), new THREE.Vector3(e.nx, 0, e.nz));
+      m.setPosition(mx + e.nx * 0.03, by, mz + e.nz * 0.03); g.applyMatrix4(m); add('lmarch', mF, g, 0, 0, 0);
+      // простенки - твёрдые (стена фасада по обе стороны проёма)
+      if (K.rwSeg) [[-L / 2, -R0], [R0, L / 2]].forEach(function (q) { K.rwSeg(mx + ux * q[0], mz + uz * q[0], mx + ux * q[1], mz + uz * q[1], 0, 'building', top, e.nx, e.nz); });
+      return { mx: mx, mz: mz, ux: ux, uz: uz };
+    };
+    const F = face(fe), B = face(be);
+    // проход: ось от фасада к фасаду; стены по краям проёма и свод - смотрят внутрь
+    const ax = F.mx, az = F.mz, bx2 = B.mx, bz2 = B.mz, d = Math.hypot(bx2 - ax, bz2 - az), dx = (bx2 - ax) / d, dz = (bz2 - az) / d, sx = -dz, sz = dx;
+    const P = [], NN = [], I = [], quad = function (p0, p1, p2, p3, n) { const o = P.length / 3; [p0, p1, p2, p3].forEach(function (q) { P.push(q[0], q[1], q[2]); NN.push(n[0], n[1], n[2]); }); I.push(o, o + 1, o + 2, o, o + 2, o + 3); };
+    const pt = function (s, y, t) { return [ax + sx * s + dx * t, by + y, az + sz * s + dz * t]; };
+    const ring = []; ring.push([-R0, 0]); for (let k = 0; k <= N; k++) { const a = Math.PI - Math.PI * k / N; ring.push([Math.cos(a) * R0, ys + Math.sin(a) * R0]); } ring.push([R0, 0]);
+    for (let k = 0; k + 1 < ring.length; k++) {
+      const a = ring[k], b = ring[k + 1], mxs = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+      let nx2 = -(b[1] - a[1]), ny2 = b[0] - a[0]; const nl = Math.hypot(nx2, ny2) || 1; nx2 /= nl; ny2 /= nl; // нормаль внутрь прохода
+      if (nx2 * -mxs + ny2 * (ys - my) < 0) { nx2 = -nx2; ny2 = -ny2; }
+      const n = [sx * nx2, ny2, sz * nx2];
+      // обход против часовой при взгляде изнутри
+      const q0 = pt(a[0], a[1], 0), q1 = pt(b[0], b[1], 0), q2 = pt(b[0], b[1], d), q3 = pt(a[0], a[1], d);
+      const e1 = [q1[0] - q0[0], q1[1] - q0[1], q1[2] - q0[2]], e2 = [q3[0] - q0[0], q3[1] - q0[1], q3[2] - q0[2]];
+      const cr = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+      if (cr[0] * n[0] + cr[1] * n[1] + cr[2] * n[2] > 0) quad(q0, q1, q2, q3, n); else quad(q0, q3, q2, q1, n);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(NN, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(new Array(P.length / 3 * 2).fill(0), 2)); g.setIndex(I); add('lmarchin', mIn, g, 0, 0, 0);
+    if (K.rwSeg) [-R0, R0].forEach(function (s) { K.rwSeg(ax + sx * s, az + sz * s, ax + sx * s + dx * d, az + sz * s + dz * d, 0.3, 'parapet', top); }); // стены прохода
+  }
+
   /* --- Главный штаб: жёлтое здание, арка с колоннами и колесницей Славы --- */
   const arch = byName['Арка Главного штаба'], col = monBy['Александровская колонна'];
   if (arch) {
@@ -444,12 +481,13 @@ export function buildLandmarks(X) {
     let fe = null, fs = -1e9; E.forEach(function (e) { const mx = (e.ax + e.bx) / 2, mz = (e.az + e.bz) / 2, d = Math.hypot(tgt[0] - mx, tgt[1] - mz), s = ((tgt[0] - mx) * e.nx + (tgt[1] - mz) * e.nz) / d * Math.min(e.L, 24); if (s > fs) { fs = s; fe = e; } });
     let be = null, bs = 1e9; E.forEach(function (e) { const s = e.nx * fe.nx + e.nz * fe.nz; if (s < bs) { bs = s; be = e; } });
     const YEL = ST('#e8c46e');
+    archPassage(fe, be, by, arch.m || 6.8, YEL, ST('#b59a5a'));
     [fe, be].forEach(function (e, i) {
       const mx = (e.ax + e.bx) / 2, mz = (e.az + e.bz) / 2, ry = Math.atan2(e.nx, e.nz), w = Math.min(14, e.L * 0.5);
-      add('lmdark', DARK, archGeo().clone().scale(w, H * 0.34, 1), mx + e.nx * 0.08, by, mz + e.nz * 0.08, ry); // тёмный проём арки: ширина w, высота ~2/3 здания
+      // этап 7.7: проём настоящий - блок арки поднят на 6,8 м (spb.js: корпус над проездом), под ним проезд на Дворцовую
       if (i) return;
       const ang = -Math.atan2(e.bz - e.az, e.bx - e.ax), ux = (e.bx - e.ax) / e.L, uz = (e.bz - e.az) / e.L;
-      [-1, 1].forEach(function (s) { [w / 2 + 1.4, w / 2 + 3.4].forEach(function (o) { const px = mx + ux * o * s + e.nx * 1.0, pz = mz + uz * o * s + e.nz * 1.0; add('stcol', WHITE, F('gscol', function () { return colP(0.6, H * 0.72, 12); }), px, by + 1.0, pz); }); });
+      [-1, 1].forEach(function (s) { [w / 2 + 1.4, w / 2 + 3.4].forEach(function (o) { const px = mx + ux * o * s + e.nx * 1.0, pz = mz + uz * o * s + e.nz * 1.0; add('stcol', WHITE, F('gscol', function () { return colP(0.6, H * 0.72, 12); }), px, by + 1.0, pz); if (K.rwSeg) { K.rwSeg(px - 0.55, pz, px + 0.55, pz, 0.55, 'parapet', H); K.rwSeg(px, pz - 0.55, px, pz + 0.55, 0.55, 'parapet', H); } }); }); // колонны - твёрдые
       chA('lmwp', WHITE, K.unitBox, mx, mz, X.boxM(mx + e.nx * 1.0, by + H * 0.72 + 1.6, mz + e.nz * 1.0, ang, w + 9, 1.4, 2.2)); // антаблемент над колоннами
       chA('lmwp', YEL, K.unitBox, mx, mz, X.boxM(mx + e.nx * 0.4, by + H + 1.5, mz + e.nz * 0.4, ang, w + 8, 3.0, 3.0)); // аттик
       // колесница Славы: шестёрка коней, колесница, крылатая Слава с венком и штандартом, два воина

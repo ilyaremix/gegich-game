@@ -355,6 +355,12 @@
     `menuRefresh`, `applyRace` (поле `season` в итоге - строки в `#resDaily`) и `dailyBump`; уезжает в облако вместе с профилем. Экран `#season`
     (`seasonRender`), карточка `#mnSeason` (в портрете переезжает в колонку меню). В #debug: `__G.PROFILE.setClock(ms)` - подвести часы сезона.
     Старая версия у друга незнакомые id вида читает как стоковые (`lookUnpack`) - видит обычную Жигу.
+  - Арки (этап 7.7): корпус дома с нижней отметкой от `LIFT_M` = 4,5 м (в OSM - часть над проездом) - проезд: spb.js не ставит ему стен для машины
+    и не пишет его в растр высот домов (`spbRoofH`), снизу - потолок `underGeo` (в куске крыш), на миникарте светлее; список - `RW.liftArch`
+    (не путать с `RW.arches` старой карты - ворота арок `R.gates`!). Таких в данных 4: оба блока прохода Главного штаба, ещё два. Арка Главного
+    штаба (landmarks.js `archPassage`): на обоих фасадах блока простенки с полукруглым проёмом 8 м (коллизия - по простенкам), свод и стены прохода
+    изнутри (стены - двусторонние отрезки), колонны твёрдые; с Дворцовой через оба блока - к Большой Морской. Дворовые арки: в OSM проезд под домом
+    (`tunnel=building_passage`) конвертер выкидывает, стены остаются - пересборка карты нужна с доступом к Overpass (из песочницы нет).
   - `src/core/prefs.js` - настройки игрока (подсказки, автогаз, наклон, вибрация, громкость, кино-камера, тряска).
   - `src/ui/` - интерфейс «Протокол» (этап 1, вариант B из макетов): `ui.css` - все экраны и HUD,
     `hud.js` - HUD гонки (читает объект RACE, пишет в DOM), `notify.js` - надписи во время игры,
@@ -409,6 +415,7 @@ node tools/test/street.mjs && python3 -I tools/test/street.py next/index.html /t
 node tools/test/stash.mjs && python3 -I tools/test/stash.py next/index.html /tmp/stash high [webkit]  # 7.4: заначки - места, находка, подсказка, после перезапуска, итог смены
 node tools/test/babushka.mjs && python3 -I tools/test/babushka.py next/index.html /tmp/bq high [webkit] [spots,offer,rude,carry,fresh,late,cops,ideal,results]  # 7.5: бабушка с корюшкой
 node tools/test/season.mjs && python3 -I tools/test/season.py next/index.html /tmp/season high [webkit]  # 7.6: сезоны - календарь, ступени, награды; меню, экран, итог, гараж, новый сезон
+python3 -I tools/test/arch.py next/index.html /tmp/arch high [webkit]  # 7.7: проезд под аркой Главного штаба (бот-водитель по точкам), растр, скриншоты
 node tools/test/netsign.mjs                                      # 6.3 без браузера: SHA-256/HMAC против node:crypto, подпись JSON и двоичного, раздача ключа (ECDH), двоичное = JSON
 python3 -I tools/test/netroom.py index.html next/index.html /tmp/nr [traffic,host,back,lobby,arrest,mixed,keys,forge,reload,bots,webkit]  # в браузерах: трафик прод/новая, хост ушёл, хост пропал и вернулся, лобби, задержание, старая+новая, ключ комнаты, подделки, перезапуск страницы, боты, Safari
                                                                  # прод для сравнения - копия прошлой сборки внутри репозитория (папка не коммитится, .git/info/exclude), например .prod62/index.html

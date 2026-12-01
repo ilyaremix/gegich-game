@@ -79,6 +79,14 @@ function outEdges(rings) {
 }
 
 /* ---------- геометрия ---------- */
+/** Потолок проезда под аркой: та же фигура, что крыша, но смотрит вниз (этап 7.7). */
+function underGeo(rings, y) {
+  const g = shapeGeo(rings, y), N = g.attributes.normal, ix = g.index;
+  for (let i = 0; i < N.count; i++) N.setXYZ(i, 0, -1, 0);
+  if (ix) for (let i = 0; i < ix.count; i += 3) { const a = ix.getX(i + 1); ix.setX(i + 1, ix.getX(i + 2)); ix.setX(i + 2, a); }
+  return g;
+}
+export const LIFT_M = 4.5; // этап 7.7: нижняя отметка корпуса, под которой проезд
 function shapeGeo(rings, y, cx, cz) {
   cx = cx || 0; cz = cz || 0;
   const toV = function (P) { return P.map(function (p) { return new THREE.Vector2(p[0] - cx, -(p[1] - cz)); }); };
@@ -385,10 +393,14 @@ export function spbBuild(sc, K) {
     let h = Math.max(3, o.h || 16), top = 0;
     if (church && !o.x && h > 30) { top = h; h = Math.min(h, 24); } // высокий храм без 3D-частей: корпус + барабан и купол
     const hh = Math.min(250, Math.round(h));
-    scanFill(rings, cell, -R, n, function (j, i0, i1) { for (let i = i0; i <= i1; i++) if (hg[j * n + i] < hh) hg[j * n + i] = hh; });
+    // этап 7.7: корпус над проездом (арка: в OSM - нижняя отметка 4,5 м и выше) - под ним едут и ходят: ни растра дома, ни стен для машины,
+    // снизу - потолок проезда. Так открыт проход под аркой Главного штаба на Дворцовую.
+    const lift = (o.m || 0) >= LIFT_M;
+    if (lift) { o.lift = 1; RW.liftArch = RW.liftArch || []; RW.liftArch.push({ x: cx, z: cz, m: o.m, n: o.n || '' }); bchunk(cx, cz).r.geom(underGeo(rings, o.m), K.colOf('#4b4741')); }
+    if (!lift) scanFill(rings, cell, -R, n, function (j, i0, i1) { for (let i = i0; i <= i1; i++) if (hg[j * n + i] < hh) hg[j * n + i] = hh; });
     const E = outEdges(rings);
     const pd = o.pad || 0; // у дворцов с колоннами стена для машины - по колоннам
-    E.forEach(function (e) {
+    if (!lift) E.forEach(function (e) {
       if (!pd) { K.rwSeg(e.ax, e.az, e.bx, e.bz, 0, 'building', h + 0.5, e.nx, e.nz); return; }
       const ux = (e.bx - e.ax) / e.L * pd, uz = (e.bz - e.az) / e.L * pd;
       K.rwSeg(e.ax + e.nx * pd - ux, e.az + e.nz * pd - uz, e.bx + e.nx * pd + ux, e.bz + e.nz * pd + uz, 0, 'building', h + 0.5, e.nx, e.nz);
@@ -579,6 +591,6 @@ export function spbMinimap(RW, k) {
   S.cob.forEach(function (p) { drawPoly(x, p, X, '#8a7a66'); });
   x.lineCap = 'round'; x.lineJoin = 'round';
   drawRoads(x, S.minor, X, k, 0, '#565a66'); drawRoads(x, RW.roads, X, k, 0, '#6a6e7c'); drawRoads(x, S.bridges, X, k, 0, '#c9a227');
-  S.b.forEach(function (o) { drawPoly(x, [o.rings[0]], X, '#121318'); });
+  S.b.forEach(function (o) { drawPoly(x, [o.rings[0]], X, (o.m || 0) >= LIFT_M ? '#3a3c45' : '#121318'); }); // этап 7.7: арка над проездом - светлее
   return c;
 }
