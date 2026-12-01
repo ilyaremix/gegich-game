@@ -136,6 +136,8 @@ body.touch .mn-ctrl { display: none; }
 .role.g { color: var(--red); border-color: var(--red); } .role.c { color: var(--blue); border-color: var(--blue); }
 .room .btnrow { margin-top: auto; padding-top: 10px; }
 #vsSwapLobby { font-size: 12px; font-weight: 700; flex: 1; }
+#vsBots { font-size: 12px; font-weight: 700; flex: 0.9; } #vsBots:disabled { opacity: .55; }
+.prow.bot { color: var(--muted); } .prow.bot .nm { font-style: italic; }
 #vsStart { flex: 1.3; font-size: 18px; }
 
 /* ---------- гараж ---------- */

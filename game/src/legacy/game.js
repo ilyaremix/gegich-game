@@ -1298,7 +1298,8 @@ var VS = null;            // активный матч
 var VS_LIMIT = 150, VS_START_GAP = 15;
 var NET = { mode: 'run', conns: [], roster: [], peers: {}, inRoom: false, hostId: null, hostHeard: 0, nick: '', peer: null, conn: null, host: false, role: 'gegich', connected: false, bc: null, mq: [], id: '', seq: 0, last: {}, peerFrom: null, heard: 0, timers: [],
   seen: {}, caps: {}, sentAt: {}, ep: 0, rk: 0, hrk: 0, hlv: 0, // этап 6.2: кого когда слышали, что умеют (nv, брокеры), когда что отправили (задержка брокеров по эху), эпоха хоста
-  K: null, mac: null, ekp: null, ekOf: {}, kw: {}, kwBusy: {}, unwr: 0, bad: 0, authN: 0 }; // этап 6.3: ключ комнаты и его HMAC, своя пара ECDH, открытые половины игроков, ключ для них (у хоста); отброшено/проверено
+  K: null, mac: null, ekp: null, ekOf: {}, kw: {}, kwBusy: {}, unwr: 0, bad: 0, authN: 0, // этап 6.3
+  bots: (function () { try { return Math.min(2, Math.max(0, +localStorage.getItem('gegich_bots') || 0)); } catch (e) { return 0; } })(), roomBots: 0, raceBots: [], botBy: {}, bseq: {} }; // этап 6.5: боты-полицейские хоста в онлайн-погоне: ключ комнаты и его HMAC, своя пара ECDH, открытые половины игроков, ключ для них (у хоста); отброшено/проверено
 var ICE = { iceServers: [
   { urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' },
   { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
@@ -1376,7 +1377,7 @@ function netSendP2P(s) {
    и возвращалось эхом от каждого: 4 копии наверх и 4 эха + 4 копии от каждого друга вниз. Теперь, если все в гонке
    на новой версии, - в свою подтему (её слушают только остальные, эха нет) и только в два самых быстрых брокера из тех,
    что открыты у всех; иначе - как раньше. */
-function netStatePeers() { return RACE.list.filter(function (c) { return c.remote && !c.gone; }).map(function (c) { return c.id; }); }
+function netStatePeers() { return RACE.list.filter(function (c) { return c.remote && !c.gone && !c.nbot; }).map(function (c) { return c.id; }); } // боты - не получатели
 function netStateRoute(ids) {
   if (NET.mq.length < 2 || !RACE.active || RACE.solo) return null;
   return stateRoute(NET.mq, ids, NET.caps, performance.now());
@@ -1384,21 +1385,21 @@ function netStateRoute(ids) {
 /* этап 6.3: если все в гонке - новой версии, состояние в подтеме идёт двоичным (net/wire.js): ~35-40 байт с подписью вместо
    ~150-230 JSON. С версией 6.2 в гонке - JSON в подтеме, со старыми - JSON в общей теме (как раньше). Запасные каналы
    (PeerJS, BroadcastChannel) - всегда JSON. NET.stR: 3 - двоичное в подтеме, 2 - JSON в подтеме, 0 - общая тема. */
-function netSendState(m) {
-  var seq = ++NET.seq, ids = netStatePeers(), T = netStateRoute(ids), i, s = null, b = null, tp = topicName() + '/' + NET.id;
-  if (T && stateBin(ids, NET.caps, performance.now())) b = rsEncode(seq, m, NET.mac ? function (u) { return tagBin(NET.mac, NET.id, u); } : null);
+function netSendState(m, as) { // as - id бота хоста (этап 6.5): отдельный отправитель со своими номерами и своей подтемой
+  var f = as || NET.id, seq = as ? (NET.bseq[as] = (NET.bseq[as] || 0) + 1) : ++NET.seq, ids = netStatePeers(), T = netStateRoute(ids), i, s = null, b = null, tp = topicName() + '/' + f;
+  if (T && stateBin(ids, NET.caps, performance.now())) b = rsEncode(seq, m, NET.mac ? function (u) { return tagBin(NET.mac, f, u); } : null);
   if (b) { for (i = 0; i < T.length; i++) T[i].pub(tp, b); NET.stR = 3; NET.stB = b.length; }
   else {
-    s = netWire({ f: NET.id, s: seq, m: m });
+    s = netWire({ f: f, s: seq, m: m });
     if (T) { for (i = 0; i < T.length; i++) T[i].pub(tp, s); NET.stR = 2; }
     else { for (i = 0; i < NET.mq.length; i++) if (NET.mq[i] && NET.mq[i].open) NET.mq[i].pub(topicName(), s); NET.stR = 0; }
     NET.stB = s.length;
   }
-  if ((NET.conn && NET.conn.open) || NET.bc || NET.conns.some(function (c) { return c.open; })) netSendP2P(s || netWire({ f: NET.id, s: seq, m: m }));
+  if ((NET.conn && NET.conn.open) || NET.bc || NET.conns.some(function (c) { return c.open; })) netSendP2P(s || netWire({ f: f, s: seq, m: m }));
 }
 /* подписаться на подтемы всех из состава (на одном брокере или на всех) */
 function netSubPeers(c) {
-  var ids = NET.roster.map(function (x) { return x.id; }).filter(function (id) { return id && id !== NET.id; });
+  var ids = NET.roster.map(function (x) { return x.id; }).concat((NET.raceBots || []).map(function (x) { return x.id; })).filter(function (id) { return id && id !== NET.id; }); // этап 6.5: и подтемы ботов
   (c ? [c] : NET.mq).forEach(function (q) { if (q && q.open) ids.forEach(function (id) { q.subOnce(topicName() + '/' + id); }); });
 }
 function netRecv(s, fromConn, mq, topic) {
@@ -1425,7 +1426,7 @@ function netRecv(s, fromConn, mq, topic) {
   if (fromConn && NET.host && raw) NET.conns.forEach(function (c) { if (c !== fromConn && c.open) { try { c.send(raw); } catch (e) {} } });
   var m = p.m;
   if ((m.t === 's' || m.t === 'rs') && p.s < (L.st[m.t] || 0)) return; if (typeof L.st !== 'object') L.st = {}; L.st[m.t] = p.s;
-  if (m.to && m.to !== NET.id) return;
+  if (m.to && m.to !== NET.id && !netMyBot(m.to)) return; // этап 6.5: кетчуп, ЭМИ, выстрел - моему боту
   m._f = p.f;
   var now = performance.now();
   NET.seen[p.f] = now;
@@ -1447,7 +1448,7 @@ function netAuth(f, raw, bin) {
   if (!NET.mac) return null; // у меня ключа нет - принимаю всё, как раньше
   var good = bin ? ((bin[0] & 1) ? checkBin(NET.mac, f, bin) : false) : (raw ? checkJson(NET.mac, raw) : null);
   if (good) return true;
-  return rosterKeyed(NET.roster, f) ? false : null;
+  return rosterKeyed(NET.roster, NET.botBy[f] || f) ? false : null; // этап 6.5: бот подписывает ключом своего хоста
 }
 function netHi(m) { if (!NET.mac && NET.ekp && (m.t === 'join' || NET.hkh)) m.ek = NET.ekp.pub; return m; } // join/hb: пока нет ключа комнаты - своя открытая половина (в hb - если у хоста ключ есть: kh в 'room')
 function netKeysInit(host) {
@@ -1495,7 +1496,8 @@ function netSessSave() {
   if (R.active && !R.solo && !R.ended && R.netRoster && R.me) {
     var m = R.me;
     o.race = { seed: R.seed, roster: R.netRoster, t: R.t, pk: R.pk, pkPtr: R.pkPtr, ar: R.ar, tk: R.tasksDone || 0,
-      me: { x: m.x, z: m.z, y: m.y, a: m.a, hp: m.hp, foot: !!m.foot, pv: m.pv || null } };
+      me: { x: m.x, z: m.z, y: m.y, a: m.a, hp: m.hp, foot: !!m.foot, pv: m.pv || null },
+      bots: R.list.filter(function (c) { return c.nbot; }).map(function (c) { return { id: c.id, by: c.by, x: c.x, z: c.z, a: c.a, hp: c.hp }; }), bseq: NET.bseq }; // этап 6.5
   }
   try { localStorage.setItem(RJ_KEY, JSON.stringify(o)); } catch (e) {}
 }
@@ -1520,17 +1522,27 @@ function raceRejoin(rj) {
   var g = rj.race;
   if (!g || !Array.isArray(g.roster) || !g.roster.some(function (x) { return x.id === NET.id; })) { lobbyStatus('Вернулся в комнату ' + NET.code, '#9be564'); return; }
   ['lobby', 'vsOver', 'menu', 'over', 'garage', 'tasks', 'rally', 'settings', 'benchRes'].forEach(function (id) { $(id).classList.add('hidden'); }); UI.garage = false;
-  RACE.start(g.seed, g.roster, false);
+  var gb = {}; (g.bots || []).forEach(function (b) { gb[b.id] = b; }); // этап 6.5: боты - у кого какой (хозяин мог смениться)
+  var roster = g.roster.map(function (x) { return x.bot && gb[x.id] ? Object.assign({}, x, { by: gb[x.id].by }) : x; });
+  NET.raceBots = roster.filter(function (x) { return x.bot; }); NET.botBy = {}; NET.raceBots.forEach(function (x) { NET.botBy[x.id] = x.by; });
+  for (var bq in (g.bseq || {})) NET.bseq[bq] = (g.bseq[bq] | 0) + 2000;
+  netSubPeers();
+  RACE.start(g.seed, roster, false);
   var R = RACE, m = R.me, s0 = g.me || {}, lag = Math.min(30, Math.max(0, (Date.now() - rj.at) / 1000));
   R.t = Math.max(0, +g.t || 0) + lag;
   if (R.role === 'gegich') { R.pk = g.pk | 0; R.pkPtr = g.pkPtr | 0; R.ar = Math.min(1, Math.max(0, +g.ar || 0)); R.tasksDone = g.tk | 0; } // Жига сама считает заказы и задержание
   var px = s0.foot && s0.pv ? s0.pv[0] : s0.x, pz = s0.foot && s0.pv ? s0.pv[1] : s0.z;
   if (isFinite(px) && isFinite(pz)) { m.x = px; m.z = pz; m.a = isFinite(s0.a) ? s0.a : m.a; m.y = rwGroundH(m.x, m.z, (s0.y || 0) + 1); m.vx = m.vz = 0; m.vF = 0; if (isFinite(s0.hp)) m.hp = Math.max(5, s0.hp); }
+  R.list.forEach(function (c) { var b = gb[c.id]; if (c.bot && c.nbot && b && isFinite(b.x)) { c.x = b.x; c.z = b.z; c.a = b.a; c.y = rwGroundH(c.x, c.z, 2); if (isFinite(b.hp)) c.hp = Math.max(5, b.hp); } }); // свои боты - на места
   R.camA = m.a; R.camPos = null; R.frozen = false;
   R.toast('ВЕРНУЛСЯ В ГОНКУ', '#12A150', 'b');
   try { R.send(); } catch (e) {}
 }
 function netChannels() { var n = 0; NET.mq.forEach(function (c) { if (c.open) n++; }); if ((NET.conn && NET.conn.open) || NET.conns.some(function (c) { return c.open; })) n++; if (NET.bc) n++; return n; }
+function netMyBot(id) { var c = RACE.active && RACE.byId[id]; return !!(c && c.bot && c.nbot); }
+/* этап 6.5: ботов можно, только если все в комнате - версии с ботами (NV >= 4): старые не поймут чужих отправителей-ботов */
+function netBotsOk() { var now = performance.now(); return NET.roster.every(function (x) { if (x.id === NET.id) return true; var C = NET.caps[x.id]; return !!C && C.nv >= 4 && now - C.at < 8000; }); }
+function netBotsFree() { var r = NET.roster, cops = r.filter(function (x) { return x.role !== 'gegich'; }).length; return Math.max(0, Math.min(4 - cops, netMax() - r.length)); }
 function netReset() {
   netSessClear(); // этап 6.4: из комнаты вышли - возвращаться некуда
   NET.timers.forEach(function (t) { clearInterval(t); clearTimeout(t); }); NET.timers = [];
@@ -1545,6 +1557,7 @@ function netReset() {
   NET.seen = {}; NET.caps = {}; NET.sentAt = {}; NET.ep = 0; NET.rk = 0; NET.hrk = 0; NET.hlv = 0; NET.stR = 0; NET.online = false; NET.onlineSince = 0;
   NET.K = null; NET.mac = null; NET.ekp = null; NET.ekOf = {}; NET.kw = {}; NET.kwBusy = {}; NET.unwr = 0; NET.bad = 0; NET.authN = 0; NET.stB = 0; NET.hkh = false; // этап 6.3
   NET.rjT = 0; // этап 6.4
+  NET.roomBots = 0; NET.raceBots = []; NET.botBy = {}; NET.bseq = {}; // этап 6.5
   NET.id = Math.random().toString(36).slice(2, 12);
 }
 /* хост: кто-то стучится в комнату */
@@ -1562,6 +1575,7 @@ function roomBroadcast() {
   if (!NET.host) return;
   var m = { t: 'room', mode: NET.mode, roster: NET.roster, max: netMax(), nv: NV, bk: bkMine(), ep: NET.ep, rk: NET.rk, lv: netLive() }, kw = netKw();
   if (NET.K) m.kh = 1; if (kw) { m.ek = NET.ekp.pub; m.kw = kw; } // этап 6.3: у хоста есть ключ комнаты; ключ тем, у кого его нет
+  var nb = NET.mode === 'race' && netBotsOk() ? Math.min(NET.bots, netBotsFree()) : 0; if (nb) m.bots = nb; NET.roomBots = nb; // этап 6.5
   netSend(m); afterRoster();
 }
 function netLive() { if (NET.rjT && performance.now() - NET.rjT < 10000) return 1; return liveCount(NET.roster, NET.id, NET.seen, performance.now()); } // этап 6.4: вернулся после перезапуска - первые 10 с «слышу только себя»: если без меня выбрали хоста, спор выигрывает он
@@ -1587,6 +1601,7 @@ function roomUpdate(f, m) {
     var was = NET.hostId; NET.hostId = f; netHostMoved(was, f); // хост сменился
   }
   if (nw) { NET.ep = m.ep | 0; NET.hrk = m.rk | 0; NET.hlv = m.lv | 0; }
+  NET.roomBots = Math.min(4, Math.max(0, m.bots | 0)); // этап 6.5
   var inR = (m.roster || []).some(function (x) { return x.id === NET.id; });
   if (!inR) { if (NET.inRoom) { NET.inRoom = false; NET.roster = []; afterRoster(); lobbyStatus('Хост убрал тебя из комнаты', '#ff5a5f'); if (RACE.active && !RACE.solo && !RACE.ended) RACE.end(RACE.role, 'disconnect', false); } return; }
   NET.hostId = f; NET.hostHeard = performance.now();
@@ -1632,6 +1647,13 @@ function hostStepDown(f, m) {
   netHostMoved(NET.id, f);
 }
 function netHostMoved(was, now) {
+  for (var bk in NET.botBy) if (NET.botBy[bk] === was) NET.botBy[bk] = now; // этап 6.5: боты ушедшего хоста теперь ведёт новый
+  (NET.raceBots || []).forEach(function (x) { if (x.by === was) x.by = now; });
+  if (RACE.active && !RACE.solo) RACE.list.forEach(function (c) {
+    if (!c.nbot || c.by !== was) return; c.by = now;
+    if (now === NET.id && !c.bot) { c.bot = true; c.remote = false; c.ai = { path: [], tPlan: 0, stuck: 0, rev: 0, abT: 3 }; c.nls = null; c.lastSend = 0; var L = NET.last[c.id]; NET.bseq[c.id] = (L ? L.max : 0) + 300; }
+    else if (now !== NET.id && c.bot) { c.bot = false; c.remote = true; c.trk = null; c.net = null; c.heard = performance.now(); } // уступил хост - бота ведёт другой
+  });
   var nick = (NET.roster.filter(function (x) { return x.id === now; })[0] || {}).nick, msg = now === NET.id ? 'ТЕПЕРЬ ХОСТ ТЫ' : 'ХОСТ ТЕПЕРЬ ' + String(nick || 'ДРУГ').toUpperCase();
   if (RACE.active && !RACE.solo && !RACE.ended) RACE.toast(msg, '#ffd23f');
   else if ($('lobby') && !$('lobby').classList.contains('hidden')) lobbyStatus(now === NET.id ? 'Хост вышел - теперь хост ты' : 'Хост сменился: ' + (nick || 'друг'), '#ffd23f');
@@ -1661,9 +1683,11 @@ function renderPlayers() {
   $('rosterCap').textContent = 'СОСТАВ · ' + r.length + ' ИЗ ' + max;
   $('rosterHint').textContent = pick ? 'нажми на игрока - он будет Жигой' : '';
   if (!r.length && !NET.host) html = '<div class="prow free"><span>-</span><span class="nm">ищу комнату...</span><span class="wt">ждём…</span></div>';
+  var nbots = NET.mode === 'race' ? NET.roomBots : 0; // этап 6.5: боты-полицейские хоста
   for (var i = 0; i < max && (r.length || NET.host); i++) {
     var p = r[i];
     if (p) html += '<div class="prow' + (pick ? ' pick' : '') + '" data-id="' + escH(p.id) + '"><span class="role ' + (p.role === 'gegich' ? 'g' : 'c') + '">' + roleName(p.role) + '</span><span class="nm">' + (p.id === NET.id ? 'Ты' : escH(p.nick)) + (i === 0 ? ' (хост)' : '') + '</span><span class="ok">в комнате ✓</span></div>';
+    else if (nbots > 0) { nbots--; html += '<div class="prow bot"><span class="role c">' + roleName('guard') + '</span><span class="nm">Бот ДПС</span><span class="wt">бот</span></div>'; }
     else html += '<div class="prow free"><span>-</span><span class="nm">свободно</span><span class="wt">ждём…</span></div>';
   }
   $('players').innerHTML = html;
@@ -1671,6 +1695,8 @@ function renderPlayers() {
   $('vsStart').classList.toggle('hidden', !(NET.host && NET.connected));
   $('vsSwapLobby').classList.toggle('hidden', !(NET.host && NET.connected));
   $('vsSwapLobby').textContent = NET.mode === 'race' ? 'передать Жигу следующему' : 'поменяться ролями';
+  var bb = $('vsBots'); if (bb) { var bok = netBotsOk(), bfree = netBotsFree(); bb.classList.toggle('hidden', !(NET.host && NET.connected && NET.mode === 'race'));
+    bb.disabled = !bok || !bfree; bb.textContent = !bok ? 'боты: у кого-то старая версия' : !bfree ? 'ботам нет места' : (Math.min(NET.bots, bfree) ? '+ бот ДПС ×' + Math.min(NET.bots, bfree) : '+ бот ДПС: нет'); } // этап 6.5
   if (NET.connected && !NET.host) lobbyStatus('Ты в комнате (' + r.length + '/' + max + '). Ждём, пока хост нажмёт СТАРТ', '#9be564');
   if (NET.connected && NET.host) lobbyStatus(NET.mode === 'race' ? 'Игроков: ' + r.length + '/' + max + '. Нажми на игрока, чтобы сделать его Жигой. Жми СТАРТ!' : 'Друг в комнате! Жми СТАРТ', '#9be564');
 }
@@ -1780,7 +1806,7 @@ function lobbyJoin() {
 function onNet(m) {
   if (!m || !m.t) return;
   if (RACE.active && /^r(?!oom$)[a-z0-9]{1,6}$/.test(m.t)) { RACE.onNet(m); return; }
-  if (m.t === 'start') { if (!m.roster || !m.roster.some(function (x) { return x.id === NET.id; })) return; if (NET.host || (NET.hostId && m._f !== NET.hostId)) return; /* этап 6.2: старт - только от хоста (после смены хоста старый не уведёт всех в свою гонку) */ NET.roster = m.roster; afterRoster(); setLobbyMode(m.mode || 'run'); vsCountdown(m.seed); return; }
+  if (m.t === 'start') { if (!m.roster || !m.roster.some(function (x) { return x.id === NET.id; })) return; if (NET.host || (NET.hostId && m._f !== NET.hostId)) return; /* этап 6.2: старт - только от хоста (после смены хоста старый не уведёт всех в свою гонку) */ NET.roster = m.roster; NET.raceBots = netBotList(m.bots, m._f); afterRoster(); setLobbyMode(m.mode || 'run'); vsCountdown(m.seed); return; }
   if (!VS) return;
   if (m.t === 's') { VS.r = m; VS.rRecv = performance.now(); if (VS.rd === null) VS.rd = m.d; VS.lastHeard = performance.now(); return; }
   if (m.t === 'trap' && VS.role === 'guard' && Game.g) { var z = m.w - Game.g.dist; if (z > 3) Game.add({ kind: 'trap', x: (m.l - 1) * LANE, y: 0, z: z, len: 0.8, ph: 0 }); return; }
@@ -1804,11 +1830,21 @@ function vsHostStart(swap) {
   if (!NET.host || !NET.connected) return;
   if (swap) rotateRoles();
   var seed = Math.floor(Math.random() * 1e9);
-  netSend({ t: 'start', seed: seed, mode: NET.mode, roster: NET.roster });
+  var nb = NET.mode === 'race' && netBotsOk() ? Math.min(NET.bots, netBotsFree()) : 0; // этап 6.5: боты-полицейские хоста
+  NET.raceBots = []; for (var bi = 0; bi < nb; bi++) NET.raceBots.push({ id: 'q' + bi + Math.random().toString(36).slice(2, 9), role: 'guard', nick: 'Бот ДПС', bot: 1, by: NET.id });
+  var sm = { t: 'start', seed: seed, mode: NET.mode, roster: NET.roster }; if (nb) sm.bots = NET.raceBots;
+  netSend(sm);
   vsCountdown(seed);
 }
+/* этап 6.5: боты из 'start' - только от хоста, не больше 4, id как у игрока (буквы и цифры) */
+function netBotList(a, by) {
+  var out = []; if (!Array.isArray(a)) return out;
+  a.slice(0, 4).forEach(function (x) { if (x && typeof x.id === 'string' && /^[a-z0-9]{2,16}$/.test(x.id)) out.push({ id: x.id, role: 'guard', nick: 'Бот ДПС', bot: 1, by: by }); });
+  return out;
+}
 function vsCountdown(seed) {
-  if (NET.mode === 'race') { if (RACE.active) RACE.stop(); raceCountdown(seed, NET.roster.slice(), false); return; }
+  NET.botBy = {}; (NET.raceBots || []).forEach(function (x) { NET.botBy[x.id] = x.by; }); netSubPeers(); // этап 6.5
+  if (NET.mode === 'race') { if (RACE.active) RACE.stop(); raceCountdown(seed, NET.roster.slice().concat(NET.raceBots || []), false); return; }
   if (RACE.active) RACE.stop();
   ['lobby', 'vsOver', 'menu', 'over'].forEach(function (id) { $(id).classList.add('hidden'); });
   var cd = $('countdown'); cd.classList.remove('hidden');
@@ -3022,6 +3058,10 @@ $('copyBtn').addEventListener('click', function () { try { navigator.clipboard.w
 $('inviteBtn').addEventListener('click', function () { if (!NET.code) return; share('Залетай в «Гегич: Пакетный режим»! Код комнаты: ' + NET.code + '. Открой игру, «Онлайн с друзьями», введи код', BOT_URL + '?startapp=' + NET.code); });
 $('vsStart').addEventListener('click', function () { vsHostStart(false); });
 $('vsSwapLobby').addEventListener('click', function () { rotateRoles(); });
+$('vsBots').addEventListener('click', function () { // этап 6.5: боты-полицейские - 0, 1, 2 (сколько влезает)
+  if (!NET.host) return; var f = netBotsFree(); NET.bots = f ? (Math.min(NET.bots, f) + 1) % (Math.min(2, f) + 1) : 0;
+  try { localStorage.setItem('gegich_bots', String(NET.bots)); } catch (e) {} roomBroadcast();
+});
 $('nickIn').value = (function () { try { return localStorage.getItem('gegich_nick') || ''; } catch (e) { return ''; } })();
 $('nickIn').addEventListener('input', function () { try { localStorage.setItem('gegich_nick', $('nickIn').value.slice(0, 14)); } catch (e) {} });
 $('nickIn').addEventListener('keydown', function (e) { e.stopPropagation(); });
@@ -5007,7 +5047,7 @@ var RACE = {
     if (this.rally) rallyStop(this); this.rally = null;
     var myId = solo ? 'me' : NET.id;
     this.active = true; this.solo = !!solo; this.frozen = true; this.ended = false; this.t = 0; this.seed = seed;
-    this.netRoster = solo ? null : roster.map(function (x) { return { id: x.id, role: x.role, nick: x.nick }; }); // этап 6.4: для возврата после перезапуска
+    this.netRoster = solo ? null : roster.map(function (x) { var o = { id: x.id, role: x.role, nick: x.nick }; if (x.bot) { o.bot = 1; o.by = x.by; } return o; }); // этап 6.4: для возврата после перезапуска
     this.rng = seededRand(seed ^ 0x2104);
     var COPSP = RW.spawnC;
     this.list = []; this.byId = {}; var ci = 0;
@@ -5015,7 +5055,9 @@ var RACE = {
       var car;
       if (p.role === 'gegich' && !self.list.some(function (c) { return c.role === 'gegich'; })) { car = self.mkCar('gegich', RW.spawnG[0], RW.spawnG[1], RW.spawnG[2]); car.M = self.G; car.spec0 = VSPEC.zhiga; }
       else { if (ci >= 4) return; var sp = COPSP[ci]; car = self.mkCar('guard', sp[0], sp[1], sp[2]); car.ci = ci; car.M = self.Cs[ci]; car.spec0 = ci % 2 ? VSPEC.uaz : VSPEC.vesta; ci++; }
-      car.id = p.id; car.nick = p.nick || 'Игрок'; car.local = p.id === myId; car.bot = !!solo && p.id === 'bot'; car.remote = !car.local && !car.bot; car.heard = performance.now();
+      car.id = p.id; car.nick = p.nick || 'Игрок'; car.local = p.id === myId; car.bot = !!solo && p.id === 'bot'; car.heard = performance.now();
+      if (!solo && p.bot) { car.nbot = true; car.by = p.by; car.bot = p.by === myId; } // этап 6.5: бот-полицейский онлайн - ведёт хост, у остальных он как игрок
+      car.remote = !car.local && !car.bot;
       self.list.push(car); self.byId[p.id] = car;
     });
     this.me = this.byId[myId] || this.list[0]; this.role = this.me.role;
@@ -5414,7 +5456,7 @@ var RACE = {
       if (cop.remote) netSend({ t: 'rket', to: cop.id }); else if (cop.bot) cop.blind = 3.4; else { ketchupScreen(); Snd.hit(); this.toast('КЕТЧУП НА ЛОБОВОМ!', '#ff5a5f'); }
       return;
     }
-    if (h) { h.o = car.id; this.addHaz(h, car.local); if (car.local && !this.solo) netSend({ t: 'rhz', h: h }); }
+    if (h) { h.o = car.id; this.addHaz(h, car.local); if ((car.local || (car.bot && car.nbot)) && !this.solo) netSend({ t: 'rhz', h: h }); } // этап 6.5: и шипы/блокпост ботов
     if (car.local) this.toast({ oil: 'МАСЛО НА ДОРОГЕ!', spikes: 'ШИПЫ ПОЛЕТЕЛИ!', block: 'БЛОКПОСТ ВПЕРЕДИ ЖИГИ!' }[d.id], '#ffd23f');
     Snd.whoosh();
   },
@@ -5522,8 +5564,49 @@ var RACE = {
     this.sends = (this.sends || 0) + 1;
     netSendState(p);
   },
+  /* этап 6.5: состояние бота-полицейского хоста - так же, по досчёту (от его имени, в его подтему) */
+  sendBots: function (dt) {
+    var self = this;
+    this.list.forEach(function (c) {
+      if (!(c.bot && c.nbot)) return;
+      c.lastSend = (c.lastSend || 0) + dt; if (c.lastSend <= 1 / 15) return;
+      var L = c.nls, gd = self.netGdOf(c), key = (c.nOn ? 'n' : '') + (c.brake ? 'b' : '') + (c.spin > 0 ? 's' : '') + (c.flat > 0 ? 'f' : '') + (c.sunk ? 'k' : '') + (c.wreck > 0 ? 'w' : '') + (c.fly > 0 ? 'y' : '') + '|' + Math.round(c.hp);
+      if (L && L.k === key && Math.abs(gd - L.gd) <= 0.4 && !drDue(L, c, self.t - L.t)) return;
+      c.lastSend = 0;
+      var r2 = function (v) { return Math.round(v * 100) / 100; }, r1 = function (v) { return Math.round(v * 10) / 10; };
+      var p = { t: 'rs', x: r2(c.x), z: r2(c.z), y: r2(c.y), a: r2(c.a), vx: r1(c.vx), vz: r1(c.vz), st: Math.round(c.st * 100), tm: r2(self.t), ts: Math.round(performance.now()), hp: Math.round(c.hp) };
+      if (c.nOn) p.n = 1; if (c.brake) p.b = 1; if (c.spin > 0) p.sp = 1; if (c.flat > 0) p.fl = 1; if (c.sunk) p.sk = 1; if (c.wreck > 0) p.wr = 1; if (c.fly > 0) p.fy = 1;
+      if (gd < 30) p.gd = gd;
+      var Rt = drRates(L, p, L ? self.t - L.t : 0);
+      c.nls = { t: self.t, x: p.x, z: p.z, y: c.y, a: p.a, vx: p.vx, vz: p.vz, st: c.st, q: Rt.q, w: Rt.w, k: key, gd: gd };
+      self.botSends = (self.botSends || 0) + 1;
+      netSendState(p, c.id);
+    });
+  },
+  netGdOf: function (c) { var g = this.geg; if (!g || g === c) return 99; var d = Math.hypot(g.x - c.x, g.z - c.z); return d < 30 ? Math.round(d * 10) / 10 : 99; },
+  /* этап 6.5: боты хоста толкаются с машинами друзей (свою машину друг толкает сам, как от любого игрока) и между собой */
+  botContact: function () {
+    var self = this, L = this.list;
+    L.forEach(function (a, ia) {
+      if (!(a.bot && a.nbot) || a.wreck > 0) return;
+      L.forEach(function (b, ib) {
+        if (b === a || b.local || b.foot || b.wreck > 0 || (b.bot && ib < ia)) return;
+        var dx = a.x - b.x, dz = a.z - b.z, d = Math.hypot(dx, dz), rr = CAR_R * 2;
+        if (d >= rr || d < 1e-4 || Math.abs(a.y - b.y) > 1.4) return;
+        var nx = dx / d, nz = dz / d, pen = rr - d, rv = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz, both = !!b.bot;
+        var ma = Math.sqrt(carKg(a)), mb = Math.sqrt(carKg(b)), qa = 2 * mb / (ma + mb), qb = 2 * ma / (ma + mb);
+        if (both) { a.x += nx * pen / 2 * qa; a.z += nz * pen / 2 * qa; b.x -= nx * pen / 2 * qb; b.z -= nz * pen / 2 * qb; } else { a.x += nx * pen; a.z += nz * pen; }
+        if (rv < 0) {
+          var j = -rv * 0.65; a.vx += nx * j * qa; a.vz += nz * j * qa; if (both) { b.vx -= nx * j * qb; b.vz -= nz * j * qb; }
+          if (-rv > 6) { self.damage(a, (-rv - 6) * 1.1, 'ram'); if (both) self.damage(b, (-rv - 6) * 1.1, 'ram'); }
+        }
+      });
+    });
+  },
   onNet: function (m) {
     if (!this.active) return;
+    if (m.to && m.to !== NET.id) { var tb = this.byId[m.to]; if (tb && tb.bot && tb.nbot) raceBotHit(this, tb, m); return; } // этап 6.5: друг попал в моего бота
+    if (m.t === 'rdec') this.list.forEach(function (c) { if (c.bot && c.nbot && RACE.geg) c.ai.last = [RACE.geg.x + rnd(-120, 120), RACE.geg.z + rnd(-120, 120)]; }); // двойник Жиги сбивает и ботов
     var o = this.byId[m._f];
     if (m.t === 'rs') {
       if (!o || o.local) return;
@@ -5739,7 +5822,7 @@ var RACE = {
     });
     this.updOt();
     this.updTraffic(dt);
-    this.carContact();
+    this.carContact(); if (!this.solo) this.botContact(); // этап 6.5
     this.updHaz(dt);
     if (!this.frozen && !this.ended) this.rules(dt);
     playTick(this, dt); // этап 5.1: таймер заказа и шкала стиля
@@ -5749,6 +5832,7 @@ var RACE = {
     this.maxSpd = Math.max(this.maxSpd, Math.abs(me.vF || 0));
     if (!this.solo) {
       this.lastSend += dt; if (this.lastSend > 1 / 15 && this.sendDue()) { this.lastSend = 0; this.send(); } // этап 6.2: не чаще 15 раз в секунду и только когда досчёт у друга разошёлся бы с машиной
+      this.sendBots(dt); // этап 6.5
       var nowT = performance.now(); if (dt > 0.5 || nowT - (this.lastTk || nowT) > 2000) this.list.forEach(function (c) { c.heard = Math.max(c.heard || 0, nowT - 1000); }); this.lastTk = nowT; if (!this.ended && !this.frozen && this.list.length > 1 && this.list.every(function (c) { return c.local || nowT - (c.heard || 0) > 16000; })) this.end(this.role, 'disconnect', false);
     }
     raceExtrasTick(this, dt); race3Tick(this, dt);
@@ -7321,7 +7405,7 @@ function race3Ability(R, car, d) {
     R.cd[cdk] = d.cd; raceZap(R, car, g);
     if (g.remote) netSend({ t: 'rtaz', to: g.id, f: car.id }); else { g.stall = 2.5; g.emp = Math.max(g.emp || 0, 4); if (g.local) R.toast('ТАЗЕР! МОТОР ЗАГЛОХ', '#D9261C', 'b'); }
     if (car.local) { R.toast('ТАЗЕР! ЖИГА ЗАГЛОХЛА ⚡', '#7bdff2'); R.stat('spike', 1); }
-    if (!R.solo && car.local) netSend({ t: 'rzap', a: car.id });
+    if (!R.solo && (car.local || (car.bot && car.nbot))) netSend({ t: 'rzap', a: car.id });
   }
 }
 function raceZap(R, a, b) {
@@ -7416,6 +7500,12 @@ function raceZones(R, dt) {
 }
 
 /* ---------- сеть ---------- */
+/* этап 6.5: друг кинул кетчуп, ЭМИ или выстрелил в бота, которого веду я */
+function raceBotHit(R, b, m) {
+  if (m.t === 'rket') b.blind = 3.4;
+  else if (m.t === 'remp') b.emp = 6;
+  else if (m.t === 'rshot' && isFinite(m.d)) R.damage(b, Math.min(40, Math.max(0, m.d)), 'bullet');
+}
 function race3Net(R, m) {
   var me = R.me;
   if (m.t === 'rshot') { if (me.foot) raceFootHurt(R, me, m.d, 'shot'); else if (!m.f) R.damage(me, m.d, 'bullet'); RA.ping(); $('rDmg').classList.add('on'); setTimeout(function () { $('rDmg').classList.remove('on'); }, 120); return true; }

@@ -1,7 +1,7 @@
 """Этапы 6.2-6.3: онлайн-комната в браузерах - трафик, передача хоста, задержание по двум взглядам, старая и новая версии вместе,
 ключ комнаты и подделки.
 
-python3 -I tools/test/netroom.py index.html next/index.html /tmp/nr [traffic,host,back,lobby,arrest,mixed,keys,forge,reload,webkit]
+python3 -I tools/test/netroom.py index.html next/index.html /tmp/nr [traffic,host,back,lobby,arrest,mixed,keys,forge,reload,bots,webkit]
 4 локальных брокера (broker.mjs), у каждого игрока - свои 4 прокси (netsim.mjs: «мобильная» сеть 60 мс ± 25, счёт байт).
 Адреса публичных брокеров в игре подменяются на прокси (WebSocket в init-скрипте) - проверяется настоящий список BROKERS
 (у прода параметр #broker= понимает только один брокер).
@@ -19,6 +19,9 @@ python3 -I tools/test/netroom.py index.html next/index.html /tmp/nr [traffic,hos
             настоящее сообщение хоста), «нового хоста» с lv 99. Новая версия: ничего не сработало. Прод: сработало (было);
   reload  - (6.4) посреди гонки перезапустили страницу Жиги, потом хоста: тот же игрок возвращается в ту же гонку (id, роль, заказы,
             ключ комнаты), остальные снова видят, как он едет; запись старше 30 с - в меню;
+  bots    - (6.5) хост-полиция и Жига, хост добавил 2 ботов ДПС: строки ботов у гостя в лобби, в гонке 4 машины у обоих, боты едут за Жигой
+            (видно у Жиги), их состояние двоичное и подписано; боты вплотную к стоящей Жиге - задержание; кетчуп Жиги в бота доходит до хоста;
+            хост ушёл - ботов ведёт новый хост (Жига), они едут дальше; с игроком прод-версии кнопка ботов недоступна;
   webkit  - хост в движке Safari (WebKit), гость в Chrome: подтемы, два брокера, машины ездят у обоих, хост уходит - хостом становится гость.
 """
 import functools, http.server, json, math, socketserver, subprocess, sys, threading, time
@@ -28,7 +31,7 @@ from playwright.sync_api import sync_playwright
 A = sys.argv[1:]
 PROD, NEW = Path(A[0]).resolve(), Path(A[1]).resolve()
 OUT = Path(A[2]).resolve(); OUT.mkdir(parents=True, exist_ok=True)
-SCENES = (A[3] if len(A) > 3 else 'traffic,host,back,lobby,arrest,mixed,keys,forge,reload,webkit').split(',')
+SCENES = (A[3] if len(A) > 3 else 'traffic,host,back,lobby,arrest,mixed,keys,forge,reload,bots,webkit').split(',')
 HERE = Path(__file__).resolve().parent
 ROOT = Path(__file__).resolve().parents[2]
 GL = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
@@ -529,6 +532,84 @@ def sc_reload(b):
         'хост вернулся: гонка у всех идёт, все трое в гонке, хост один': all(x['active'] and not x['ended'] and len(x['list']) == 3 for x in s2) and sum(1 for x in s2 if x['host']) == 1 and all(x['bad'] == 0 for x in s2),
         'хост вернулся, когда уже выбрали нового: уступил и едет гостем, все трое в гонке': tn is not None and all(x['active'] and not x['ended'] and len(x['list']) == 3 and x['bad'] == 0 for x in s3) and sum(1 for x in s3 if x['host']) == 1 and s3[1]['host'],
         'запись старше 30 с - в меню': sC2['menu'] and not sC2['active'],
+    }
+    return out
+
+
+def sc_bots(b):
+    pgs, code = room(b, [NEW, NEW], ['Хост', 'Жига'], zhiga=1, start=False)
+    A, B = pgs; ida, idb = st(A)['id'], st(B)['id']
+    A.wait_for_function("!document.getElementById('vsBots').classList.contains('hidden') && !document.getElementById('vsBots').disabled", timeout=15000)
+    click(A, '#vsBots'); A.wait_for_timeout(300); click(A, '#vsBots')
+    B.wait_for_function("document.querySelectorAll('#players .prow.bot').length === 2", timeout=10000)
+    lobby = {'host_btn': A.inner_text('#vsBots'), 'guest_bot_rows': B.evaluate("document.querySelectorAll('#players .prow.bot').length")}
+    for pg, nm in ((A, 'host'), (B, 'guest')): pg.set_viewport_size({'width': 915, 'height': 412}); pg.wait_for_timeout(400); pg.screenshot(path=str(OUT / f'bots_lobby_{nm}.png')); pg.set_viewport_size({'width': 640, 'height': 300})
+    click(A, '#vsStart')
+    for pg in (A, B): pg.wait_for_function("window.__G.RACE.active", timeout=60000)
+    A.wait_for_timeout(5500)
+    CARS = "(() => { const R = window.__G.RACE; return R.list.map((c) => ({ id: c.id, role: c.role, bot: !!c.bot, nbot: !!c.nbot, remote: !!c.remote, x: Math.round(c.x), z: Math.round(c.z), wreck: c.wreck > 0, blind: c.blind || 0 })); })()"
+    ca, cb = A.evaluate(CARS), B.evaluate(CARS)
+    bots = [c['id'] for c in ca if c['nbot']]
+    def at(cars, i): return next((c for c in cars if c['id'] == i), None)
+    gx = lambda cars: next(c for c in cars if c['role'] == 'gegich')
+    d0 = [round(math.hypot(at(cb, i)['x'] - gx(cb)['x'], at(cb, i)['z'] - gx(cb)['z'])) for i in bots]
+    B.keyboard.down("ArrowUp"); B.wait_for_timeout(2500); B.keyboard.up("ArrowUp")  # Жига отъехала и встала
+    path = {i: 0.0 for i in bots}; prev = B.evaluate(CARS); gap = []
+    for k in range(18):  # путь ботов у Жиги (сумма шагов по 0,5 с: застрявший бот возвращается на дорогу - смещение врёт)
+        B.wait_for_timeout(500); cur = B.evaluate(CARS)
+        for i in bots: path[i] += math.hypot(at(cur, i)['x'] - at(prev, i)['x'], at(cur, i)['z'] - at(prev, i)['z']) if math.hypot(at(cur, i)['x'] - at(prev, i)['x'], at(cur, i)['z'] - at(prev, i)['z']) < 60 else 0
+        prev = cur
+    ha, hb = A.evaluate(CARS), B.evaluate(CARS)
+    gap = [round(math.hypot(at(ha, i)['x'] - at(hb, i)['x'], at(ha, i)['z'] - at(hb, i)['z']), 1) for i in bots]
+    cb2 = hb; sA, sB = st(A), st(B)
+    moved = [round(path[i]) for i in bots]
+    d1 = [round(math.hypot(at(cb2, i)['x'] - gx(cb2)['x'], at(cb2, i)['z'] - gx(cb2)['z'])) for i in bots]
+    race = {'bots': bots, 'host_view': [(c['bot'], c['remote']) for c in ca if c['nbot']], 'guest_view': [(c['bot'], c['remote']) for c in cb if c['nbot']], 'n_cars': [len(ca), len(cb)],
+            'bot_path_at_guest_m': moved, 'host_vs_guest_m': gap, 'bot_to_jiga_m': [d0, d1], 'route': [sA['stR'], sB['stR']], 'bad': [sA['bad'], sB['bad']], 'bot_sends': A.evaluate("window.__G.RACE.botSends || 0")}
+    # боты вплотную к стоящей Жиге - задержание (считает телефон Жиги)
+    A.evaluate("""(() => { const R = window.__G.RACE, g = R.geg; let k = 0; R.list.forEach((c) => { if (!c.nbot) return; k++; const bx = Math.sin(g.a) * (5 + 2 * k), bz = Math.cos(g.a) * (5 + 2 * k); c.x = g.x + bx; c.z = g.z + bz; c.y = g.y; c.vx = c.vz = 0; c.a = g.a; c.ai.rev = 0; }); })()""")
+    ar = []
+    for k in range(14):
+        B.wait_for_timeout(400); s = B.evaluate("({ ar: window.__G.RACE.ar, ended: !!window.__G.RACE.ended })"); ar.append(round(s['ar'], 2))
+        if s['ended']: break
+    race['arrest_ar'] = ar
+    out = {'lobby': lobby, 'race': race}
+    # реванш, кетчуп Жиги в бота: доходит до хоста; хост ушёл - ботов ведёт Жига
+    B.wait_for_timeout(4000)
+    if st(A)['vsAgain']:
+        click(A, '#vsAgain')
+        for pg in (A, B): pg.wait_for_function("window.__G.RACE.active && !window.__G.RACE.ended && window.__G.RACE.t < 20", timeout=60000)
+        A.wait_for_timeout(5500)
+    bots2 = [c['id'] for c in A.evaluate(CARS) if c['nbot']]
+    if bots2:
+        B.evaluate(f"window.__G.NET && (() => {{ const N = window.__G.NET; }})()")
+        B.evaluate(f"(() => {{ const R = window.__G.RACE, b = R.byId['{bots2[0]}']; R.me.x = b.x + 3; R.me.z = b.z + 3; }})()")
+        B.evaluate("document.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyQ' }))")  # кетчуп (вторая способность Жиги)
+        B.wait_for_timeout(1500)
+        out['ketchup_bot_blind_at_host'] = A.evaluate(f"window.__G.RACE.byId['{bots2[0]}'].blind || 0")
+    pre = B.evaluate(CARS)
+    close(A); t0 = time.time()
+    th, s1 = wait_until([B], lambda s: s[0]['host'], 25)
+    B.wait_for_timeout(5000); post = B.evaluate(CARS)
+    out['after_host_left'] = {'new_host_s': th, 'jiga_drives_bots': [c['bot'] for c in post if c['nbot']],
+                              'bots_moved_m': [round(math.hypot(at(post, c['id'])['x'] - c['x'], at(post, c['id'])['z'] - c['z'])) for c in pre if c['nbot'] and at(post, c['id'])],
+                              'race_on': B.evaluate("window.__G.RACE.active && !window.__G.RACE.ended"), 'bot_sends_B': B.evaluate("window.__G.RACE.botSends || 0")}
+    close(B)
+    # с игроком прод-версии ботов нет
+    pgs2, _ = room(b, [NEW, PROD], ['Хост', 'Гость'], start=False)
+    pgs2[0].wait_for_timeout(2500)
+    out['with_prod'] = {'btn_disabled': pgs2[0].evaluate("document.getElementById('vsBots').disabled"), 'btn': pgs2[0].inner_text('#vsBots')}
+    for pg in pgs2: close(pg)
+    R_ = out['race']; H = out['after_host_left']
+    out['checks'] = {
+        'лобби: у гостя 2 строки ботов': lobby['guest_bot_rows'] == 2,
+        'в гонке 4 машины у обоих; ботов ведёт хост, у Жиги они - как игроки': R_['n_cars'] == [4, 4] and all(v == (True, False) for v in R_['host_view']) and all(v == (False, True) for v in R_['guest_view']),
+        'боты ездят - у Жиги видно (путь за 9 с), там же, где у хоста': max(R_['bot_path_at_guest_m']) > 40 and min(R_['bot_path_at_guest_m']) > 15 and all(g < 12 for g in R_['host_vs_guest_m']),
+        'состояние ботов двоичное и подписано': R_['route'] == [3, 3] and R_['bad'] == [0, 0] and R_['bot_sends'] > 20,
+        'боты у стоящей Жиги - задержание': max(R_['arrest_ar']) > 0.5,
+        'кетчуп Жиги в бота дошёл до хоста': (out.get('ketchup_bot_blind_at_host') or 0) > 0,
+        'хост ушёл - ботов ведёт Жига, они едут': H['new_host_s'] is not None and all(H['jiga_drives_bots']) and len(H['jiga_drives_bots']) == 2 and all(m > 5 for m in H['bots_moved_m']) and H['bot_sends_B'] > 10,
+        'с игроком прод-версии кнопка ботов недоступна': out['with_prod']['btn_disabled'],
     }
     return out
 
