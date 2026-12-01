@@ -432,6 +432,61 @@ export function buildLandmarks(X) {
     });
   }
 
+  /* --- этап 7.9: Большой Гостиный двор - двухъярусная аркада по всему контуру: жёлтые арки (нижние - до земли), белые пилястры,
+         карнизы по ярусам, за арками галерея 1,7 м (сквозь арки видна стена дома с витринами). Машине - стена по фронту аркады. --- */
+  const gd = byName['Большой Гостиный Двор'];
+  if (gd && gd.rings) {
+    const YG = ST('#efd38f'), GD = 1.7, T1 = 7.0, T2 = 13.0, TOP = 14.4, PW = 0.6;
+    gd.h = TOP + 1.2; gd.c = '#efd38f'; // за аттиком - крыша дома чуть выше (как у настоящего)
+    const bayGeo = function (w) { // пролёт шириной w: в местных осях x - вдоль фасада от 0 до w, y - вверх, лицом в +z
+      return F('gdbay' + Math.round(w * 10), function () {
+        const o1 = w * 0.64, r1 = o1 / 2, y1 = T1 - 0.8 - r1, a1 = (w - o1) / 2, N = 10;
+        const s1 = new THREE.Shape(); s1.moveTo(0, 0); s1.lineTo(a1, 0); s1.lineTo(a1, y1);
+        for (let k = 1; k < N; k++) { const a = Math.PI - Math.PI * k / N; s1.lineTo(w / 2 + Math.cos(a) * r1, y1 + Math.sin(a) * r1); }
+        s1.lineTo(a1 + o1, y1); s1.lineTo(a1 + o1, 0); s1.lineTo(w, 0); s1.lineTo(w, T1); s1.lineTo(0, T1); s1.closePath();
+        const o2 = w * 0.56, r2 = o2 / 2, b2 = T1 + 0.95, y2 = T2 - 0.75 - r2, a2 = (w - o2) / 2;
+        const s2 = new THREE.Shape(); s2.moveTo(0, T1); s2.lineTo(w, T1); s2.lineTo(w, T2); s2.lineTo(0, T2); s2.closePath();
+        const h2 = new THREE.Path(); h2.moveTo(a2, b2); h2.lineTo(a2 + o2, b2); h2.lineTo(a2 + o2, y2);
+        for (let k = 1; k < N; k++) { const a = Math.PI * k / N; h2.lineTo(w / 2 + Math.cos(a) * r2, y2 + Math.sin(a) * r2); }
+        h2.lineTo(a2, y2); h2.closePath(); s2.holes.push(h2);
+        return [{ geo: new THREE.ShapeGeometry(s1) }, { geo: new THREE.ShapeGeometry(s2) }]; // fig сама склеивает части
+      });
+    };
+    const solidGeo = F('gdsolid', function () { const s0 = new THREE.Shape(); s0.moveTo(0, 0); s0.lineTo(1, 0); s0.lineTo(1, TOP); s0.lineTo(0, TOP); s0.closePath(); return [{ geo: new THREE.ShapeGeometry(s0) }]; });
+    const basis = function (e, ox, oz, sx) { const m = new THREE.Matrix4().makeBasis(new THREE.Vector3((e.bx - e.ax) / e.L * sx, 0, (e.bz - e.az) / e.L * sx), new THREE.Vector3(0, 1, 0), new THREE.Vector3(e.nx, 0, e.nz)); m.setPosition(ox, X.base(ox, oz), oz); return m; };
+    let bays = 0; const gdDep = [];
+    X.outEdges([gd.rings[0]]).forEach(function (e) {
+      if (e.L < 0.8) return;
+      const ux = (e.bx - e.ax) / e.L, uz = (e.bz - e.az) / e.L;
+      // глубина галереи - по месту: где проезжая часть подходит к стене (Садовая), аркада ложится на стену и не отнимает полосу
+      let clr = GD + 0.6;
+      if (X.onRoad) for (let t = 0.5; t < e.L; t += 2) for (let d = 0.4; d < clr; d += 0.3) if (X.onRoad(e.ax + ux * t + e.nx * d, e.az + uz * t + e.nz * d)) { clr = d; break; }
+      const dep = Math.max(0.1, Math.min(GD, clr - 0.6)), ox = e.nx * dep, oz = e.nz * dep;
+      const ax = e.ax + ox - ux * 0.1, az = e.az + oz - uz * 0.1, L = e.L + 0.2, mx = ax + ux * L / 2, mz = az + uz * L / 2, ang = -Math.atan2(uz, ux), by = X.base(mx, mz);
+      if (L < 4.2) chA('gdarc', YG, solidGeo, mx, mz, basis(e, ax, az, 1).multiply(new THREE.Matrix4().makeScale(L, 1, 1))); // скруглённый угол - простенок
+      else {
+        const n = Math.max(1, Math.round(L / 5.6)), w = L / n;
+        for (let k = 0; k < n; k++) {
+          const x = ax + ux * w * k, z = az + uz * w * k; chA('gdarc', YG, bayGeo(w), x, z, basis(e, x, z, 1)); bays++;
+        }
+        for (let k = 0; k <= n; k++) { // пилястры на обоих ярусах
+          const x = ax + ux * w * k + e.nx * 0.1, z = az + uz * w * k + e.nz * 0.1, b = X.base(x, z);
+          chA('gdpil', WHITE, K.unitBox, x, z, X.boxM(x, b + T1 / 2, z, ang, PW, T1, 0.24));
+          chA('gdpil', WHITE, K.unitBox, x, z, X.boxM(x, b + (T1 + T2) / 2, z, ang, PW * 0.8, T2 - T1, 0.2));
+        }
+      }
+      // карнизы и перекрытия галереи: от стены до аркады (снизу видно из-под арок), аттик сверху
+      const cx = mx - e.nx * (dep / 2 - 0.15), cz = mz - e.nz * (dep / 2 - 0.15);
+      chA('gdpil', WHITE, K.unitBox, cx, cz, X.boxM(cx, by + T1 + 0.2, cz, ang, L + 0.3, 0.45, dep + 0.6));
+      chA('gdpil', WHITE, K.unitBox, cx, cz, X.boxM(cx, by + T2 + 0.25, cz, ang, L + 0.3, 0.5, dep + 0.6));
+      chA('gdarc', YG, K.unitBox, cx, cz, X.boxM(cx, by + (T2 + TOP) / 2 + 0.25, cz, ang, L + 0.1, TOP - T2 - 0.5, dep + 0.3));
+      chA('gdpil', WHITE, K.unitBox, cx, cz, X.boxM(cx, by + TOP + 0.15, cz, ang, L + 0.4, 0.3, dep + 0.8));
+      gdDep.push(Math.round(dep * 10) / 10);
+      if (K.rwSeg && e.L >= 0.8) K.rwSeg(ax, az, ax + ux * L, az + uz * L, 0, 'building', TOP, e.nx, e.nz); // машине - фронт аркады
+    });
+    gd.arcade = bays; RW.gostiny = { bays: bays, dep: gdDep };
+  }
+
   /* --- этап 7.7: проезд под аркой - простенки с полукруглым проёмом на обоих фасадах, свод и стены прохода, коллизия по простенкам.
          Блок арки в OSM поднят на 6,8 м (spb.js рисует его от этой высоты и не ставит ему стен для машины). --- */
   function archPassage(fe, be, by, top, mF, mIn) {

@@ -1,0 +1,41 @@
+"""Снимки с заданных точек камеры + вызовы отрисовки в каждом кадре (для знаковых мест: до/после, прод/новая).
+
+python3 -I tools/test/views.py next/index.html /tmp/v high gostiny     (наборы - VIEWS ниже; [webkit] последним - движок Safari)
+"""
+import functools, http.server, json, socketserver, sys, threading
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+SRC = Path(sys.argv[1]).resolve(); OUT = Path(sys.argv[2]).resolve(); OUT.mkdir(parents=True, exist_ok=True)
+Q = sys.argv[3] if len(sys.argv) > 3 else 'high'; SET = sys.argv[4] if len(sys.argv) > 4 else 'gostiny'; WK = 'webkit' in sys.argv[5:]
+ROOT = SRC.parent
+while not (ROOT / 'tools').exists() and ROOT != ROOT.parent: ROOT = ROOT.parent
+VIEWS = {
+    # Большой Гостиный двор (этап 7.9): с Невского, угол Невского и Садовой, вдоль Садовой, из галереи вверх, сверху
+    'gostiny': {'01_nevsky': [-430, 2.6, 1052, -456, 6.5, 1083, 62], '02_corner': [-332, 3.4, 1078, -380, 7, 1112, 60],
+                '03_side_lomonosova': [-466, 3.0, 1268, -540, 7, 1214, 62], '03b_side_west': [-690, 3.0, 1176, -632, 7, 1110, 62], '04_arcade_close': [-500, 1.7, 1058, -506, 5.5, 1070, 70],
+                '05_above': [-470, 95, 940, -540, 0, 1180, 55]},
+}
+class S(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a): pass
+srv = socketserver.TCPServer(("127.0.0.1", 0), functools.partial(S, directory=str(ROOT))); threading.Thread(target=srv.serve_forever, daemon=True).start()
+GL = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
+res = {}; errs = []
+with sync_playwright() as p:
+    if WK: b = p.webkit.launch(); ctx = b.new_context(viewport={"width": 915, "height": 412}, device_scale_factor=2)
+    else: b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=GL); ctx = b.new_context(viewport={"width": 915, "height": 412}, device_scale_factor=2)
+    pg = ctx.new_page(); pg.add_init_script("try { localStorage.setItem('gegich_onb', '1'); } catch (e) {}")
+    pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("console", lambda m: errs.append(m.text) if (m.type == "error" or 'NaN' in m.text) and "404" not in m.text and "telegram" not in m.text.lower() and "ERR_FAILED" not in m.text else None)
+    pg.goto(f"http://127.0.0.1:{srv.server_address[1]}/{SRC.relative_to(ROOT)}#debug&q={Q}", wait_until="load", timeout=180000)
+    pg.wait_for_function("document.getElementById('loading').classList.contains('hidden')", timeout=240000)
+    pg.evaluate("document.getElementById('startBtn').click()")
+    pg.wait_for_function("(() => { const R = window.__G.RACE; return R.active && !R.frozen && R.t > 0.3; })()", timeout=60000)
+    pg.evaluate("(() => { const G = window.__G; G.Game.hold = true; G.PREF.cine = false; G.RACE.weatherForce = 'night'; })()")
+    for name, cam in VIEWS[SET].items():
+        c = pg.evaluate("(c) => { const G = window.__G, R = G.RACE; R.dbgCam = c; const n = []; for (let i = 0; i < 4; i++) { R.tick(1 / 30); n.push(G.renderer.info.render.calls); } G.renderer.getContext().finish(); return Math.max(...n.slice(1)); }", cam)
+        pg.screenshot(path=str(OUT / (name + '.png'))); res[name] = c; print(name, 'вызовов', c, flush=True)
+    res['extra'] = pg.evaluate("(() => { const RW = window.__G.RW; return { gostiny: RW.gostiny || null }; })()")
+    b.close()
+res['errors'] = errs[:5]
+json.dump(res, open(OUT / 'views.json', 'w'), ensure_ascii=False, indent=1); print(json.dumps(res, ensure_ascii=False))
+sys.exit(1 if errs else 0)

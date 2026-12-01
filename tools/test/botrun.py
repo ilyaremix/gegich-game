@@ -22,17 +22,19 @@ RUN = """(async (SEC) => { const G = window.__G, R = G.RACE, me = R.me, dt = 1 /
   R.crashFx = function (car, imp) { if (imp > 8 && st.crash[car.role] !== undefined) st.crash[car.role]++; return cf.apply(this, arguments); };
   R.respawn = function (car) { if (!car.sunk && car.hp > 0) st.resp++; return rs.apply(this, arguments); };
   R.input = function () { return R.aiInput(me, dt); };
-  const en = R.end; R.end = function (w, why) { st.end = why + ' ' + R.t.toFixed(0) + 'с'; return en.apply(this, arguments); };
+  const en = R.end; R.end = function (w, why) { st.end = why + ' ' + R.t.toFixed(0) + 'с'; st.at = [Math.round(me.x), Math.round(me.z)]; return en.apply(this, arguments); };
+  const trk = []; let hpLog = [];
   let vG = 0, vC = 0, nC = 0, dC = 0, n = 0, t0 = performance.now(), bMax = 0, slide = 0;
   for (let i = 0; i < SEC / dt; i++) {
     R.ar = 0; R.tick(dt); n++;
     if (R.ended) break;
+    if (i % 30 === 0) { trk.push([Math.round(me.x), Math.round(me.z), Math.round(me.hp)]); }
     vG += Math.hypot(me.vx, me.vz);
     if (Math.abs(me.beta || 0) > 0.25) slide++; bMax = Math.max(bMax, Math.abs(me.beta || 0));
     R.list.forEach((c) => { if (!Number.isFinite(c.x + c.z + c.vx + c.vz + c.a)) st.nan++; if (c.bot) { vC += Math.hypot(c.vx, c.vz); dC += Math.hypot(c.x - me.x, c.z - me.z); nC++; } });
   }
   return { sec: +(n * dt).toFixed(0), pk: R.pk, vGeg: Math.round(vG / n * 3.6), vCop: Math.round(vC / Math.max(1, nC) * 3.6), dCop: Math.round(dC / Math.max(1, nC)),
-    crashG: st.crash.gegich, crashC: st.crash.guard, stuck: st.resp, nan: st.nan, slide: +(slide / n * 100).toFixed(1), bMax: Math.round(bMax * 57.3), ms: +((performance.now() - t0) / n).toFixed(2), end: st.end || '' };
+    crashG: st.crash.gegich, crashC: st.crash.guard, stuck: st.resp, nan: st.nan, slide: +(slide / n * 100).toFixed(1), bMax: Math.round(bMax * 57.3), ms: +((performance.now() - t0) / n).toFixed(2), end: st.end || '', at: st.at || null, trk: trk.slice(-8) };
 })"""
 res = {}
 with sync_playwright() as p:

@@ -368,6 +368,12 @@
     штаба (landmarks.js `archPassage`): на обоих фасадах блока простенки с полукруглым проёмом 8 м (коллизия - по простенкам), свод и стены прохода
     изнутри (стены - двусторонние отрезки), колонны твёрдые; с Дворцовой через оба блока - к Большой Морской. Дворовые арки: в OSM проезд под домом
     (`tunnel=building_passage`) конвертер выкидывает, стены остаются - пересборка карты нужна с доступом к Overpass (из песочницы нет).
+  - Гостиный двор (этап 7.9, landmarks.js): двухъярусная аркада по всему внешнему контуру «Большого Гостиного Двора» - пролёты ~5,6 м
+    (`bayGeo(w)`: нижняя арка до земли + верхняя над балюстрадой, кэш по ширине), белые пилястры, карнизы, перекрытия галереи и аттик -
+    `chA('gdarc'|'gdpil')`; короткие рёбра скруглённых углов - простенки. Галерея (отступ аркады от стены) - до 1,7 м, но по месту: где
+    проезжая часть ближе (`X.onRoad` - spb.js отдаёт `spbOnRoad`), аркада ложится на стену (вдоль одной стороны - 0,7 м). Машине - стена по
+    фронту аркады (`rwSeg`). Дом ниже - `gd.h` = 15,6. Сводка - `RW.gostiny` { bays, dep }. Снимки с точек - `tools/test/views.py` (набор `gostiny`).
+    `fig(K, key, fn)`: fn возвращает СПИСОК частей { geo, m? } - склеивает fig сама (не отдавать готовую геометрию).
   - `src/core/prefs.js` - настройки игрока (подсказки, автогаз, наклон, вибрация, громкость, кино-камера, тряска).
   - `src/ui/` - интерфейс «Протокол» (этап 1, вариант B из макетов): `ui.css` - все экраны и HUD,
     `hud.js` - HUD гонки (читает объект RACE, пишет в DOM), `notify.js` - надписи во время игры,
@@ -422,6 +428,7 @@ node tools/test/street.mjs && python3 -I tools/test/street.py next/index.html /t
 node tools/test/stash.mjs && python3 -I tools/test/stash.py next/index.html /tmp/stash high [webkit]  # 7.4: заначки - места, находка, подсказка, после перезапуска, итог смены
 node tools/test/babushka.mjs && python3 -I tools/test/babushka.py next/index.html /tmp/bq high [webkit] [spots,offer,rude,carry,fresh,late,cops,ideal,results]  # 7.5: бабушка с корюшкой
 node tools/test/season.mjs && python3 -I tools/test/season.py next/index.html /tmp/season high [webkit]  # 7.6: сезоны - календарь, ступени, награды; меню, экран, итог, гараж, новый сезон
+python3 -I tools/test/views.py next/index.html /tmp/v high gostiny [webkit]  # снимки с заданных точек + вызовы отрисовки (наборы VIEWS в скрипте; 7.9 - Гостиный двор)
 python3 -I tools/test/arch.py next/index.html /tmp/arch high [webkit]  # 7.7: проезд под аркой Главного штаба (бот-водитель по точкам), растр, скриншоты
 node tools/test/netsign.mjs                                      # 6.3 без браузера: SHA-256/HMAC против node:crypto, подпись JSON и двоичного, раздача ключа (ECDH), двоичное = JSON
 python3 -I tools/test/netroom.py index.html next/index.html /tmp/nr [traffic,host,back,lobby,arrest,mixed,keys,forge,reload,bots,webkit]  # в браузерах: трафик прод/новая, хост ушёл, хост пропал и вернулся, лобби, задержание, старая+новая, ключ комнаты, подделки, перезапуск страницы, боты, Safari

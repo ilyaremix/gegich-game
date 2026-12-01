@@ -1,0 +1,12 @@
+{
+ "01_nevsky": 37,
+ "02_corner": 44,
+ "03_sadovaya": 38,
+ "04_arcade_close": 40,
+ "05_above": 39,
+ "extra": {
+  "arcade": null,
+  "h": null
+ },
+ "errors": []
+}

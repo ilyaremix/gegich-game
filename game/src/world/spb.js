@@ -369,7 +369,7 @@ export function spbBuild(sc, K) {
   // дома: стены с фасадами (свой цвет у каждого), крыши, коллизии (стены - отрезки наружу, крыша - растр высот)
   const BMX = function (x, y, z, ang, sx, sy, sz) { return boxM(x, y, z, ang, sx, sy, sz); };
   const LM = buildLandmarks({ K: K, RW: RW, S: S, bt: bt, CH: CH, MT: MT, sc: sc, boxM: BMX, capGeo: capGeo, shapeGeo: shapeGeo, outEdges: outEdges, wallsGeo: wallsGeo, SW: SW,
-    base: function (x, z) { return spbBase(RW, x, z); }, roadPoint: function (list, x, z) { return roadPoint(RW, list, x, z); } }); // знаковые места - свои модели
+    base: function (x, z) { return spbBase(RW, x, z); }, onRoad: function (x, z) { return spbOnRoad(RW, x, z); }, roadPoint: function (list, x, z) { return roadPoint(RW, list, x, z); } }); // знаковые места - свои модели
   const LMD = LM.done;
   // этап 7.3: неоновые вывески над витринами - на стенах, перед которыми улица (в 4-13 м проезжая часть), не у каждого дома
   const NEON = RW.neon = [], NWORDS = 16;
