@@ -135,6 +135,18 @@ export function slow(R) {
     if (E.hcL2a._h !== dh) { E.hcL2a._h = dh; E.hcL2a.innerHTML = dh; } E.hcL2a.className = '';
     setT(E.hcL2b, ''); E.hcTbF.style.width = (Math.min(1, L.run.i / N) * 100).toFixed(1) + '%'; E.hcTb.className = 'hc-tb';
     if (E.hcX && E.hcX._h) { E.hcX._h = ''; E.hcX.innerHTML = ''; E.hcX.classList.remove('on'); }
+  } else if (!cop && R.sr && (R.sr.ph === 'count' || R.sr.ph === 'race') && R.sr.rc) {
+    // этап 7.2: уличная гонка - соперник, кто впереди, до финиша (заказ ждёт)
+    const S = R.sr, s = R.pkSpot(), dn = Math.round(Math.hypot(s[0] - me.x, s[1] - me.z)), ld = Math.round(S.lead || 0);
+    setT(E.hcTitle, 'УЛИЧНАЯ ГОНКА'); setT(E.hcTag, rub(S.rc.stake));
+    setT(E.hcWho, S.rc.n); setT(E.hcPh, '«' + S.rc.line + '»');
+    setT(E.hcTm, S.ph === 'count' ? String(Math.max(1, S.cnt)) : mm(S.t)); E.hcTm.className = 'hd hc-tm' + (S.ph === 'count' ? ' lo' : '');
+    setT(E.hcL1, 'до финиша'); setT(E.hcDist, dn + ' м');
+    const lh = S.ph === 'count' ? '<span class="hc-dl g">газ - на «ПОЕХАЛИ!»</span>' : '<span class="hc-dl ' + (ld >= 0 ? 'g' : 'r') + '">' + (ld >= 0 ? 'впереди на ' : 'отстаёшь на ') + Math.abs(ld) + ' м</span>';
+    if (E.hcL2a._h !== lh) { E.hcL2a._h = lh; E.hcL2a.innerHTML = lh; } E.hcL2a.className = '';
+    setT(E.hcL2b, ''); const f = S.len && isFinite(S.myRem) ? Math.max(0, Math.min(1, 1 - S.myRem / S.len)) : 0;
+    E.hcTbF.style.width = (f * 100).toFixed(1) + '%'; E.hcTb.className = 'hc-tb';
+    if (E.hcX && E.hcX._h) { E.hcX._h = ''; E.hcX.innerHTML = ''; E.hcX.classList.remove('on'); }
   } else if (!cop) {
     // этап 5.1: карточка заказа - клиент, фраза, адрес, таймер, условие, оплата
     const s = R.pkSpot ? R.pkSpot() : null, dpk = s ? Math.round(Math.hypot(s[0] - me.x, s[1] - me.z)) : 0;
@@ -298,6 +310,8 @@ export function radar(R) {
   if (R.drop && R.drop.on) add(R.drop.x, R.drop.z, 'dr', 'ДРОП');
   (R.nukes || []).forEach(function (N) { if (!N.boom) add(N.x, N.z, 'nk', 'БОМБА', true); });
   if (R.vasya && R.vasya.on && Math.hypot(R.vasya.x - me.x, R.vasya.z - me.z) < 160) add(R.vasya.x, R.vasya.z, 'vs', 'ВАСЯ');
+  const SR = R.sr, SRc = SR && SR.car && !SR.car.gone && SR.ph !== 'done' ? SR.car : null; // этап 7.2: уличный гонщик
+  if (SRc) add(SRc.x, SRc.z, 'sr', SR.ph === 'offer' ? 'ГОНКА ' + Math.round(Math.hypot(SRc.x - me.x, SRc.z - me.z)) + 'м' : SR.rc.n.toUpperCase(), SR.ph === 'offer');
   if (me.role === 'guard') {
     const g = R.geg; if (g) add(g.x, g.z, 'gg', 'ЖИГА ' + Math.round(Math.hypot(g.x - me.x, g.z - me.z)), true);
     (R.fakes || []).forEach(function (f) { add(f.x, f.z, 'gg', 'ЖИГА?', true); });

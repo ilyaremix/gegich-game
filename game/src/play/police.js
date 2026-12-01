@@ -48,7 +48,7 @@ function wander(net, u, car) {
   return best;
 }
 
-/* C: { net, fChase, fIcpt, iD (метры до точки перехвата), fZone, P: игрок {x, z, vx, vz, a}, zone: {x, z, r}, t, dt, clear } */
+/* C: { net, fChase, fIcpt, iD (метры до точки перехвата), fZone, P: игрок {x, z, vx, vz, a}, zone: {x, z, r}, t, dt, clear, vK (скорость в поворотах, 1) } */
 export function policeDrive(car, u, tac, C) {
   const P = C.P, spd = Math.hypot(car.vx, car.vz), dx = P.x - car.x, dz = P.z - car.z, d = Math.hypot(dx, dz);
   let T = null, limit = 1e9, hold = false, nitro = false, ram = false;
@@ -92,7 +92,7 @@ export function policeDrive(car, u, tac, C) {
   inp.steer = clamp(-diff * 2.4, -1, 1);
   if (Math.abs(diff) > 0.9 && spd > 15) { inp.gas = 0; inp.brake = 1; }
   // впереди крутой поворот по маршруту: сбросить до ~13-20 м/с заранее (иначе - в стену на углу)
-  if (T.length > 2 && T[2] > 0.7) { const vT = T[2] > 1.3 ? 12 : (T[2] > 1 ? 15 : 20); if (spd > vT && T[3] < 8 + (spd - vT) * 1.6) { inp.gas = 0; if (spd > vT + 3) inp.brake = 1; } }
+  if (T.length > 2 && T[2] > 0.7) { const vT = (T[2] > 1.3 ? 12 : (T[2] > 1 ? 15 : 20)) * (C.vK || 1); if (spd > vT && T[3] < 8 + (spd - vT) * 1.6) { inp.gas = 0; if (spd > vT + 3) inp.brake = 1; } }
   if (Math.abs(diff) > 1.2 && spd > 9) inp.hb = true;
   if (spd > limit) { inp.gas = 0; if (spd > limit + 3) inp.brake = 1; }
   inp.nitro = nitro && Math.abs(diff) < 0.25 && spd > 12;

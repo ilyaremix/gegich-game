@@ -17,6 +17,7 @@ export const PAINTS = ['#2f4f7a', '#6f7f3a', '#c9a227', '#7c8896', '#d9d2bd', '#
 
 let NET = null;
 function net() { if (!NET) NET = new RoadNet(K.RW.gv); return NET; }
+export function cityNet() { return net(); } // этап 7.2: та же сеть (с разведёнными мостами) - уличным гонщикам
 /* деревья - укрытие от вертолёта: сетка 8 м, сколько деревьев рядом */
 let TREES = null;
 function canopy(x, z) {

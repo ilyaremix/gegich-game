@@ -68,6 +68,7 @@ const POOL = [
   { k: 'races', t: 'Сыграй {n} гонки', ns: [3], pay: 300, f: function () { return 1; } },
   { k: 'evade', t: 'Уйди от погони {n} раза в «Свободном городе»', ns: [2, 3], pay: 600, f: function (r) { return r.evaded || 0; } },
   { k: 'stars', t: 'Доживи до {n} звёзд розыска', ns: [3, 4], pay: 700, max: true, f: function (r) { return r.maxStars || 0; } },
+  { k: 'srwin', t: 'Обгони {n} уличных гонщиков в «Свободном городе»', ns: [2], pay: 700, f: function (r) { return r.srWon || 0; } }, // этап 7.2
   // этап 5.3: гараж. g - прогресс из гаража (dailyBump), need - выпадает, только если выполнимо
   { k: 'buyup', t: 'Поставь {n} улучшения в гараже', ns: [1, 2], pay: 400, g: true, f: function () { return 0; } },
   { k: 'look', t: 'Обнови вид машины: краска, диски, наклейки или багажник', ns: [1], pay: 300, g: true, f: function () { return 0; } },

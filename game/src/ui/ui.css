@@ -539,6 +539,7 @@ body.paused #rHud, body.results #rHud, body.paused #vasBubble, body.results #vas
 .hc-x { display: none; grid-template-columns: minmax(0, 1fr) auto; gap: 0 6px; font: 700 11px/1.35 var(--f-mono); color: #b4520f; }
 .hc-x.on { display: grid; } .hc-x span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .hc-x b { font-weight: 700; }
 #rRadarIn .rm.pk2 { background: #ff8c42; }
+#rRadarIn .rm.sr { background: #d8ff3a; color: #111; } /* этап 7.2: уличный гонщик */
 
 /* этап 5.4: меню - четыре кнопки в ряд; экран ралли; карточка ралли в HUD */
 .mn-grid.g4 { grid-template-columns: 1fr 0.9fr 0.9fr 1.25fr; gap: 7px; } .mn-grid.g4 .b { font-size: 11px; padding: 0 5px; }

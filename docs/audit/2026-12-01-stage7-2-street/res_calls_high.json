@@ -1,0 +1,51 @@
+{
+ "start": {
+  "mode": "city",
+  "sr": true,
+  "ph": "idle",
+  "next": 45,
+  "onb": false
+ },
+ "offer": {
+  "ok": true,
+  "ph": "offer",
+  "inList": true,
+  "cop": false,
+  "role": "racer",
+  "visible": true,
+  "beam": true,
+  "beamD": 0,
+  "d": 197,
+  "msgs": [
+   "ГОНКА? ЖЕКА",
+   "Жека (приора): «Приора не тормозит. До финиша?»",
+   "ставка 800 ₽, проиграешь - отдашь 400 ₽",
+   "подъедь к нему и притормози"
+  ]
+ },
+ "calls": {
+  "withRacer": 128,
+  "without": 116
+ },
+ "offerHud": "С З ◀213м ГОНКА 197м",
+ "accept": {
+  "ph": "count",
+  "len": 660,
+  "finD": 627,
+  "beacon": true,
+  "path": 36,
+  "beamOff": true,
+  "finBeacon": true,
+  "msgs": [
+   "3",
+   "финиш - по маяку, 660 м"
+  ],
+  "orderPaused": 1
+ },
+ "card": {
+  "title": "УЛИЧНАЯ ГОНКА",
+  "card": "УЛИЧНАЯ ГОНКА ставка 800 ₽ Жека · приора 2 «Приора не тормозит. До финиша?» до финиша 627 м газ - на «ПОЕХАЛИ!»"
+ },
+ "calls0": 134,
+ "errors": []
+}
