@@ -1,0 +1,588 @@
+{
+ "traffic": {
+  "prod": {
+   "players": [
+    {
+     "up_Bs": 2810,
+     "down_Bs": 2054,
+     "up_pkt_s": 14.0,
+     "down_pkt_s": 13.0,
+     "air_KBs": 6.6,
+     "MB_hour": 23
+    },
+    {
+     "up_Bs": 1515,
+     "down_Bs": 3189,
+     "up_pkt_s": 10.9,
+     "down_pkt_s": 18.1,
+     "air_KBs": 6.6,
+     "MB_hour": 23
+    }
+   ],
+   "rs_per_s": [
+    2.0,
+    1.7
+   ],
+   "fps": [
+    14.8,
+    14.8
+   ],
+   "route": [
+    2,
+    2
+   ],
+   "rtt": [
+    259,
+    243,
+    239,
+    261
+   ],
+   "state_bytes": [
+    0,
+    0
+   ],
+   "bad": [
+    0,
+    0
+   ]
+  },
+  "new": {
+   "players": [
+    {
+     "up_Bs": 1594,
+     "down_Bs": 1518,
+     "up_pkt_s": 16.3,
+     "down_pkt_s": 13.4,
+     "air_KBs": 5.1,
+     "MB_hour": 18
+    },
+    {
+     "up_Bs": 904,
+     "down_Bs": 2051,
+     "up_pkt_s": 11.2,
+     "down_pkt_s": 20.4,
+     "air_KBs": 5.1,
+     "MB_hour": 18
+    }
+   ],
+   "rs_per_s": [
+    6.9,
+    3.4
+   ],
+   "fps": [
+    15.7,
+    15.7
+   ],
+   "route": [
+    3,
+    3
+   ],
+   "rtt": [
+    217,
+    201,
+    240,
+    239
+   ],
+   "state_bytes": [
+    35,
+    30
+   ],
+   "bad": [
+    0,
+    0
+   ]
+  },
+  "ratio_air": [
+   1.29,
+   1.29
+  ],
+  "ratio_payload": [
+   1.56,
+   1.59
+  ],
+  "checks": {
+   "трафик игрока меньше прода (в эфире)": true,
+   "состояние идёт двоичным по подтеме в 2 брокера (6.3)": true,
+   "двоичное состояние с подписью - до 48 байт": true,
+   "подпись у всех верна (отброшенных 0)": true,
+   "задержки брокеров измерены по эху": true
+  },
+  "sec": 81
+ },
+ "host": {
+  "role_B": "gegich",
+  "new_host_s": 8.5,
+  "old_host_dropped_s": 16.8,
+  "after": [
+   {
+    "host": true,
+    "hostId": "xv26kjj5bf",
+    "active": true,
+    "ended": false,
+    "list": [
+     "xv26kjj5bf",
+     "42zwk89i03"
+    ],
+    "roster": [
+     "xv26kjj5bf",
+     "42zwk89i03"
+    ],
+    "ep": 1
+   },
+   {
+    "host": false,
+    "hostId": "xv26kjj5bf",
+    "active": true,
+    "ended": false,
+    "list": [
+     "xv26kjj5bf",
+     "42zwk89i03"
+    ],
+    "roster": [
+     "xv26kjj5bf",
+     "42zwk89i03"
+    ],
+    "ep": 1
+   }
+  ],
+  "revanche_button": true,
+  "revanche_s": 0.6,
+  "revanche_list": [
+   "xv26kjj5bf",
+   "42zwk89i03"
+  ],
+  "checks": {
+   "хост закрыл игру - новый хост за 8-14 с": true,
+   "хостом стал следующий по составу (Жига), третий за ним": true,
+   "гонка идёт у оставшихся": true,
+   "ушедший выпал из гонки через 14-24 с": true,
+   "у нового хоста кнопка РЕВАНШ": true,
+   "реванш стартовал у обоих": true
+  },
+  "sec": 70
+ },
+ "back": {
+  "new_host_s": 9.6,
+  "old_host_back_as_guest_s": 13.6,
+  "after": [
+   {
+    "host": false,
+    "hostId": "a3xluttmfo",
+    "active": true,
+    "ended": false,
+    "list": [
+     "w3d4bsngsc",
+     "a3xluttmfo",
+     "lq6z72q6o8"
+    ],
+    "ep": 1,
+    "mq": "1111"
+   },
+   {
+    "host": true,
+    "hostId": "a3xluttmfo",
+    "active": true,
+    "ended": false,
+    "list": [
+     "w3d4bsngsc",
+     "a3xluttmfo",
+     "lq6z72q6o8"
+    ],
+    "ep": 1,
+    "mq": "1111"
+   },
+   {
+    "host": false,
+    "hostId": "a3xluttmfo",
+    "active": true,
+    "ended": false,
+    "list": [
+     "w3d4bsngsc",
+     "a3xluttmfo",
+     "lq6z72q6o8"
+    ],
+    "ep": 1,
+    "mq": "1111"
+   }
+  ],
+  "checks": {
+   "хост пропал - новый хост (Жига) до его возвращения": true,
+   "вернувшийся уступил и играет гостем": true,
+   "гонка у всех троих продолжается, все в гонке": true,
+   "хост один": true
+  },
+  "sec": 59
+ },
+ "lobby": {
+  "new_host_s": 6.7,
+  "joined_s": 0.2,
+  "started_s": 4.3,
+  "lists": [
+   [
+    "8porcc0i16",
+    "38jhdr9udi",
+    "2x15or12hu"
+   ],
+   [
+    "8porcc0i16",
+    "38jhdr9udi",
+    "2x15or12hu"
+   ],
+   [
+    "8porcc0i16",
+    "38jhdr9udi",
+    "2x15or12hu"
+   ]
+  ],
+  "checks": {
+   "хост ушёл из лобби - комнату держит следующий": true,
+   "новый игрок зашёл по коду к новому хосту": true,
+   "старт у всех троих": true
+  },
+  "sec": 58
+ },
+ "arrest": {
+  "gd_seen": [
+   6,
+   6,
+   6,
+   6,
+   6,
+   6,
+   6,
+   6
+  ],
+  "own_d": [
+   353.6,
+   6.0,
+   6.0,
+   6.0,
+   6.0,
+   6.0,
+   6.0,
+   6.0
+  ],
+  "sp": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "ar": [
+   0,
+   0.06,
+   0.19,
+   0.33,
+   0.47,
+   0.61,
+   0.74,
+   0.85,
+   0.96,
+   1
+  ],
+  "ar_max": 1,
+  "ended": true,
+  "checks": {
+   "Жига получает расстояние от полиции (gd ≈ 6 м)": true,
+   "шкала задержания растёт (задержали)": true
+  },
+  "sec": 28
+ },
+ "mixed": {
+  "прод-хост, новая гостем": {
+   "guest_sees_host_move_m": 74.0,
+   "host_sees_guest_move_m": 76.3,
+   "new_route": 2,
+   "race_on": true,
+   "bad": 0
+  },
+  "новый хост, прод гостем": {
+   "guest_sees_host_move_m": 88.1,
+   "host_sees_guest_move_m": 54.3,
+   "new_route": 2,
+   "race_on": true,
+   "bad": 0
+  },
+  "checks": {
+   "старая и новая версии видят, как ездят друг друга": true,
+   "новая с продом шлёт JSON (прод не поймёт двоичное)": true,
+   "гонка идёт": true,
+   "новая не отбрасывает сообщения прода (без подписи)": true
+  },
+  "sec": 57
+ },
+ "keys": {
+  "keyed_s": 0.7,
+  "key": "F5QDWiq3",
+  "new_host_s": 6.6,
+  "joined_keyed_s": 3.9,
+  "key_after": [
+   "F5QDWiq3",
+   "F5QDWiq3",
+   "F5QDWiq3"
+  ],
+  "race": [
+   {
+    "stR": 3,
+    "stB": 34,
+    "bad": 0,
+    "authN": 90,
+    "key": "F5QDWiq3"
+   },
+   {
+    "stR": 3,
+    "stB": 31,
+    "bad": 0,
+    "authN": 76,
+    "key": "F5QDWiq3"
+   },
+   {
+    "stR": 3,
+    "stB": 31,
+    "bad": 0,
+    "authN": 56,
+    "key": "F5QDWiq3"
+   }
+  ],
+  "checks": {
+   "у всех один ключ комнаты, все в составе подписывают (до 6 с)": true,
+   "хост ушёл - новый хост раздал тот же ключ вошедшему": true,
+   "в гонке состояние двоичное у всех": true,
+   "подписи проверены, отброшенных 0": true
+  },
+  "sec": 70
+ },
+ "forge": {
+  "new": {
+   "rpk": {
+    "cop_got_fake_rpk": false,
+    "pk_cop_after": 0
+   },
+   "arrest": {
+    "ar_before": 0,
+    "ar_after": 0,
+    "ended": false
+   },
+   "start": {
+    "seed_guest_before": 908893031,
+    "seed_guest_after": 908893031,
+    "seed_cop_after": 908893031
+   },
+   "rend": {
+    "host_ended": false,
+    "cop_ended": false
+   },
+   "kick": {
+    "jiga_inRoom": true,
+    "jiga_ended": false
+   },
+   "kick_tampered": {
+    "jiga_inRoom": true,
+    "jiga_ended": false
+   },
+   "hijack": {
+    "hostIds": [
+     "ge05exn8ot",
+     "ge05exn8ot"
+    ],
+    "real_host": "ge05exn8ot"
+   },
+   "final": [
+    {
+     "active": true,
+     "ended": false,
+     "host": true,
+     "hostId": null,
+     "inRoom": false,
+     "bad": 88,
+     "seed": 908893031,
+     "pk": 0,
+     "ar": 0
+    },
+    {
+     "active": true,
+     "ended": false,
+     "host": false,
+     "hostId": "ge05exn8ot",
+     "inRoom": true,
+     "bad": 92,
+     "seed": 908893031,
+     "pk": 0,
+     "ar": 0
+    },
+    {
+     "active": true,
+     "ended": false,
+     "host": false,
+     "hostId": "ge05exn8ot",
+     "inRoom": true,
+     "bad": 20,
+     "seed": 908893031,
+     "pk": 0,
+     "ar": 0
+    }
+   ]
+  },
+  "prod": {
+   "rpk": {
+    "cop_got_fake_rpk": true,
+    "pk_cop_after": 0
+   },
+   "arrest": {
+    "ar_before": 0,
+    "ar_after": 0.66,
+    "ended": false
+   },
+   "final": [
+    {
+     "active": true,
+     "ended": false,
+     "host": false,
+     "hostId": "evil12345",
+     "inRoom": true,
+     "bad": 0,
+     "seed": 505021554,
+     "pk": 0,
+     "ar": 0
+    },
+    {
+     "active": true,
+     "ended": true,
+     "host": false,
+     "hostId": "evil12345",
+     "inRoom": true,
+     "bad": 0,
+     "seed": 505021554,
+     "pk": 0,
+     "ar": 0
+    },
+    {
+     "active": true,
+     "ended": true,
+     "host": false,
+     "hostId": "evil12345",
+     "inRoom": true,
+     "bad": 0,
+     "seed": 505021554,
+     "pk": 0,
+     "ar": 0
+    }
+   ],
+   "start": {
+    "seed_guest_before": 211469071,
+    "seed_guest_after": 12345,
+    "seed_cop_after": 12345
+   },
+   "rend": {
+    "host_ended": true,
+    "cop_ended": true
+   },
+   "kick": {
+    "jiga_inRoom": true,
+    "jiga_ended": true
+   },
+   "hijack": {
+    "hostIds": [
+     "evil12345",
+     "evil12345"
+    ],
+    "real_host": "78pj4w2h7p"
+   }
+  },
+  "checks": {
+   "новая: заказ «от Жиги» не дошёл до гонки": true,
+   "новая: подделанный полицейский у Жиги - задержания нет": true,
+   "новая: подделанный старт - гонка та же": true,
+   "новая: подделанный конец гонки - гонка идёт": true,
+   "новая: состав без Жиги (своё и подправленное настоящее) - Жига в комнате": true,
+   "новая: «хост» не из состава - хост прежний": true,
+   "новая: гонка у всех идёт, подделки отброшены": true,
+   "прод: подделки срабатывали (было)": true
+  },
+  "prod_hijack_worked": true,
+  "sec": 268
+ },
+ "webkit": {
+  "guest_sees_host_move_m": 40.3,
+  "host_sees_guest_move_m": 97.3,
+  "route": [
+   3,
+   3
+  ],
+  "rtt_webkit": [
+   270,
+   288,
+   317,
+   417
+  ],
+  "keys": [
+   "m1hRf40X",
+   "m1hRf40X"
+  ],
+  "kk": [
+   1,
+   1
+  ],
+  "bad": [
+   0,
+   0
+  ],
+  "guest_became_host_s": 8.5,
+  "checks": {
+   "Safari и Chrome видят, как ездят друг друга": true,
+   "у обоих состояние идёт двоичным по подтеме в 2 брокера": true,
+   "Safari раздал ключ комнаты, подписывают оба": true,
+   "Safari ушёл - хостом стал гость": true
+  },
+  "sec": 48
+ },
+ "errors": [],
+ "checks": {
+  "traffic: трафик игрока меньше прода (в эфире)": true,
+  "traffic: состояние идёт двоичным по подтеме в 2 брокера (6.3)": true,
+  "traffic: двоичное состояние с подписью - до 48 байт": true,
+  "traffic: подпись у всех верна (отброшенных 0)": true,
+  "traffic: задержки брокеров измерены по эху": true,
+  "host: хост закрыл игру - новый хост за 8-14 с": true,
+  "host: хостом стал следующий по составу (Жига), третий за ним": true,
+  "host: гонка идёт у оставшихся": true,
+  "host: ушедший выпал из гонки через 14-24 с": true,
+  "host: у нового хоста кнопка РЕВАНШ": true,
+  "host: реванш стартовал у обоих": true,
+  "back: хост пропал - новый хост (Жига) до его возвращения": true,
+  "back: вернувшийся уступил и играет гостем": true,
+  "back: гонка у всех троих продолжается, все в гонке": true,
+  "back: хост один": true,
+  "lobby: хост ушёл из лобби - комнату держит следующий": true,
+  "lobby: новый игрок зашёл по коду к новому хосту": true,
+  "lobby: старт у всех троих": true,
+  "arrest: Жига получает расстояние от полиции (gd ≈ 6 м)": true,
+  "arrest: шкала задержания растёт (задержали)": true,
+  "mixed: старая и новая версии видят, как ездят друг друга": true,
+  "mixed: новая с продом шлёт JSON (прод не поймёт двоичное)": true,
+  "mixed: гонка идёт": true,
+  "mixed: новая не отбрасывает сообщения прода (без подписи)": true,
+  "keys: у всех один ключ комнаты, все в составе подписывают (до 6 с)": true,
+  "keys: хост ушёл - новый хост раздал тот же ключ вошедшему": true,
+  "keys: в гонке состояние двоичное у всех": true,
+  "keys: подписи проверены, отброшенных 0": true,
+  "forge: новая: заказ «от Жиги» не дошёл до гонки": true,
+  "forge: новая: подделанный полицейский у Жиги - задержания нет": true,
+  "forge: новая: подделанный старт - гонка та же": true,
+  "forge: новая: подделанный конец гонки - гонка идёт": true,
+  "forge: новая: состав без Жиги (своё и подправленное настоящее) - Жига в комнате": true,
+  "forge: новая: «хост» не из состава - хост прежний": true,
+  "forge: новая: гонка у всех идёт, подделки отброшены": true,
+  "forge: прод: подделки срабатывали (было)": true,
+  "webkit: Safari и Chrome видят, как ездят друг друга": true,
+  "webkit: у обоих состояние идёт двоичным по подтеме в 2 брокера": true,
+  "webkit: Safari раздал ключ комнаты, подписывают оба": true,
+  "webkit: Safari ушёл - хостом стал гость": true,
+  "без ошибок на страницах": true
+ },
+ "ok": true
+}

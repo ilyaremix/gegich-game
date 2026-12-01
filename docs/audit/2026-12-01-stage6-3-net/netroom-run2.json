@@ -1,0 +1,275 @@
+{
+ "keys": {
+  "keyed_s": 0.3,
+  "key": "DXAy6wdD",
+  "new_host_s": 6.8,
+  "joined_keyed_s": 4.5,
+  "key_after": [
+   "DXAy6wdD",
+   "DXAy6wdD",
+   "DXAy6wdD"
+  ],
+  "race": [
+   {
+    "stR": 3,
+    "stB": 34,
+    "bad": 0,
+    "authN": 89,
+    "key": "DXAy6wdD"
+   },
+   {
+    "stR": 3,
+    "stB": 31,
+    "bad": 0,
+    "authN": 74,
+    "key": "DXAy6wdD"
+   },
+   {
+    "stR": 3,
+    "stB": 31,
+    "bad": 0,
+    "authN": 52,
+    "key": "DXAy6wdD"
+   }
+  ],
+  "checks": {
+   "у всех один ключ комнаты, все в составе подписывают (до 6 с)": true,
+   "хост ушёл - новый хост раздал тот же ключ вошедшему": true,
+   "в гонке состояние двоичное у всех": true,
+   "подписи проверены, отброшенных 0": true
+  },
+  "sec": 77
+ },
+ "mixed": {
+  "прод-хост, новая гостем": {
+   "guest_sees_host_move_m": 48.4,
+   "host_sees_guest_move_m": 51.6,
+   "new_route": 2,
+   "race_on": true,
+   "bad": 0
+  },
+  "новый хост, прод гостем": {
+   "guest_sees_host_move_m": 45.1,
+   "host_sees_guest_move_m": 49.0,
+   "new_route": 2,
+   "race_on": true,
+   "bad": 0
+  },
+  "checks": {
+   "старая и новая версии видят, как ездят друг друга": true,
+   "новая с продом шлёт JSON (прод не поймёт двоичное)": true,
+   "гонка идёт": true,
+   "новая не отбрасывает сообщения прода (без подписи)": true
+  },
+  "sec": 62
+ },
+ "forge": {
+  "new": {
+   "rpk": {
+    "cop_got_fake_rpk": false,
+    "pk_cop_after": 0
+   },
+   "arrest": {
+    "ar_before": 0,
+    "ar_after": 0,
+    "ended": false
+   },
+   "start": {
+    "seed_guest_before": 905342201,
+    "seed_guest_after": 905342201,
+    "seed_cop_after": 905342201
+   },
+   "rend": {
+    "host_ended": false,
+    "cop_ended": false
+   },
+   "kick": {
+    "jiga_inRoom": true,
+    "jiga_ended": false
+   },
+   "kick_tampered": {
+    "jiga_inRoom": true,
+    "jiga_ended": false
+   },
+   "hijack": {
+    "hostIds": [
+     "b8kctaejgu",
+     "b8kctaejgu"
+    ],
+    "real_host": "b8kctaejgu"
+   },
+   "final": [
+    {
+     "active": true,
+     "ended": false,
+     "host": true,
+     "hostId": null,
+     "inRoom": false,
+     "bad": 88,
+     "seed": 905342201,
+     "pk": 0,
+     "ar": 0
+    },
+    {
+     "active": true,
+     "ended": false,
+     "host": false,
+     "hostId": "b8kctaejgu",
+     "inRoom": true,
+     "bad": 92,
+     "seed": 905342201,
+     "pk": 0,
+     "ar": 0
+    },
+    {
+     "active": true,
+     "ended": false,
+     "host": false,
+     "hostId": "b8kctaejgu",
+     "inRoom": true,
+     "bad": 20,
+     "seed": 905342201,
+     "pk": 0,
+     "ar": 0
+    }
+   ]
+  },
+  "prod": {
+   "rpk": {
+    "cop_got_fake_rpk": true,
+    "pk_cop_after": 0
+   },
+   "arrest": {
+    "ar_before": 0,
+    "ar_after": 0.74,
+    "ended": false
+   },
+   "final": [
+    {
+     "active": true,
+     "ended": false,
+     "host": false,
+     "hostId": "evil12345",
+     "inRoom": true,
+     "bad": 0,
+     "seed": 345046811,
+     "pk": 0,
+     "ar": 0
+    },
+    {
+     "active": true,
+     "ended": true,
+     "host": false,
+     "hostId": "evil12345",
+     "inRoom": true,
+     "bad": 0,
+     "seed": 345046811,
+     "pk": 0,
+     "ar": 0
+    },
+    {
+     "active": true,
+     "ended": true,
+     "host": false,
+     "hostId": "evil12345",
+     "inRoom": true,
+     "bad": 0,
+     "seed": 345046811,
+     "pk": 0,
+     "ar": 0
+    }
+   ],
+   "start": {
+    "seed_guest_before": 244693016,
+    "seed_guest_after": 12345,
+    "seed_cop_after": 12345
+   },
+   "rend": {
+    "host_ended": true,
+    "cop_ended": true
+   },
+   "kick": {
+    "jiga_inRoom": true,
+    "jiga_ended": true
+   },
+   "hijack": {
+    "hostIds": [
+     "evil12345",
+     "evil12345"
+    ],
+    "real_host": "nt3at64efv"
+   }
+  },
+  "checks": {
+   "новая: заказ «от Жиги» не дошёл до гонки": true,
+   "новая: подделанный полицейский у Жиги - задержания нет": true,
+   "новая: подделанный старт - гонка та же": true,
+   "новая: подделанный конец гонки - гонка идёт": true,
+   "новая: состав без Жиги (своё и подправленное настоящее) - Жига в комнате": true,
+   "новая: «хост» не из состава - хост прежний": true,
+   "новая: гонка у всех идёт, подделки отброшены": true,
+   "прод: подделки срабатывали (было)": true
+  },
+  "prod_hijack_worked": true,
+  "sec": 271
+ },
+ "webkit": {
+  "guest_sees_host_move_m": 46.4,
+  "host_sees_guest_move_m": 74.2,
+  "route": [
+   3,
+   3
+  ],
+  "rtt_webkit": [
+   187,
+   190,
+   193,
+   199
+  ],
+  "keys": [
+   "GFQsFlRa",
+   "GFQsFlRa"
+  ],
+  "kk": [
+   1,
+   1
+  ],
+  "bad": [
+   0,
+   0
+  ],
+  "guest_became_host_s": 9.0,
+  "checks": {
+   "Safari и Chrome видят, как ездят друг друга": true,
+   "у обоих состояние идёт двоичным по подтеме в 2 брокера": true,
+   "Safari раздал ключ комнаты, подписывают оба": true,
+   "Safari ушёл - хостом стал гость": true
+  },
+  "sec": 39
+ },
+ "errors": [],
+ "checks": {
+  "keys: у всех один ключ комнаты, все в составе подписывают (до 6 с)": true,
+  "keys: хост ушёл - новый хост раздал тот же ключ вошедшему": true,
+  "keys: в гонке состояние двоичное у всех": true,
+  "keys: подписи проверены, отброшенных 0": true,
+  "mixed: старая и новая версии видят, как ездят друг друга": true,
+  "mixed: новая с продом шлёт JSON (прод не поймёт двоичное)": true,
+  "mixed: гонка идёт": true,
+  "mixed: новая не отбрасывает сообщения прода (без подписи)": true,
+  "forge: новая: заказ «от Жиги» не дошёл до гонки": true,
+  "forge: новая: подделанный полицейский у Жиги - задержания нет": true,
+  "forge: новая: подделанный старт - гонка та же": true,
+  "forge: новая: подделанный конец гонки - гонка идёт": true,
+  "forge: новая: состав без Жиги (своё и подправленное настоящее) - Жига в комнате": true,
+  "forge: новая: «хост» не из состава - хост прежний": true,
+  "forge: новая: гонка у всех идёт, подделки отброшены": true,
+  "forge: прод: подделки срабатывали (было)": true,
+  "webkit: Safari и Chrome видят, как ездят друг друга": true,
+  "webkit: у обоих состояние идёт двоичным по подтеме в 2 брокера": true,
+  "webkit: Safari раздал ключ комнаты, подписывают оба": true,
+  "webkit: Safari ушёл - хостом стал гость": true,
+  "без ошибок на страницах": true
+ },
+ "ok": true
+}

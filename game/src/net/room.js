@@ -12,7 +12,7 @@
 // спор двух хостов решает hostBeats: кого слышит больше игроков, потом больше эпоха... Так игрок, у которого пропадала
 // сеть и который успел сам себе стать хостом, вернувшись, не уводит работающую комнату (у него lv = 1).
 
-export const NV = 2; // версия сетевых правил: 2 - подтемы для 'rs', два брокера, передача хоста
+export const NV = 3; // версия сетевых правил: 2 - подтемы для 'rs', два брокера, передача хоста; 3 - двоичное 'rs' (net/wire.js), подпись (net/sign.js)
 
 /** короткий код брокера по адресу (2 знака) - у всех версий с одним списком брокеров совпадает */
 export function bkCode(url) {
@@ -79,6 +79,20 @@ export function stateRoute(conns, peers, caps, now, staleT) {
   cand.sort((a, b) => (a.rtt == null ? 9e3 : a.rtt) - (b.rtt == null ? 9e3 : b.rtt));
   return cand.slice(0, 2);
 }
+
+/** Этап 6.3: можно ли слать состояние двоичным (net/wire.js) - все, кому оно нужно, новой версии (nv >= 3) и недавно о себе
+ *  сообщали. Иначе - JSON (версия 6.2 слушает подтемы, но двоичное не поймёт). */
+export function stateBin(peers, caps, now, staleT) {
+  if (!peers.length) return false;
+  for (const id of peers) { const C = caps[id]; if (!C || !(C.nv >= 3) || now - C.at > (staleT || 5000)) return false; }
+  return true;
+}
+/** Этап 6.3: в составе этот игрок подписывает сообщения (хост проверил его подпись) */
+export function rosterKeyed(roster, id) { for (let i = 0; i < roster.length; i++) if (roster[i].id === id) return !!roster[i].kk; return false; }
+/** Этап 6.3: принимать ли от f состав как от нового хоста (смена хоста). Только от игрока из моего состава: чужой, узнавший
+ *  код комнаты, иначе уводил бы комнату одним сообщением с большим lv. Подпись проверяется раньше (если f подписывает).
+ *  Состава у меня нет (вхожу заново после потери хоста) - как при первом входе. */
+export function hostMoveOk(roster, f) { return !roster.length || roster.some((x) => x.id === f); }
 
 const wrap = (d) => { while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; };
 /** Как вектор скорости и курс поворачиваются между двумя отправленными снимками L -> P за h с (как turnRate/yawRate в NetTrack) */

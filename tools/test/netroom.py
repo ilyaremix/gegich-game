@@ -1,6 +1,7 @@
-"""Этап 6.2: онлайн-комната в браузерах - трафик, передача хоста, задержание по двум взглядам, старая и новая версии вместе.
+"""Этапы 6.2-6.3: онлайн-комната в браузерах - трафик, передача хоста, задержание по двум взглядам, старая и новая версии вместе,
+ключ комнаты и подделки.
 
-python3 -I tools/test/netroom.py index.html next/index.html /tmp/nr [traffic,host,back,lobby,arrest,mixed,webkit]
+python3 -I tools/test/netroom.py index.html next/index.html /tmp/nr [traffic,host,back,lobby,arrest,mixed,keys,forge,webkit]
 4 локальных брокера (broker.mjs), у каждого игрока - свои 4 прокси (netsim.mjs: «мобильная» сеть 60 мс ± 25, счёт байт).
 Адреса публичных брокеров в игре подменяются на прокси (WebSocket в init-скрипте) - проверяется настоящий список BROKERS
 (у прода параметр #broker= понимает только один брокер).
@@ -11,6 +12,11 @@ python3 -I tools/test/netroom.py index.html next/index.html /tmp/nr [traffic,hos
   lobby   - хост ушёл из лобби: комнату держит следующий, заходит новый игрок по коду, старт;
   arrest  - полицейский встал в 6 м за стоящей Жигой: Жига получает его расстояние (gd), шкала задержания растёт;
   mixed   - прод-хост и новая версия гостем, потом наоборот: машины ездят у обоих, новая шлёт по-старому;
+  keys    - (6.3) ключ комнаты: у всех троих один ключ, все в составе подписывают; хост ушёл из лобби - новый хост раздаёт тот же
+            ключ вошедшему; гонка: состояние двоичное, подпись у всех верна (отброшенных 0);
+  forge   - (6.3) «чужой с кодом комнаты» (netforge.mjs - голый MQTT-клиент, читает весь трафик) подделывает: заказ от Жиги, полицейского
+            вплотную к Жиге (задержание; JSON и двоичное), старт от хоста, конец гонки от Жиги, состав без Жиги (своё и подправленное
+            настоящее сообщение хоста), «нового хоста» с lv 99. Новая версия: ничего не сработало. Прод: сработало (было);
   webkit  - хост в движке Safari (WebKit), гость в Chrome: подтемы, два брокера, машины ездят у обоих, хост уходит - хостом становится гость.
 """
 import functools, http.server, json, math, socketserver, subprocess, sys, threading, time
@@ -20,7 +26,7 @@ from playwright.sync_api import sync_playwright
 A = sys.argv[1:]
 PROD, NEW = Path(A[0]).resolve(), Path(A[1]).resolve()
 OUT = Path(A[2]).resolve(); OUT.mkdir(parents=True, exist_ok=True)
-SCENES = (A[3] if len(A) > 3 else 'traffic,host,back,lobby,arrest,mixed,webkit').split(',')
+SCENES = (A[3] if len(A) > 3 else 'traffic,host,back,lobby,arrest,mixed,keys,forge,webkit').split(',')
 HERE = Path(__file__).resolve().parent
 ROOT = Path(__file__).resolve().parents[2]
 GL = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
@@ -86,7 +92,8 @@ def join(pg, nick, code):
     pg.wait_for_function("window.__G.NET.inRoom && window.__G.NET.connected", timeout=60000)
 
 
-NETST = """(() => { const N = window.__G.NET, R = window.__G.RACE; return { id: N.id, host: N.host, hostId: N.hostId, ep: N.ep, roster: N.roster.map((x) => x.id),
+NETST = """(() => { const N = window.__G.NET, R = window.__G.RACE; return { id: N.id, host: N.host, hostId: N.hostId, ep: N.ep, roster: N.roster.map((x) => x.id), kk: N.roster.map((x) => x.kk ? 1 : 0),
+  key: window.__G.netKeyId ? window.__G.netKeyId() : null, bad: N.bad || 0, authN: N.authN || 0, stB: N.stB || 0, seed: R.active ? R.seed : null, pk: R.active ? R.pk : null, ar: R.active ? R.ar : null,
   inRoom: N.inRoom, connected: N.connected, active: R.active, ended: !!R.ended, list: R.active ? R.list.map((c) => c.id) : [], role: R.active ? R.role : null,
   stR: N.stR, sends: R.sends || 0, t: R.t, mq: N.mq.map((c) => (c && c.open ? 1 : 0)).join(''), rtt: N.mq.map((c) => (c && c.rtt != null ? Math.round(c.rtt) : null)), moves: N.hostMoves || 0,
   vsAgain: !document.getElementById('vsAgain').classList.contains('hidden') && !document.getElementById('vsOver').classList.contains('hidden') }; })()"""
@@ -127,6 +134,7 @@ def close(pg):
 
 
 RES = {}
+RATIO = 0  # во сколько раз меньше прода должен быть трафик (0 - просто меньше); у прода 6.1 было 3
 
 
 def sc_traffic(b):
@@ -151,12 +159,16 @@ def sc_traffic(b):
                         'air_KBs': round((up + down + 70 * (upP + downP)) / dt / 1024, 1), 'MB_hour': round((up + down + 70 * (upP + downP)) / dt * 3600 / 1048576)})
         # 'rs' в секунду: у новой - счётчик игры, у прода - пакеты наверх в один брокер минус hb/room
         rs = [round((s1[k] - s0[k]) / dt, 1) for k in range(2)] if tag == 'new' else [round(per[k]['up_pkt_s'] / 4 - (1.5 if k == 0 else 1.0), 1) for k in range(2)]
-        out[tag] = {'players': per, 'rs_per_s': rs, 'fps': fps, 'route': [st(h)['stR'], st(g)['stR']], 'rtt': st(h)['rtt']}
+        out[tag] = {'players': per, 'rs_per_s': rs, 'fps': fps, 'route': [st(h)['stR'], st(g)['stR']], 'rtt': st(h)['rtt'], 'state_bytes': [st(h)['stB'], st(g)['stB']], 'bad': [st(h)['bad'], st(g)['bad']]}
         for pg in pgs: close(pg)
     o, n = out['prod']['players'], out['new']['players']
+    out['ratio_air'] = [round(o[i]['air_KBs'] / max(0.01, n[i]['air_KBs']), 2) for i in range(2)]
+    out['ratio_payload'] = [round((o[i]['up_Bs'] + o[i]['down_Bs']) / max(1, n[i]['up_Bs'] + n[i]['down_Bs']), 2) for i in range(2)]
     out['checks'] = {
-        'трафик игрока меньше в 3+ раза (в эфире)': all(n[i]['air_KBs'] * 3 <= o[i]['air_KBs'] for i in range(2)),
-        'состояние идёт по подтеме в 2 брокера': out['new']['route'] == [2, 2],
+        'трафик игрока меньше прода (в эфире)': all(n[i]['air_KBs'] < o[i]['air_KBs'] for i in range(2)) if not RATIO else all(n[i]['air_KBs'] * RATIO <= o[i]['air_KBs'] for i in range(2)),
+        'состояние идёт двоичным по подтеме в 2 брокера (6.3)': out['new']['route'] == [3, 3],
+        'двоичное состояние с подписью - до 48 байт': all(0 < v <= 48 for v in out['new']['state_bytes']),
+        'подпись у всех верна (отброшенных 0)': out['new']['bad'] == [0, 0],
         'задержки брокеров измерены по эху': all(v is not None for v in out['new']['rtt']),
     }
     return out
@@ -280,12 +292,13 @@ def sc_mixed(b):
         a1, b1 = g.evaluate(pos, idh), h.evaluate(pos, idg)
         mv = lambda p, q: round(math.hypot(q[0] - p[0], q[1] - p[1]), 1) if p and q else None
         newpg = g if builds[1] == NEW else h
-        out[tag] = {'guest_sees_host_move_m': mv(a0, a1), 'host_sees_guest_move_m': mv(b0, b1), 'new_route': st(newpg)['stR'], 'race_on': all(st(p)['active'] and not st(p)['ended'] for p in pgs)}
+        out[tag] = {'guest_sees_host_move_m': mv(a0, a1), 'host_sees_guest_move_m': mv(b0, b1), 'new_route': st(newpg)['stR'], 'race_on': all(st(p)['active'] and not st(p)['ended'] for p in pgs), 'bad': st(newpg)['bad']}
         for pg in pgs: close(pg)
     out['checks'] = {
         'старая и новая версии видят, как ездят друг друга': all((v['guest_sees_host_move_m'] or 0) > 5 and (v['host_sees_guest_move_m'] or 0) > 5 for v in out.values() if isinstance(v, dict)),
-        'новая со старой шлёт по-старому (общая тема, все брокеры)': all(v['new_route'] == 0 for v in out.values() if isinstance(v, dict)),
+        'новая с продом шлёт JSON (прод не поймёт двоичное)': all(v['new_route'] in (0, 2) for v in out.values() if isinstance(v, dict)),
         'гонка идёт': all(v['race_on'] for v in out.values() if isinstance(v, dict)),
+        'новая не отбрасывает сообщения прода (без подписи)': all(v['bad'] == 0 for v in out.values() if isinstance(v, dict)),
     }
     return out
 
@@ -307,7 +320,7 @@ def sc_webkit(b):
         a1, b1 = g.evaluate(pos, idh), h.evaluate(pos, idg)
         mv = lambda p, q: round(math.hypot(q[0] - p[0], q[1] - p[1]), 1) if p and q else None
         sh, sg = st(h), st(g)
-        out = {'guest_sees_host_move_m': mv(a0, a1), 'host_sees_guest_move_m': mv(b0, b1), 'route': [sh['stR'], sg['stR']], 'rtt_webkit': sh['rtt']}
+        out = {'guest_sees_host_move_m': mv(a0, a1), 'host_sees_guest_move_m': mv(b0, b1), 'route': [sh['stR'], sg['stR']], 'rtt_webkit': sh['rtt'], 'keys': [sh['key'], sg['key']], 'kk': sh['kk'], 'bad': [sh['bad'], sg['bad']]}
         close(h); t0 = time.time()
         th, s1 = wait_until([g], lambda s: s[0]['host'], 25)
         out['guest_became_host_s'] = th
@@ -316,9 +329,143 @@ def sc_webkit(b):
         wk.close()
     out['checks'] = {
         'Safari и Chrome видят, как ездят друг друга': (out['guest_sees_host_move_m'] or 0) > 5 and (out['host_sees_guest_move_m'] or 0) > 5,
-        'у обоих состояние идёт по подтеме в 2 брокера': out['route'] == [2, 2],
+        'у обоих состояние идёт двоичным по подтеме в 2 брокера': out['route'] == [3, 3],
+        'Safari раздал ключ комнаты, подписывают оба': bool(out['keys'][0]) and out['keys'][0] == out['keys'][1] and out['kk'] == [1, 1] and out['bad'] == [0, 0],
         'Safari ушёл - хостом стал гость': th is not None and th < 14,
     }
+    return out
+
+
+def sc_keys(b):
+    pgs, code = room(b, [NEW] * 3, ['Хост', 'Вася', 'Петя'], start=False)
+    A, B, C = pgs; idb = st(B)['id']
+    keyed = lambda s: all(x['key'] and x['key'] == s[0]['key'] for x in s) and all(sum(x['kk']) == len(x['kk']) == len(s) for x in s)
+    tk, s1 = wait_until(pgs, keyed, 15, 250)
+    out = {'keyed_s': tk, 'key': s1[0]['key'] if s1 else None}
+    close(A)
+    th, s2 = wait_until([B, C], lambda s: s[0]['host'] and s[1]['hostId'] == idb, 20)
+    D = open_page(b, NEW, 3, 'Новый'); t0 = time.time(); join(D, 'Новый', code)
+    tj, s3 = wait_until([B, C, D], lambda s: len(s[0]['roster']) == 3 and keyed(s), 20, 250)
+    out.update({'new_host_s': th, 'joined_keyed_s': round(time.time() - t0, 1) if tj is not None else None, 'key_after': [x['key'] for x in (s3 or [])]})
+    click(B, '#vsStart')
+    for pg in (B, C, D): pg.wait_for_function("window.__G.RACE.active", timeout=60000)
+    B.wait_for_timeout(5500)
+    for pg in (B, C, D): pg.keyboard.down("ArrowUp")
+    B.wait_for_timeout(5000)
+    for pg in (B, C, D): pg.keyboard.up("ArrowUp")
+    s4 = [st(x) for x in (B, C, D)]
+    out['race'] = [{k: x[k] for k in ('stR', 'stB', 'bad', 'authN', 'key')} for x in s4]
+    for pg in (B, C, D): close(pg)
+    out['checks'] = {
+        'у всех один ключ комнаты, все в составе подписывают (до 6 с)': tk is not None and tk <= 6,
+        'хост ушёл - новый хост раздал тот же ключ вошедшему': th is not None and tj is not None and len(set(out['key_after'])) == 1 and out['key_after'][0] == out['key'],
+        'в гонке состояние двоичное у всех': all(x['stR'] == 3 for x in s4),
+        'подписи проверены, отброшенных 0': all(x['bad'] == 0 and x['authN'] > 20 for x in s4),
+    }
+    return out
+
+
+class Forge:
+    def __init__(self):
+        import queue
+        self.p = subprocess.Popen(["node", str(HERE / "netforge.mjs"), ','.join(str(x) for x in BP)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        self.q = queue.Queue(); threading.Thread(target=self._rd, daemon=True).start(); self.wait('forge')
+    def _rd(self):
+        for line in self.p.stdout: self.q.put(line.strip())
+    def wait(self, pre, t=20):
+        import queue
+        end = time.time() + t
+        while time.time() < end:
+            try: line = self.q.get(timeout=max(0.05, end - time.time()))
+            except queue.Empty: break
+            if line.startswith(pre): return line
+        return None
+    def cmd(self, c, want=None):
+        self.p.stdin.write(json.dumps(c, ensure_ascii=False) + '\n'); self.p.stdin.flush()
+        return self.wait(want) if want else None
+    def close(self):
+        try: self.p.terminate()
+        except Exception: pass
+
+
+def J(o): return json.dumps(o, ensure_ascii=False, separators=(',', ':'))
+
+
+def sc_forge(b):
+    out = {}
+    TOP = lambda code: 'gegichpr/spb1/' + code
+    def setup(build):
+        pgs, code = room(b, [build] * 3, ['Хост', 'Жига', 'Мент'], zhiga=1)
+        F = Forge(); F.cmd({'sub': TOP(code)}, 'sub'); F.cmd({'sub': TOP(code) + '/#'}, 'sub'); time.sleep(1.5)
+        return pgs, code, F
+    POS = "(() => { const m = window.__G.RACE.me; return [m.x, m.z, m.y, m.a, window.__G.RACE.t]; })()"
+    def fake_rs(F, code, cop, G, n=10):  # полицейский вплотную к стоящей Жиге, gd 0
+        x, z, y, a, t = G.evaluate(POS)
+        bx, bz = math.sin(a) * 1.0, math.cos(a) * 1.0
+        msg = '{"f":"%s","s":%%SEQ%%,"m":{"t":"rs","x":%.2f,"z":%.2f,"y":%.2f,"a":%.2f,"vx":0,"vz":0,"st":0,"tm":%.2f,"ts":%%TS%%,"hp":100,"gd":0}}' % (cop, x + bx, z + bz, y, a, t)
+        F.cmd({'pub': TOP(code), 'msg': msg, 'n': n, 'every': 100, 'seq': 10**9, 'ts': 10**9}, 'pubbed')
+        rsb = {'t': 'rs', 'x': round(x + bx, 2), 'z': round(z + bz, 2), 'y': round(y, 2), 'a': round(a, 2), 'vx': 0, 'vz': 0, 'st': 0, 'tm': round(t, 2), 'ts': 2 * 10**9, 'hp': 100, 'gd': 0}
+        F.cmd({'rs': TOP(code) + '/' + cop, 'm': rsb, 'n': n, 'every': 100, 'seq': 2 * 10**9}, 'pubbed')  # двоичное в подтему полицейского (без подписи)
+    def attacks(pgs, code, F, which):
+        H, G, C = pgs; ih, ig, ic = st(H)['id'], st(G)['id'], st(C)['id']; r = {}
+        s0 = [st(x) for x in pgs]
+        if 'rpk' in which:  # заказ «от Жиги»: дошёл ли до гонки полицейского (счётчик потом перепишет настоящее состояние Жиги)
+            H.evaluate("(() => { const R = window.__G.RACE, o = R.onNet; window.__rx = []; R.onNet = function (m) { window.__rx.push(m.t + (m.t === 'rpk' ? ':' + m.n : '')); return o.call(R, m); }; })()")
+            F.cmd({'pub': TOP(code), 'msg': J({'f': ig, 's': 10**9 + 500, 'm': {'t': 'rpk', 'n': 7, 'p': 5}})}, 'pubbed'); H.wait_for_timeout(1200)
+            r['rpk'] = {'cop_got_fake_rpk': 'rpk:7' in H.evaluate("window.__rx"), 'pk_cop_after': st(H)['pk']}
+        if 'arrest' in which:  # полицейский вплотную к стоящей Жиге
+            ar0 = st(G)['ar']; fake_rs(F, code, ic, G, 10); G.wait_for_timeout(1500)
+            r['arrest'] = {'ar_before': round(ar0, 2), 'ar_after': round(st(G)['ar'], 2), 'ended': st(G)['ended']}
+        if 'start' in which:  # старт от хоста посреди гонки
+            ro = H.evaluate("window.__G.NET.roster"); sd0 = st(G)['seed']
+            F.cmd({'pub': TOP(code), 'msg': J({'f': ih, 's': 10**9 + 600, 'm': {'t': 'start', 'seed': 12345, 'mode': 'race', 'roster': ro}})}, 'pubbed'); G.wait_for_timeout(4500)
+            r['start'] = {'seed_guest_before': sd0, 'seed_guest_after': st(G)['seed'], 'seed_cop_after': st(C)['seed']}
+        if 'rend' in which:  # конец гонки «от Жиги» (с верным зерном гонки)
+            sd = st(H)['seed']
+            F.cmd({'pub': TOP(code), 'msg': J({'f': ig, 's': 10**9 + 700, 'm': {'t': 'rend', 'w': 'guard', 'r': 'arrest', 'sd': sd}})}, 'pubbed'); H.wait_for_timeout(1500)
+            r['rend'] = {'host_ended': st(H)['ended'], 'cop_ended': st(C)['ended']}
+        if 'kick' in which:  # состав без Жиги «от хоста»: своё сообщение и подправленное настоящее
+            n0 = H.evaluate("({ ep: window.__G.NET.ep, rk: window.__G.NET.rk })"); ro = [x for x in H.evaluate("window.__G.NET.roster") if x['id'] != ig]
+            F.cmd({'pub': TOP(code), 'msg': J({'f': ih, 's': 10**9 + 800, 'm': {'t': 'room', 'mode': 'race', 'roster': ro, 'max': 5, 'nv': 3, 'bk': '', 'ep': n0['ep'], 'rk': n0['rk'], 'lv': 3}})}, 'pubbed')
+            G.wait_for_timeout(1500); r['kick'] = {'jiga_inRoom': st(G)['inRoom'], 'jiga_ended': st(G)['ended']}
+            d = json.loads(F.cmd({'dump': 400}, 'dump')[5:]); real = [x['t'] for x in d if x['t'] and '"t":"room"' in x['t'] and '"g":"' in x['t'] and ig in x['t']]
+            if real:
+                t = real[-1]; pm = json.loads(t); pm['m']['roster'] = [x for x in pm['m']['roster'] if x['id'] != ig]; pm['s'] = 10**9 + 900
+                F.cmd({'pub': TOP(code), 'msg': J(pm)}, 'pubbed'); G.wait_for_timeout(1500)
+                r['kick_tampered'] = {'jiga_inRoom': st(G)['inRoom'], 'jiga_ended': st(G)['ended']}
+        if 'hijack' in which:  # «новый хост» не из состава
+            ro = H.evaluate("window.__G.NET.roster")
+            F.cmd({'pub': TOP(code), 'msg': J({'f': 'evil12345', 's': 1, 'm': {'t': 'room', 'mode': 'race', 'roster': [{'id': 'evil12345', 'role': 'guard', 'nick': 'Хакер'}] + ro, 'max': 5, 'nv': 3, 'bk': '', 'ep': 99, 'rk': 0, 'lv': 99}}), 'n': 3, 'every': 300}, 'pubbed')
+            G.wait_for_timeout(1500); r['hijack'] = {'hostIds': [st(x)['hostId'] for x in (G, C)], 'real_host': ih}
+        r['final'] = [{k: x[k] for k in ('active', 'ended', 'host', 'hostId', 'inRoom', 'bad', 'seed', 'pk', 'ar')} for x in [st(y) for y in pgs]]
+        return r
+    # новая версия: всё в одной гонке
+    pgs, code, F = setup(NEW)
+    try: out['new'] = attacks(pgs, code, F, ['rpk', 'arrest', 'start', 'rend', 'kick', 'hijack'])
+    finally:
+        F.close()
+        for pg in pgs: close(pg)
+    # прод: что сработало (разрушительные - в отдельных комнатах)
+    out['prod'] = {}
+    for which in (['rpk', 'arrest'], ['start'], ['rend'], ['kick', 'hijack']):
+        pgs, code, F = setup(PROD)
+        try: out['prod'].update(attacks(pgs, code, F, which))
+        finally:
+            F.close()
+            for pg in pgs: close(pg)
+    N, P = out['new'], out['prod']
+    fin = N['final']
+    out['checks'] = {
+        'новая: заказ «от Жиги» не дошёл до гонки': not N['rpk']['cop_got_fake_rpk'] and N['rpk']['pk_cop_after'] == 0,
+        'новая: подделанный полицейский у Жиги - задержания нет': N['arrest']['ar_after'] < 0.05 and not N['arrest']['ended'],
+        'новая: подделанный старт - гонка та же': N['start']['seed_guest_after'] == N['start']['seed_guest_before'] and N['start']['seed_cop_after'] == N['start']['seed_guest_before'],
+        'новая: подделанный конец гонки - гонка идёт': not N['rend']['host_ended'] and not N['rend']['cop_ended'],
+        'новая: состав без Жиги (своё и подправленное настоящее) - Жига в комнате': N['kick']['jiga_inRoom'] and not N['kick']['jiga_ended'] and N.get('kick_tampered', {}).get('jiga_inRoom') is True,
+        'новая: «хост» не из состава - хост прежний': all(h == N['hijack']['real_host'] for h in N['hijack']['hostIds']),
+        'новая: гонка у всех идёт, подделки отброшены': all(x['active'] and not x['ended'] and (x['inRoom'] or x['host']) for x in fin) and sum(1 for x in fin if x['host']) == 1 and sum(x['bad'] for x in fin) > 10,
+        'прод: подделки срабатывали (было)': P['rpk']['cop_got_fake_rpk'] and P['arrest']['ar_after'] > 0.3 and P['start']['seed_guest_after'] == 12345 and P['rend']['host_ended'] and P['kick']['jiga_ended'],
+    }
+    out['prod_hijack_worked'] = any(h == 'evil12345' for h in P['hijack']['hostIds'])
     return out
 
 
