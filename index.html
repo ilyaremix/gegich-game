@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#121314">
 <title>Гегич: Пакетный режим 3D</title>
 <script src="https://telegram.org/js/telegram-web-app.js" async onload="window.__tgLoaded && window.__tgLoaded()"></script>
-  <script type="module" crossorigin src="./assets/index-CkOoQ8ZB.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-DVi8qFYt.css">
+  <script type="module" crossorigin src="./assets/index-f4wQzcd-.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-Bx3sBRGv.css">
 </head>
 <body>
 <canvas id="gl"></canvas>
@@ -59,8 +59,9 @@
       <div class="mn-logo"><span class="pp hd l1">ГЕГИЧ:</span><span class="hd l2">ПАКЕТНЫЙ РЕЖИМ</span></div>
       <button class="hd b b-yel b-main" id="startBtn" type="button">ИГРАТЬ<span class="hw">свободный город</span></button>
       <button class="hd b b-paper b-on" id="onlineBtn" type="button">ОНЛАЙН С ДРУЗЬЯМИ<span class="hw blue">до 5 человек</span></button>
-      <div class="mn-grid g3">
+      <div class="mn-grid g4">
         <button class="hd b b-dark" id="chaseBtn" type="button">ПОГОНЯ</button>
+        <button class="hd b b-dark" id="rallyBtn" type="button">РАЛЛИ</button>
         <button class="hd b b-dark" id="garageBtn" type="button">ГАРАЖ</button>
         <button class="hd b b-dark" id="tasksBtn" type="button">ЗАДАНИЯ <span id="tasksCnt">0/3</span></button>
       </div>
@@ -142,7 +143,7 @@
     </div>
     <div class="gar-list" id="garList"></div>
     <div class="pp card gar-card">
-      <div class="tabs"><button class="hd on" type="button" data-tab="up">ПРОКАЧКА</button><button class="hd" type="button" data-tab="paint">ПОКРАСКА</button><button class="hd" type="button" data-tab="stick">НАКЛЕЙКИ</button></div>
+      <div class="tabs"><button class="hd on" type="button" data-tab="car">МАШИНА</button><button class="hd" type="button" data-tab="up">ПРОКАЧКА</button><button class="hd" type="button" data-tab="look">ВИД</button><button class="hd" type="button" data-tab="geg">ГЕГИЧ</button></div>
       <div id="garBody"></div>
     </div>
   </div>
@@ -159,6 +160,20 @@
         <div class="pp mono rec" id="tasksRec"></div>
       </div>
       <div class="pp card tk-card"><span class="tp" style="left:46%"></span><span class="hd cap">ЗАДАНИЯ ДНЯ</span><div id="tasksList"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== этап 5.4: «Пакетное ралли» - выбор маршрута ===== -->
+<div id="rally" class="overlay scr dim hidden">
+  <div class="sc">
+    <div class="topbar"><button class="hw back" id="rallyBack" type="button">← меню</button></div>
+    <div class="cols">
+      <div class="side">
+        <span class="hd big-h">ПАКЕТНОЕ РАЛЛИ</span>
+        <span class="hw note-d">контрольные пункты на время по настоящим улицам. Полиции нет, поток есть. Полупрозрачная Жига - твой лучший заезд</span>
+      </div>
+      <div class="pp card tk-card"><span class="tp" style="left:46%"></span><span class="hd cap">МАРШРУТЫ</span><div id="rallyList"></div></div>
     </div>
   </div>
 </div>
@@ -194,6 +209,7 @@
             <div class="f2"><label class="f"><input type="checkbox" id="cAutogas"> автогаз</label><label class="f"><input type="checkbox" id="cVibro"> вибрация</label></div>
             <label class="f" id="cTiltRow"><input type="checkbox" id="cTilt"> руль наклоном телефона (тест)</label>
             <div class="f2"><label class="f" title="ракурсы на прыжках и взрывах, замедление в эпичные моменты"><input type="checkbox" id="cCine"> кино-камера</label><label class="f"><input type="checkbox" id="cShake"> тряска камеры</label></div>
+            <div class="f2"><label class="f" title="бракованный пакетик Васи: цветной туман, качка, надписи"><input type="checkbox" id="cGlitch"> глюки пакетика</label><span></span></div>
           </div>
         </div>
         <div class="sec">
@@ -230,6 +246,7 @@
         <div class="hc-who" id="hcWhoR"><b id="hcWho"></b><span class="hd hc-tm" id="hcTm"></span></div>
         <div class="hc-ph" id="hcPh"></div>
         <div class="hc-l2 hc-ad"><span class="hc-l1" id="hcL1"></span><span id="hcDist"></span></div>
+        <div class="hc-x" id="hcX"></div>
         <div class="hc-l2" id="hcL2"><span id="hcL2a"></span><span id="hcL2b"></span></div>
         <div class="hc-tb" id="hcTb"><i id="hcTbF"></i></div>
         <div class="hc-bar" id="hcBar"><b><i id="hcBarF"></i></b><span class="hd" id="hcBarT">ЗАДЕРЖ. 0%</span></div>
@@ -237,6 +254,7 @@
       </div>
       <div class="h-feed" id="hFeed"></div>
     </div>
+    <div class="pp onb-call hidden" id="onbCall"><span class="hd oc-av">В</span><div class="oc-t"><b class="hd">ВАСЯ</b><span class="mono">входящий вызов</span><p class="hw" id="onbTxt"></p></div><button class="hd" id="onbSkip" type="button">ПРОПУСТИТЬ</button></div>
     <div class="h-top">
       <div class="h-tape" id="rRadar"><div id="rRadarIn"></div></div>
       <div class="h-plate" id="hPlate"></div>
@@ -291,7 +309,7 @@
         <span class="hw res-who" id="vsRole"></span>
         <span class="hd res-stamp" id="vsTitle">ЖИГА СБЕЖАЛА</span>
         <span class="mono res-sub" id="vsSub"></span>
-        <div class="res-pay"><span class="hd cash big" id="resMoney">+0 ₽</span><span class="pp hd xp" id="resXp">+0 ОПЫТА</span></div>
+        <div class="res-pay"><span class="hd cash big" id="resMoney">+0 ₽</span><span class="pp hd xp" id="resXp">+0 РЕПУТАЦИИ</span></div>
         <div class="lvl"><div class="lvl-t mono"><span id="resLvl">уровень 1</span><span id="resNext"></span></div><div class="lvl-b"><i id="resLvlF" class="haz"></i></div></div>
         <div class="mono res-daily" id="resDaily"></div>
         <div class="btnrow res-btns">
