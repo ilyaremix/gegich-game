@@ -2,7 +2,7 @@
 
 python3 -I tools/test/look.py next/index.html out_dir [high|medium|low|ultra] [WxH]
 Ракурсы: меню, вид из-за машины; Петербург - Невский, Казанский, Зингер, Спас, Дворцовая, арка Главного штаба,
-мечеть, Марсово поле, Нева, вид сверху, деревья (старая карта - канал, улица, сверху, мост, деревья).
+мечеть, Марсово поле, Нева, вид сверху, деревья, неон (ближняя к старту вывеска), даль на север (телебашня, Лахта), Исаакий (старая карта - канал, улица, сверху, мост, деревья).
 """
 import functools, http.server, json, socketserver, sys, threading
 from pathlib import Path
@@ -22,6 +22,10 @@ VIEWS = """(() => { const G = window.__G, RW = G.RW;
   const tree = () => { const ts = RW.props.filter(p => p.kind === 'tree'); const t = ts[Math.floor(ts.length / 3)] || { x: 0, z: 0 }; return [t.x + 9, 2.2, t.z + 7, t.x, 3.6, t.z, 60]; };
   if (G.MAP() === 'spb') {
     const s = RW.spawnG, fx = -Math.sin(s[2]), fz = -Math.cos(s[2]);
+    const isaac = () => { const d = (RW.spb.bridges.find(r => /Дворцов/.test(r.name || '')) || {}).pts; const q = d ? d[Math.floor(d.length / 2)] : [-1600, 300];
+      return [q[0], 7, q[1], q[0] + (-1930 - q[0]) * 0.3, 28, q[1] + (1097 - q[1]) * 0.3, 56]; };
+    const neon = () => { const L = (RW.neon || []).slice().sort((a, b) => Math.hypot(a.x - s[0], a.z - s[1]) - Math.hypot(b.x - s[0], b.z - s[1])); const n = L[0]; if (!n) return [s[0], 3, s[1], s[0] + fx, 3, s[1] + fz, 60];
+      const rx = n.nz, rz = -n.nx; return [n.x + n.nx * 13 + rx * 5, 2.2, n.z + n.nz * 13 + rz * 5, n.x, n.y, n.z, 58]; };
     const br = (RW.spb.bridges.find(r => /Троицкий/.test(r.name || '')) || RW.spb.bridges[0]).pts, bm = br[Math.floor(br.length / 2)];
     return {
       nevsky: [s[0] - fx * 6, 2.6, s[1] - fz * 6, s[0] + fx * 60, 3, s[1] + fz * 60, 64],
@@ -35,6 +39,9 @@ VIEWS = """(() => { const G = window.__G, RW = G.RW;
       neva: [bm[0] + 120, 6, bm[1] + 40, bm[0], 2, bm[1], 62],
       aerial: [-600, 170, 1250, -880, 0, 920, 58],
       trees: tree(),
+      neon: neon(),
+      skyN: [bm[0], 7, bm[1], bm[0] - 260, 24, bm[1] - 420, 60],
+      skyIsaac: isaac(),
     };
   }
   const b = RW.bridges[0] || { x: -200 }, gx = RW.GX, gz = RW.GZ;

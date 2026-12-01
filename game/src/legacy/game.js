@@ -25,6 +25,8 @@ import { EngineVoice, SirenVoice, SquealVoice, NoiseVoice, spatial, starter, eng
 import { PPL, pplLoad, pplHero, pplCrowd, npcLook, banditLook, Rider, FLAG as PFLAG } from '../chars/people.js';
 import { playInit, playStart, playOrder, playDeliver, playHit, playEvent, playTick, playResult, playSlots } from '../play/race.js';
 import { cityInit, cityStart, cityStop, cityTick, cityAI, cityOffense, cityWash, cityHud, cityResult, starsTxt, cityRoadCut, cityBridgeJump, cityNet } from '../play/city.js';
+import { makeSkyline, makeFarMarks, skylineUpdate } from '../render/skyline.js';
+import { neonAtlas, makeNeon, makeHaze, NEON_WORDS } from '../render/neon.js';
 import { RACERS, SR, srNextIn, pickRacer, pickFinish, remain as srRemain, lead as srLead, lossOf, band as srBand, pathTo as srPath } from '../play/street.js';
 import { policeDrive, unitState } from '../play/police.js';
 import { SHOP_BY, carSpec, cosOf, modelOpts, modelKey, lookPack, lookUnpack, cosItem, NO_RACK } from '../play/garage.js';
@@ -4960,6 +4962,18 @@ var RACE = {
     var c = sun.shadow.camera; c.left = -48; c.right = 48; c.top = 48; c.bottom = -48; c.near = 1; c.far = 220; sun.shadow.bias = -0.0006; sc.add(sun); sc.add(sun.target);
     this.siren = new THREE.PointLight('#ff2030', 0, 18, 1.6); sc.add(this.siren);
     this.sky = rwSky(sc); rwBuild(sc);
+    // этап 7.3: дальние кварталы за туманом (+ Исаакий, телебашня, Лахта по настоящим направлениям), неон над витринами
+    this.skyline = makeSkyline(GU, 2104); sc.add(this.skyline);
+    if (RW.spb) { this.farMarks = makeFarMarks(); sc.add(this.farMarks); }
+    if (RW.neon && RW.neon.length) {
+      var NA = neonAtlas(); this.neon = makeNeon(RW.neon, NA, GU); sc.add(this.neon);
+      if (PBR) { // отражения вывесок в мокром асфальте - как у фонарей, своим цветом
+        var NS = this.neonStreak = makeStreaks(RW.neon.length, '#ffffff', 4.2), NU = NS.material.uniforms, wmN = rwWetMask(), Mn = new THREE.Matrix4(), Cn = new THREE.Color();
+        NU.uK.value = LOOK.streak[1] * 0.75; NU.uMask.value = wmN.tex; NU.uMaskT.value.set(wmN.x0, wmN.z0, 1 / wmN.size, 0); NU.uLen.value = 22; NU.uW.value = 1.6;
+        RW.neon.forEach(function (s, i) { Mn.makeTranslation(s.x + s.nx * 1.4, 0.045, s.z + s.nz * 1.4); NS.setMatrixAt(i, Mn); NS.setColorAt(i, Cn.set(NA.rects[s.wi % NA.rects.length].col).multiplyScalar(0.9)); });
+        NS.count = RW.neon.length; NS.instanceMatrix.needsUpdate = true; NS.instanceColor.needsUpdate = true; sc.add(NS);
+      }
+    }
   },
   prepCars: function () {
     var sc = this.scene;
@@ -5853,6 +5867,7 @@ var RACE = {
     if (this.carBatch) this.carBatch.update(this.cam);
     if (this.glowB) this.glowB.update(this.scene.fog);
     if (this.sky) this.sky.position.copy(this.cam.position);
+    if (this.skyline) skylineUpdate(this.skyline, this.farMarks, this.cam, this.scene.fog, this.skyL || SKYL.night); // этап 7.3
     if (this.pcull) propCull(this, this.cam);
     renderFrame(renderer, this.scene, this.cam, rdt);
     this.hud(rdt);
@@ -5872,7 +5887,8 @@ var RACE = {
     var lamps = this.props.filter(function (p) { return K.list[p.k].id === 'lamp'; });
     lamps.forEach(function (p, n) { p.li = n; });
     var lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(Math.max(1, lamps.length) * 3), 3));
-    this.lampPts = new THREE.Points(lg, new THREE.PointsMaterial({ size: 4.2, map: GLOW, color: '#ffcf7a', transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending })); this.lampPts.frustumCulled = false; sc.add(this.lampPts);
+    this.lampHaze = makeHaze(lg.attributes.position.array, GLOW, '#ffcf7a', [4.2, 0.55]); sc.add(this.lampHaze); // этап 7.3: пятно лампы и дымка - один вызов (точки фонарей больше не рисуются)
+    this.lampPts = new THREE.Points(lg, new THREE.PointsMaterial({ size: 4.2, map: GLOW, color: '#ffcf7a', transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending })); this.lampPts.frustumCulled = false; this.lampPts.visible = false; sc.add(this.lampPts);
     var poolTex = cachedTex('rwpool', function () { return canvasTex(128, 128, function (c) { var g = c.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,210,140,0.55)'); g.addColorStop(1, 'rgba(255,210,140,0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); }); });
     this.lampPool = new THREE.InstancedMesh(new THREE.PlaneGeometry(7, 7), new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), Math.max(1, lamps.length)); this.lampPool.frustumCulled = false; sc.add(this.lampPool);
     this.lampStreak = PBR ? makeStreaks(lamps.length, LOOK.streak[0], 5.1) : null;
@@ -5884,7 +5900,7 @@ var RACE = {
   },
   lampLight: function (p, on) {
     var a = this.lampPts.geometry.attributes.position.array, M = new THREE.Matrix4(), fx = Math.sin(p.hry), fz = Math.cos(p.hry);
-    a[p.li * 3] = p.hx + fx * 1.0; a[p.li * 3 + 1] = on ? 5.0 + p.by : -50; a[p.li * 3 + 2] = p.hz + fz * 1.0; this.lampPts.geometry.attributes.position.needsUpdate = true;
+    a[p.li * 3] = p.hx + fx * 1.0; a[p.li * 3 + 1] = on ? 5.0 + p.by : -50; a[p.li * 3 + 2] = p.hz + fz * 1.0; this.lampPts.geometry.attributes.position.needsUpdate = true; if (this.lampHaze) this.lampHaze.userData.attr.needsUpdate = true;
     if (on) { M.makeRotationX(-Math.PI / 2); M.setPosition(p.hx + fx * 1.6, 0.05 + p.by, p.hz + fz * 1.6); } else M.makeScale(0, 0, 0);
     this.lampPool.setMatrixAt(p.li, M); this.lampPool.instanceMatrix.needsUpdate = true;
     if (this.lampStreak) { if (on) M.makeTranslation(p.hx + fx * 1.0, 0.045, p.hz + fz * 1.0); this.lampStreak.setMatrixAt(p.li, M); this.lampStreak.instanceMatrix.needsUpdate = true; }
@@ -7674,6 +7690,7 @@ BENCH.tick = function (dt) {
   var c0 = RW.spb ? RW.spawnG[0] : -20, c1 = RW.spb ? RW.spawnG[1] : 0, u = B.t / 20 * Math.PI * 2, x = c0 + Math.cos(u) * 230, z = c1 + Math.sin(u) * 150, y = 34 + Math.sin(u * 3) * 6;
   cam.position.set(x, y, z); cam.lookAt(c0 + Math.cos(u + 0.3) * 170, 0, c1 + Math.sin(u + 0.3) * 100);
   if (RACE.sky) RACE.sky.position.copy(cam.position);
+  if (RACE.skyline) skylineUpdate(RACE.skyline, RACE.farMarks, cam, RACE.scene.fog, RACE.skyL || SKYL.night);
   if (RACE.sun) { RACE.sun.position.set(x - 35, 70, z + 28); RACE.sun.target.position.set(x, 0, z); }
   if (RACE.pcull) propCull(RACE, cam);
   renderFrame(renderer, RACE.scene, cam, dt);
@@ -8054,6 +8071,11 @@ function carWrecked(id) { var n = (VSPEC[id] || VSPEC.zhiga).n, g = { uazC: 'Й'
    Белые ночи: небо светлое (сиреневое с персиковым низом), туман светлее и дальше, меньше окон горит.
    Дождь: косые струи вокруг камеры (одна линия на каплю, движение - в шейдере), туман ближе, отражения огней ярче;
    в одиночной игре на мокром асфальте шины держат на 10% хуже. */
+var SKYL = { // этап 7.3: дальние кварталы (окна, дымка), неон, дымка у фонарей - по погоде
+  night: { winK: 0.75, haze: 0.42, neon: 1.7, lampHaze: 0.13 },
+  white: { winK: 0.28, haze: 0.58, neon: 0.9, lampHaze: 0.03 },
+  rain: { winK: 0.7, haze: 0.6, neon: 1.9, lampHaze: 0.22 },
+};
 var WEATHER = {
   night: { sky: null, fog: null, near: 80, far: 430, exp: 1, hemi: 1, moon: 1, lit: 1, streak: 1 },
   white: { sky: ['#6f7fb4', '#c9a6c6', '#f4c9a2'], fog: '#a597b8', near: 110, far: 470, exp: 1.45, hemi: 2.4, moon: 1.8, lit: 0.45, streak: 0.5, say: 'БЕЛЫЕ НОЧИ: светло почти как днём' },
@@ -8071,6 +8093,10 @@ function raceWeather(R) {
   if (R.carStreak) R.carStreak.material.uniforms.uK.value = LOOK.carStreak * W.streak;
   if (!R.rain) { R.rain = rainMesh(); R.scene.add(R.rain); }
   R.rain.visible = !!W.rain; R.wetK = W.rain && R.solo ? 0.9 : 1;
+  var SL = R.skyL = SKYL[k] || SKYL.night; // этап 7.3
+  if (R.neon) R.neon.material.uniforms.uK.value = POST.composer && POST.hdr ? SL.neon : Math.min(1.25, SL.neon); /* без HDR-буфера ярче 1 - белая клякса */
+  if (R.neonStreak) R.neonStreak.material.uniforms.uK.value = LOOK.streak[1] * 0.75 * W.streak;
+  if (R.lampHaze) R.lampHaze.material.uniforms.uK.value = SL.lampHaze;
   if (W.say) R.toast(W.say, k === 'rain' ? '#7bdff2' : '#ffe9b0');
 }
 function rainMesh() {

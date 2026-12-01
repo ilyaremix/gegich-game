@@ -363,6 +363,20 @@ export function spbBuild(sc, K) {
   const LM = buildLandmarks({ K: K, RW: RW, S: S, bt: bt, CH: CH, MT: MT, sc: sc, boxM: BMX, capGeo: capGeo, shapeGeo: shapeGeo, outEdges: outEdges, wallsGeo: wallsGeo, SW: SW,
     base: function (x, z) { return spbBase(RW, x, z); }, roadPoint: function (list, x, z) { return roadPoint(RW, list, x, z); } }); // знаковые места - свои модели
   const LMD = LM.done;
+  // этап 7.3: неоновые вывески над витринами - на стенах, перед которыми улица (в 4-13 м проезжая часть), не у каждого дома
+  const NEON = RW.neon = [], NWORDS = 16;
+  const neonOn = function (E, idx) {
+    if (NEON.length >= 900) return;
+    E.forEach(function (e, k) {
+      if (e.L < 9 || h2(idx * 1.37 + k, 17.3) > 0.3) return;
+      const t = 0.25 + h2(idx, k * 3.1) * 0.5, mx = e.ax + (e.bx - e.ax) * t, mz = e.az + (e.bz - e.az) * t;
+      if (Math.hypot(mx, mz) > R - 30) return;
+      let road = false; for (let d = 4; d <= 13 && !road; d += 3) { const qx = mx + e.nx * d, qz = mz + e.nz * d; road = spbOnRoad(RW, qx, qz) && !spbInWater(RW, qx, qz); }
+      if (!road) return;
+      const hh = 0.95 + h2(k, idx * 0.71) * 0.25, wi = Math.floor(h2(idx * 0.13, k + 5.5) * NWORDS) % NWORDS;
+      NEON.push({ x: mx, y: SW + 3.3, z: mz, nx: e.nx, nz: e.nz, h: hh, wi: wi, s: h2(idx + k, 2.9), L: e.L * 0.8 }); // между верхом витрин и карнизом первого этажа
+    });
+  };
   const BCH = new Map(), bchunk = function (x, z) { const k = Math.floor(x / 192) + ',' + Math.floor(z / 192); let c = BCH.get(k); if (!c) { c = { f: new MeshAcc(), r: new MeshAcc() }; BCH.set(k, c); } return c; };
   S.b.forEach(function (o, idx) {
     const rings = o.rings, b = bbox(rings[0]);
@@ -398,6 +412,7 @@ export function spbBuild(sc, K) {
       const ch = bchunk(cx, cz);
       ch.f.walls(E, y0, h, floors, 0, (idx % 64) * 1000, o.c ? K.colOf(o.c) : K.facCol(Math.round(cx), Math.round(cz)));
       ch.r.geom(shapeGeo(rings, h), o.rc ? K.colOf(o.rc) : MT.roofCols[idx % MT.roofCols.length]);
+      if (h >= 9 && y0 < 1) neonOn(E, idx);
     }
     stat.b++;
   });
