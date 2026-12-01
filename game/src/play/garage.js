@@ -8,6 +8,7 @@
 /* ---------- машины: цена, роль (что умеет), перк ---------- */
 // перк: payK - оплата заказов, slots - заказов сразу, sightK - дальность, с которой замечает спокойный патруль,
 // nitC - зарядка нитро, spikes - шипы не пробивают, bandit - бандиты не стреляют, arrestK - скорость задержания
+import { seasonCos, itemTheme, itemTier } from './season.js';
 export const SHOP = [
   { id: 'zhiga', short: 'своя, с пакетом', price: 0, role: 'Своя. Багажник с пакетом, всё по-честному', perk: {} },
   { id: 'nine', short: 'нитро быстрее', price: 9000, role: 'Лёгкая: нитро заряжается в полтора раза быстрее', perk: { nitC: 1.5 } },
@@ -107,6 +108,8 @@ export const LOOKS = [
   { id: 'night', n: 'ночной', d: 'всё тёмно-синее', price: 3000, top: '#1b2540', bot: '#141b2e', shoe: '#20283c' },
   { id: 'gold', n: 'мажор', d: 'золотой пиджак', price: 10000, top: '#c9a227', bot: '#16161a', shoe: '#ece6d6' },
 ];
+// этап 7.6: вещи сезонов (sz - номер темы с 1): не продаются, только награда сезона (play/season.js)
+['p', 'r', 's', 'o'].forEach(function (k) { const L = { p: PAINTS, r: RIMS, s: STICKERS, o: LOOKS }[k]; seasonCos(k).forEach(function (it) { L.push(it); }); });
 export const COS = { p: PAINTS, r: RIMS, s: STICKERS, k: RACKS, o: LOOKS };
 export const COS_N = { p: 'Краска', r: 'Диски', s: 'Наклейки', k: 'Багажник', o: 'Образ' };
 export function cosItem(kind, id) { const L = COS[kind] || []; for (let i = 0; i < L.length; i++) if (L[i].id === id) return L[i]; return L[0]; }
@@ -121,7 +124,7 @@ export function garDefaults(g) {
   if (!g.up || typeof g.up !== 'object') g.up = {};
   if (!g.cos || typeof g.cos !== 'object') g.cos = {};
   if (!g.have || typeof g.have !== 'object') g.have = {};
-  ['p', 'r', 's', 'k', 'o'].forEach(function (k) { if (!Array.isArray(g.have[k])) g.have[k] = []; const free = COS[k].filter(function (x) { return !x.price; }).map(function (x) { return x.id; }); free.forEach(function (id) { if (g.have[k].indexOf(id) < 0) g.have[k].push(id); }); });
+  ['p', 'r', 's', 'k', 'o'].forEach(function (k) { if (!Array.isArray(g.have[k])) g.have[k] = []; const free = COS[k].filter(function (x) { return !x.price && !x.sz; }).map(function (x) { return x.id; }); free.forEach(function (id) { if (g.have[k].indexOf(id) < 0) g.have[k].push(id); }); });
   if (!g.look || !g.have.o.indexOf || g.have.o.indexOf(g.look) < 0) g.look = 'classic';
   return g;
 }
@@ -154,6 +157,7 @@ export function equip(g, id, kind, item, money) {
   if (kind === 'k' && NO_RACK[id] && item !== 'none') return { ok: false, err: 'на крышу не встанет' };
   let price = 0;
   if (g.have[kind].indexOf(item) < 0) {
+    if (it.sz) return { ok: false, err: 'награда сезона: ступень ' + itemTier(kind), season: itemTheme(it.id) };
     if (money < it.price) return { ok: false, err: 'не хватает', need: it.price - money };
     price = it.price; g.have[kind].push(item);
   }

@@ -3,12 +3,13 @@
 // ливреи (атлас-канвас), мигалки полиции. Размеры - настоящие (длина, база, колея, колёса).
 import * as THREE from 'three';
 import { MB, mt, hull, box, cyl, sph, tor, disc, plate, prism, wheelGeo, T, PART, Q } from './geo.js';
+import { THEMES, itemId } from '../play/season.js';
 
 const PI = Math.PI;
 const WHITE = mt('#ffffff', 0.45, 0);
 
 /* ---------- атлас надписей: номера, «ПОЛИЦИЯ», «ДПС», шашечки, маршрутка, тент ---------- */
-const AW = 1024, AH = 768; // этап 5.3: нижние 256 пикселей - наклейки гаража
+const AW = 1024, AH = 1024; // этап 5.3: пиксели 512-768 - наклейки гаража; этап 7.6: 768-1024 - значки сезонов (8 x 2 по 128)
 let ATLAS = null;
 export const DEC = {};
 function rect(x, y, w, h) { return [x / AW, 1 - (y + h) / AH, (x + w) / AW, 1 - y / AH]; }
@@ -61,6 +62,7 @@ export function decalAtlas() {
   text('omonW', 'ОМОН', 0, 368, 384, 96, '#ffffff', 82); // этап 5.2: «буханка» ОМОН
   text('polY', 'ПОЛИЦИЯ', 384, 368, 384, 72, '#ffd23f', 54);
   stickersDraw(x, F, rr);
+  badgesDraw(x, F, rr);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   ATLAS = t; return t;
 }
@@ -97,6 +99,34 @@ function stickersDraw(x, F, rr) {
   tongues.forEach(function (t, k) { const y0 = H * (0.12 + k * 0.17), y1 = H * (0.2 + k * 0.17), tx = W * t[0], ty = H * t[1]; x.bezierCurveTo(W * 0.55, y0 - 8, tx + 70, ty - 18, tx, ty); x.bezierCurveTo(tx + 110, ty + 4, W * 0.62, y1, W * 0.8, y1 + 6); });
   x.lineTo(W, H * 0.92); x.closePath(); x.fill(); x.lineWidth = 3; x.strokeStyle = '#7a0d08'; x.stroke(); x.restore();
   DEC.st_flame = rect(264, Y + 132, 500, 116);
+}
+/* ---------- этап 7.6: значки сезонов - круг, ромб, щит или скруглённый квадрат, две строки, кольцо ---------- */
+export function badgeDraw(x, F, rr, sh, x0, y0, S) {
+  const c = S / 2, R = S / 2 - 4;
+  x.save(); x.translate(x0, y0);
+  const path = function (r) {
+    x.beginPath();
+    if (sh.f === 'c') x.arc(c, c, r, 0, Math.PI * 2);
+    else if (sh.f === 'd') { x.moveTo(c, c - r); x.lineTo(c + r, c); x.lineTo(c, c + r); x.lineTo(c - r, c); x.closePath(); }
+    else if (sh.f === 's') { x.moveTo(c - r * 0.86, c - r * 0.8); x.lineTo(c + r * 0.86, c - r * 0.8); x.lineTo(c + r * 0.86, c + r * 0.05); x.quadraticCurveTo(c + r * 0.8, c + r * 0.7, c, c + r); x.quadraticCurveTo(c - r * 0.8, c + r * 0.7, c - r * 0.86, c + r * 0.05); x.closePath(); }
+    else { const a = r * 0.86; rr(c - a, c - a, a * 2, a * 2, r * 0.28); }
+  };
+  path(R); x.fillStyle = sh.rg; x.fill();
+  path(R - 7); x.fillStyle = sh.bg; x.fill();
+  path(R - 12); x.lineWidth = 2; x.strokeStyle = sh.rg; x.setLineDash([5, 4]); x.stroke(); x.setLineDash([]);
+  const wMax = sh.f === 'd' ? S * 0.6 : S * 0.76, dy = sh.f === 's' ? -6 : 0;
+  x.fillStyle = sh.fg; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.font = F(900, sh.t1.length > 6 ? 21 : 27); x.fillText(sh.t1, c, c - 9 + dy, wMax);
+  x.font = F(800, sh.t2.length > 9 ? 11 : 14); x.fillText(sh.t2, c, c + 15 + dy, wMax * (sh.f === 'd' ? 0.8 : 1));
+  x.restore();
+}
+function badgesDraw(x, F, rr) {
+  const S = 128;
+  THEMES.forEach(function (th, t) {
+    const x0 = (t % 8) * S, y0 = 768 + Math.floor(t / 8) * S;
+    badgeDraw(x, F, rr, th.sh, x0, y0, S);
+    DEC['st_' + itemId(t, 's')] = rect(x0 + 2, y0 + 2, S - 4, S - 4);
+  });
 }
 /* наклейка: прямоугольник w x h в плоскости XY, смотрит в +Z (после матрицы) */
 function dq(mb, mtx, w, h, r, part) {
@@ -235,6 +265,7 @@ class Ctx {
     else if (name === 'num') { const d = Math.min(0.5, bandH * 0.92, room * 0.5); side('st_num', sm, ymid, d, d); }
     else if (name === 'gegich') { const d = Math.min(0.42, bandH * 0.95); side('st_gegich', s0 + d * 0.6, ymid, d, d); }
     else if (name === 'flame') { const w = Math.min(2.0, room), h = Math.min(w * 0.232, bandH * 0.9); side('st_flame', s0 + w / 2, ymid, w, h, true); }
+    else if (/^z\d+s$/.test(name)) { const d = Math.min(0.46, bandH * 0.92, room * 0.45); side('st_' + name, sm, ymid, d, d); } // этап 7.6: значок сезона
     else if (name === 'sale') {
       const sw = sp.sw; if (!sw) { side('st_sale', sm, ymid, 0.5, 0.25); return; }
       const s = Math.max(sw[0] + 0.3, sw[1] - 0.38), J = H.at(s), y = J.yt + (J.yr - J.yt) * 0.42, r = DEC.st_sale, x = ((J.gwb || J.hw) + (J.gwt || J.hw)) / 2 + 0.02;

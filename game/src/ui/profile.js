@@ -1,5 +1,6 @@
 // Профиль игрока: деньги, опыт, уровень, задания дня, гараж (этап 5.3). Всё в localStorage, сервера нет.
 import { garDefaults } from '../play/garage.js';
+import { seasonSync, daysLeft } from '../play/season.js';
 const KEY = 'gegich_profile';
 
 export const PROF = { v: 1, money: 0, xp: 0, races: 0, wins: 0, daily: null, gar: null };
@@ -101,6 +102,24 @@ export function daily() {
   });
 }
 
+/* ---------- этап 7.6: сезоны ---------- */
+// часы сезона: в #debug тест может подменить (__G.PROFILE.setClock(ms)), иначе часы телефона
+let clockOff = 0;
+export function setClock(ms) { clockOff = ms ? ms - Date.now() : 0; }
+export function now() { return Date.now() + clockOff; }
+/** сверка: новый сезон - с нуля, пройденные ступени - награды (вещи в гараж, деньги на счёт). Возвращает прогресс и новые награды */
+export function season() {
+  const was = PROF.season ? PROF.season.n + ':' + PROF.season.xp0 : '';
+  const r = seasonSync(PROF.season, PROF.xp, now(), PROF.gar.have);
+  PROF.season = r.S;
+  if (r.got.length) { PROF.money += r.money; PROF.season.fresh = (PROF.season.fresh || 0) + r.got.length; }
+  if (r.got.length || was !== r.S.n + ':' + r.S.xp0) save();
+  r.left = daysLeft(r.se, now());
+  return r;
+}
+/** новые награды посмотрели на экране сезона */
+export function seasonSeen() { if (PROF.season && PROF.season.fresh) { PROF.season.fresh = 0; save(); } }
+
 // этап 7.4: найденные заначки (номера мест) - в профиле, уезжают в облако вместе с ним
 export function stashFound(id) { if (!Array.isArray(PROF.stash)) PROF.stash = []; if (PROF.stash.indexOf(id) < 0) { PROF.stash.push(id); save(); } return PROF.stash.length; }
 
@@ -113,7 +132,7 @@ export function dailyBump(k, v) {
     x.p += v || 1;
     if (x.p >= x.n) { x.p = x.n; x.done = true; PROF.money += p.pay; PROF.xp += 100; done.push({ text: p.t.replace('{n}', x.n), pay: p.pay }); }
   });
-  save(); return done;
+  save(); if (done.length) season(); return done;
 }
 
 // итог гонки: деньги, опыт, задания дня. Возвращает, что изменилось, для экрана результатов.
@@ -130,6 +149,6 @@ export function applyRace(res) {
   PROF.money += rw.money; PROF.xp += rw.xp; PROF.races++; if (res.win) PROF.wins++;
   if (res.mode === 'city') { PROF.evaded = Math.round(((PROF.evaded || 0) * 0.8 + (res.evaded || 0)) * 10) / 10; PROF.busted = Math.round(((PROF.busted || 0) * 0.7 + (res.busted ? 1 : 0)) * 10) / 10; } // для «режиссёра» полиции
   save();
-  const lv = level(PROF.xp);
-  return { money: rw.money, xp: rw.xp, daily: done, lvl: lv, up: lv.lvl > lv0 };
+  const lv = level(PROF.xp), se = season(); // этап 7.6: репутация идёт и в сезон
+  return { money: rw.money, xp: rw.xp, daily: done, lvl: lv, up: lv.lvl > lv0, season: se };
 }

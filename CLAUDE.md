@@ -345,6 +345,16 @@
     Вмятины `bqDent` (хук в `crashFx`), довёз - `bqPay` в `R.earn`, свежая - пирожки (ремонт +35) и стиль `koryushka`; погоня до того, как
     взял, - уходит; пронёсся вплотную на скорости - обиделась и звонит 02 (`cityOffense('ped')`). Итог смены - строка «корюшка», задание дня
     `koryushka`. В #debug: `RACE.bqForce = true` - позвать сейчас, `__G.bqDrive(car)` - «идеальный» водитель к Вале.
+  - Сезоны (этап 7.6) - `src/play/season.js` (без зависимостей, `node tools/test/season.mjs`): сезон - 4 недели от `EPOCH` (01.12.2026 00:00 МСК),
+    часы телефона (сервера нет). 13 тем `THEMES` (год, потом по кругу): у каждой краска, диски, значок-наклейка (`sh`: две строки, цвета, фигура) и
+    образ Гегича. 20 ступеней за репутацию, набранную в сезоне (`tierCost`: 220...600, всего 8 200); награды `reward`: вещи на 4/8/12/16 (диски,
+    значок, краска, образ), на 20 - 5 000 ₽, остальное - деньги; вещь уже есть (второй круг темы) - 1 500 ₽. Вещи сезона - в списках `COS` с `sz`
+    (id `z<тема>p|r|s|o`), не продаются (`equip` -> «награда сезона: ступень N»), в гараже видны полученные и вещи текущего сезона (с пометкой «сезон»).
+    Значки рисует `badgeDraw` в атласе надписей (атлас 1024x1024, значки - нижние 256 пикселей, 8 x 2 по 128), на машине - как гоночный номер.
+    Профиль: `PROF.season` { n, xp0 - репутация на начало, got - выданные ступени, fresh - не посмотренные }, сверка `PROFILE.season()` - в
+    `menuRefresh`, `applyRace` (поле `season` в итоге - строки в `#resDaily`) и `dailyBump`; уезжает в облако вместе с профилем. Экран `#season`
+    (`seasonRender`), карточка `#mnSeason` (в портрете переезжает в колонку меню). В #debug: `__G.PROFILE.setClock(ms)` - подвести часы сезона.
+    Старая версия у друга незнакомые id вида читает как стоковые (`lookUnpack`) - видит обычную Жигу.
   - `src/core/prefs.js` - настройки игрока (подсказки, автогаз, наклон, вибрация, громкость, кино-камера, тряска).
   - `src/ui/` - интерфейс «Протокол» (этап 1, вариант B из макетов): `ui.css` - все экраны и HUD,
     `hud.js` - HUD гонки (читает объект RACE, пишет в DOM), `notify.js` - надписи во время игры,
@@ -398,6 +408,7 @@ node tools/test/cloud.mjs && python3 -I tools/test/cloudsync.py next/index.html 
 node tools/test/street.mjs && python3 -I tools/test/street.py next/index.html /tmp/street high [webkit] [offer,false,lose,bot,ideal,stuck,wreck,pursuit,ram,results]  # 7.2: уличные гонщики
 node tools/test/stash.mjs && python3 -I tools/test/stash.py next/index.html /tmp/stash high [webkit]  # 7.4: заначки - места, находка, подсказка, после перезапуска, итог смены
 node tools/test/babushka.mjs && python3 -I tools/test/babushka.py next/index.html /tmp/bq high [webkit] [spots,offer,rude,carry,fresh,late,cops,ideal,results]  # 7.5: бабушка с корюшкой
+node tools/test/season.mjs && python3 -I tools/test/season.py next/index.html /tmp/season high [webkit]  # 7.6: сезоны - календарь, ступени, награды; меню, экран, итог, гараж, новый сезон
 node tools/test/netsign.mjs                                      # 6.3 без браузера: SHA-256/HMAC против node:crypto, подпись JSON и двоичного, раздача ключа (ECDH), двоичное = JSON
 python3 -I tools/test/netroom.py index.html next/index.html /tmp/nr [traffic,host,back,lobby,arrest,mixed,keys,forge,reload,bots,webkit]  # в браузерах: трафик прод/новая, хост ушёл, хост пропал и вернулся, лобби, задержание, старая+новая, ключ комнаты, подделки, перезапуск страницы, боты, Safari
                                                                  # прод для сравнения - копия прошлой сборки внутри репозитория (папка не коммитится, .git/info/exclude), например .prod62/index.html

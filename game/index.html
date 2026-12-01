@@ -73,6 +73,7 @@
       <button class="pp sq" id="setBtn" type="button" aria-label="Настройки"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></button>
     </div>
     <div class="mn-note" id="mnDaily" role="button" tabindex="0"></div>
+    <div class="pp mn-season" id="mnSeason" role="button" tabindex="0"></div>
     <div class="mn-ctrl mono" id="raceCtrl">WASD - езда · пробел - ручник · Shift - нитро · E Q X - способности · R - предмет · F - ульта · G - выйти · ЛКМ - огонь · C - камера · Esc - пауза</div>
   </div>
 </div>
@@ -159,6 +160,22 @@
         <div class="pp mono rec" id="tasksRec"></div>
       </div>
       <div class="pp card tk-card"><span class="tp" style="left:46%"></span><span class="hd cap">ЗАДАНИЯ ДНЯ</span><div id="tasksList"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== этап 7.6: сезон - 20 ступеней наград ===== -->
+<div id="season" class="overlay scr dim hidden">
+  <div class="sc">
+    <div class="topbar"><button class="hw back" id="seasonBack" type="button">← меню</button></div>
+    <div class="cols">
+      <div class="side">
+        <span class="hd big-h" id="seH">СЕЗОН 1</span>
+        <span class="hw note-d" id="seName"></span>
+        <div class="pp mono rec" id="seRec"></div>
+        <span class="hw note-d se-how">репутация за гонки и задания идёт в сезон. Награды падают сами, вещи сезона в магазине не купить</span>
+      </div>
+      <div class="pp card tk-card se-card"><span class="tp" style="left:46%"></span><div class="cap-row"><span class="hd cap">НАГРАДЫ СЕЗОНА</span><span class="mono muted" id="seLeft"></span></div><div class="se-grid" id="seGrid"></div></div>
     </div>
   </div>
 </div>

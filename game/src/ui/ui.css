@@ -514,6 +514,7 @@ body.port .mn-col { position: relative; left: auto; top: auto; transform: none; 
 body.port .mn-top { left: var(--sl); right: var(--sr); flex-wrap: wrap; }
 body.port .mn-top .mn-pass { margin-right: auto; }
 body.port .mn-note { display: none; }
+body.port .mn-season { position: relative; right: auto; top: auto; width: auto; margin-top: 4px; transform: rotate(-.6deg); }
 body.port .mn-ctrl { display: none; }
 body.port .scr .cols { position: relative; left: auto; right: auto; top: auto; bottom: auto; flex-direction: column; justify-content: flex-start; margin: calc(var(--st) + 46px) var(--sr) 24px var(--sl) !important; max-height: none !important; max-width: none !important; gap: 16px; }
 body.port .scr .side, body.port .scr .res-l { width: auto; }
@@ -563,3 +564,30 @@ body.paused #rHud, body.results #rHud, body.paused #vasBubble, body.results #vas
 body.touch #rAb .st.tx { display: none; }
 .pad.door.off, .pad.fire.off { opacity: 0; pointer-events: none; transform: scale(.85); transition: opacity .2s, transform .2s; }
 .pad.door, .pad.fire { transition: opacity .2s, transform .2s; }
+
+/* =====================================================================
+   Этап 7.6: сезоны - карточка в меню, экран наград
+   ===================================================================== */
+.mn-season { position: absolute; right: calc(var(--sr) + 6px); top: calc(var(--st) + 60px); width: 250px; box-sizing: border-box; padding: 8px 12px 9px; cursor: pointer; transform: rotate(-1.2deg); }
+.mn-season .ms-h { display: flex; justify-content: space-between; gap: 8px; font: 400 11px var(--f-hd); }
+.mn-season .ms-n { font: 700 20px/1.05 var(--f-hand); margin: 2px 0 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mn-season .ms-b { height: 10px; border: 2px solid var(--ink); background: #fff; position: relative; }
+.mn-season .ms-b i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--ink); }
+.mn-season .ms-t { display: flex; justify-content: space-between; margin-top: 4px; font: 700 11px var(--f-mono); }
+.mn-season .ms-f { position: absolute; right: -8px; top: -12px; padding: 2px 7px; background: var(--red); color: #fff; font: 400 10px var(--f-hd); transform: rotate(6deg); box-shadow: 2px 2px 0 var(--ink); }
+.se-card { display: flex; flex-direction: column; min-height: 0; }
+.se-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-rows: 60px; gap: 5px; margin-top: 4px; overflow-y: auto; min-height: 0; }
+.se-t { position: relative; min-height: 0; padding: 3px 4px 4px; overflow: hidden; border: 2px solid var(--ink); background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 2px; text-align: center; }
+.se-t b { align-self: flex-start; font: 400 10px var(--f-hd); }
+.se-t span { font: 700 10px/1.05 var(--f-mono); }
+.se-t.m span { font-size: 13px; }
+.se-t i.sw { display: block; width: 30px; height: 18px; border: 2px solid var(--ink); }
+.se-t canvas { width: 36px; height: 36px; margin-top: -10px; }
+.se-t.it { background: #FFE66D; }
+.se-t.got { opacity: .55; }
+.se-t.got::after { content: '✓'; position: absolute; right: 4px; top: 1px; color: var(--green); font: 900 16px var(--f-mono); }
+.se-t.next { outline: 3px solid var(--red); outline-offset: 1px; }
+.se-t.big { background: var(--yel); }
+.se-how { font-size: 16px; }
+.res-daily .se { color: #7a3fb0; }
+body.port .se-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: visible; }

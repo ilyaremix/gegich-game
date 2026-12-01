@@ -2,7 +2,9 @@
 // про подсказки/звук/управление), итог гонки, «поделиться». Сетевую и игровую логику
 // не трогает - её дёргает legacy/game.js.
 import { P, set as setPref } from '../core/prefs.js';
-import { PROF, level, rub, daily, name, save as profSave } from './profile.js';
+import { PROF, level, rub, daily, name, save as profSave, season, seasonSeen, now as profNow } from './profile.js';
+import { THEMES, TIERS, rewards, tierCost, seasonAt } from '../play/season.js';
+import { badgeDraw } from '../vehicles/models.js';
 import { TIPS } from './flavor.js';
 import { VEH } from '../vehicles/specs.js';
 import { SHOP, SHOP_BY, SERVICE, UPG, UPG_MAX, NO_RACK, COS, cosOf, upOf, upgPrice, buyCar, selectCar, buyUpg, equip, owns } from '../play/garage.js';
@@ -33,6 +35,7 @@ export const Load = {
 export function menuRefresh() {
   const lv = level(PROF.xp), d = daily(), done = d.filter(function (x) { return x.done; }).length;
   const pass = $('mnPass'); if (pass) pass.textContent = 'ПРОПУСК: ' + name() + ' · репутация ' + lv.lvl;
+  seasonCard(); // этап 7.6 (до денег: награды сезона кладут деньги на счёт)
   const cash = $('mnCash'); if (cash) cash.textContent = rub(PROF.money);
   const tc = $('tasksCnt'); if (tc) tc.textContent = done + '/' + d.length;
   const cur = d.filter(function (x) { return !x.done; })[0], note = $('mnDaily');
@@ -47,6 +50,64 @@ export function menuRefresh() {
       note.innerHTML = '<div class="nh">ЗАДАНИЯ ДНЯ · ВСЁ</div><div class="nt">Все три сделаны. Новые - завтра</div>';
     }
   }
+}
+
+/* ---------- этап 7.6: сезон - карточка в меню и экран наград ---------- */
+function seasonPlace() {
+  const el = $('mnSeason'); if (!el) return;
+  const host = document.body.classList.contains('port') ? document.querySelector('#menu .mn-col') : ($('mnDaily') && $('mnDaily').parentNode);
+  if (host && el.parentNode !== host) host.appendChild(el);
+}
+window.addEventListener('resize', function () { setTimeout(seasonPlace, 60); });
+try { new MutationObserver(seasonPlace).observe(document.body, { attributes: true, attributeFilter: ['class'] }); } catch (e) { /* старый браузер - хватит resize */ }
+function seasonCard() {
+  const el = $('mnSeason'); if (!el) return;
+  const r = season(), tr = r.tr, fr = PROF.season.fresh || 0;
+  const f = tr.max ? 100 : Math.round(tr.cur / tr.need * 100);
+  el.innerHTML = '<div class="ms-h"><span>СЕЗОН ' + r.se.n + '</span><span>ЕЩЁ ' + r.left + ' ДН.</span></div><div class="ms-n">' + esc(r.se.th.n) + '</div>'
+    + '<div class="ms-b"><i style="width:' + f + '%"></i></div><div class="ms-t"><span>ступень ' + tr.tier + '/' + TIERS + '</span><span>' + (tr.max ? 'всё собрано' : tr.cur + '/' + tr.need) + '</span></div>'
+    + (fr ? '<span class="ms-f">+' + fr + ' НАГРАД' + (fr === 1 ? 'А' : (fr < 5 ? 'Ы' : '')) + '</span>' : '');
+  seasonPlace();
+}
+function rwDesc(w, t) {
+  if (w.kind === 'm') return { h: '<span>+' + rub(w.v) + '</span>', cls: ' m' + (w.k === TIERS ? ' big' : '') };
+  const th = THEMES[t];
+  if (w.kind === 'p') return { h: '<i class="sw" style="background:' + th.p.c + '"></i><span>краска «' + esc(th.p.n) + '»</span>', cls: ' it' };
+  if (w.kind === 'r') return { h: '<i class="sw" style="background:radial-gradient(circle,#222 0 25%,' + th.r.c + ' 28% 62%,#111 66%)"></i><span>диски «' + esc(th.r.n) + '»</span>', cls: ' it' };
+  if (w.kind === 's') return { h: '<canvas width="64" height="64" data-badge="' + t + '"></canvas><span>значок</span>', cls: ' it' };
+  return { h: '<i class="sw" style="background:linear-gradient(' + (th.o.top || '#f2f0ea') + ' 0 55%,' + (th.o.bot || '#3a5a8f') + ' 55% 100%)"></i><span>образ «' + esc(th.o.n) + '»</span>', cls: ' it' };
+}
+export function badgePaint(cv, t) {
+  const x = cv.getContext('2d'), S = cv.width, k = S / 128;
+  const F = function (w, px) { return w + ' ' + px + 'px Inter, "PT Mono", Arial, sans-serif'; };
+  const rr = function (x0, y0, w, h, r) { x.beginPath(); x.moveTo(x0 + r, y0); x.arcTo(x0 + w, y0, x0 + w, y0 + h, r); x.arcTo(x0 + w, y0 + h, x0, y0 + h, r); x.arcTo(x0, y0 + h, x0, y0, r); x.arcTo(x0, y0, x0 + w, y0, r); x.closePath(); };
+  x.save(); x.scale(k, k); badgeDraw(x, F, rr, THEMES[t].sh, 0, 0, 128); x.restore();
+}
+export function seasonRender() {
+  const r = season(), t = r.se.t, tr = r.tr, list = rewards(t);
+  $('seH').textContent = 'СЕЗОН ' + r.se.n;
+  $('seName').textContent = '«' + r.se.th.n + '» - ' + r.se.th.w;
+  $('seLeft').textContent = 'до конца ' + r.left + ' дн.';
+  let left = 0; for (let k = tr.tier + 2; k <= TIERS; k++) left += tierCost(k);
+  $('seRec').innerHTML = 'ступень ' + tr.tier + ' из ' + TIERS + '<br>' + (tr.max ? 'сезон закрыт - красава' : 'до следующей: ' + (tr.need - tr.cur) + ' репутации') + '<br>репутации в сезоне: ' + r.sxp
+    + (tr.max ? '' : '<br>до конца линейки: ' + (tr.need - tr.cur + left));
+  $('seGrid').innerHTML = list.map(function (w) {
+    const d = rwDesc(w, t), got = PROF.season.got.indexOf(w.k) >= 0;
+    return '<div class="se-t' + d.cls + (got ? ' got' : '') + (w.k === tr.tier + 1 ? ' next' : '') + '"><b>' + w.k + '</b>' + d.h + '</div>';
+  }).join('');
+  $('seGrid').querySelectorAll('canvas[data-badge]').forEach(function (cv) { badgePaint(cv, +cv.getAttribute('data-badge')); });
+  seasonSeen(); seasonCard();
+}
+/** строки сезона для итога гонки */
+export function seasonLines(se) {
+  if (!se) return [];
+  const out = [], tr = se.tr;
+  out.push('сезон ' + se.se.n + ': ступень ' + tr.tier + '/' + TIERS + (tr.max ? ' · всё собрано' : ' · до следующей ' + (tr.need - tr.cur)));
+  se.got.forEach(function (w) {
+    const th = se.se.th, n = { p: 'краска «' + th.p.n + '»', r: 'диски «' + th.r.n + '»', s: 'значок «' + th.n + '»', o: 'образ «' + th.o.n + '»' }[w.kind];
+    out.push('сезон, ступень ' + w.k + ': ' + (w.kind === 'm' ? '+' + rub(w.v) : n + (w.sub ? ' уже есть · +' + rub(w.v) : ' - в гараже')));
+  });
+  return out;
 }
 
 /* ---------- задания ---------- */
@@ -68,6 +129,7 @@ let garSel = PROF.gar.cur, garTab = 'car', garAsk = null, garMsg = '';
 function hooks() { return garageRender.hooks || {}; }
 function bars5(v, cls) { let h = '<span class="bk' + (cls ? ' ' + cls : '') + '">'; for (let i = 0; i < 5; i++) h += '<i' + (i < v ? ' class="x"' : '') + '></i>'; return h + '</span>'; }
 function garAfter(changedModel) { profSave(); $('garCash').textContent = rub(PROF.money); garageRender(garageRender._spec); if (changedModel && garageRender.onSel) garageRender.onSel(garSel); }
+function szNow(it) { return it.sz - 1 === seasonAt(profNow()).t; }
 function garFail(r) { garMsg = r.need ? 'не хватает ' + rub(r.need) : (r.err || 'нельзя'); if (hooks().fail) hooks().fail(); garageRender(garageRender._spec); }
 export function garageRender(spec) {
   const g = PROF.gar, shop = SHOP_BY[garSel], mine = shop && owns(g, garSel);
@@ -116,7 +178,8 @@ export function garageRender(spec) {
       let h = '<div class="lk-h hd">' + title + '</div><div class="' + (kind === 'p' ? 'sw' : 'chips') + '">';
       COS[kind].forEach(function (it) {
         const have = g.have[kind].indexOf(it.id) >= 0, on = c[kind] === it.id, dis = !mine || (kind === 'k' && NO_RACK[garSel] && it.id !== 'none');
-        const pr = have ? '' : '<em>' + esc(kind === 'p' ? kRub(it.price) : rub(it.price)) + '</em>';
+        if (it.sz && !have && !szNow(it)) return; // этап 7.6: вещи прошлых сезонов, которых нет, не показываем
+        const pr = have ? '' : '<em>' + esc(it.sz ? 'сезон' : (kind === 'p' ? kRub(it.price) : rub(it.price))) + '</em>';
         if (kind === 'p') h += '<button type="button" class="swb' + (on ? ' on' : '') + '" data-k="p" data-i="' + it.id + '"' + (dis ? ' disabled' : '') + ' title="' + esc(it.n) + '"><i style="background:' + (it.c || VEH[garSel] && garStock(garSel)) + '"></i>' + pr + '</button>';
         else h += '<button type="button" class="chip' + (on ? ' on' : '') + '" data-k="' + kind + '" data-i="' + it.id + '"' + (dis ? ' disabled' : '') + '>' + esc(it.n) + pr + '</button>';
       });
@@ -129,7 +192,8 @@ export function garageRender(spec) {
     body += '<div class="tp-h"><span class="hd">ОБРАЗ ГЕГИЧА</span><span class="mono">виден всем</span></div><div class="looks">';
     COS.o.forEach(function (it) {
       const have = g.have.o.indexOf(it.id) >= 0, on = g.look === it.id;
-      body += '<button type="button" class="lkb' + (on ? ' on' : '') + '" data-k="o" data-i="' + it.id + '"><i style="background:linear-gradient(' + (it.top || '#f2f0ea') + ' 0 55%,' + (it.bot || '#3a5a8f') + ' 55% 100%)"></i><span>' + esc(it.n) + '<small>' + esc(it.d) + '</small></span>' + (have ? (on ? '<b>✓</b>' : '') : '<em>' + esc(rub(it.price)) + '</em>') + '</button>';
+      if (it.sz && !have && !szNow(it)) return; // этап 7.6
+      body += '<button type="button" class="lkb' + (on ? ' on' : '') + '" data-k="o" data-i="' + it.id + '"><i style="background:linear-gradient(' + (it.top || '#f2f0ea') + ' 0 55%,' + (it.bot || '#3a5a8f') + ' 55% 100%)"></i><span>' + esc(it.n) + '<small>' + esc(it.d) + '</small></span>' + (have ? (on ? '<b>✓</b>' : '') : '<em>' + esc(it.sz ? 'сезон' : rub(it.price)) + '</em>') + '</button>';
     });
     body += '</div><div class="gar-msg">' + esc(garMsg) + '</div>';
   }
@@ -219,7 +283,8 @@ export function resultsFill(o) {
   $('resLvl').textContent = 'уровень ' + o.lvl.lvl + (o.up ? ' - новый!' : '');
   $('resNext').textContent = 'до ' + (o.lvl.lvl + 1) + '-го: ' + (o.lvl.need - o.lvl.cur) + ' репутации';
   const f = $('resLvlF'); f.style.transition = 'none'; f.style.width = '0'; void f.offsetWidth; f.style.transition = ''; f.style.width = Math.round(o.lvl.cur / o.lvl.need * 100) + '%';
-  $('resDaily').innerHTML = (o.daily || []).map(function (d) { return '<span>задание дня: ' + esc(d.text) + ' · +' + esc(rub(d.pay)) + '</span>'; }).join('');
+  $('resDaily').innerHTML = (o.daily || []).map(function (d) { return '<span>задание дня: ' + esc(d.text) + ' · +' + esc(rub(d.pay)) + '</span>'; }).join('')
+    + seasonLines(o.season).map(function (l) { return '<span class="se">' + esc(l) + '</span>'; }).join(''); // этап 7.6
   $('vsRec').innerHTML = o.lines.map(function (l) { return '<div class="ln"><span>' + esc(l[0]) + '</span><i></i><span>' + esc(l[1]) + '</span></div>'; }).join('');
   $('resPlayers').innerHTML = o.players.map(function (p) {
     return '<div class="ln"><span class="' + (p.g ? 'g' : 'c') + '">' + (p.g ? 'ЖИГА' : 'КОП') + '</span><span class="nm">' + esc(p.nick) + '</span><i></i><span>' + esc(p.note) + '</span></div>';

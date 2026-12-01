@@ -14,7 +14,7 @@ import { P as PREF } from '../core/prefs.js';
 import * as Notify from '../ui/notify.js';
 import * as HUD from '../ui/hud.js';
 import * as PROFILE from '../ui/profile.js';
-import { Load, menuRefresh, tasksRender, garageRender, garageSel, garageOpen, garageTab, rallyRender, settingsBind, settingsRender, resultsFill, share, BOT_URL } from '../ui/screens.js';
+import { Load, menuRefresh, tasksRender, garageRender, garageSel, garageOpen, garageTab, rallyRender, settingsBind, settingsRender, resultsFill, share, BOT_URL, seasonRender } from '../ui/screens.js';
 import { VERDICT, CASE_LINES, reasonLine } from '../ui/flavor.js';
 import { buildVehicle, decalAtlas } from '../vehicles/models.js';
 import { carMats, cloneMat, crackPatch } from '../vehicles/mats.js';
@@ -5778,7 +5778,7 @@ var RACE = {
     var players = this.list.map(function (c) { var g = c.role === 'gegich'; return { g: g, nick: c.local ? 'Ты' : (c.bot ? 'Бот' : c.nick || 'Игрок'), note: g ? 'заказы ' + self.pk + '/' + RACE_PK : 'заданий ' + (c.local ? (self.tasksDone || 0) : (c.tk || 0)) }; });
     var ck = (this.role === 'gegich' ? 'g' : 'c') + (win ? 'W' : 'L');
     resultsFill({ verdict: VERDICT[this.role][win ? 'win' : 'lose'], win: win, who: 'ты был ' + (this.role === 'gegich' ? 'Жигой' : 'полицией') + (this.solo ? ' · против бота' : ' · игроков ' + this.list.length),
-      sub: reasonLine(r, w, RACE_PK, fmt(RACE_LIMIT), TASKS_WIN) + ' · ' + fmt(Math.min(this.t, RACE_LIMIT)), money: pay.money, xp: pay.xp, lvl: pay.lvl, up: pay.up, daily: pay.daily,
+      sub: reasonLine(r, w, RACE_PK, fmt(RACE_LIMIT), TASKS_WIN) + ' · ' + fmt(Math.min(this.t, RACE_LIMIT)), money: pay.money, xp: pay.xp, lvl: pay.lvl, up: pay.up, daily: pay.daily, season: pay.season,
       lines: lines, players: players, caseLine: pick(CASE_LINES[ck]) });
     var canAgain = this.solo || (NET.connected && NET.host);
     $('vsAgain').classList.toggle('hidden', !canAgain); $('vsSwap').classList.toggle('hidden', !canAgain);
@@ -5811,7 +5811,7 @@ var RACE = {
     if (lines.length < 7) lines.push(['макс. скорость', kmh + ' км/ч']);
     resultsFill({ verdict: busted ? 'ГЕГИЧ ЗАДЕРЖАН' : (lost ? carWrecked(res.car) : 'СМЕНА СДАНА'), win: !lost, who: 'свободный город · смена ' + fmt(this.t),
       sub: busted ? (r === 'wreck' ? 'Жигу разнесли на глазах у полиции' : 'полиция прижала Жигу') + ' · штраф 30% выручки' : (lost ? 'эвакуатор увёз Жигу, выручка в кармане' : 'смена сдана, выручка в кармане'),
-      money: pay.money, xp: pay.xp, lvl: pay.lvl, up: pay.up, daily: pay.daily, lines: lines,
+      money: pay.money, xp: pay.xp, lvl: pay.lvl, up: pay.up, daily: pay.daily, season: pay.season, lines: lines,
       players: [{ g: true, nick: 'Ты', note: 'заказы ' + this.pk }, { g: false, nick: 'ДПС города', note: 'погонь ' + (res.pursuits || 0) }],
       caseLine: pick(CASE_LINES[busted ? 'cityL' : (lost ? 'cityR' : 'cityW')]) });
     $('vsAgain').classList.remove('hidden'); $('vsSwap').classList.add('hidden'); $('vsWait').classList.add('hidden');
@@ -8215,10 +8215,10 @@ function uiTick(dt) {
   var menuOn = vis('menu');
   if (menuOn && uiWasMenu !== true) menuRefresh();
   uiWasMenu = menuOn;
-  document.body.classList.toggle('dimgl', !BENCH.active && (vis('lobby') || vis('tasks') || vis('settings') || vis('benchRes') || vis('vsOver')));
+  document.body.classList.toggle('dimgl', !BENCH.active && (vis('lobby') || vis('tasks') || vis('season') || vis('settings') || vis('benchRes') || vis('vsOver')));
   if (TGA && TGA.BackButton) {
     if (!UI.backBound) { UI.backBound = true; try { TGA.BackButton.onClick(function () { if (UI.back && $(UI.back)) $(UI.back).click(); }); } catch (e) {} }
-    var back = vis('lobby') ? 'lobbyBack' : vis('garage') ? 'garBack' : vis('tasks') ? 'tasksBack' : vis('rally') ? 'rallyBack' : (vis('settings') && PAUSE.on) ? 'pResume' : vis('settings') ? 'setBack' : vis('benchRes') ? 'benchBack' : '';
+    var back = vis('lobby') ? 'lobbyBack' : vis('garage') ? 'garBack' : vis('tasks') ? 'tasksBack' : vis('season') ? 'seasonBack' : vis('rally') ? 'rallyBack' : (vis('settings') && PAUSE.on) ? 'pResume' : vis('settings') ? 'setBack' : vis('benchRes') ? 'benchBack' : '';
     if (back !== UI.back) { UI.back = back; try { if (back) TGA.BackButton.show(); else TGA.BackButton.hide(); } catch (e) {} }
   }
 }
@@ -8483,7 +8483,7 @@ function rallyResults(R, w, r) {
   lines.push(['макс. скорость', kmh + ' км/ч']);
   resultsFill({ verdict: record ? 'НОВЫЙ РЕКОРД' : (fin ? 'ФИНИШ · ' + fmtT(t) : 'СОШЁЛ С ДИСТАНЦИИ'), win: fin, who: 'пакетное ралли · ' + (L ? L.RT.route.n.toLowerCase() : ''),
     sub: record ? fmtT(t) + ' - теперь это твой призрак' : (fin ? (best ? 'рекорд остался ' + fmtT(best.t) : '') : 'без финиша рекорд не считается'),
-    money: got.money, xp: got.xp, lvl: got.lvl, up: got.up, daily: got.daily, lines: lines,
+    money: got.money, xp: got.xp, lvl: got.lvl, up: got.up, daily: got.daily, season: got.season, lines: lines,
     players: [{ g: true, nick: 'Ты', note: fin ? fmtT(t) : 'сошёл' }, { g: true, nick: 'Призрак', note: best ? fmtT(best.t) : 'нет' }],
     caseLine: record ? 'Вася засёк по телефону. Говорит, «быстрее, чем такси»' : (fin ? 'секундомер не врёт: ещё попытка' : 'пакет вернулся в гараж') });
   $('vsAgain').classList.remove('hidden'); $('vsSwap').classList.add('hidden'); $('vsWait').classList.add('hidden');
@@ -8638,6 +8638,9 @@ $('tasksBtn').addEventListener('click', openTasks);
 $('mnDaily').addEventListener('click', openTasks);
 $('tasksBack').addEventListener('click', function () { $('tasks').classList.add('hidden'); $('menu').classList.remove('hidden'); });
 $('rallyBtn').addEventListener('click', rallyOpen); // этап 5.4
+function seasonOpen() { $('menu').classList.add('hidden'); $('season').classList.remove('hidden'); seasonRender(); } // этап 7.6
+$('mnSeason').addEventListener('click', seasonOpen);
+$('seasonBack').addEventListener('click', function () { $('season').classList.add('hidden'); $('menu').classList.remove('hidden'); menuRefresh(); });
 $('onbSkip').addEventListener('pointerdown', function (e) { e.stopPropagation(); e.preventDefault(); onbDone(RACE, true); RACE.toast('обучение пропущено', '#d6d9e0'); });
 $('rallyBack').addEventListener('click', function () { $('rally').classList.add('hidden'); $('menu').classList.remove('hidden'); });
 
