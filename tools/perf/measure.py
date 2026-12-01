@@ -16,7 +16,7 @@
 FPS в headless (программный GPU SwiftShader) не показателен - реальный FPS
 меряем на телефоне. Draw calls, треугольники и время главного потока - показательны.
 """
-import functools
+import functools, re
 import http.server
 import json
 import shutil
@@ -33,7 +33,8 @@ SRC = Path(sys.argv[1]).resolve()
 OUT = Path(sys.argv[2]).resolve()
 OUT.mkdir(parents=True, exist_ok=True)
 SEED = int(sys.argv[3]) if len(sys.argv) > 3 else 12345
-EXTRA = sys.argv[4] if len(sys.argv) > 4 else ""  # например q=high - зафиксировать пресет
+EXTRA = sys.argv[4] if len(sys.argv) > 4 else ""  # например q=high - зафиксировать пресет; q=high&city=5 - «Свободный город», 5 звёзд
+CITY = int(re.search(r"city=(\d)", EXTRA).group(1)) if re.search(r"city=(\d)", EXTRA) else 0
 CHROME = "/usr/bin/google-chrome"
 GL_ARGS = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
 PHONE = dict(viewport={"width": 915, "height": 412}, device_scale_factor=2.625, is_mobile=True, has_touch=True,
@@ -127,9 +128,18 @@ def run(browser, url, cpu_rate, shots):
         page.screenshot(path=str(OUT / "01_menu.png"))
     page.evaluate(PROBE)
     t1 = time.time()
+    if CITY:
+        page.evaluate("window.__G.RACE.nextMode = 'city'")
     page.evaluate(f"window.__G.raceCountdown({SEED}, 'gegich', true)")
     first_race = round(time.time() - t1, 2)
     page.wait_for_timeout(4500)
+    if CITY:  # держим погоню на CITY звёздах, пока полиция съезжается (машины появляются по одной)
+        page.wait_for_function("window.__G.RACE.active && !window.__G.RACE.frozen", timeout=180000)  # отсчёт кончился (на медленной эмуляции - дольше 4,5 с)
+        # в эмуляции телефона кадров мало и время игры почти стоит: 16 с погони прогоняем без отрисовки, чтобы съехались все машины
+        page.evaluate("""(n) => { const R = window.__G.RACE; const keep = () => { const C = R.city; if (!C) return; C.W.heat = n + 0.2; C.W.stars = n; C.W.state = 'pursuit'; C.W.lostT = 0; R.ar = 0; if (R.me) R.me.hp = 100; };
+          setInterval(keep, 200); const rr = window.__G.renderer, real = rr.render; rr.render = function () {}; // тик рисует кадр - на время прогона без отрисовки
+          try { for (let i = 0; i < 16 * 30; i++) { keep(); R.tick(1 / 30); } } finally { rr.render = real; } }""", CITY)
+        page.wait_for_timeout(1500)
     page.evaluate("window.__p.calls.length = window.__p.tris.length = window.__p.loop.length = 0")
     page.keyboard.down("ArrowUp")
     page.wait_for_timeout(9000)
@@ -138,6 +148,8 @@ def run(browser, url, cpu_rate, shots):
     page.keyboard.up("ArrowUp")
     p = page.evaluate("window.__p")
     scene = page.evaluate(SCENE)
+    if CITY:
+        scene["city"] = page.evaluate("(() => { const C = window.__G.RACE.city; return C ? { units: C.units.length, types: C.units.map((u) => u.unit.type).join(','), heli: C.heli.on, stars: C.W.stars } : null; })()")
     if shots:
         page.set_viewport_size({"width": 412, "height": 915})
         page.wait_for_timeout(1500)

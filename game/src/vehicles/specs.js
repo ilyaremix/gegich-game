@@ -16,6 +16,8 @@ export const VEH = {
   sport: { n: 'СПОРТКАР', name: 'Спорткар', cls: 'купе', max: 40, acc: 22, turn: 2.65, grip: 8.8, arm: 1.35, kmh: 300, hp: 520, kg: 1450, note: 'быстрый, но хрупкий', latG: 44, yawK: 16, assist: 6, drive: 'rwd', rollK: 0.0009, pitchK: 0.001, springK: 170, springC: 15, shiftT: 0.16 },
   kamaz: { n: 'КАМАЗ', name: 'КамАЗ', cls: 'КамАЗ-5511', max: 26, acc: 11, turn: 1.5, grip: 7, arm: 0.3, kmh: 95, hp: 210, kg: 9000, note: 'танк', circ: [[-2.5, 1.4], [0, 1.4], [2.5, 1.4]], big: 2, latG: 19, yawK: 5.5, assist: 10, drive: 'awd', rollK: 0.0026, pitchK: 0.0018, springK: 55, springC: 6, shiftT: 0.5 },
 };
+// этап 5.2: «буханка» ОМОН - тяжёлая, полный привод, тараном расталкивает лёгкие машины
+VEH.omon = { n: 'ОМОН', name: '«Буханка» ОМОН', cls: 'УАЗ-452', max: 31, acc: 15.5, turn: 1.95, grip: 7, arm: 0.45, kmh: 127, hp: 112, kg: 2650, note: 'ОМОН на «буханке»', circ: [[-1.05, 1.35], [1.05, 1.35]], latG: 29, yawK: 8.5, assist: 9, drive: 'awd', rollK: 0.0036, pitchK: 0.003, springK: 70, springC: 7 };
 VEH.vestaC = Object.assign({}, VEH.vesta, { n: 'ВЕСТА', name: 'Веста', cls: 'Lada Vesta', arm: 1, note: 'гражданская' });
 VEH.uazC = Object.assign({}, VEH.uaz, { n: 'УАЗ', name: 'УАЗ', cls: 'УАЗ «Патриот»', arm: 0.65, note: 'гражданский' });
 for (const k in VEH) VEH[k].id = k;
@@ -33,4 +35,4 @@ export const PAL = {
 export function vehType(n) { return n >= 100 ? PARK[(n - 100) % PARK.length] : TRAF[n % TRAF.length]; }
 export function vehCol(n) { const p = PAL[vehType(n)] || ['#888888']; return p[(n * 7 + 3) % p.length]; }
 // гараж: что показываем на круге (Жига своя, остальные - где найти)
-export const GARAGE = ['zhiga', 'nine', 'priora', 'taxi', 'merc', 'sport', 'gazel', 'paz', 'kamaz', 'vesta', 'uaz'];
+export const GARAGE = ['zhiga', 'nine', 'priora', 'taxi', 'merc', 'sport', 'gazel', 'paz', 'kamaz', 'vesta', 'uaz', 'omon'];

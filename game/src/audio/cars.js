@@ -19,6 +19,7 @@ export const ENG = {
   paz: { cyl: 8, idle: 650, red: 3600, body: 90, k0: 2, bright: 0.65, rough: 0.35, half: 0.55, noise: 0.5, pops: 0.1 },
   merc: { cyl: 6, idle: 700, red: 6200, body: 140, k0: 3, bright: 0.9, rough: 0.06, half: 0.05, noise: 0.35, pops: 0.3 },
   sport: { cyl: 6, idle: 950, red: 8200, body: 280, k0: 5, bright: 1.35, rough: 0.08, half: 0.08, noise: 0.5, pops: 1, turbo: 1 },
+  omon: { cyl: 4, idle: 700, red: 4200, body: 105, k0: 3, bright: 0.7, rough: 0.55, half: 0.3, noise: 0.55, pops: 0.25 },
   kamaz: { cyl: 8, idle: 600, red: 2600, body: 75, k0: 2, bright: 0.55, rough: 0.45, half: 0.55, noise: 0.6, pops: 0, diesel: 1, turbo: 0.6 },
 };
 

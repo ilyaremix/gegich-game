@@ -39,7 +39,7 @@ export function playDeliver(R, g) {
   if (!g.local) return pr;
   R.earn = (R.earn || 0) + pr.total; R.ordPay += pr.total; R.ordTips += Math.max(0, pr.tip);
   if (pr.late) R.ordLate++; if (pr.broke) R.ordBroke++; if (o.cond === 'fragile' && !pr.broke && !o.hits) R.ordClean++;
-  R.toast((pr.broke ? 'РАЗБИЛ - НЕ ЗАПЛАТИЛИ' : 'ЗАКАЗ ' + (R.pk + 1) + '/' + R.pkMax + ' · +' + rub(pr.total)), pr.broke ? '#D9261C' : '#12A150', 'b');
+  R.toast((pr.broke ? 'РАЗБИЛ - НЕ ЗАПЛАТИЛИ' : 'ЗАКАЗ ' + (R.pk + 1) + (isFinite(R.pkMax) ? '/' + R.pkMax : '') + ' · +' + rub(pr.total)), pr.broke ? '#D9261C' : '#12A150', 'b');
   const good = pr.lines.filter(function (l) { return l[1] > 0; }).map(function (l) { return l[0] + ' +' + l[1]; }), bad = pr.lines.filter(function (l) { return l[1] < 0; }).map(function (l) { return l[0] + ' ' + l[1]; });
   if (good.length) R.toast(good.slice(0, 2).join(' · '), '#9be564');
   if (bad.length) R.toast(bad.slice(0, 2).join(' · '), '#ff5a5f');

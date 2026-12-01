@@ -58,6 +58,8 @@ export function decalAtlas() {
   x.fillStyle = '#ffffff'; x.textAlign = 'center'; x.font = F(800, 44); x.fillText('ГРУЗОПЕРЕВОЗКИ', 768, 300, 490);
   x.font = F(700, 32); x.fillText('ПЕРЕЕЗДЫ · 8 (812) 220-04-04', 768, 345, 490);
   DEC.tent = rect(512, 272, 512, 96);
+  text('omonW', 'ОМОН', 0, 368, 384, 96, '#ffffff', 82); // этап 5.2: «буханка» ОМОН
+  text('polY', 'ПОЛИЦИЯ', 384, 368, 384, 72, '#ffd23f', 54);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   ATLAS = t; return t;
 }
@@ -640,6 +642,42 @@ RECIPES.uazC = Object.assign({}, RECIPES.uaz, { paint: '#3d5a3c', police: false 
  * Собрать машину. o: { paint (hex; null - белая краска под цвет экземпляра батча), glass (стёкла отдельным мешем),
  *   police (ливрея и мигалка), driver ('gegich' | 'cop' | 'civ'), packet }
  */
+/* этап 5.2: УАЗ-452 «буханка» ОМОН - кабина над мотором, круглые фары, округлая крыша; тёмно-синяя с белой полосой, «люстра» */
+RECIPES.omon = {
+  L: 4.36, W: 1.94, H: 2.06, paint: '#1d2a47', pr: 0.38, pm: 0.12, pillar: 'paint', police: true,
+  build(c, o) {
+    const m = c.m, white = mt('#eef0f2', 0.35, 0.1, 0.5);
+    c.H = hull(c.mb, c.gb, {
+      L: c.L, W: c.W, bot: 0.47, under: 0.03, rb: 0.1, rs: 0.1, rr: 0.26, bulge: 0.02, deck: 0.03, tum: 0.06, hoodCrown: 0.02, roofCrown: 0.06, step: 0.12,
+      keys: [[0, 0.98, null, 0.9], [0.05, 1.12, null, 0.96], [0.1, 1.18, 1.22, 0.99], [0.42, 1.24, 1.98, 1], [0.7, 1.25, 2.04, 1], [4.02, 1.25, 2.04, 1], [4.26, 1.25, 1.98, 1], [4.36, 1.22, 1.86, 0.97]],
+      botKeys: [[0, 0.56], [0.35, 0.47], [4.0, 0.47], [4.36, 0.56]], arches: [{ s: 0.98, r: 0.45, y: 0.38 }, { s: 3.28, r: 0.45, y: 0.38 }],
+      ws: [0.1, 0.42], sw: [0.5, 4.22], pillars: [[1.2, 1.3], [2.25, 2.33], [3.2, 3.28]], rearGlass: true, capRPart: PART.trunk, capRw: 0.8,
+      doors: [0.45, 1.22], gaps: [0.45, 1.22, 2.3, 3.2], bands: [{ y0: 0.9, y1: 1.04, m: white, s0: 0.12, s1: 4.3 }], m: Object.assign({}, m),
+    });
+    const z0 = c.z0, zr = c.z(c.L);
+    // решётка-«жабры» и круглые фары
+    for (let k = 0; k < 5; k++) box(c.mb, m.grille, 0, 0, 0.74 + k * 0.055, z0 - 0.01, 0.52, 0.026, 0.03, 0.006);
+    for (let sd = -1; sd <= 1; sd += 2) {
+      c.lamp('hl', sd * 0.62, 0.9, 0.0, 0, 0, { round: 0.095, d: 0.05 });
+      c.lamp('turn', sd * 0.82, 0.74, 0.02, 0.05, 0.05, { round: 0.04, d: 0.03, glow: false });
+      c.lamp('tl', sd * 0.86, 1.02, c.L + 0.005, 0.08, 0.2, { d: 0.04, bezel: m.gloss });
+      box(c.mb, m.black, 0, sd * 0.98, 0.52, c.z(2.2), 0.08, 0.05, 1.7, 0.02); // подножка
+    }
+    box(c.mb, m.black, PART.bumpF, 0, 0.55, z0 - 0.09, 1.9, 0.16, 0.14, 0.04);
+    box(c.mb, m.black, PART.bumpR, 0, 0.56, zr + 0.07, 1.9, 0.14, 0.12, 0.04);
+    c.plate(0, 0.55, z0 - 0.17, PI, 1, PART.bumpF);
+    c.plate(0, 0.8, zr + 0.01, 0, 1, PART.trunk);
+    if (c.gb) box(c.gb, m.glassVC, PART.trunk, 0, 1.55, zr + 0.006, 1.2, 0.36, 0.01, 0.03); else box(c.mb, m.glassVC, PART.trunk, 0, 1.55, zr + 0.006, 1.2, 0.36, 0.01, 0.03);
+    c.ex.push([-0.55, 0.45, zr + 0.08]);
+    c.mirror(0.5, 1.5, 1.02, m.black, 0.16);
+    c.handles([1.1, 2.25], 1.12, m.black); c.wipers(0.14, 1.2, 1.4);
+    c.sideDecal('omonW', 2.75, 0.74, 0.86, 0.22); c.sideDecal('polY', 1.75, 1.13, 0.62, 0.12);
+    c.lightbar(1.0, 2.04, 1.3);
+    c.interior(0.3, 4.2, 0.6, 1.2, 0.82, { driver: o.driver, dash: 0.24, rows: [0.95, 2.6, 3.4], dy: 0.04 });
+    c.axles([{ s: 0.98, x: 0.8, r: 0.38, w: 0.24, steer: true, ar: 0.44, ay: 0.38 }, { s: 3.28, x: 0.8, r: 0.38, w: 0.24, ar: 0.44, ay: 0.38 }], { rim: 'truck', rimC: '#5a5f66', rimK: 0.5 });
+  },
+};
+
 export function buildVehicle(type, o) {
   const R = RECIPES[type] || RECIPES.zhiga;
   o = Object.assign({ police: R.police !== undefined ? R.police : (type === 'vesta' || type === 'uaz') }, o || {});

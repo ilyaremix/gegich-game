@@ -17,6 +17,7 @@ export const STY = {
   escape: { t: 'ВЫРВАЛСЯ', p: 300, big: true },
   pit: { t: 'ПИТ-МАНЁВР', p: 300, big: true },
   plane: { t: 'ПОЙМАЛ ПЯТИТЫСЯЧНУЮ', p: 150 },
+  evade: { t: 'ЧИСТЫЙ УХОД', p: 300 },
 };
 export const HOLD = 2.5, LV_PTS = 900, LV_MAX = 4, LV_DECAY = 1 / 30, NITRO_PER_PT = 1 / 2000;
 

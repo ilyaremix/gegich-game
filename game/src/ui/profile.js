@@ -28,6 +28,8 @@ export function rub(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\
 export const PK_PAY = 300, TASK_PAY = 200, WIN_PAY = 800, PLANE_PAY = 5000; // самолётик с Дома Зингера - 5000 ₽, как в 2012-м
 // res: { role, win, solo, pk, tasks, kmh, st, reason, t }
 export function raceReward(res) {
+  // этап 5.2: смена «Свободного города» - выручка за смену (заказы, уходы от погони, самолётики) минус штраф, если задержали
+  if (res.mode === 'city') return { money: res.cityPay || 0, xp: 30 + (res.pk || 0) * 25 + (res.evaded || 0) * 40 + (res.maxStars || 0) * 15 + Math.min(150, Math.round((res.style || 0) / 100)) };
   let money = 100, xp = 50;
   if (res.role === 'gegich') { money += res.orderPay !== undefined ? res.orderPay : res.pk * PK_PAY; xp += res.pk * 25; } // этап 5.1: заказы платят по-разному
   money += res.stylePay || 0; xp += Math.min(150, Math.round((res.style || 0) / 100));
@@ -54,6 +56,8 @@ const POOL = [
   { k: 'jump', t: 'Прыгни с трамплина {n} раз', ns: [6, 8], pay: 400, f: function (r) { return r.st.jump || 0; } },
   { k: 'online', t: 'Сыграй {n} гонки с друзьями', ns: [2], pay: 700, f: function (r) { return r.solo ? 0 : 1; } },
   { k: 'races', t: 'Сыграй {n} гонки', ns: [3], pay: 300, f: function () { return 1; } },
+  { k: 'evade', t: 'Уйди от погони {n} раза в «Свободном городе»', ns: [2, 3], pay: 600, f: function (r) { return r.evaded || 0; } },
+  { k: 'stars', t: 'Доживи до {n} звёзд розыска', ns: [3, 4], pay: 700, max: true, f: function (r) { return r.maxStars || 0; } },
 ];
 
 function today() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
@@ -89,6 +93,7 @@ export function applyRace(res) {
     if (x.p >= x.n) { x.p = x.n; x.done = true; rw.money += p.pay; rw.xp += 100; done.push({ text: p.t.replace('{n}', x.n), pay: p.pay }); }
   });
   PROF.money += rw.money; PROF.xp += rw.xp; PROF.races++; if (res.win) PROF.wins++;
+  if (res.mode === 'city') { PROF.evaded = Math.round(((PROF.evaded || 0) * 0.8 + (res.evaded || 0)) * 10) / 10; PROF.busted = Math.round(((PROF.busted || 0) * 0.7 + (res.busted ? 1 : 0)) * 10) / 10; } // для «режиссёра» полиции
   save();
   const lv = level(PROF.xp);
   return { money: rw.money, xp: rw.xp, daily: done, lvl: lv, up: lv.lvl > lv0 };

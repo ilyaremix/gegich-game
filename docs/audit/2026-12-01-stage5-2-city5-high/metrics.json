@@ -1,0 +1,123 @@
+{
+  "file": "index.html",
+  "bytes": 2006318,
+  "gzip_bytes": 683008,
+  "date": "2026-12-01 02:41",
+  "phone": "915x412 (landscape) @2.625, Android UA, SwiftShader",
+  "seed": 12345,
+  "extra": "q=high&city=5",
+  "runs": [
+    {
+      "cpu_slowdown": 1,
+      "wall_load_s": 19.99,
+      "navigation_ms": {
+        "domInteractive": 101,
+        "load": 6241
+      },
+      "first_race_start_s": 1.61,
+      "draw_calls": {
+        "avg": 212.1,
+        "median": 215,
+        "p90": 230,
+        "max": 236,
+        "n": 604
+      },
+      "triangles": {
+        "avg": 474423.1,
+        "median": 474772,
+        "p90": 496650,
+        "max": 497748,
+        "n": 604
+      },
+      "main_thread_ms_per_frame": {
+        "avg": 19.9,
+        "median": 14.9,
+        "p90": 26,
+        "max": 79.5,
+        "n": 16
+      },
+      "scene": {
+        "meshes": 517,
+        "visibleMeshes": 219,
+        "outlineCopies": 0,
+        "shadowCasters": 60,
+        "instancedMeshes": 46,
+        "instances": 6104,
+        "sprites": 284,
+        "lights": 4,
+        "materials": 192,
+        "shaderPrograms": 105,
+        "geometries": 521,
+        "textures": 208,
+        "pixelRatio": 1.5,
+        "drawingBuffer": [
+          1372,
+          618
+        ],
+        "jsHeapMB": 140.4,
+        "city": {
+          "units": 5,
+          "types": "vesta,uaz,omon,omon,vesta",
+          "heli": true,
+          "stars": 5
+        }
+      }
+    },
+    {
+      "cpu_slowdown": 4,
+      "wall_load_s": 23.44,
+      "navigation_ms": {
+        "domInteractive": 185,
+        "load": 12926
+      },
+      "first_race_start_s": 4.89,
+      "draw_calls": {
+        "avg": 194.8,
+        "median": 198,
+        "p90": 209,
+        "max": 212,
+        "n": 343
+      },
+      "triangles": {
+        "avg": 429383.1,
+        "median": 430784,
+        "p90": 431050,
+        "max": 431460,
+        "n": 343
+      },
+      "main_thread_ms_per_frame": {
+        "avg": 41.8,
+        "median": 39.1,
+        "p90": 73.1,
+        "max": 73.1,
+        "n": 7
+      },
+      "scene": {
+        "meshes": 515,
+        "visibleMeshes": 216,
+        "outlineCopies": 0,
+        "shadowCasters": 58,
+        "instancedMeshes": 46,
+        "instances": 6160,
+        "sprites": 282,
+        "lights": 4,
+        "materials": 191,
+        "shaderPrograms": 102,
+        "geometries": 503,
+        "textures": 205,
+        "pixelRatio": 1.5,
+        "drawingBuffer": [
+          1372,
+          618
+        ],
+        "jsHeapMB": 172.9,
+        "city": {
+          "units": 5,
+          "types": "vesta,uaz,omon,vesta,omon",
+          "heli": true,
+          "stars": 5
+        }
+      }
+    }
+  ]
+}

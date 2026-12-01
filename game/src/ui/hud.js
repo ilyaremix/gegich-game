@@ -33,11 +33,14 @@ export function start(R) {
   lastRole = R.role; lastFoot = null; arrWas = 0; arrStampT = 0;
   Notify.clear();
   E.hCard.className = 'pp h-card' + (cop ? ' cop' : '');
-  E.hPlate.className = 'h-plate' + (cop ? ' cop' : '');
-  E.hPlate.innerHTML = cop
-    ? '<span class="pc b" id="hpA">ПОЛИЦИЯ 1</span><span class="pc d" id="hpT">03:00</span><span class="pc y" id="hpB">ЖИГА</span>'
-    : '<span class="hz haz"></span><span class="pc y" id="hpA">ПОЛИЦИЯ</span><span class="pc d" id="hpT">03:00</span>';
-  E.hpA = $('hpA'); E.hpT = $('hpT'); E.hpB = $('hpB');
+  E.hPlate.className = 'h-plate' + (cop ? ' cop' : '') + (R.city ? ' city' : '');
+  E.hPlate.innerHTML = R.city // этап 5.2: в «Свободном городе» вместо таймера - звёзды розыска и шкала ухода
+    ? '<span class="hz haz"></span><span class="pc y" id="hpA">ЧИСТО</span><span class="pc d hst" id="hpT"><i></i><i></i><i></i><i></i><i></i></span><span class="h-ev" id="hpEv"><i></i></span>'
+    : (cop
+      ? '<span class="pc b" id="hpA">ПОЛИЦИЯ 1</span><span class="pc d" id="hpT">03:00</span><span class="pc y" id="hpB">ЖИГА</span>'
+      : '<span class="hz haz"></span><span class="pc y" id="hpA">ПОЛИЦИЯ</span><span class="pc d" id="hpT">03:00</span>');
+  E.hpA = $('hpA'); E.hpT = $('hpT'); E.hpB = $('hpB'); E.hpEv = $('hpEv'); E.hst = E.hpT ? Array.prototype.slice.call(E.hpT.children) : [];
+  E.hCard.classList.toggle('city', !!R.city);
   renderAbil(R);
   E.rTasks.classList.toggle('open', !C.isTouch && window.innerWidth >= 1100);
   tasksOpenT = 0;
@@ -120,8 +123,8 @@ export function slow(R) {
   if (!cop) {
     // этап 5.1: карточка заказа - клиент, фраза, адрес, таймер, условие, оплата
     const s = R.pkSpot ? R.pkSpot() : null, dpk = s ? Math.round(Math.hypot(s[0] - me.x, s[1] - me.z)) : 0;
-    setT(E.hcTitle, foot ? 'ГЕГИЧ ПЕШКОМ' : 'ЗАКАЗ № ' + Math.min(C.RACE_PK, R.pk + 1));
-    setT(E.hcTag, R.pk + '/' + C.RACE_PK);
+    setT(E.hcTitle, foot ? 'ГЕГИЧ ПЕШКОМ' : 'ЗАКАЗ № ' + (R.city ? R.pk + 1 : Math.min(C.RACE_PK, R.pk + 1)));
+    setT(E.hcTag, R.city ? 'сделано ' + R.pk : R.pk + '/' + C.RACE_PK);
     if (o) {
       setT(E.hcWho, o.who); setT(E.hcPh, '«' + o.phrase + '»'); setT(E.hcL1, o.addr); setT(E.hcDist, dpk + ' м');
       const left = timeLeft(o, R.t), mine = R.geg === me;
@@ -156,8 +159,10 @@ export function slow(R) {
   // здоровье пешком
   if (foot) { const n = Math.ceil(Math.max(0, me.hp) / 20); E.hp.forEach(function (el, i) { el.classList.toggle('x', i < n); }); E.hcHp.classList.toggle('low', n <= 1); }
   // табло
-  setT(E.hpT, C.fmt(left));
-  if (!cop) {
+  if (R.city) cityPlate(R);
+  else setT(E.hpT, C.fmt(left));
+  if (R.city) { /* табло «Свободного города» - в cityPlate */ }
+  else if (!cop) {
     const d = Math.round(Math.hypot(me.x - ot.x, me.z - ot.z)), n = R.cops.length;
     setT(E.hpA, 'ПОЛИЦИЯ ' + d + ' м' + (n > 1 ? ' ×' + n : ''));
     E.hpA.className = 'pc ' + (d < 25 ? 'r' : 'y');
@@ -170,9 +175,9 @@ export function slow(R) {
   // деньги и задания
   setT(E.hCash, '+' + rub(R.earn || 0));
   let otk = 0; R.list.forEach(function (c) { if (c.role !== me.role) otk = Math.max(otk, c.tk || 0); });
-  setT(E.hTasks, 'задания ' + R.tasksDone + '/' + C.TASKS_WIN);
+  setT(E.hTasks, R.city ? 'задания ' + R.tasksDone : 'задания ' + R.tasksDone + '/' + C.TASKS_WIN);
   if (tasksOpenT > 0) { tasksOpenT -= 0.1; if (tasksOpenT <= 0) E.rTasks.classList.remove('open'); }
-  let th = '<div class="th">ЗАДАНИЯ ' + R.tasksDone + '/' + C.TASKS_WIN + (R.solo ? '' : ' · соперник ' + otk + '/' + C.TASKS_WIN) + ' · +' + rub(TASK_PAY) + '</div>';
+  let th = '<div class="th">ЗАДАНИЯ ' + (R.city ? R.tasksDone : R.tasksDone + '/' + C.TASKS_WIN) + (R.solo ? '' : ' · соперник ' + otk + '/' + C.TASKS_WIN) + ' · +' + rub(TASK_PAY) + '</div>';
   (R.tasks || []).forEach(function (tk) { const df = C.TASKDEF[tk.k], p = C.taskProg(R, tk); th += '<div class="tk2"><span>' + df.t + '</span><b>' + Math.min(Math.floor(p), df.g) + '/' + df.g + (df.u || '') + '</b></div>'; });
   if (E.rTasks._h !== th) { E.rTasks._h = th; E.rTasks.innerHTML = th; }
   // спидометр
@@ -219,6 +224,22 @@ function styleMeter(R) {
 function mm(s) { s = Math.max(0, Math.ceil(s)); const m = Math.floor(s / 60), c = s % 60; return m + ':' + (c < 10 ? '0' : '') + c; }
 function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
+/* ---------- табло «Свободного города»: полиция, звёзды розыска, шкала ухода ---------- */
+function cityPlate(R) {
+  const ch = C.cityHud ? C.cityHud(R) : null; if (!ch || !E.hpA) return;
+  const me = R.me; let near = 1e9, n = 0;
+  R.cops.forEach(function (c) { if (c.wreck > 0) return; n++; near = Math.min(near, Math.hypot(c.x - me.x, c.z - me.z)); });
+  let txt, cls = 'y';
+  if (ch.state === 'calm') { txt = near < 160 ? 'ПАТРУЛЬ ' + Math.round(near) + ' м' : 'ЧИСТО'; }
+  else if (ch.state === 'pursuit') { txt = 'ПОГОНЯ ' + (near < 1e8 ? Math.round(near) + ' м' : '') + (n > 1 ? ' ×' + n : ''); cls = near < 25 ? 'r' : 'y'; }
+  else { txt = 'ПОИСК'; cls = 'b'; }
+  setT(E.hpA, txt); E.hpA.className = 'pc ' + cls;
+  E.hst.forEach(function (el, i) { const on = i < ch.stars; if (el._on !== on) { el._on = on; el.classList.toggle('on', on); } });
+  const pc = 'pc d hst ' + ch.state + ((performance.now() / 300 | 0) % 2 ? ' ph' : ''); if (E.hpT.className !== pc) E.hpT.className = pc;
+  E.hPlate.classList.toggle('search', ch.state === 'search');
+  if (E.hpEv) E.hpEv.firstChild.style.width = Math.round(Math.min(1, ch.ev) * 100) + '%';
+}
+
 /* ---------- плашки состояний у спидометра ---------- */
 function states(R) {
   const me = R.me, s = [];
@@ -233,6 +254,8 @@ function states(R) {
   if (me.stall > 0) add('r', 'мотор заглох');
   if (R.heliT > 0 && R.role === 'guard') add('b', 'вертолёт', R.heliT);
   if (R.reveal > 0 && R.role === 'guard') add('b', 'жига на карте', R.reveal);
+  const ch = R.city && C.cityHud ? C.cityHud(R) : null;
+  if (ch && ch.state === 'search' && ch.hide > 1.4) add('g', 'укрытие: ' + (ch.hideK || 'затаился'));
   const h = s.slice(0, 4).join('');
   if (E.hStates._h !== h) { E.hStates._h = h; E.hStates.innerHTML = h; }
 }
@@ -258,8 +281,10 @@ export function radar(R) {
     (R.fakes || []).forEach(function (f) { add(f.x, f.z, 'gg', 'ЖИГА?', true); });
     R.cops.forEach(function (c) { if (c !== me) add(c.x, c.z, 'cp', 'ДПС'); });
   } else {
-    const near = R.copNear(me.x, me.z);
-    R.cops.forEach(function (c) { add(c.x, c.z, 'cp', c === near ? 'ДПС ' + Math.round(Math.hypot(c.x - me.x, c.z - me.z)) : 'ДПС', c === near); });
+    const near = R.copNear(me.x, me.z), ch = R.city && C.cityHud ? C.cityHud(R) : null;
+    R.cops.forEach(function (c) { if (c.wreck > 0) return; add(c.x, c.z, 'cp', c === near ? 'ДПС ' + Math.round(Math.hypot(c.x - me.x, c.z - me.z)) : 'ДПС', c === near); });
+    if (ch && ch.zone) add(ch.zone.x, ch.zone.z, 'nk', 'ПОИСК');
+    if (ch && ch.heli) add(ch.heli.x, ch.heli.z, 'cp', 'ВЕРТ');
   }
   if (box._h !== html) { box._h = html; box.innerHTML = html; }
 }
