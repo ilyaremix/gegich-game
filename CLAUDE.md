@@ -194,6 +194,24 @@
     переносит фары-прожектор и ореолы). Вид уходит в сеть полем `lk` сообщения `rs` (раз в ~2 с, `lookPack`), чужой вид - `raceRemoteLook`.
     Доп. заказы - `R.extra` (`playSlots`, `R.spotBusy`, `R.spotOf`), оранжевые маяки `R.beaconX`, строка в карточке `#hcX`, рулетка `pk2`.
     Образ на герое - `hero.setLook(top, bot, shoe)`: шейдер перекрашивает белое выше колен, синее и белое ниже голени (`chars/mats.js`).
+    Петербургские фишки (5.4): разводные мосты - `src/world/bridges.js` (без зависимостей, `node tools/test/bridges.mjs`): `findSpans` находит
+    пролёт над Невой у Дворцового, Троицкого и Литейного (две проезжие части - один пролёт `hw`), `spanState` - расписание по времени гонки
+    (`SCHED`: предупреждение, подъём, разведён, опускание; цикл 180 с, у мостов свой сдвиг `off`), `spanGround` - высота крыла или щель (вода);
+    крыло круче `STEEP` - стена. В spb.js настил и перила на пролёте не строятся, крылья - `bridgePrep/bridgeDraw` (свои меши у каждого моста,
+    дальние не рисуются). Разводятся только соло и не в ралли (`RW.spanOn`): онлайн у старой версии мосты сведены. Хуки: `rwGroundH`/`rwInWater`,
+    `bridgeCar` (сползание с крутого крыла), `bridgeTakeoff/bridgeLand` (перепрыгнул - стиль `bridge`, +1500 ₽, в городе `cityBridgeJump` -
+    погоня в поиск), полиция не строит маршрут через разведённый мост (`RoadNet.setCut` через `cityRoadCut`), трафик ждёт у пролёта.
+    Погода `raceWeather` (`WEATHER`: ночь, белые ночи, дождь - по зерну гонки, у всех в комнате одинаково; `R.weatherForce` - для тестов):
+    небо, туман, экспозиция, свет, окна; дождь - `rainMesh` (струи вокруг камеры в шейдере, 1 вызов), соло - шины держат на 10% хуже (`R.wetK`).
+    Шаверма-ларьки `R.shawa` (места `RW.shawaSpots`, модель `shawaGeo` - экземплярами): стоишь рядом - +45 к кузову, пешком - +60 здоровья.
+    Парадные: пеший Гегич стоит у стены (`K.nearWall`) - патруль видит только вплотную, укрытие x3. «Поребрик» - фразы `POREB` при ударе о бордюр.
+    «Пакетное ралли» - `src/play/rally.js` (`node tools/test/rally.mjs`): маршруты `ROUTES` через места `RW.spb.places`, путь по графу (`routePath`),
+    пункты `checkpoints`, ход `RallyRun` (отсечки), призрак `Ghost` (10 Гц, Int16 в base64, localStorage `gegich_rally`). В game.js: `raceRally(id)`,
+    `rallyStart/Tick/Results`, `R.pkSpot()` в ралли - следующий пункт (маяк, рулетка, миникарта работают сами), экран `#rally`, HUD - карточка и секундомер.
+    Онбординг - первая смена (`onbStart/onbTick`, localStorage `gegich_onb`): звонок Васи `#onbCall` (Сенная за краем карты - «на Казанской»),
+    газ и руль → первый заказ → 1 звезда → способности → уход → «Красава. Дальше сам»; потом подсказка, только если 75 с без заказа.
+    Голоса друзей - `src/audio/voices.js`: записи `src/assets/voice/<id>.mp3|ogg|m4a|webm|wav` играются вместо синтеза (`rSay`), id и фразы -
+    `docs/voices.md` (Вася `vasya_NN`, мегафон ДПС `dps_NN`; регистрация - `voiceRegister` после списков фраз в game.js).
   - `src/core/prefs.js` - настройки игрока (подсказки, автогаз, наклон, вибрация, громкость, кино-камера, тряска).
   - `src/ui/` - интерфейс «Протокол» (этап 1, вариант B из макетов): `ui.css` - все экраны и HUD,
     `hud.js` - HUD гонки (читает объект RACE, пишет в DOM), `notify.js` - надписи во время игры,
@@ -237,6 +255,8 @@ node tools/test/play.mjs                                         # геймпл�
 node tools/test/police.mjs                                       # розыск и полиция без браузера: поле Дейкстры, прогноз, звёзды, режиссёр, вождение (кривые улицы, физика машин)
 node tools/test/garage.mjs                                       # гараж без браузера: цены, покупка, прокачка и характеристики, вид, упаковка для сети
 python3 -I tools/test/garage.py next/index.html /tmp/gar high [webkit] [calls] [port]  # гараж в игре: вызовы фона, покупка, прокачка, вид, образ, смена на Газели (2 заказа)
+node tools/test/bridges.mjs && node tools/test/rally.mjs         # разводные мосты и ралли без браузера
+python3 -I tools/test/spb54.py next/index.html /tmp/s54 high [webkit] [weather,shawa,door,bridge,rally,onb,voices]  # 5.4 в игре; voices пишет docs/voices.md
 python3 -I tools/test/city.py next/index.html /tmp/city high [webkit]  # «Свободный город»: патруль, погоня 1/3/5 звёзд, ПИТ, уход, мойка, арест, сдать смену, вызовы отрисовки
 python3 -I tools/test/orders.py next/index.html /tmp/orders high [webkit]  # заказы и стиль в игре: бот развозит, карточки условий, впритирку, между патрульными, хрупкое, итог
 sh tools/assets/chars/fetch.sh /tmp/chars_src && python3 -I tools/assets/chars/build.py /tmp/chars_src game/src/assets/chars  # пересобрать персонажей

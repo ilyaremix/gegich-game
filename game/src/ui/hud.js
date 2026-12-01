@@ -5,6 +5,7 @@ import * as Notify from './notify.js';
 import { TASK_PAY, rub } from './profile.js';
 import { timeLeft, condLine, fmtMult } from '../play/orders.js';
 import { cosItem } from '../play/garage.js';
+import { fmtT, fmtD } from '../play/rally.js';
 
 let C = null;            // контекст из legacy: константы и колбэки
 const E = {};            // кэш элементов
@@ -35,13 +36,13 @@ export function start(R) {
   Notify.clear();
   E.hCard.className = 'pp h-card' + (cop ? ' cop' : '');
   E.hPlate.className = 'h-plate' + (cop ? ' cop' : '') + (R.city ? ' city' : '');
-  E.hPlate.innerHTML = R.city // этап 5.2: в «Свободном городе» вместо таймера - звёзды розыска и шкала ухода
+  E.hPlate.innerHTML = R.mode === 'rally' ? '<span class="hz haz"></span><span class="pc y" id="hpA">РАЛЛИ</span><span class="pc d" id="hpT">0:00.0</span>' : R.city // этап 5.4: в ралли - секундомер; 5.2: в «Свободном городе» - звёзды розыска и шкала ухода
     ? '<span class="hz haz"></span><span class="pc y" id="hpA">ЧИСТО</span><span class="pc d hst" id="hpT"><i></i><i></i><i></i><i></i><i></i></span><span class="h-ev" id="hpEv"><i></i></span>'
     : (cop
       ? '<span class="pc b" id="hpA">ПОЛИЦИЯ 1</span><span class="pc d" id="hpT">03:00</span><span class="pc y" id="hpB">ЖИГА</span>'
       : '<span class="hz haz"></span><span class="pc y" id="hpA">ПОЛИЦИЯ</span><span class="pc d" id="hpT">03:00</span>');
   E.hpA = $('hpA'); E.hpT = $('hpT'); E.hpB = $('hpB'); E.hpEv = $('hpEv'); E.hst = E.hpT ? Array.prototype.slice.call(E.hpT.children) : [];
-  E.hCard.classList.toggle('city', !!R.city);
+  E.hCard.classList.toggle('city', !!R.city); E.hCard.classList.toggle('rally', R.mode === 'rally');
   renderAbil(R);
   E.rTasks.classList.toggle('open', !C.isTouch && window.innerWidth >= 1100);
   tasksOpenT = 0;
@@ -121,7 +122,18 @@ export function slow(R) {
   if (lastFoot !== foot) { lastFoot = foot; card.classList.toggle('foot', foot); }
   const g = R.geg, ot = R.ot || me;
   const o = C.order ? C.order(R) : null;
-  if (!cop) {
+  if (R.rally) {
+    // этап 5.4: карточка ралли - маршрут, пункт, метры, рекорд, отсечка
+    const L = R.rally, nx = L.run.next, dn = nx ? Math.round(Math.hypot(nx.x - me.x, nx.z - me.z)) : 0, N = L.RT.cps.length;
+    setT(E.hcTitle, 'РАЛЛИ'); setT(E.hcTag, 'КП ' + Math.min(N, L.run.i + 1) + '/' + N);
+    setT(E.hcWho, L.RT.route.n); setT(E.hcTm, fmtT(L.run.t)); E.hcTm.className = 'hd hc-tm';
+    setT(E.hcPh, L.best ? 'рекорд ' + fmtT(L.best.t) + ' · призрак рядом' : 'первый заезд - призрака нет');
+    setT(E.hcL1, nx && nx.fin ? 'ФИНИШ' : 'до пункта'); setT(E.hcDist, dn + ' м');
+    const dl = L.run.delta, dh = dl === null ? '<span></span>' : '<span class="hc-dl ' + (dl < 0 ? 'g' : 'r') + '">отсечка ' + fmtD(dl) + ' с</span>';
+    if (E.hcL2a._h !== dh) { E.hcL2a._h = dh; E.hcL2a.innerHTML = dh; } E.hcL2a.className = '';
+    setT(E.hcL2b, ''); E.hcTbF.style.width = (Math.min(1, L.run.i / N) * 100).toFixed(1) + '%'; E.hcTb.className = 'hc-tb';
+    if (E.hcX && E.hcX._h) { E.hcX._h = ''; E.hcX.innerHTML = ''; E.hcX.classList.remove('on'); }
+  } else if (!cop) {
     // этап 5.1: карточка заказа - клиент, фраза, адрес, таймер, условие, оплата
     const s = R.pkSpot ? R.pkSpot() : null, dpk = s ? Math.round(Math.hypot(s[0] - me.x, s[1] - me.z)) : 0;
     setT(E.hcTitle, foot ? 'ГЕГИЧ ПЕШКОМ' : 'ЗАКАЗ № ' + (R.city ? R.pk + 1 : Math.min(C.RACE_PK, R.pk + 1)));
@@ -164,8 +176,9 @@ export function slow(R) {
   if (foot) { const n = Math.ceil(Math.max(0, me.hp) / 20); E.hp.forEach(function (el, i) { el.classList.toggle('x', i < n); }); E.hcHp.classList.toggle('low', n <= 1); }
   // табло
   if (R.city) cityPlate(R);
+  else if (R.rally) setT(E.hpT, fmtT(R.rally.run.t));
   else setT(E.hpT, C.fmt(left));
-  if (R.city) { /* табло «Свободного города» - в cityPlate */ }
+  if (R.city || R.rally) { /* табло «Свободного города» - в cityPlate, у ралли - секундомер */ }
   else if (!cop) {
     const d = Math.round(Math.hypot(me.x - ot.x, me.z - ot.z)), n = R.cops.length;
     setT(E.hpA, 'ПОЛИЦИЯ ' + d + ' м' + (n > 1 ? ' ×' + n : ''));

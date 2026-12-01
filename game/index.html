@@ -57,8 +57,9 @@
       <div class="mn-logo"><span class="pp hd l1">ГЕГИЧ:</span><span class="hd l2">ПАКЕТНЫЙ РЕЖИМ</span></div>
       <button class="hd b b-yel b-main" id="startBtn" type="button">ИГРАТЬ<span class="hw">свободный город</span></button>
       <button class="hd b b-paper b-on" id="onlineBtn" type="button">ОНЛАЙН С ДРУЗЬЯМИ<span class="hw blue">до 5 человек</span></button>
-      <div class="mn-grid g3">
+      <div class="mn-grid g4">
         <button class="hd b b-dark" id="chaseBtn" type="button">ПОГОНЯ</button>
+        <button class="hd b b-dark" id="rallyBtn" type="button">РАЛЛИ</button>
         <button class="hd b b-dark" id="garageBtn" type="button">ГАРАЖ</button>
         <button class="hd b b-dark" id="tasksBtn" type="button">ЗАДАНИЯ <span id="tasksCnt">0/3</span></button>
       </div>
@@ -161,6 +162,20 @@
   </div>
 </div>
 
+<!-- ===== этап 5.4: «Пакетное ралли» - выбор маршрута ===== -->
+<div id="rally" class="overlay scr dim hidden">
+  <div class="sc">
+    <div class="topbar"><button class="hw back" id="rallyBack" type="button">← меню</button></div>
+    <div class="cols">
+      <div class="side">
+        <span class="hd big-h">ПАКЕТНОЕ РАЛЛИ</span>
+        <span class="hw note-d">контрольные пункты на время по настоящим улицам. Полиции нет, поток есть. Полупрозрачная Жига - твой лучший заезд</span>
+      </div>
+      <div class="pp card tk-card"><span class="tp" style="left:46%"></span><span class="hd cap">МАРШРУТЫ</span><div id="rallyList"></div></div>
+    </div>
+  </div>
+</div>
+
 <!-- ===== пауза и настройки ===== -->
 <div id="settings" class="overlay scr dim hidden">
   <div class="sc">
@@ -236,6 +251,7 @@
       </div>
       <div class="h-feed" id="hFeed"></div>
     </div>
+    <div class="pp onb-call hidden" id="onbCall"><span class="hd oc-av">В</span><div class="oc-t"><b class="hd">ВАСЯ</b><span class="mono">входящий вызов</span><p class="hw" id="onbTxt"></p></div><button class="hd" id="onbSkip" type="button">ПРОПУСТИТЬ</button></div>
     <div class="h-top">
       <div class="h-tape" id="rRadar"><div id="rRadarIn"></div></div>
       <div class="h-plate" id="hPlate"></div>

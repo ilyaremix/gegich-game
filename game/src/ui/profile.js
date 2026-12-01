@@ -31,6 +31,7 @@ export const PK_PAY = 300, TASK_PAY = 200, WIN_PAY = 800, PLANE_PAY = 5000; // �
 // res: { role, win, solo, pk, tasks, kmh, st, reason, t }
 export function raceReward(res) {
   // этап 5.2: смена «Свободного города» - выручка за смену (заказы, уходы от погони, самолётики) минус штраф, если задержали
+  if (res.mode === 'rally') return { money: res.rallyPay || 0, xp: res.rallyXp || 0 }; // этап 5.4: ралли
   if (res.mode === 'city') return { money: res.cityPay || 0, xp: 30 + (res.pk || 0) * 25 + (res.evaded || 0) * 40 + (res.maxStars || 0) * 15 + Math.min(150, Math.round((res.style || 0) / 100)) };
   let money = 100, xp = 50;
   if (res.role === 'gegich') { money += res.orderPay !== undefined ? res.orderPay : res.pk * PK_PAY; xp += res.pk * 25; } // этап 5.1: заказы платят по-разному
@@ -64,6 +65,7 @@ const POOL = [
   { k: 'buyup', t: 'Поставь {n} улучшения в гараже', ns: [1, 2], pay: 400, g: true, f: function () { return 0; } },
   { k: 'look', t: 'Обнови вид машины: краска, диски, наклейки или багажник', ns: [1], pay: 300, g: true, f: function () { return 0; } },
   { k: 'carshift', t: 'Отработай смену в «Свободном городе» не на Жиге', ns: [1], pay: 700, need: function (g) { return g.own.length >= 2; }, f: function (r) { return r.mode === 'city' && r.car && r.car !== 'zhiga' ? 1 : 0; } },
+  { k: 'rally', t: 'Доедь до финиша в «Пакетном ралли»', ns: [1], pay: 400, f: function (r) { return r.mode === 'rally' && r.fin ? 1 : 0; } },
   { k: 'cargo', t: 'Развези {n} заказов на Газели или ПАЗике', ns: [5, 8], pay: 800, need: function (g) { return g.own.indexOf('gazel') >= 0 || g.own.indexOf('paz') >= 0; }, f: function (r) { return r.car === 'gazel' || r.car === 'paz' ? (r.pk || 0) : 0; } },
 ];
 

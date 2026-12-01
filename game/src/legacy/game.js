@@ -14,7 +14,7 @@ import { P as PREF } from '../core/prefs.js';
 import * as Notify from '../ui/notify.js';
 import * as HUD from '../ui/hud.js';
 import * as PROFILE from '../ui/profile.js';
-import { Load, menuRefresh, tasksRender, garageRender, garageSel, garageOpen, garageTab, settingsBind, settingsRender, resultsFill, share, BOT_URL } from '../ui/screens.js';
+import { Load, menuRefresh, tasksRender, garageRender, garageSel, garageOpen, garageTab, rallyRender, settingsBind, settingsRender, resultsFill, share, BOT_URL } from '../ui/screens.js';
 import { VERDICT, CASE_LINES, reasonLine } from '../ui/flavor.js';
 import { buildVehicle, decalAtlas } from '../vehicles/models.js';
 import { carMats, cloneMat, crackPatch } from '../vehicles/mats.js';
@@ -28,6 +28,9 @@ import { cityInit, cityStart, cityStop, cityTick, cityAI, cityOffense, cityWash,
 import { SHOP_BY, carSpec, cosOf, modelOpts, modelKey, lookPack, lookUnpack, cosItem, NO_RACK } from '../play/garage.js';
 import { buildGarage } from '../render/garage.js';
 import { findSpans, spansTick, spanGround, spanAt, spanLocal, spanEdges, JUMPA } from '../world/bridges.js';
+import { ROUTES, routePath, checkpoints, RallyRun, Ghost, fmtT, fmtD, rallyPay } from '../play/rally.js';
+import { RoadNet } from '../play/roadnet.js';
+import { voiceRegister, voiceUrl, voicePlay, voiceList, voiceFiles } from '../audio/voices.js';
 Load.set('code', 'ok'); Load.set('city', 'run'); Load.tip();
 /* этап 2.5: карта - центр Петербурга по OpenStreetMap (1:1); старая выдуманная карта - #map=old */
 var MAPID = /[#&]map=old\b/.test(location.hash) ? 'old' : 'spb', SPB = { data: null, err: null };
@@ -2778,7 +2781,7 @@ $('nickIn').value = (function () { try { return localStorage.getItem('gegich_nic
 $('nickIn').addEventListener('input', function () { try { localStorage.setItem('gegich_nick', $('nickIn').value.slice(0, 14)); } catch (e) {} });
 $('nickIn').addEventListener('keydown', function (e) { e.stopPropagation(); });
 $('lobbyBack').addEventListener('click', function () { netReset(); $('lobby').classList.add('hidden'); $('menu').classList.remove('hidden'); Game.screen = 'menu'; });
-$('vsAgain').addEventListener('click', function () { if (RACE.active && RACE.solo) { var r0 = RACE.role, cm = RACE.mode === 'city'; RACE.stop(); if (cm) raceCity(); else raceSolo(r0); return; } vsHostStart(false); });
+$('vsAgain').addEventListener('click', function () { if (RACE.active && RACE.solo) { var r0 = RACE.role, cm = RACE.mode === 'city', rl = RACE.mode === 'rally' ? RACE.rallyId : null; RACE.stop(); if (rl) raceRally(rl); else if (cm) raceCity(); else raceSolo(r0); return; } vsHostStart(false); });
 $('vsSwap').addEventListener('click', function () { if (RACE.active && RACE.solo) { var r1 = otherRole(RACE.role); RACE.stop(); raceSolo(r1); return; } vsHostStart(true); });
 $('vsMenu').addEventListener('click', function () {
   RACE.stop(); netReset(); VS = null; RAND = Math.random;
@@ -4755,7 +4758,8 @@ var RACE = {
     if (typeof roster === 'string') roster = [{ id: 'me', role: roster, nick: 'Ты' }, { id: 'bot', role: otherRole(roster), nick: 'Бот' }];
     if (this.city) cityStop(this); this.city = null;
     this.mode = solo && this.nextMode ? this.nextMode : 'chase'; this.nextMode = null; // этап 5.2: 'city' - «Свободный город»
-    if (this.mode === 'city') roster = [{ id: 'me', role: 'gegich', nick: 'Ты' }];
+    if (this.mode === 'city' || this.mode === 'rally') roster = [{ id: 'me', role: 'gegich', nick: 'Ты' }];
+    if (this.rally) rallyStop(this); this.rally = null;
     var myId = solo ? 'me' : NET.id;
     this.active = true; this.solo = !!solo; this.frozen = true; this.ended = false; this.t = 0; this.seed = seed;
     this.rng = seededRand(seed ^ 0x2104);
@@ -4784,6 +4788,7 @@ var RACE = {
     this.extra = []; this.pkSeq = idx; this.pkPtr = this.nextPk(0, this.geg); this.pkMax = RACE_PK; playStart(this); // этап 5.1: заказы и стиль
     playSlots(this); // этап 5.3: Газель и ПАЗик берут несколько заказов
     if (this.mode === 'city') { this.pkMax = Infinity; cityStart(this); } this.arK = 1;
+    if (this.mode === 'rally') { this.pkMax = Infinity; rallyStart(this); } // этап 5.4
     this.nitro = RW.nitroSpots.map(function () { return 0; });
     this.resetProps();
     this.buildTraffic(seed);
@@ -4798,6 +4803,7 @@ var RACE = {
     if (this.expSave === undefined) this.expSave = renderer.toneMappingExposure; renderer.toneMappingExposure = LOOK.raceExp;
     bloomTune(QL.Q.p.bloomK || 1, 0.92); GU.uLit.value = LOOK.raceLit;
     raceWeather(this); // этап 5.4: ночь, белые ночи или дождь
+    onbStart(this); // этап 5.4: первая смена - звонок Васи
     this.placeModels(0);
   },
   updOt: function () {
@@ -4849,7 +4855,7 @@ var RACE = {
     for (var i = 0; i < this.extra.length; i++) if (this.extra[i].ptr !== k && this.pkSeq[this.extra[i].ptr % n] === si) return true;
     return false;
   },
-  pkSpot: function () { return RW.spots[this.pkSeq[this.pkPtr % this.pkSeq.length]]; },
+  pkSpot: function () { if (this.rally) { var c = this.rally.run.next; return c.sp || (c.sp = [c.x, c.z, rwBaseY(c.x, c.z)]); } return RW.spots[this.pkSeq[this.pkPtr % this.pkSeq.length]]; },
   spotOf: function (ptr) { return RW.spots[this.pkSeq[ptr % this.pkSeq.length]]; },
   buildTraffic: function (seed) {
     var rr = seededRand(seed ^ 0x51ED), V = RW.gv, self = this;
@@ -5288,7 +5294,7 @@ var RACE = {
   rules: function (dt) {
     var g = this.geg, auth = this.solo || this.role === 'gegich', self = this;
     var s = this.pkSpot();
-    if (auth && g && !g.air && g.wreck <= 0 && Math.hypot(g.x - s[0], g.z - s[1]) < 4.2 && Math.abs(g.y - (s[2] || 0)) < 2) {
+    if (auth && g && !this.rally && !g.air && g.wreck <= 0 && Math.hypot(g.x - s[0], g.z - s[1]) < 4.2 && Math.abs(g.y - (s[2] || 0)) < 2) {
       playDeliver(this, g); // этап 5.1: оплата заказа (чаевые, условие, множитель стиля) - до pk++, пока заказ текущий
       this.pk++; Snd.steal(); Snd.coin(); this.fx.emit('spark', s[0], (s[2] || 0) + 2, s[1], '#ffd23f', 40, 7, 0.9, 5);
       if (!g.local) this.toast('ЖИГА ДОСТАВИЛА ЗАКАЗ ' + this.pk + '/' + RACE_PK, '#FF8A1F', 'b');
@@ -5325,7 +5331,7 @@ var RACE = {
     else this.ar -= dt * 0.2;
     this.ar = clamp(this.ar, 0, 1);
     if (this.ar >= 1) { this.end('guard', 'arrest', true); return; }
-    if (this.t >= RACE_LIMIT && this.mode !== 'city') this.end('gegich', 'time', true);
+    if (this.t >= RACE_LIMIT && this.mode !== 'city' && this.mode !== 'rally') this.end('gegich', 'time', true);
   },
   carContact: function () {
     var a = this.me, self = this;
@@ -5367,13 +5373,15 @@ var RACE = {
     if (local && !this.solo) netSend({ t: 'rend', w: w, r: r });
     var win = w === this.role; if (win) Snd.power(); else Snd.die();
     if (PAUSE.on) pauseClose(true); $('rUlt').classList.remove('show');
-    if (this.mode === 'city') this.toast(win ? 'СМЕНА СДАНА' : (r === 'wreck' && this.city && this.city.W.state === 'calm' ? 'ЖИГА РАЗБИТА' : 'ЗАДЕРЖАН'), win ? '#12A150' : '#D9261C', 'big');
+    if (this.mode === 'rally') this.toast(r === 'rally' ? 'ФИНИШ' : 'СОШЁЛ С ДИСТАНЦИИ', r === 'rally' ? '#12A150' : '#D9261C', 'big');
+    else if (this.mode === 'city') this.toast(win ? 'СМЕНА СДАНА' : (r === 'wreck' && this.city && this.city.W.state === 'calm' ? carWrecked(this.geg && this.geg.carId) : 'ЗАДЕРЖАН'), win ? '#12A150' : '#D9261C', 'big');
     else this.toast(win ? 'ПОБЕДА!' : 'ПОРАЖЕНИЕ', win ? '#12A150' : '#D9261C', 'big');
     var self = this; setTimeout(function () { self.showResult(w, r); }, 1800);
   },
   showResult: function (w, r) {
     if (!this.active) return;
     if (this.mode === 'city') { this.cityResults(w, r); return; } // этап 5.2: итог смены «Свободного города»
+    if (this.mode === 'rally') { rallyResults(this, w, r); return; } // этап 5.4: итог ралли
     var win = w === this.role, st; try { st = JSON.parse(localStorage.getItem('gegich_race') || '{}'); } catch (e) { st = {}; }
     var key = (this.role === 'gegich' ? 'g' : 'c') + (win ? 'W' : 'L'); st[key] = (st[key] || 0) + 1; try { localStorage.setItem('gegich_race', JSON.stringify(st)); } catch (e) {}
     var me = this.me, rst = this.st || {}, kmh = Math.round(this.maxSpd * 3.6), self = this;
@@ -5460,6 +5468,8 @@ var RACE = {
     if (!this.frozen && !this.ended) this.rules(dt);
     playTick(this, dt); // этап 5.1: таймер заказа и шкала стиля
     if (this.city) cityTick(this, dt); // этап 5.2: розыск и полиция
+    if (this.rally) rallyTick(this, dt); // этап 5.4: ралли
+    onbTick(this, dt); // этап 5.4: онбординг и подсказки, если застрял
     this.maxSpd = Math.max(this.maxSpd, Math.abs(me.vF || 0));
     if (!this.solo) {
       this.lastSend += dt; if (this.lastSend > 1 / 15) { this.lastSend = 0; this.send(); }
@@ -5787,6 +5797,8 @@ var RA = {
 var RVOICE = null;
 function rSay(text, pitch, rate) {
   if (!Snd.on || PREF.voice < 0.02) return;
+  // этап 5.4: запись голоса друга, если есть (src/assets/voice), иначе синтез
+  var vu = voiceUrl(text); if (vu && Snd.ok()) { try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {} voicePlay(Snd.ctx, Snd.sfx, vu, PREF.voice * 1.4, 1); return; }
   try {
     if (window.speechSynthesis && window.SpeechSynthesisUtterance) {
       if (!RVOICE) { var vs = speechSynthesis.getVoices() || []; RVOICE = vs.filter(function (v) { return /ru/i.test(v.lang); })[0] || null; }
@@ -5799,7 +5811,7 @@ function rSay(text, pitch, rate) {
 
 /* ---------- обратный отсчёт и управление ---------- */
 function raceCountdown(seed, roster, solo) {
-  ['lobby', 'vsOver', 'menu', 'over', 'garage', 'tasks', 'settings', 'benchRes'].forEach(function (id) { $(id).classList.add('hidden'); }); UI.garage = false;
+  ['lobby', 'vsOver', 'menu', 'over', 'garage', 'tasks', 'rally', 'settings', 'benchRes'].forEach(function (id) { $(id).classList.add('hidden'); }); UI.garage = false;
   RACE.start(seed, roster, solo); var role = RACE.role, nc = RACE.cops.length;
   var cd = $('countdown'); cd.classList.remove('hidden');
   var n = 3;
@@ -5817,6 +5829,7 @@ function raceCountdown(seed, roster, solo) {
 }
 function raceSolo(role) { goFullscreen(); Snd.start(); raceTrack.prime(); netReset(); NET.mode = 'race'; raceCountdown(Math.floor(Math.random() * 1e9), role || 'gegich', true); }
 function raceCity() { RACE.nextMode = 'city'; raceSolo('gegich'); } // этап 5.2: «Свободный город»
+function raceRally(id) { RACE.nextMode = 'rally'; RACE.rallyId = id || 'nevsky'; raceSolo('gegich'); } // этап 5.4: «Пакетное ралли»
 var RKEYS = { KeyW: 'gas', ArrowUp: 'gas', KeyS: 'brake', ArrowDown: 'brake', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'hb', ControlLeft: 'fire', ControlRight: 'fire', ShiftLeft: 'nitro', ShiftRight: 'nitro' };
 window.addEventListener('keydown', function (e) {
   if (!RACE.active || (e.target && e.target.tagName === 'INPUT')) return;
@@ -5893,6 +5906,8 @@ var GEG_HORN = ['ПИ-ПИ! ДОРОГУ ЛЕГЕНДЕ!', 'ПИЛИК-ПИЛИ�
 var GEG_PACK = ['ПАКЕТ МОЙ!', 'ДОСТАВКА ПО-ГЕГИЧЕВСКИ!', 'КЛИЕНТ ДОВОЛЕН!', 'ЕЩЁ ТЁПЛЫЙ!'];
 var TRAFFIC_LINES = ['ЭЙ, КУДА ПРЁШЬ?!', 'У МЕНЯ КРЕДИТ ЗА МАШИНУ!', 'ПРАВА КУПИЛ?!', 'Я ЖЕ С ДАЧИ ЕДУ!', 'МОЯ ЛАСТОЧКА!', 'ВИДЕОРЕГИСТРАТОР ВСЁ ПИШЕТ!'];
 var BANDIT_LINES = ['Стоять, Жига!', 'Пакеты гони!', 'Это наш район!', 'Тра-та-та, я художник!', 'Полиция? Не слышали!', 'Кто тут без пропуска?!', 'Гегич, должок!', 'Гони пышки!'];
+var ONB_LINES = ['Гегич, пакет на Казанской, у тебя минута!', 'Красава. Дальше сам.']; // этап 5.4: онбординг
+voiceRegister('vasya', ONB_LINES.concat(VASYA_CALL, VASYA_GIVE, VASYA_BAD, VASYA_COP, VASYA_GEG, VASYA_DODGE, VASYA_LINES), 'Вася'); voiceRegister('dps', MEGAPHONE, 'ДПС (мегафон)'); // этап 5.4: голоса друзей
 var STUNT_LINES = ['ВОТ ЭТО ПОЛЁТ!', 'ЖИГА УМЕЕТ ЛЕТАТЬ!', 'ГРАВИТАЦИЯ? НЕ СЛЫШАЛИ!', 'КАСКАДЁР ГОДА!', 'ПРИЗЕМЛЕНИЕ НА ПЯТЁРКУ!'];
 var HALU_TEXT = ['ПОЧЕМУ АСФАЛЬТ ФИОЛЕТОВЫЙ?', 'ГЕГИЧ, ТЫ КТО?', 'ФОНАРИ ПОЮТ...', 'Я СЛЫШУ ЦВЕТА', 'ПЫШКА СМОТРИТ НА МЕНЯ', 'КТО ВКЛЮЧИЛ РАДУГУ?', 'ДОРОГА ДЫШИТ...', 'ВАСЯ, ЧТО ЭТО БЫЛО?!'];
 var HALU_EMOJI = ['🐘', '🦄', '🍩', '🌈', '👁️', '🐙', '🥒', '🦩', '🍄', '🐸', '⭐', '🌀', '🐌', '🦖'];
@@ -7382,7 +7397,7 @@ function uiTick(dt) {
   document.body.classList.toggle('dimgl', !BENCH.active && (vis('lobby') || vis('tasks') || vis('settings') || vis('benchRes') || vis('vsOver')));
   if (TGA && TGA.BackButton) {
     if (!UI.backBound) { UI.backBound = true; try { TGA.BackButton.onClick(function () { if (UI.back && $(UI.back)) $(UI.back).click(); }); } catch (e) {} }
-    var back = vis('lobby') ? 'lobbyBack' : vis('garage') ? 'garBack' : vis('tasks') ? 'tasksBack' : (vis('settings') && PAUSE.on) ? 'pResume' : vis('settings') ? 'setBack' : vis('benchRes') ? 'benchBack' : '';
+    var back = vis('lobby') ? 'lobbyBack' : vis('garage') ? 'garBack' : vis('tasks') ? 'tasksBack' : vis('rally') ? 'rallyBack' : (vis('settings') && PAUSE.on) ? 'pResume' : vis('settings') ? 'setBack' : vis('benchRes') ? 'benchBack' : '';
     if (back !== UI.back) { UI.back = back; try { if (back) TGA.BackButton.show(); else TGA.BackButton.hide(); } catch (e) {} }
   }
 }
@@ -7392,7 +7407,7 @@ function settingsOpen(ctx) {
   var s = $('settings'); s.setAttribute('data-ctx', ctx);
   $('setTitle').textContent = ctx === 'pause' ? 'ПАУЗА' : 'НАСТРОЙКИ';
   $('setNote').textContent = ctx === 'pause' ? (RACE.mode === 'city' ? 'город стоит, пока ты здесь. Сдать смену - деньги в карман' : (RACE.solo ? 'гонка стоит, пока ты здесь' : 'в онлайне игра не стоит - полиция едет дальше')) : 'графика, звук, управление и подсказки';
-  $('pQuit').textContent = ctx === 'pause' && RACE.mode === 'city' ? 'СДАТЬ СМЕНУ' : 'ВЫЙТИ В МЕНЮ';
+  $('pQuit').textContent = ctx === 'pause' && RACE.mode === 'city' ? 'СДАТЬ СМЕНУ' : (ctx === 'pause' && RACE.mode === 'rally' ? 'СОЙТИ С ДИСТАНЦИИ' : 'ВЫЙТИ В МЕНЮ');
   s.classList.remove('hidden'); renderSettings(); settingsRender();
 }
 var PAUSE = { on: false };
@@ -7411,7 +7426,7 @@ function pauseClose() {
   $('settings').classList.add('hidden');
 }
 function pauseToggle() { if (PAUSE.on) pauseClose(); else pauseOpen(); }
-function pauseQuit() { pauseClose(); if (RACE.active && RACE.mode === 'city' && !RACE.ended) { RACE.end('gegich', 'shift', true); return; } $('vsMenu').click(); }
+function pauseQuit() { pauseClose(); if (RACE.active && RACE.mode === 'city' && !RACE.ended) { RACE.end('gegich', 'shift', true); return; } if (RACE.active && RACE.mode === 'rally' && !RACE.ended) { RACE.end('guard', 'quit', true); return; } $('vsMenu').click(); }
 $('pResume').addEventListener('click', function () { pauseClose(); });
 $('pQuit').addEventListener('click', pauseQuit);
 $('hPause').addEventListener('pointerdown', function (e) { e.stopPropagation(); e.preventDefault(); pauseOpen(); });
@@ -7584,6 +7599,107 @@ function bridgeLand(R, car, h) {
   if (R.city && cityBridgeJump(R, B.x, B.z)) R.toast('ПОГОНЯ ОСТАЛАСЬ НА ТОМ БЕРЕГУ', '#9be564', 'b');
   RA.melody(0.6); hap('heavy');
 }
+/* ---------- этап 5.4: «Пакетное ралли» - контрольные пункты на время, призрак лучшего заезда ----------
+   Маршрут строится по графу улиц через знаковые места (src/play/rally.js), пункты - через ~300 м. Погода - ночь, мосты сведены
+   (рекорды честные). Лучший заезд (время, отсечки, призрак) - localStorage 'gegich_rally'. */
+var RALLY_NET = null, RALLY_ROUTES = {};
+function rallyRecs() { try { return JSON.parse(localStorage.getItem('gegich_rally') || '{}') || {}; } catch (e) { return {}; } }
+function rallySaveRec(id, rec) { var all = rallyRecs(); all[id] = rec; try { localStorage.setItem('gegich_rally', JSON.stringify(all)); } catch (e) { /* место кончилось - без призрака */ try { rec.ghost = ''; all[id] = rec; localStorage.setItem('gegich_rally', JSON.stringify(all)); } catch (e2) {} } }
+function rallyRoute(id) {
+  if (RALLY_ROUTES[id]) return RALLY_ROUTES[id];
+  var route = ROUTES.filter(function (r) { return r.id === id; })[0] || ROUTES[0];
+  if (!RALLY_NET) RALLY_NET = new RoadNet(RW.gv);
+  var path = RW.spb ? routePath(RALLY_NET, RW.spb.places || [], route) : null;
+  if (!path) return null;
+  return (RALLY_ROUTES[id] = { route: route, path: path, cps: checkpoints(path, route.step) });
+}
+function rallyStart(R) {
+  var RT = rallyRoute(R.rallyId); if (!RT) { R.toast('маршрут не построился', '#ff5a5f'); return; }
+  var me = R.me, P = RT.path, k = Math.min(P.length - 1, 3), best = rallyRecs()[RT.route.id] || null;
+  me.x = P[0][0]; me.z = P[0][1]; me.y = rwBaseY(me.x, me.z); me.a = Math.atan2(-(P[k][0] - P[0][0]), -(P[k][1] - P[0][1])); me.vx = me.vz = 0;
+  var gh = best && best.ghost ? Ghost.unpack(best.ghost) : null, gm = null;
+  if (gh && gh.len) {
+    var GM = garModel(best.car && SHOP_BY[best.car] ? best.car : 'zhiga', STOCK_COS, 'classic');
+    gm = new THREE.Mesh(GM.V.body, new THREE.MeshBasicMaterial({ color: '#8fe3ff', transparent: true, opacity: 0.22, depthWrite: false })); gm.renderOrder = 3; R.scene.add(gm);
+    GM.V.glass && GM.V.glass.dispose(); GM.V.em && GM.V.em.dispose(); GM.V.dec && GM.V.dec.dispose();
+  }
+  R.rally = { RT: RT, run: new RallyRun(RT.route, RT.cps, best), rec: new Ghost(), ghost: gh, gm: gm, t0: -1, best: best, gp: {} };
+  R.toast('РАЛЛИ: ' + RT.route.n.toUpperCase(), '#FFD400', 'b');
+  R.toast(RT.cps.length + ' пунктов · ' + (best ? 'рекорд ' + fmtT(best.t) + ' - догоняй призрака' : 'первый заезд'), '#ffe9b0');
+}
+function rallyStop(R) { var L = R.rally; if (L && L.gm) { R.scene.remove(L.gm); L.gm.geometry.dispose(); L.gm.material.dispose(); } }
+function rallyTick(R, dt) {
+  var L = R.rally, me = R.me; if (!L || R.ended) return;
+  if (R.frozen) return;
+  if (L.t0 < 0) L.t0 = R.t;
+  var t = R.t - L.t0, ev = L.run.tick(t, me.x, me.z);
+  L.rec.rec(t, me.x, me.z, me.a);
+  if (ev) {
+    var dl = ev.delta === null ? '' : ' · ' + fmtD(ev.delta);
+    if (ev.e === 'fin') { L.finT = t; Snd.coin(); R.end('gegich', 'rally', true); }
+    else { R.toast('КП ' + (ev.i + 1) + '/' + L.RT.cps.length + dl, ev.delta === null ? '#FFD400' : (ev.delta < 0 ? '#12A150' : '#D9261C'), 'b'); Snd.coin(); hap('light'); }
+  }
+  if (L.gm) { var p = L.ghost.at(t, L.gp); if (p) { L.gm.visible = !p.end; L.gm.position.set(p.x, rwBaseY(p.x, p.z) + 0.02, p.z); L.gm.rotation.y = p.a; } }
+}
+function rallyResults(R, w, r) {
+  var L = R.rally, fin = r === 'rally' && L && L.finT !== undefined, t = fin ? L.finT : (L ? L.run.t : 0), best = L ? L.best : null, record = fin && (!best || t < best.t - 0.01);
+  var cpN = L ? L.run.splits.length : 0, pay = rallyPay(cpN, fin, record), kmh = Math.round(R.maxSpd * 3.6), id = L ? L.RT.route.id : R.rallyId;
+  if (record) rallySaveRec(id, { t: t, splits: L.run.splits.slice(), ghost: L.rec.pack(), car: R.geg ? R.geg.carId : 'zhiga', date: Date.now() });
+  var res = { role: 'gegich', win: fin, solo: true, mode: 'rally', fin: fin, record: record, pk: 0, tasks: 0, kmh: kmh, st: R.st || {}, reason: r, t: R.t, car: R.geg ? R.geg.carId : 'zhiga', rallyPay: pay.money, rallyXp: pay.xp };
+  var got = PROFILE.applyRace(res); R.lastRes = res;
+  var lines = [['маршрут', L ? L.RT.route.n : '-'], ['время', fin ? fmtT(t) : 'сошёл на ' + fmtT(t)], ['пункты', cpN + ' из ' + (L ? L.RT.cps.length : 0)]];
+  if (best) lines.push(['прошлый рекорд', fmtT(best.t) + (fin ? ' · ' + fmtD(t - best.t) + ' с' : '')]);
+  if (R.geg && R.geg.carId && R.geg.carId !== 'zhiga') lines.push(['машина', (VSPEC[R.geg.carId] || VSPEC.zhiga).name]);
+  lines.push(['макс. скорость', kmh + ' км/ч']);
+  resultsFill({ verdict: record ? 'НОВЫЙ РЕКОРД' : (fin ? 'ФИНИШ · ' + fmtT(t) : 'СОШЁЛ С ДИСТАНЦИИ'), win: fin, who: 'пакетное ралли · ' + (L ? L.RT.route.n.toLowerCase() : ''),
+    sub: record ? fmtT(t) + ' - теперь это твой призрак' : (fin ? (best ? 'рекорд остался ' + fmtT(best.t) : '') : 'без финиша рекорд не считается'),
+    money: got.money, xp: got.xp, lvl: got.lvl, up: got.up, daily: got.daily, lines: lines,
+    players: [{ g: true, nick: 'Ты', note: fin ? fmtT(t) : 'сошёл' }, { g: true, nick: 'Призрак', note: best ? fmtT(best.t) : 'нет' }],
+    caseLine: record ? 'Вася засёк по телефону. Говорит, «быстрее, чем такси»' : (fin ? 'секундомер не врёт: ещё попытка' : 'пакет вернулся в гараж') });
+  $('vsAgain').classList.remove('hidden'); $('vsSwap').classList.add('hidden'); $('vsWait').classList.add('hidden');
+  $('vsAgain').children[0].textContent = 'ЕЩЁ ЗАЕЗД'; $('vsAgain').children[1].textContent = 'тот же маршрут';
+  $('vsOver').classList.remove('hidden'); Game.screen = 'vsover'; document.body.classList.add('results');
+  raceTrack.stop();
+}
+function rallyOpen() { $('menu').classList.add('hidden'); $('rally').classList.remove('hidden'); rallyRender(ROUTES, rallyRecs(), fmtT, function (id) { $('rally').classList.add('hidden'); raceRally(id); }); }
+/* ---------- этап 5.4: онбординг на 60 секунд - первая смена в «Свободном городе» ----------
+   Звонок Васи → газ и руль → первый заказ → патруль (1 звезда) → способности → уход → «Красава. Дальше сам». Пропускается.
+   Потом подсказки - только если игрок застрял (долго без заказа). Сенная площадь за краем карты - Вася звонит про Казанскую. */
+function onbNeed() { try { return !localStorage.getItem('gegich_onb'); } catch (e) { return false; } }
+function onbDone(R, quiet) {
+  try { localStorage.setItem('gegich_onb', '1'); } catch (e) {}
+  $('onbCall').classList.add('hidden'); if (!R.onb) return; R.onb = null;
+  if (!quiet) { R.toast('КРАСАВА. ДАЛЬШЕ САМ', '#12A150', 'b'); rSay(ONB_LINES[1], 1.85, 1.15); }
+}
+function onbStart(R) {
+  R.onb = null; R.hintT = 0; $('onbCall').classList.add('hidden');
+  if (R.mode !== 'city' || !onbNeed()) return;
+  R.onb = { st: 0, t: 0, x: R.me.x, z: R.me.z };
+  $('onbTxt').textContent = '«' + ONB_LINES[0] + '»'; $('onbCall').classList.remove('hidden'); hap('medium');
+  setTimeout(function () { if (R.onb && R.onb.st === 0) rSay(ONB_LINES[0], 1.85, 1.2); }, 600);
+}
+function onbTick(R, dt) {
+  var me = R.me, O = R.onb;
+  if (!O) { // уже обучен: подсказка, только если долго без заказа и без погони
+    if (R.mode !== 'city' || R.frozen || R.ended) return;
+    R.hintT += dt; if (R.lastPk !== R.pk) { R.lastPk = R.pk; R.hintT = 0; }
+    if (R.hintT > 75 && R.city && R.city.W.state === 'calm') { R.hintT = 0; R.toast('пакет ждут у жёлтого столба света - стрелка на рулетке сверху', '#ffe9b0'); }
+    return;
+  }
+  if (R.frozen || R.ended) return;
+  O.t += dt; var T = document.body.classList.contains('touch');
+  if (O.st === 0 && O.t > 4.5) { O.st = 1; $('onbCall').classList.add('hidden'); R.toast(T ? 'газ - справа, руль - джойстик слева' : 'W - газ, A и D - руль, S - тормоз', '#ffe9b0'); }
+  if (O.st === 1 && Math.hypot(me.x - O.x, me.z - O.z) > 30) { O.st = 2; R.toast('вези пакет к жёлтому столбу света - метры в карточке слева', '#ffe9b0'); }
+  if (O.st === 2 && R.pk >= 1) {
+    O.st = 3; O.t3 = O.t;
+    if (R.city) R.city.W.offense('speed', true, me.x, me.z, 1.6);
+    R.toast('ПАТРУЛЬ НА ХВОСТЕ', '#D9261C', 'b');
+    R.toast(T ? 'кнопки справа - дым и масло: сбрось хвост' : 'E и Q - дым и масло: сбрось хвост', '#ffe9b0');
+    R.toast('потом во двор или под деревья - и затаись', '#ffe9b0');
+  }
+  if (O.st === 3 && O.t - O.t3 > 4 && (!R.city || R.city.W.state === 'calm' || O.t - O.t3 > 55)) onbDone(R);
+  if (O.t > 150) onbDone(R, true);
+}
 /* этап 5.4: шаверма-ларёк - бело-синий киоск с окошком, вертелом и козырьком (одна геометрия, цвета в вершинах) */
 var SHAWA = ['шаверма - топливо Петербурга', 'с собой, двойной сыр', 'в Москве это шаурма. мы не в Москве', 'шаверма лечит всё, кроме розыска', 'Гегич взял две - вторая Васе'];
 var SHAWA_G = null;
@@ -7691,6 +7807,9 @@ function openTasks() { $('menu').classList.add('hidden'); $('tasks').classList.r
 $('tasksBtn').addEventListener('click', openTasks);
 $('mnDaily').addEventListener('click', openTasks);
 $('tasksBack').addEventListener('click', function () { $('tasks').classList.add('hidden'); $('menu').classList.remove('hidden'); });
+$('rallyBtn').addEventListener('click', rallyOpen); // этап 5.4
+$('onbSkip').addEventListener('pointerdown', function (e) { e.stopPropagation(); e.preventDefault(); onbDone(RACE, true); RACE.toast('обучение пропущено', '#d6d9e0'); });
+$('rallyBack').addEventListener('click', function () { $('rally').classList.add('hidden'); $('menu').classList.remove('hidden'); });
 
 /* поделиться итогом */
 $('shareBtn').addEventListener('click', function () {
@@ -7705,5 +7824,5 @@ loadMissions();
 Game.init();
 renderMissions();
 // отладочный доступ для тестового стенда: открыть игру с #debug в адресе
-if (/debug/.test(location.hash)) window.__G = { THREE: THREE, playEvent: playEvent, playOrder: playOrder, playTick: playTick, raceCity: raceCity, cityHud: cityHud, cityOffense: cityOffense, carRepaint: carRepaint, renderer: renderer, RACE: RACE, RW: RW, MAP: function () { return MAPID; }, spbRoofH: spbRoofH, NET: NET, Game: Game, raceSolo: raceSolo, raceCountdown: raceCountdown, QL: QL, BENCH: BENCH, applyQualityRuntime: applyQualityRuntime, Notify: Notify, HUD: HUD, PROFILE: PROFILE, PREF: PREF, UI: UI, pauseOpen: pauseOpen, menuRefresh: menuRefresh, POST: POST, LOOK: LOOK, FMAT: FMAT, BATCH_MATS: BATCH_MATS, raceDoor: raceDoor, VSPEC: VSPEC, GAR3D: GAR3D, carImpact: carImpact, carRepair: carRepair, rwGroundH: rwGroundH, carGround: carGround, Snd: Snd, RA: RA, CAMW: CAMW, raceNuke: raceNuke, rwLOS: rwLOS, garModel: garModel, carPrep: carPrep };
+if (/debug/.test(location.hash)) window.__G = { THREE: THREE, playEvent: playEvent, playOrder: playOrder, playTick: playTick, raceCity: raceCity, cityHud: cityHud, cityOffense: cityOffense, carRepaint: carRepaint, renderer: renderer, RACE: RACE, RW: RW, MAP: function () { return MAPID; }, spbRoofH: spbRoofH, NET: NET, Game: Game, raceSolo: raceSolo, raceCountdown: raceCountdown, QL: QL, BENCH: BENCH, applyQualityRuntime: applyQualityRuntime, Notify: Notify, HUD: HUD, PROFILE: PROFILE, PREF: PREF, UI: UI, pauseOpen: pauseOpen, menuRefresh: menuRefresh, POST: POST, LOOK: LOOK, FMAT: FMAT, BATCH_MATS: BATCH_MATS, raceDoor: raceDoor, VSPEC: VSPEC, GAR3D: GAR3D, carImpact: carImpact, carRepair: carRepair, rwGroundH: rwGroundH, carGround: carGround, Snd: Snd, RA: RA, CAMW: CAMW, raceNuke: raceNuke, rwLOS: rwLOS, garModel: garModel, carPrep: carPrep, raceRally: raceRally, rallyRecs: rallyRecs, voiceList: voiceList, voiceFiles: voiceFiles };
 })();

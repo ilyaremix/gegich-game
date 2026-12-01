@@ -9,7 +9,7 @@ from playwright.sync_api import sync_playwright
 SRC = Path(sys.argv[1]).resolve(); OUT = Path(sys.argv[2]).resolve(); OUT.mkdir(parents=True, exist_ok=True)
 Q = sys.argv[3] if len(sys.argv) > 3 else 'high'
 WK = 'webkit' in sys.argv[4:]
-SC = ([a for a in sys.argv[4:] if a != 'webkit'] or ['weather,shawa,door,bridge,rally,onb'])[0].split(',')
+SC = ([a for a in sys.argv[4:] if a != 'webkit'] or ['weather,shawa,door,bridge,rally,onb,voices'])[0].split(',')
 class H(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
 srv = socketserver.TCPServer(("127.0.0.1", 0), functools.partial(H, directory=str(SRC.parent)))
@@ -25,7 +25,7 @@ with sync_playwright() as p:
     b = p.webkit.launch() if WK else p.chromium.launch(executable_path='/usr/bin/google-chrome', args=GL)
     ctx = b.new_context(viewport={"width": 915, "height": 412}, device_scale_factor=2, is_mobile=not WK, has_touch=True)
     ctx.route("**/*", lambda r: r.continue_() if r.request.url.startswith("http://127.0.0.1") else r.abort())
-    ctx.add_init_script("try { localStorage.setItem('gegich_onb', '1'); } catch (e) {}")  # онбординг проверяется отдельно
+    ctx.add_init_script("try { if (!sessionStorage.getItem('t54')) { sessionStorage.setItem('t54', '1'); localStorage.setItem('gegich_onb', '1'); } } catch (e) {}")  # онбординг проверяется отдельно
     pg = ctx.new_page()
     pg.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
     pg.on("pageerror", lambda e: errors.append("PAGEERROR " + str(e)))
@@ -85,6 +85,50 @@ with sync_playwright() as p:
         ok(cut and any(cut), f'полиция не строит маршрут через разведённый мост: {cut}')
         J("(() => { const R = __G.RACE, S = __G.RW.spans.find(s => s.name.indexOf('Дворцовый') >= 0); R.t = S.off + 15 + 14 + 10; R.tick(0.016); const me = R.me; R.dbgCam = [S.x - S.nx * 55 - S.ux * 30, 18, S.z - S.nz * 55 - S.uz * 30, S.x, 4, S.z, 50]; })()")
         pg.wait_for_timeout(400); shot('bridge_open'); J("__G.RACE.dbgCam = null")
+    if 'rally' in SC:
+        J("__G.RACE.active && __G.RACE.stop(); document.getElementById('menu').classList.remove('hidden')")
+        J("document.getElementById('rallyBtn').click()"); pg.wait_for_timeout(400)
+        nr = J("document.querySelectorAll('#rallyList .rly').length"); ok(nr >= 3, f'маршрутов в списке: {nr}')
+        shot('rally_menu')
+        J("document.querySelector('#rallyList [data-r=castle]').click()")
+        pg.wait_for_function("__G.RACE.active && !__G.RACE.frozen && __G.RACE.rally", timeout=60000); pg.wait_for_timeout(500)
+        r = J("(() => { const R = __G.RACE, L = R.rally; return { cps: L.RT.cps.length, len: Math.round(L.RT.cps[L.RT.cps.length - 1].d), title: document.getElementById('hcTitle').textContent, cops: R.cops.length, mode: R.mode, w: R.weather }; })()")
+        ok(r['cps'] >= 4 and r['title'] == 'РАЛЛИ' and r['cops'] == 0 and r['w'] == 'night', f'ралли «Вокруг замка»: {r}')
+        shot('rally_start')
+        RUN = "() => { const G = __G, R = G.RACE, L = R.rally, me = R.me, real = G.renderer.render; G.renderer.render = function () {}; try { for (const c of L.RT.cps) { for (let i = 0; i < 90 && !R.ended; i++) R.tick(1 / 30); me.x = c.x; me.z = c.z; me.vx = me.vz = 0; R.tick(1 / 30); if (R.ended) break; } } finally { G.renderer.render = real; } return { ended: R.ended, splits: L.run.splits.length, t: L.finT }; }"
+        r1 = J("(" + RUN + ")()")
+        ok(r1['ended'] and r1['splits'] == r['cps'], f'финиш после всех пунктов: {r1}')
+        pg.wait_for_function("!document.getElementById('vsOver').classList.contains('hidden')", timeout=30000)
+        v = J("document.getElementById('vsTitle').textContent"); rec = J("(() => { const r = __G.rallyRecs().castle; return r && { t: r.t, g: (r.ghost || '').length, n: r.splits.length }; })()")
+        ok(v == 'НОВЫЙ РЕКОРД' and rec and rec['g'] > 100, f'рекорд и призрак сохранены: {v} {rec}')
+        shot('rally_result')
+        J("document.getElementById('vsAgain').click()")
+        pg.wait_for_function("__G.RACE.active && !__G.RACE.frozen && __G.RACE.rally && !__G.RACE.ended", timeout=60000)
+        g = J("(() => { const R = __G.RACE, L = R.rally; for (let i = 0; i < 40; i++) R.tick(1 / 30); return { best: !!L.best, gm: !!L.gm, vis: L.gm && L.gm.visible, gx: L.gm && Math.round(L.gm.position.x) }; })()")
+        ok(g['best'] and g['gm'], f'второй заезд: призрак на трассе {g}')
+        J("(() => { const R = __G.RACE, me = R.me; R.dbgCam = [me.x + 10, me.y + 6, me.z + 10, me.x, me.y + 1, me.z, 55]; })()")
+        pg.wait_for_timeout(500); shot('rally_ghost'); J("__G.RACE.dbgCam = null")
+    if 'onb' in SC:
+        J("try { localStorage.removeItem('gegich_onb'); } catch (e) {}")
+        city('night')
+        r = J("(() => { const R = __G.RACE; return { onb: !!R.onb, call: !document.getElementById('onbCall').classList.contains('hidden'), txt: document.getElementById('onbTxt').textContent }; })()")
+        ok(r['onb'] and r['call'] and 'Казанской' in r['txt'], f'первая смена: звонок Васи {r}')
+        shot('onb_call')
+        STEP = "(a) => { const G = __G, R = G.RACE, me = R.me, real = G.renderer.render; G.renderer.render = function () {}; try { for (let i = 0; i < a.n; i++) { if (a.move && i === 0) { const sp = R.pkSpot(); me.x = sp[0]; me.z = sp[1]; me.y = sp[2] || 0; me.vx = me.vz = 0; } if (a.pk !== undefined) R.pk = a.pk; if (a.calm && R.city) { R.city.W.state = 'calm'; } R.tick(1 / 30); } } finally { G.renderer.render = real; } return { st: R.onb ? R.onb.st : 'done', stars: R.city ? R.city.W.stars : -1, state: R.city ? R.city.W.state : '' }; }"
+        a = J("(" + STEP + ")({ n: 160 })"); ok(a['st'] in (1, 2), f'через 5 с - газ и руль: {a}')
+        b2 = J("(" + STEP + ")({ n: 30, move: true })"); ok(b2['st'] == 3 and b2['state'] != 'calm', f'поехал, довёз первый заказ - патруль на хвосте: {b2}')
+        d = J("(" + STEP + ")({ n: 140, calm: true })"); ok(d['st'] == 'done' and J("localStorage.getItem('gegich_onb')") == '1', f'ушёл - «Красава. Дальше сам»: {d}')
+        J("try { localStorage.removeItem('gegich_onb'); } catch (e) {}"); city('night')
+        J("document.getElementById('onbSkip').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))")
+        ok(J("!__G.RACE.onb && localStorage.getItem('gegich_onb') === '1'"), 'обучение можно пропустить')
+    if 'voices' in SC:
+        L = J("__G.voiceList()"); n_v = len([x for x in L if x['id'].startswith('vasya_')]); n_d = len([x for x in L if x['id'].startswith('dps_')])
+        ok(n_v > 20 and n_d >= 3 and L[0]['id'] == 'vasya_01' and 'Казанской' in L[0]['text'], f'фраз для записи: Вася {n_v}, ДПС {n_d}')
+        md = ['# Голоса друзей: фразы для записи (этап 5.4)', '', 'Файл называется по id: `vasya_01.mp3` (подойдут `.ogg`, `.m4a`, `.webm`, `.wav`) и кладётся в `game/src/assets/voice/`.',
+              'Есть запись - игра играет её вместо синтеза речи, нет - говорит синтезом. Моно, без тишины по краям, громкость ровная.', '', '| id | кто | фраза |', '|---|---|---|']
+        md += [f"| {x['id']} | {x['who']} | {x['text']} |" for x in L]
+        Path(sys.argv[1]).resolve().parent.parent.joinpath('docs', 'voices.md').write_text('\n'.join(md) + '\n', encoding='utf-8')
+        print('  docs/voices.md:', len(L), 'фраз')
     print('ошибки консоли:', [e for e in errors if 'ERR_FAILED' not in e][:6] or 'нет')
     b.close()
 if fails: print('ПРОВАЛЕНО:', len(fails)); sys.exit(1)

@@ -163,6 +163,16 @@ export function garageTab() { return garTab; }
 export function garageOpen() { garSel = PROF.gar.cur; garAsk = null; garMsg = ''; }
 document.querySelectorAll('#garage .tabs button').forEach(function (b) { b.addEventListener('click', function () { if (b.classList.contains('off')) return; garTab = b.getAttribute('data-tab'); garAsk = null; garMsg = ''; garageRender(garageRender._spec); }); });
 
+/* ---------- этап 5.4: «Пакетное ралли» - маршруты и лучшие времена ---------- */
+export function rallyRender(routes, recs, fmt, onGo) {
+  $('rallyList').innerHTML = routes.map(function (r) {
+    const b = recs[r.id];
+    return '<div class="rly"><span class="rly-n">' + esc(r.n) + '<small>' + esc(r.d) + '</small></span><button type="button" class="hd rly-go" data-r="' + r.id + '">ПОЕХАЛИ</button>'
+      + '<span class="rly-b">' + (b ? 'рекорд <b>' + esc(fmt(b.t)) + '</b>' + (b.car && b.car !== 'zhiga' ? ' · ' + esc((VEH[b.car] || VEH.zhiga).name) : '') : 'ещё не ездил') + '</span></div>';
+  }).join('');
+  $('rallyList').querySelectorAll('[data-r]').forEach(function (b) { b.addEventListener('click', function () { onGo(b.getAttribute('data-r')); }); });
+}
+
 /* ---------- настройки: подсказки, звук, управление ---------- */
 let setHooks = {};
 export function settingsBind(hooks) {
