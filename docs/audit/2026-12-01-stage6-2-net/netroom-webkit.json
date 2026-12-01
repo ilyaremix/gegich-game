@@ -1,0 +1,31 @@
+{
+ "webkit": {
+  "guest_sees_host_move_m": 53.5,
+  "host_sees_guest_move_m": 106.9,
+  "route": [
+   2,
+   2
+  ],
+  "rtt_webkit": [
+   221,
+   275,
+   234,
+   224
+  ],
+  "guest_became_host_s": 9.0,
+  "checks": {
+   "Safari и Chrome видят, как ездят друг друга": true,
+   "у обоих состояние идёт по подтеме в 2 брокера": true,
+   "Safari ушёл - хостом стал гость": true
+  },
+  "sec": 38
+ },
+ "errors": [],
+ "checks": {
+  "webkit: Safari и Chrome видят, как ездят друг друга": true,
+  "webkit: у обоих состояние идёт по подтеме в 2 брокера": true,
+  "webkit: Safari ушёл - хостом стал гость": true,
+  "без ошибок на страницах": true
+ },
+ "ok": true
+}

@@ -1,0 +1,315 @@
+{
+ "traffic": {
+  "prod": {
+   "players": [
+    {
+     "up_Bs": 9401,
+     "down_Bs": 17859,
+     "up_pkt_s": 33.4,
+     "down_pkt_s": 68.5,
+     "air_KBs": 33.6,
+     "MB_hour": 118
+    },
+    {
+     "up_Bs": 8458,
+     "down_Bs": 17859,
+     "up_pkt_s": 35.3,
+     "down_pkt_s": 68.5,
+     "air_KBs": 32.8,
+     "MB_hour": 115
+    }
+   ],
+   "rs_per_s": [
+    6.8,
+    7.8
+   ],
+   "fps": [
+    15.7,
+    15.8
+   ],
+   "route": [
+    null,
+    null
+   ],
+   "rtt": [
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  "new": {
+   "players": [
+    {
+     "up_Bs": 2920,
+     "down_Bs": 2028,
+     "up_pkt_s": 14.7,
+     "down_pkt_s": 13.1,
+     "air_KBs": 6.7,
+     "MB_hour": 24
+    },
+    {
+     "up_Bs": 1534,
+     "down_Bs": 3288,
+     "up_pkt_s": 11.1,
+     "down_pkt_s": 18.6,
+     "air_KBs": 6.7,
+     "MB_hour": 24
+    }
+   ],
+   "rs_per_s": [
+    6.2,
+    3.4
+   ],
+   "fps": [
+    16.0,
+    16.1
+   ],
+   "route": [
+    2,
+    2
+   ],
+   "rtt": [
+    259,
+    245,
+    242,
+    225
+   ]
+  },
+  "checks": {
+   "трафик игрока меньше в 3+ раза (в эфире)": true,
+   "состояние идёт по подтеме в 2 брокера": true,
+   "задержки брокеров измерены по эху": true
+  },
+  "sec": 76
+ },
+ "host": {
+  "role_B": "gegich",
+  "new_host_s": 9.4,
+  "old_host_dropped_s": 17.3,
+  "after": [
+   {
+    "host": true,
+    "hostId": "h38g8ea4f1",
+    "active": true,
+    "ended": false,
+    "list": [
+     "h38g8ea4f1",
+     "rnhuisyomf"
+    ],
+    "roster": [
+     "h38g8ea4f1",
+     "rnhuisyomf"
+    ],
+    "ep": 1
+   },
+   {
+    "host": false,
+    "hostId": "h38g8ea4f1",
+    "active": true,
+    "ended": false,
+    "list": [
+     "h38g8ea4f1",
+     "rnhuisyomf"
+    ],
+    "roster": [
+     "h38g8ea4f1",
+     "rnhuisyomf"
+    ],
+    "ep": 1
+   }
+  ],
+  "revanche_button": true,
+  "revanche_s": 0.7,
+  "revanche_list": [
+   "h38g8ea4f1",
+   "rnhuisyomf"
+  ],
+  "checks": {
+   "хост закрыл игру - новый хост за 8-14 с": true,
+   "хостом стал следующий по составу (Жига), третий за ним": true,
+   "гонка идёт у оставшихся": true,
+   "ушедший выпал из гонки через 14-24 с": true,
+   "у нового хоста кнопка РЕВАНШ": true,
+   "реванш стартовал у обоих": true
+  },
+  "sec": 68
+ },
+ "back": {
+  "new_host_s": 9.1,
+  "old_host_back_as_guest_s": 14.9,
+  "after": [
+   {
+    "host": false,
+    "hostId": "l6erpzw544",
+    "active": true,
+    "ended": false,
+    "list": [
+     "7q1cgrabe9",
+     "l6erpzw544",
+     "zydfiwrg6h"
+    ],
+    "ep": 1,
+    "mq": "1111"
+   },
+   {
+    "host": true,
+    "hostId": "l6erpzw544",
+    "active": true,
+    "ended": false,
+    "list": [
+     "7q1cgrabe9",
+     "l6erpzw544",
+     "zydfiwrg6h"
+    ],
+    "ep": 1,
+    "mq": "1111"
+   },
+   {
+    "host": false,
+    "hostId": "l6erpzw544",
+    "active": true,
+    "ended": false,
+    "list": [
+     "7q1cgrabe9",
+     "l6erpzw544",
+     "zydfiwrg6h"
+    ],
+    "ep": 1,
+    "mq": "1111"
+   }
+  ],
+  "checks": {
+   "хост пропал - новый хост (Жига) до его возвращения": true,
+   "вернувшийся уступил и играет гостем": true,
+   "гонка у всех троих продолжается, все в гонке": true,
+   "хост один": true
+  },
+  "sec": 59
+ },
+ "lobby": {
+  "new_host_s": 6.4,
+  "joined_s": 0.1,
+  "started_s": 2.0,
+  "lists": [
+   [
+    "7sbx7qtjag",
+    "zney43jjqi",
+    "03e0jbt7iy"
+   ],
+   [
+    "7sbx7qtjag",
+    "zney43jjqi",
+    "03e0jbt7iy"
+   ],
+   [
+    "7sbx7qtjag",
+    "zney43jjqi",
+    "03e0jbt7iy"
+   ]
+  ],
+  "checks": {
+   "хост ушёл из лобби - комнату держит следующий": true,
+   "новый игрок зашёл по коду к новому хосту": true,
+   "старт у всех троих": true
+  },
+  "sec": 54
+ },
+ "arrest": {
+  "gd_seen": [
+   6,
+   6,
+   6,
+   6,
+   6,
+   6,
+   6,
+   6
+  ],
+  "own_d": [
+   353.6,
+   353.6,
+   6.0,
+   6.0,
+   6.0,
+   6.0,
+   6.0,
+   6.0
+  ],
+  "sp": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "ar": [
+   0,
+   0,
+   0.08,
+   0.22,
+   0.36,
+   0.47,
+   0.61,
+   0.74,
+   0.88,
+   1
+  ],
+  "ar_max": 1,
+  "ended": true,
+  "checks": {
+   "Жига получает расстояние от полиции (gd ≈ 6 м)": true,
+   "шкала задержания растёт (задержали)": true
+  },
+  "sec": 26
+ },
+ "mixed": {
+  "прод-хост, новая гостем": {
+   "guest_sees_host_move_m": 73.9,
+   "host_sees_guest_move_m": 75.2,
+   "new_route": 0,
+   "race_on": true
+  },
+  "новый хост, прод гостем": {
+   "guest_sees_host_move_m": 82.1,
+   "host_sees_guest_move_m": 84.0,
+   "new_route": 0,
+   "race_on": true
+  },
+  "checks": {
+   "старая и новая версии видят, как ездят друг друга": true,
+   "новая со старой шлёт по-старому (общая тема, все брокеры)": true,
+   "гонка идёт": true
+  },
+  "sec": 54
+ },
+ "errors": [],
+ "checks": {
+  "traffic: трафик игрока меньше в 3+ раза (в эфире)": true,
+  "traffic: состояние идёт по подтеме в 2 брокера": true,
+  "traffic: задержки брокеров измерены по эху": true,
+  "host: хост закрыл игру - новый хост за 8-14 с": true,
+  "host: хостом стал следующий по составу (Жига), третий за ним": true,
+  "host: гонка идёт у оставшихся": true,
+  "host: ушедший выпал из гонки через 14-24 с": true,
+  "host: у нового хоста кнопка РЕВАНШ": true,
+  "host: реванш стартовал у обоих": true,
+  "back: хост пропал - новый хост (Жига) до его возвращения": true,
+  "back: вернувшийся уступил и играет гостем": true,
+  "back: гонка у всех троих продолжается, все в гонке": true,
+  "back: хост один": true,
+  "lobby: хост ушёл из лобби - комнату держит следующий": true,
+  "lobby: новый игрок зашёл по коду к новому хосту": true,
+  "lobby: старт у всех троих": true,
+  "arrest: Жига получает расстояние от полиции (gd ≈ 6 м)": true,
+  "arrest: шкала задержания растёт (задержали)": true,
+  "mixed: старая и новая версии видят, как ездят друг друга": true,
+  "mixed: новая со старой шлёт по-старому (общая тема, все брокеры)": true,
+  "mixed: гонка идёт": true,
+  "без ошибок на страницах": true
+ },
+ "ok": true
+}

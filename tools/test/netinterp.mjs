@@ -7,6 +7,7 @@
 // по времени, при котором видимая машина лучше всего совпадает с настоящей, и ошибка формы пути при этом сдвиге;
 // «сейчас» - расстояние до того места, где друг на самом деле; «мимо пути» - насколько машина уходит с настоящего пути.
 import { NetTrack, NI, netTs } from '../../game/src/net/interp.js';
+import { drRates, drDue, DR } from '../../game/src/net/room.js';
 
 let fails = 0, n = 0;
 const ok = (c, msg) => { n++; if (!c) { fails++; console.log('FAIL', msg); } else console.log('  ok', msg); };
@@ -52,12 +53,16 @@ function run(net, seed, algo) {
   // отправка
   // у друга телефон может тормозить (net.slowFps): кадр 1000/fps мс, а игра двигает мир не больше чем на 50 мс за кадр -
   // время игры (tm) и сама машина идут медленнее настоящего времени (ts)
-  const msgs = []; let t = 500, g = 500, acc = 0, last = 0;
+  const msgs = []; let t = 500, g = 500, acc = 0, last = 0, L = null; // L - последнее отправленное (этап 6.2: слать по ошибке досчёта)
   while (t < sec * 1000 - 600) {
     const raw = net.slowFps ? 1000 / net.slowFps + (R() - 0.5) * 8 : 1000 / 60 + (R() - 0.5) * 6, dt = Math.min(raw, 50); t += raw; g += dt; acc += dt / 1000;
-    if (acc > 1 / 15) {
-      acc = 0; const s = tr0.at(g);
-      const m = { t: 'rs', x: r2(s.x), z: r2(s.z), y: 0, a: r2(s.a), vx: r2(s.vx), vz: r2(s.vz), tm: r2(g / 1000 - 0.5) };
+    let due = acc > 1 / 15;
+    if (due && net.dr && L) { const s = tr0.at(g); due = drDue(L, { x: s.x, z: s.z, vx: s.vx, vz: s.vz, a: s.a, y: 0, st: 0 }, (g - L.g) / 1000); }
+    if (due) {
+      acc = 0; const s = tr0.at(g), r1 = (v) => Math.round(v * 10) / 10;
+      const m = { t: 'rs', x: r2(s.x), z: r2(s.z), y: 0, a: r2(s.a), vx: net.dr ? r1(s.vx) : r2(s.vx), vz: net.dr ? r1(s.vz) : r2(s.vz), tm: r2(g / 1000 - 0.5) };
+      if (net.dr) { const Rt = drRates(L, m, L ? (g - L.g) / 1000 : 0); L = { g, x: m.x, z: m.z, a: m.a, vx: m.vx, vz: m.vz, y: 0, st: 0, q: Rt.q, w: Rt.w }; }
+      SENT.n++;
       if (!net.oldClient) m.ts = Math.round(t + CLK);
       let d = net.lat + -Math.log(1 - R()) * net.jit; if (R() < net.stallP) d += net.stallMs;
       const at = Math.max(last, t + d); last = at; msgs.push([at, m]); TG.push([t, g]);
@@ -80,8 +85,9 @@ function run(net, seed, algo) {
     if (p) disp.push([ft, p[0], p[1], p[2]]);
     ft += 1000 / 60 + (R() - 0.5) * 4;
   }
-  return metrics(disp, tr);
+  const M = metrics(disp, tr); M.hz = SENT.n / ((sec * 1000 - 1100) / 1000); SENT.n = 0; return M;
 }
+const SENT = { n: 0 };
 
 function metrics(disp, tr) {
   const D = disp.filter((d) => d[0] > 3000);
@@ -138,6 +144,105 @@ for (const [nm, r] of [['хорошая', good], ['мобильная', mob], ['
 }
 ok(rough.new.off99 < 2.5, `удары о стены: машина почти не уходит с пути (p99 ${f1(rough.new.off99)} м; было ${f1(rough.old.off99)} м - старый способ отставал и дёргался, но не проскакивал)`);
 ok(good.new.shape < 0.3 && mob.new.shape < 0.6, `ошибка формы пути маленькая (${f1(good.new.shape)} / ${f1(mob.new.shape)} м)`);
+
+// Этап 6.2: как часто слать состояние. Было: 15 раз в секунду (на деле ~13 - кадры не ровные). Стало: когда досчёт
+// друга (drPredict = досчёт NetTrack) разошёлся бы с машиной больше порогов DR, но не реже раза в DR.max с.
+{
+  console.log('\nкак часто слать: сеть | способ | снимков в секунду | рывки p99 м/с² | отставание мс | ошибка формы м | ошибка «сейчас» м');
+  const NS = [['мобильная', NETS[1][1]], ['плохая', NETS[2][1]], ['удары и торможения', NETS[4][1]], ['тормозит телефон', NETS[5][1]]], DS = {};
+  for (const [nm, net] of NS) {
+    const res = {};
+    for (const k of ['fix', 'dr']) {
+      const runs = [1, 2, 3].map((sd) => run(Object.assign({ dr: k === 'dr' }, net), sd, 'new')), av = (q) => runs.reduce((s, r) => s + r[q], 0) / runs.length;
+      res[k] = { hz: av('hz'), p99: av('p99'), lag: av('lag'), shape: av('shape'), now: av('now') };
+      console.log(`${nm} | ${k === 'fix' ? '15 в секунду' : 'по досчёту'} | ${f1(res[k].hz)} | ${f1(res[k].p99)} | ${Math.round(res[k].lag)} | ${f1(res[k].shape)} | ${f1(res[k].now)}`);
+    }
+    DS[nm] = res;
+  }
+  for (const [nm, r] of Object.entries(DS)) {
+    ok(r.dr.hz < r.fix.hz / (nm.startsWith('удары') ? 1.4 : 1.8), `${nm}: снимков в ${f1(r.fix.hz / r.dr.hz)} раза меньше (${f1(r.fix.hz)} -> ${f1(r.dr.hz)} в секунду)`);
+    ok(r.dr.now < r.fix.now * 1.12 + 0.05 && r.dr.lag <= r.fix.lag + 15, `${nm}: машина там же, где была бы при 15 снимках (ошибка «сейчас» ${f1(r.fix.now)} -> ${f1(r.dr.now)} м, отставание ${Math.round(r.fix.lag)} -> ${Math.round(r.dr.lag)} мс)`);
+    ok(r.dr.p99 < Math.max(r.fix.p99 * 2.2, 60) && r.dr.shape < r.fix.shape + 0.25, `${nm}: по-прежнему плавно (рывки p99 ${f1(r.fix.p99)} -> ${f1(r.dr.p99)} м/с², форма ${f1(r.fix.shape)} -> ${f1(r.dr.shape)} м)`);
+  }
+}
+
+// Этап 6.2: задержание по двум взглядам. Жига (едет медленно, петляет, иногда резко тормозит) и полиция у неё на хвосте
+// (сзади 2,5-11,5 м, сбоку туда-сюда). Каждый телефон знает свою машину точно, а чужую - досчитанной по сети (NetTrack).
+// Было: считает телефон Жиги по своему взгляду. Стало: среднее своего расстояния и того, что прислала полиция (gd).
+// Сравниваем с настоящим расстоянием: как часто «рядом» (< 7,5 м) решено не так, как на самом деле; как часто полиция
+// у себя на экране вплотную, а не считается («обидно полиции»), и Жига у себя далеко, а считается («обидно Жиге»);
+// шкала задержания - насколько уходит от шкалы по настоящему расстоянию.
+function chaseTraj(sec, seed, rough) {
+  const R = rng(seed * 31 + 7), N = Math.round(sec * 1000), G = new Float64Array(N * 4), C = new Float64Array(N * 2);
+  let x = 0, z = 0, a = 0.2, v = 8, br = 0, next = 2500; const ph = R() * 6;
+  for (let i = 0; i < N; i++) {
+    const t = i / 1000;
+    let vt = 8 + 5 * Math.sin(0.45 * t + ph), acc = (vt - v) * 1.5;
+    if (rough) { if (i >= next && !br) { br = 1; next = i + 1300; } if (br && i >= next) { br = 0; next = i + 2200 + R() * 1800; } if (br) acc = v > 1 ? -14 : 0; }
+    v = Math.max(0, v + acc / 1000);
+    const w = (0.55 * Math.sin(0.8 * t) + 0.35 * Math.sin(2.1 * t + 1 + ph)) * Math.min(1, v / 4);
+    G[i * 4] = x; G[i * 4 + 1] = z; G[i * 4 + 2] = a; G[i * 4 + 3] = v;
+    const b = 7 + 4.5 * Math.sin(0.6 * t + 2 * ph), s = 2.5 * Math.sin(1.1 * t), fx = -Math.sin(a), fz = -Math.cos(a);
+    C[i * 2] = x - fx * b + Math.cos(a) * s; C[i * 2 + 1] = z - fz * b - Math.sin(a) * s;
+    x += fx * v / 1000; z += fz * v / 1000; a += w / 1000;
+  }
+  const cl = (tms) => Math.max(1, Math.min(N - 2, Math.round(tms)));
+  return {
+    g(tms) { const i = cl(tms), v = G[i * 4 + 3], a = G[i * 4 + 2]; return { x: G[i * 4], z: G[i * 4 + 1], a, vx: -Math.sin(a) * v, vz: -Math.cos(a) * v, v }; },
+    c(tms) { const i = cl(tms), vx = (C[(i + 1) * 2] - C[(i - 1) * 2]) * 500, vz = (C[(i + 1) * 2 + 1] - C[(i - 1) * 2 + 1]) * 500;
+      return { x: C[i * 2], z: C[i * 2 + 1], a: Math.atan2(-vx, -vz), vx, vz }; },
+  };
+}
+function chase(net, seed, rough) {
+  const R = rng(seed * 11 + 3), sec = 40, T = chaseTraj(sec, seed, rough), CLK_G = 50000.5, CLK_C = 9000.25;
+  const lane = () => { let last = 0; return (t) => { let d = net.lat + -Math.log(1 - R()) * net.jit; if (R() < net.stallP) d += net.stallMs; const at = Math.max(last, t + d); last = at; return at; }; };
+  const toCop = lane(), toGeg = lane(), qC = [], qG = []; // qC - что придёт полиции (Жига), qG - что придёт Жиге (полиция)
+  const trkG = new NetTrack(), trkC = new NetTrack(); let gdLast = null, gdAt = -1e9, accG = 0, accC = 0, t = 600, prev = t, cDisp = null, gDisp = null;
+  const M = { old: { mis: 0, cop: 0, geg: 0, ar: 0, arE: 0 }, new: { mis: 0, cop: 0, geg: 0, ar: 0, arE: 0 } }; let arT = 0, nF = 0;
+  const r1 = (v) => Math.round(v * 10) / 10;
+  while (t < sec * 1000 - 400) {
+    const dt = (t - prev) / 1000; prev = t;
+    while (qG.length && qG[0][0] <= t) { const [at, m] = qG.shift(); trkC.push(m.ts, at, m); if (typeof m.gd === 'number') { gdLast = m.gd; gdAt = at; } else gdLast = null; }
+    while (qC.length && qC[0][0] <= t) { const [at, m] = qC.shift(); trkG.push(m.ts, at, m); }
+    const Sc = trkC.sample(t, dt), Sg = trkG.sample(t, dt); if (Sc) cDisp = Sc; if (Sg) gDisp = Sg;
+    const g = T.g(t), c = T.c(t);
+    if (cDisp && gDisp && t > 3000) {
+      const dTrue = Math.hypot(g.x - c.x, g.z - c.z), dOwn = Math.hypot(g.x - cDisp.x, g.z - cDisp.z), dCop = Math.hypot(c.x - gDisp.x, c.z - gDisp.z);
+      const dNew = gdLast != null && t - gdAt < 600 ? (dOwn + gdLast) / 2 : dOwn, rate = g.v < 7 ? 0.55 : g.v < 14 ? 0.2 : 0.05;
+      arT = Math.min(1, Math.max(0, arT + (dTrue < 7.5 ? dt * rate : -dt * 0.2)));
+      for (const [k, d] of [['old', dOwn], ['new', dNew]]) {
+        const near = d < 7.5, r = M[k];
+        if (near !== dTrue < 7.5) r.mis++;
+        if (dCop < 7.5 && !near) r.cop++;
+        if (dOwn >= 7.5 && near) r.geg++;
+        r.ar = Math.min(1, Math.max(0, r.ar + (near ? dt * rate : -dt * 0.2))); r.arE += Math.abs(r.ar - arT);
+      }
+      nF++;
+    }
+    accG += dt; accC += dt;
+    if (accG > 1 / 15) { accG = 0; const m = { x: r2(g.x), z: r2(g.z), y: 0, a: r2(g.a), vx: r2(g.vx), vz: r2(g.vz), ts: Math.round(t + CLK_G) }; qC.push([toCop(t), m]); }
+    if (accC > 1 / 15) { accC = 0; const m = { x: r2(c.x), z: r2(c.z), y: 0, a: r2(c.a), vx: r2(c.vx), vz: r2(c.vz), ts: Math.round(t + CLK_C) };
+      if (gDisp) { const gd = Math.hypot(c.x - gDisp.x, c.z - gDisp.z); if (gd < 30) m.gd = r1(gd); } qG.push([toGeg(t), m]); }
+    t += 1000 / 60 + (R() - 0.5) * 4;
+  }
+  const out = {}; for (const k of ['old', 'new']) { const r = M[k]; out[k] = { mis: r.mis / nF * 100, cop: r.cop / nF * 100, geg: r.geg / nF * 100, arE: r.arE / nF }; }
+  return out;
+}
+{
+  console.log('\nзадержание: сеть | способ | решено не так, как на самом деле % | обидно полиции % | обидно Жиге % | ошибка шкалы');
+  const CH = [['мобильная', NETS[1][1], false], ['плохая', NETS[2][1], false], ['мобильная, Жига резко тормозит', NETS[1][1], true]], CS = {};
+  for (const [nm, net, rough] of CH) {
+    const runs = [1, 2, 3, 4].map((sd) => chase(net, sd, rough)), res = {};
+    for (const k of ['old', 'new']) { const av = (q) => runs.reduce((s, r) => s + r[k][q], 0) / runs.length; res[k] = { mis: av('mis'), cop: av('cop'), geg: av('geg'), arE: av('arE') };
+      console.log(`${nm} | ${k === 'old' ? 'было' : 'стало'} | ${f1(res[k].mis)} | ${f1(res[k].cop)} | ${f1(res[k].geg)} | ${Math.round(res[k].arE * 1000) / 1000}`); }
+    CS[nm] = res;
+  }
+  for (const [nm, r] of Object.entries(CS)) {
+    ok(r.new.mis < r.old.mis * 0.8, `${nm}: «рядом или нет» реже расходится с настоящим расстоянием (${f1(r.old.mis)}% -> ${f1(r.new.mis)}%)`);
+    ok(r.new.cop < r.old.cop * 0.6 && r.new.geg <= r.old.cop * 0.6, `${nm}: обида делится пополам и меньше (полиции ${f1(r.old.cop)}% -> ${f1(r.new.cop)}%, Жиге 0% -> ${f1(r.new.geg)}%)`);
+    ok(r.new.arE < r.old.arE, `${nm}: шкала задержания ближе к настоящей (${Math.round(r.old.arE * 1000) / 1000} -> ${Math.round(r.new.arE * 1000) / 1000})`);
+  }
+}
 
 // частные случаи
 {

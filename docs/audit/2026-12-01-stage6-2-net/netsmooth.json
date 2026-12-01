@@ -1,0 +1,139 @@
+{
+ "net": [
+  "80",
+  "40",
+  "0.02",
+  "300"
+ ],
+ "old": {
+  "build": "/home/claude/gegich-game/index.html",
+  "runs": [
+   {
+    "p99": 1606.8,
+    "p50": 34.2,
+    "lag_ms": 190,
+    "shape_m": 1.01,
+    "now_m": 3.92,
+    "fps": 15.2,
+    "n": 184
+   },
+   {
+    "p99": 386.9,
+    "p50": 43.7,
+    "lag_ms": 180,
+    "shape_m": 1.13,
+    "now_m": 3.62,
+    "fps": 14.9,
+    "n": 175
+   },
+   {
+    "p99": 102.6,
+    "p50": 33.7,
+    "lag_ms": 170,
+    "shape_m": 0.9,
+    "now_m": 3.53,
+    "fps": 15.1,
+    "n": 181
+   }
+  ],
+  "nettrack": true,
+  "smooth": {
+   "p99": 386.9,
+   "p50": 34.2,
+   "lag_ms": 180,
+   "shape_m": 1.01,
+   "now_m": 3.69,
+   "fps": 15.07,
+   "n": 180.0,
+   "up_pkt_s": 16.6,
+   "up_KBs": 4.2,
+   "down_KBs": 8.3
+  },
+  "host_rs_s": null,
+  "drop": {
+   "back_s": 6.0,
+   "race_on": true,
+   "mq_guest": "1",
+   "mq_host": "1",
+   "host_still_host": true
+  },
+  "hole": {
+   "back_s": 8.6,
+   "race_on": true,
+   "mq_guest": "1",
+   "mq_host": "1",
+   "host_still_host": true
+  },
+  "errors": []
+ },
+ "new": {
+  "build": "/home/claude/gegich-game/next/index.html",
+  "runs": [
+   {
+    "p99": 630.5,
+    "p50": 27.9,
+    "lag_ms": 200,
+    "shape_m": 0.82,
+    "now_m": 3.02,
+    "fps": 13.6,
+    "n": 164
+   },
+   {
+    "p99": 154.7,
+    "p50": 20.9,
+    "lag_ms": 200,
+    "shape_m": 0.71,
+    "now_m": 2.38,
+    "fps": 16.1,
+    "n": 191
+   },
+   {
+    "p99": 122.9,
+    "p50": 23.7,
+    "lag_ms": 170,
+    "shape_m": 0.79,
+    "now_m": 2.27,
+    "fps": 14.0,
+    "n": 167
+   }
+  ],
+  "nettrack": true,
+  "smooth": {
+   "p99": 154.7,
+   "p50": 23.7,
+   "lag_ms": 200,
+   "shape_m": 0.77,
+   "now_m": 2.56,
+   "fps": 14.57,
+   "n": 174.0,
+   "up_pkt_s": 10.8,
+   "up_KBs": 1.8,
+   "down_KBs": 3.6
+  },
+  "host_rs_s": 6.5,
+  "drop": {
+   "back_s": 6.1,
+   "race_on": true,
+   "mq_guest": "1",
+   "mq_host": "1",
+   "host_still_host": true
+  },
+  "hole": {
+   "back_s": 8.2,
+   "race_on": true,
+   "mq_guest": "1",
+   "mq_host": "1",
+   "host_still_host": true
+  },
+  "errors": []
+ },
+ "checks": {
+  "без больших рывков (6.1+; сравнение отправки - nettrace.mjs)": true,
+  "отставание не больше прежнего + 30 мс": true,
+  "ближе к настоящему месту (или так же)": true,
+  "сеть пропала на 4 с - вернулся и гонка идёт": true,
+  "соединения молча умерли - вернулся и гонка идёт": true,
+  "без ошибок": true
+ },
+ "ok": true
+}

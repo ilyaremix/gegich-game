@@ -2,8 +2,9 @@
 
 python3 -I tools/test/netsmooth.py index.html next/index.html /tmp/ns [задержка разброс доля_зависаний зависание_мс]
 Между игрой и локальным брокером - прокси netsim.mjs (по умолчанию «мобильная» сеть: 80 мс, разброс 40 мс,
-2% сообщений зависают на 0,3 с - следом приходит пачка). Хост едет змейкой 12 с; хост пишет каждый кадр, где его
-машина на самом деле, гость - где он её видит (общие часы - performance.timeOrigin + now).
+2% сообщений зависают на 0,3 с - следом приходит пачка). Хост едет змейкой 3 раза по 12 с (этап 6.2: в эмуляции
+12-15 кадров в секунду, один заезд даёт большой разброс - берём медиану рывков и среднее остального); хост пишет каждый
+кадр, где его машина на самом деле, гость - где он её видит (общие часы - performance.timeOrigin + now).
 Считаем: рывки (99-й процентиль ускорения видимой машины), отставание (сдвиг по времени, при котором видимая
 машина лучше всего совпадает с настоящей), ошибку «сейчас» (расстояние до того места, где хост на самом деле).
 Потом обрыв: «drop» - сеть пропала на 4 с; «hole» - старые соединения молча умерли (как после смены сети у
@@ -23,9 +24,9 @@ GL = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"
 REC = """(who) => { const R = window.__G.RACE, N = window.__G.NET; window.__rec = []; window.__recOn = true;
   const hostId = N.host ? N.id : (N.roster[0] && N.roster[0].id);
   const f = () => { if (!window.__recOn) return; const c = who === 'me' ? R.me : R.byId[hostId];
-    if (c && R.active) window.__rec.push([performance.timeOrigin + performance.now(), c.x, c.z]); requestAnimationFrame(f); };
+    if (c && R.active) window.__rec.push(who === 'me' ? [performance.timeOrigin + performance.now(), c.x, c.z, c.a, c.vx, c.vz, c.y, c.st, R.t] : [performance.timeOrigin + performance.now(), c.x, c.z]); requestAnimationFrame(f); };
   requestAnimationFrame(f); return hostId; }"""
-SEEN = """(() => { const R = window.__G.RACE, N = window.__G.NET, h = R.byId[N.roster[0] && N.roster[0].id]; return { at: h && h.netAt ? performance.timeOrigin + h.netAt : 0, active: R.active, ended: !!R.ended, mq: N.mq.map((c) => c && c.open ? 1 : 0).join('') }; })()"""
+SEEN = """((hid) => { const R = window.__G.RACE, N = window.__G.NET, h = R.byId[hid]; return { at: h && h.netAt ? performance.timeOrigin + h.netAt : 0, active: R.active, ended: !!R.ended, mq: N.mq.map((c) => c && c.open ? 1 : 0).join(''), host: N.host }; })"""
 
 
 def lerp_at(T, t):
@@ -98,27 +99,39 @@ def run(build, tag):
             js(host, '#vsStart')
             for pg in pages: pg.wait_for_function("window.__G.RACE.active", timeout=40000)
             host.wait_for_timeout(5500)  # отсчёт
-            host.evaluate(REC, 'me'); guest.evaluate(REC, 'host')
-            host.keyboard.down("ArrowUp")
-            for i in range(20):
-                k = "ArrowLeft" if i % 2 == 0 else "ArrowRight"
-                host.keyboard.down(k); host.wait_for_timeout(350); host.keyboard.up(k); host.wait_for_timeout(250)
-            host.keyboard.up("ArrowUp")
-            truth, disp = host.evaluate("window.__recOn = false, window.__rec"), guest.evaluate("window.__recOn = false, window.__rec")
-            res['smooth'] = metrics(truth, disp)
+            sim.stdin.write('reset\n'); sim.stdin.flush(); tS = time.time(); rs0 = host.evaluate("window.__G.RACE.sends || 0"); runs = []
+            for rep_i in range(3):
+                hid = host.evaluate(REC, 'me'); guest.evaluate(REC, 'host')  # hid - id хоста (после передачи хоста roster[0] другой)
+                host.keyboard.down("ArrowUp")
+                for i in range(20):
+                    k = "ArrowLeft" if i % 2 == 0 else "ArrowRight"
+                    host.keyboard.down(k); host.wait_for_timeout(350); host.keyboard.up(k); host.wait_for_timeout(250)
+                host.keyboard.up("ArrowUp")
+                truth, disp = host.evaluate("window.__recOn = false, window.__rec"), guest.evaluate("window.__recOn = false, window.__rec")
+                runs.append(metrics(truth, disp)); res.setdefault('traces', []).append([[round(v, 3) for v in r] for r in truth])  # этап 6.2: путь хоста кадр за кадром - для nettrace.mjs
+                host.keyboard.down("ArrowDown"); host.wait_for_timeout(1500); host.keyboard.up("ArrowDown")  # остановиться перед следующим заездом
+            res['runs'] = runs; res['nettrack'] = guest.evaluate("(id) => !!(window.__G.RACE.byId[id] && window.__G.RACE.byId[id].trk)", hid)
+            res['smooth'] = {k: (sorted(r[k] for r in runs)[1] if k in ('p99', 'p50', 'lag_ms') else round(sum(r[k] for r in runs) / len(runs), 2)) for k in runs[0]}
+            res['host_rs_s'] = round((host.evaluate("window.__G.RACE.sends || 0") - rs0) / (time.time() - tS), 1) if rs0 or host.evaluate("window.__G.RACE.sends || 0") else None  # этап 6.2: 'rs' хоста в секунду (у прода счётчика нет)
+            sim.stdin.write('stat\n'); sim.stdin.flush(); dS = time.time() - tS
+            while True:  # этап 6.2: сколько пакетов MQTT шлёт игра (на всех: хост и гость наверх)
+                line = sim.stdout.readline()
+                if not line or line.startswith('stat '): break
+            if line:
+                S = list(json.loads(line[5:]).values())[0]; res['smooth']['up_pkt_s'] = round(S['upP'] / dS, 1); res['smooth']['up_KBs'] = round(S['up'] / dS / 1024, 1); res['smooth']['down_KBs'] = round(S['down'] / dS / 1024, 1)
             # обрывы: сеть пропала на 4 с; соединения молча умерли (новые - через 3 с)
             for cmd, wait_s in (('drop 4000', 30), ('hole 3000', 40)):
                 host.keyboard.down("ArrowUp")
                 t0 = time.time() * 1000; sim.stdin.write(cmd + '\n'); sim.stdin.flush()
                 back = None; last = None
                 while time.time() * 1000 - t0 < wait_s * 1000:
-                    host.wait_for_timeout(250); st = guest.evaluate(SEEN); last = st
+                    host.wait_for_timeout(250); st = guest.evaluate(SEEN, hid); last = st
                     if st['at'] > t0 + 200 and (back is None):
                         back = round((st['at'] - t0) / 1000, 1); break
                 host.keyboard.up("ArrowUp")
                 host.wait_for_timeout(1500)
-                g, hh = guest.evaluate(SEEN), host.evaluate(SEEN)
-                res[cmd.split()[0]] = {'back_s': back, 'race_on': bool(g['active'] and not g['ended'] and hh['active'] and not hh['ended']), 'mq_guest': g['mq'], 'mq_host': hh['mq']}
+                g, hh = guest.evaluate(SEEN, hid), host.evaluate(SEEN, hid)
+                res[cmd.split()[0]] = {'back_s': back, 'race_on': bool(g['active'] and not g['ended'] and hh['active'] and not hh['ended']), 'mq_guest': g['mq'], 'mq_host': hh['mq'], 'host_still_host': hh.get('host')}
                 if back is None: break
             b.close()
     finally:
@@ -129,10 +142,14 @@ def run(build, tag):
 
 R = {'net': NETP, 'old': run(BUILDS[0], 'old'), 'new': run(BUILDS[1], 'new')}
 o, n = R['old'], R['new']
+# прод до 6.1 дёргался (p99 ~800 м/с²) - тогда ждём вдвое плавнее. Прод 6.1 и новее (у гостя есть NetTrack) уже плавный, а в эмуляции
+# (12-15 кадров в секунду) заезды разные - то врезался, то нет: рывки p99 скачут от 60 до 900 на одной и той же сборке. Тогда здесь
+# проверяем только, что нет беды, а отправку сравниваем честно на одних и тех же путях - node tools/test/nettrace.mjs <этот json>.
+smooth61 = bool(o.get('nettrack'))
 chk = {
-    'плавнее (рывков вдвое меньше)': n['smooth']['p99'] < o['smooth']['p99'] * 0.5,
+    ('без больших рывков (6.1+; сравнение отправки - nettrace.mjs)' if smooth61 else 'плавнее (рывков вдвое меньше)'): n['smooth']['p99'] < 1500 if smooth61 else n['smooth']['p99'] < o['smooth']['p99'] * 0.5,
     'отставание не больше прежнего + 30 мс': n['smooth']['lag_ms'] <= o['smooth']['lag_ms'] + 30,
-    'ближе к настоящему месту': n['smooth']['now_m'] <= o['smooth']['now_m'] * 1.1,
+    'ближе к настоящему месту (или так же)': n['smooth']['now_m'] <= o['smooth']['now_m'] * (1.25 if smooth61 else 1.1) + (0.2 if smooth61 else 0),
     'сеть пропала на 4 с - вернулся и гонка идёт': bool(n.get('drop', {}).get('back_s')) and n['drop']['back_s'] < 12 and n['drop']['race_on'],
     'соединения молча умерли - вернулся и гонка идёт': bool(n.get('hole', {}).get('back_s')) and n['hole']['back_s'] < 16 and n['hole']['race_on'],
     'без ошибок': not n['errors'],

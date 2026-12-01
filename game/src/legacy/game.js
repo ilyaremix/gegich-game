@@ -32,6 +32,7 @@ import { ROUTES, routePath, checkpoints, RallyRun, Ghost, fmtT, fmtD, rallyPay }
 import { RoadNet } from '../play/roadnet.js';
 import { voiceRegister, voiceUrl, voiceFx, voicePlay, voiceList, voiceFiles, voiceLast, voiceState, voiceBuf, voiceChain } from '../audio/voices.js';
 import { NetTrack, netTs } from '../net/interp.js';
+import { NV, bkCode, bkHas, hostBeats, liveCount, electPick, rosterAfterElect, stateRoute, drRates, drDue } from '../net/room.js';
 Load.set('code', 'ok'); Load.set('city', 'run'); Load.tip();
 /* этап 2.5: карта - центр Петербурга по OpenStreetMap (1:1); старая выдуманная карта - #map=old */
 var MAPID = /[#&]map=old\b/.test(location.hash) ? 'old' : 'spb', SPB = { data: null, err: null };
@@ -1293,7 +1294,8 @@ function rndS(a, b) { return a + RAND() * (b - a); }
 function seededRand(seed) { var s = seed >>> 0; return function () { s += 0x6D2B79F5; var t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 var VS = null;            // активный матч
 var VS_LIMIT = 150, VS_START_GAP = 15;
-var NET = { mode: 'run', conns: [], roster: [], peers: {}, inRoom: false, hostId: null, hostHeard: 0, nick: '', peer: null, conn: null, host: false, role: 'gegich', connected: false, bc: null, mq: [], id: '', seq: 0, last: {}, peerFrom: null, heard: 0, timers: [] };
+var NET = { mode: 'run', conns: [], roster: [], peers: {}, inRoom: false, hostId: null, hostHeard: 0, nick: '', peer: null, conn: null, host: false, role: 'gegich', connected: false, bc: null, mq: [], id: '', seq: 0, last: {}, peerFrom: null, heard: 0, timers: [],
+  seen: {}, caps: {}, sentAt: {}, ep: 0, rk: 0, hrk: 0, hlv: 0 }; // этап 6.2: кого когда слышали, что умеют (nv, брокеры), когда что отправили (задержка брокеров по эху), эпоха хоста
 var ICE = { iceServers: [
   { urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' },
   { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
@@ -1302,7 +1304,11 @@ var ICE = { iceServers: [
 // резервные каналы связи: публичные MQTT-брокеры по WSS (работают через любой NAT и мобильный интернет)
 // этап 6.1: без китайского broker-cn.emqx.io - сообщения идут по всем брокерам сразу, лишний только добавлял трафика (старые версии шлют и туда, но остальные четыре у нас общие)
 var BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt', 'wss://mqtt.eclipseprojects.io:443/mqtt'];
-(function () { var m = location.hash.match(/broker=([^&]+)/); if (m) BROKERS = [decodeURIComponent(m[1])]; })();
+(function () { var m = location.hash.match(/broker=([^&]+)/); if (m) BROKERS = decodeURIComponent(m[1]).split('|'); })(); // для тестов: свой брокер или несколько через |
+/* этап 6.2: версия сетевых правил - игрок сообщает её в join/hb/room. 2: состояние 'rs' идёт в свою подтему (комната/id)
+   и только в два самых быстрых брокера, общих со всеми в гонке; передача хоста. Старые версии слушают только общую тему -
+   пока в гонке есть кто-то без nv >= 2, 'rs' идёт по-старому: в общую тему во все брокеры. */
+function bkMine() { var s = ''; NET.mq.forEach(function (c) { if (c && c.open) s += c.code; }); return s; } // NV, bkCode, bkHas - net/room.js
 var CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 function genCode() { var s = ''; for (var i = 0; i < 5; i++) s += CODE_ABC[Math.floor(Math.random() * CODE_ABC.length)]; return s; }
 var LOBBY_COL = { '#9be564': '#7ee08a', '#ff5a5f': '#ff6b5e', '#ff8c42': '#ffb067', '#ffd23f': '#FFD400' };
@@ -1320,6 +1326,7 @@ function MqttWS(url, onMsg, onOpen, onClose) {
   function vlen(n) { var a = []; do { var d = n % 128; n = Math.floor(n / 128); if (n > 0) d |= 128; a.push(d); } while (n > 0); return a; }
   function pkt(type, parts) { var len = 0; parts.forEach(function (p) { len += p.length; }); var h = [type].concat(vlen(len)), o = new Uint8Array(h.length + len), off = h.length; o.set(h, 0); parts.forEach(function (p) { o.set(p, off); off += p.length; }); return o; }
   self.sub = function (topic) { try { ws.send(pkt(0x82, [new Uint8Array([pid >> 8, pid & 255]), str(topic), new Uint8Array([0])])); pid++; } catch (e) {} };
+  self.subs = {}; self.subOnce = function (topic) { if (self.subs[topic]) return; self.subs[topic] = 1; self.sub(topic); }; // этап 6.2: подтемы игроков
   self.pub = function (topic, s) { if (!self.open) return; self.lastTx = performance.now(); try { ws.send(pkt(0x30, [str(topic), te.encode(s)])); } catch (e) {} };
   self.kill = function () { try { ws.close(); } catch (e) {} fail(); }; // оборвать и переподключиться (onClose)
   self.close = function () { self.dead = true; self.open = false; clearInterval(ping); try { ws.send(new Uint8Array([0xE0, 0])); ws.close(); } catch (e) {} };
@@ -1351,14 +1358,39 @@ function netNick() { var n = ''; try { n = localStorage.getItem('gegich_nick') |
 function escH(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 function netSend(m) {
   var s = JSON.stringify({ f: NET.id, s: ++NET.seq, m: m });
-  for (var i = 0; i < NET.mq.length; i++) if (NET.mq[i].open) NET.mq[i].pub(topicName(), s);
+  if (m.t !== 'rs') NET.sentAt[NET.seq] = performance.now(); // этап 6.2: по своему эху - задержка каждого брокера
+  for (var i = 0; i < NET.mq.length; i++) if (NET.mq[i] && NET.mq[i].open) NET.mq[i].pub(topicName(), s);
+  netSendP2P(s);
+}
+function netSendP2P(s) {
   if (NET.conn && NET.conn.open) { try { NET.conn.send(s); } catch (e) {} }
   NET.conns.forEach(function (c) { if (c.open) { try { c.send(s); } catch (e) {} } });
   if (NET.bc) { try { NET.bc.postMessage(s); } catch (e) {} }
 }
-function netRecv(s, fromConn) {
+/* этап 6.2: состояние машины 'rs' (до 15 раз в секунду) - самая большая часть трафика. Раньше уходило во все брокеры
+   и возвращалось эхом от каждого: 4 копии наверх и 4 эха + 4 копии от каждого друга вниз. Теперь, если все в гонке
+   на новой версии, - в свою подтему (её слушают только остальные, эха нет) и только в два самых быстрых брокера из тех,
+   что открыты у всех; иначе - как раньше. */
+function netStateRoute() {
+  if (NET.mq.length < 2 || !RACE.active || RACE.solo) return null;
+  var ids = RACE.list.filter(function (c) { return c.remote && !c.gone; }).map(function (c) { return c.id; });
+  return stateRoute(NET.mq, ids, NET.caps, performance.now());
+}
+function netSendState(m) {
+  var s = JSON.stringify({ f: NET.id, s: ++NET.seq, m: m }), T = netStateRoute(), i;
+  if (T) { var tp = topicName() + '/' + NET.id; for (i = 0; i < T.length; i++) T[i].pub(tp, s); NET.stR = 2; }
+  else { for (i = 0; i < NET.mq.length; i++) if (NET.mq[i] && NET.mq[i].open) NET.mq[i].pub(topicName(), s); NET.stR = 0; }
+  netSendP2P(s);
+}
+/* подписаться на подтемы всех из состава (на одном брокере или на всех) */
+function netSubPeers(c) {
+  var ids = NET.roster.map(function (x) { return x.id; }).filter(function (id) { return id && id !== NET.id; });
+  (c ? [c] : NET.mq).forEach(function (q) { if (q && q.open) ids.forEach(function (id) { q.subOnce(topicName() + '/' + id); }); });
+}
+function netRecv(s, fromConn, mq) {
   var p; try { p = typeof s === 'string' ? JSON.parse(s) : s; } catch (e) { return; }
-  if (!p || !p.m || p.f === NET.id) return;
+  if (!p || !p.m) return;
+  if (p.f === NET.id) { var t0 = mq && NET.sentAt[p.s]; if (t0) { var rt = performance.now() - t0; mq.rtt = mq.rtt == null ? rt : mq.rtt * 0.8 + rt * 0.2; } return; } // этап 6.2: своё эхо - задержка брокера
   var L = NET.last[p.f] || (NET.last[p.f] = { seen: {}, max: 0, st: 0 });
   if (L.seen[p.s]) return; L.seen[p.s] = 1;
   if (p.s > L.max) { L.max = p.s; if (p.s % 200 === 0) for (var k in L.seen) if (k < p.s - 600) delete L.seen[k]; }
@@ -1368,7 +1400,9 @@ function netRecv(s, fromConn) {
   if (m.to && m.to !== NET.id) return;
   m._f = p.f;
   var now = performance.now();
-  if (NET.peers[p.f]) NET.peers[p.f].heard = now;
+  NET.seen[p.f] = now;
+  if (m.nv) NET.caps[p.f] = { nv: m.nv, bk: typeof m.bk === 'string' ? m.bk : '', hh: m.hh, at: now };
+  if (NET.peers[p.f] && m.t !== 'join') NET.peers[p.f].heard = now; // этап 6.2: «стучится» снова и снова, но не принимает состав (старая версия после смены хоста) - не держим
   if (p.f === NET.hostId) NET.hostHeard = now;
   if (m.t === 'join') { if (NET.host) hostJoin(p.f, m); return; }
   if (m.t === 'room') { roomUpdate(p.f, m); return; }
@@ -1387,6 +1421,7 @@ function netReset() {
   try { if (NET.bc) NET.bc.close(); } catch (e) {}
   NET.peer = null; NET.conn = null; NET.conns = []; NET.bc = null; NET.connected = false; NET.inRoom = false; NET.last = {}; NET.seq = 0;
   NET.roster = []; NET.peers = {}; NET.hostId = null; NET.hostHeard = 0;
+  NET.seen = {}; NET.caps = {}; NET.sentAt = {}; NET.ep = 0; NET.rk = 0; NET.hrk = 0; NET.hlv = 0; NET.stR = 0; NET.online = false; NET.onlineSince = 0;
   NET.id = Math.random().toString(36).slice(2, 12);
 }
 /* хост: кто-то стучится в комнату */
@@ -1400,19 +1435,32 @@ function hostJoin(f, m) {
   } else if (m.nick) ex.nick = String(m.nick).slice(0, 14);
   roomBroadcast();
 }
-function roomBroadcast() { if (!NET.host) return; netSend({ t: 'room', mode: NET.mode, roster: NET.roster, max: netMax() }); afterRoster(); }
+function roomBroadcast() { if (!NET.host) return; netSend({ t: 'room', mode: NET.mode, roster: NET.roster, max: netMax(), nv: NV, bk: bkMine(), ep: NET.ep, rk: NET.rk, lv: netLive() }); afterRoster(); }
+function netLive() { return liveCount(NET.roster, NET.id, NET.seen, performance.now()); }
 function afterRoster() {
   var me = NET.roster.filter(function (x) { return x.id === NET.id; })[0];
   if (me) NET.role = me.role;
   NET.connected = NET.roster.length >= 2 && !!me;
-  renderPlayers(); chanStatus();
+  netSubPeers();
+  renderPlayers(); chanStatus(); vsOverRefresh();
+}
+function vsOverRefresh() { // этап 6.2: хост сменился, пока открыт итог онлайн-игры - реванш теперь у нового хоста
+  var el = $('vsOver'); if (!el || el.classList.contains('hidden') || (RACE.active && RACE.solo)) return;
+  var canAgain = NET.connected && NET.host;
+  $('vsAgain').classList.toggle('hidden', !canAgain); $('vsSwap').classList.toggle('hidden', !canAgain);
+  $('vsWait').classList.toggle('hidden', canAgain || !NET.connected);
 }
 /* игрок: пришёл состав комнаты от хоста */
 function roomUpdate(f, m) {
-  if (NET.host) return;
-  if (NET.hostId && f !== NET.hostId) return;
+  var nw = typeof m.ep === 'number', H = { lv: m.lv, ep: m.ep, rk: m.rk, id: f }; // этап 6.2: у старых версий эпохи нет
+  if (NET.host) { if (f !== NET.id && nw && hostBeats(H, { lv: netLive(), ep: NET.ep, rk: NET.rk, id: NET.id })) hostStepDown(f, m); else return; } // есть хост главнее - уступаем и дальше как гость
+  if (NET.hostId && f !== NET.hostId) {
+    if (!nw || !hostBeats(H, { lv: performance.now() - NET.hostHeard < 4000 ? NET.hlv : 0, ep: NET.ep, rk: NET.hrk, id: NET.hostId })) return; // чужая комната или проигравший спор (замолчавший хост - уже без живых)
+    var was = NET.hostId; NET.hostId = f; netHostMoved(was, f); // хост сменился
+  }
+  if (nw) { NET.ep = m.ep | 0; NET.hrk = m.rk | 0; NET.hlv = m.lv | 0; }
   var inR = (m.roster || []).some(function (x) { return x.id === NET.id; });
-  if (!inR) { if (NET.inRoom) { NET.inRoom = false; NET.roster = []; afterRoster(); lobbyStatus('Хост убрал тебя из комнаты', '#ff5a5f'); } return; }
+  if (!inR) { if (NET.inRoom) { NET.inRoom = false; NET.roster = []; afterRoster(); lobbyStatus('Хост убрал тебя из комнаты', '#ff5a5f'); if (RACE.active && !RACE.solo && !RACE.ended) RACE.end(RACE.role, 'disconnect', false); } return; }
   NET.hostId = f; NET.hostHeard = performance.now();
   if (!NET.inRoom) { NET.inRoom = true; Snd.power(); }
   var old = NET.roster; NET.roster = m.roster;
@@ -1424,6 +1472,38 @@ function playerLeft(id, nick) {
   if (VS && !VS.ended) { Game.toast('ДРУГ ОТКЛЮЧИЛСЯ', '#ff5a5f'); Game.vsEnd(NET.role, 'disconnect', true); }
   if (RACE.active && !RACE.solo) RACE.dropPlayer(id);
   if ($('lobby') && !$('lobby').classList.contains('hidden')) lobbyStatus((nick || 'Игрок') + ' вышел', '#ff8c42');
+}
+/* этап 6.2: передача хоста. Хост молчит дольше 8 с в гонке (6 с в лобби), у меня самого связь есть уже 3+ с (своё эхо
+   приходит), остальные хоста тоже не слышат (в hb каждый сообщает hh - слышит ли хоста) - хостом становится первый по составу
+   живой игрок новой версии. Его 'room' несёт, скольких он слышит (lv), эпоху ep (у первого хоста 0) и место в прошлом составе rk;
+   спор решает hostBeats (net/room.js). Старый хост, услышав комнату главнее, уступает: если он ещё в составе - играет
+   дальше гостем, иначе заходит заново. Сам ушедший выпадает из состава как раньше - через 16 с в гонке (9 с в лобби):
+   кто вернулся раньше, продолжает гонку. Никого не слышу - жду до обычного предела и держу комнату сам (гонка при этом
+   кончается, как раньше). */
+function netElect(now, late) { // правила - electPick в net/room.js; late - тишина дольше обычного предела
+  var el = electPick(NET.roster, NET.id, NET.hostId, NET.caps, NET.seen, now);
+  if (el === 'host' || (el === 'alone' && late)) { becomeHost(now); return 'host'; } // никого не слышу давно - комнату держу я (сам ушёл - мою комнату перебьют по lv)
+  return el;
+}
+function becomeHost(now) {
+  var old = NET.hostId, oh = NET.hostHeard, r = NET.roster, me = r.filter(function (x) { return x.id === NET.id; })[0]; if (!me) return;
+  NET.rk = r.indexOf(me); NET.ep = (NET.ep || 0) + 1; NET.host = true; NET.hostId = NET.id; NET.hostHeard = now; NET.inRoom = true;
+  NET.roster = rosterAfterElect(r, NET.id);
+  NET.peers = {}; NET.roster.forEach(function (x) { if (x.id !== NET.id) NET.peers[x.id] = { heard: x.id === old ? oh : (NET.seen[x.id] || now - 4000) }; });
+  netHostMoved(old, NET.id);
+  roomBroadcast();
+}
+function hostStepDown(f, m) {
+  var inR = (m.roster || []).some(function (x) { return x.id === NET.id; });
+  NET.host = false; NET.hostId = f; NET.hostHeard = performance.now(); NET.peers = {}; NET.rk = 0; NET.ep = m.ep | 0; NET.hrk = m.rk | 0; NET.hlv = m.lv | 0; NET.inRoom = false;
+  if (!inR && RACE.active && !RACE.solo && !RACE.ended) RACE.end(RACE.role, 'disconnect', false); // меня уже убрали из гонки
+  netHostMoved(NET.id, f);
+}
+function netHostMoved(was, now) {
+  var nick = (NET.roster.filter(function (x) { return x.id === now; })[0] || {}).nick, msg = now === NET.id ? 'ТЕПЕРЬ ХОСТ ТЫ' : 'ХОСТ ТЕПЕРЬ ' + String(nick || 'ДРУГ').toUpperCase();
+  if (RACE.active && !RACE.solo && !RACE.ended) RACE.toast(msg, '#ffd23f');
+  else if ($('lobby') && !$('lobby').classList.contains('hidden')) lobbyStatus(now === NET.id ? 'Хост вышел - теперь хост ты' : 'Хост сменился: ' + (nick || 'друг'), '#ffd23f');
+  NET.hostMoves = (NET.hostMoves || 0) + 1;
 }
 function hostLost() {
   NET.inRoom = false; NET.connected = false;
@@ -1474,12 +1554,12 @@ function chanStatus() {
 /* этап 6.1: брокер отвалился (сеть моргнула, телефон уснул) - переподключаемся через 1; 1,5; 2; 2; 3; 5; 8 с (гонка ждёт игрока 16 с); комнату закрыли - нет */
 var MQ_RETRY = [1000, 1500, 2000, 2000, 3000, 5000, 8000];
 function mqOpen(url, i, gen, tries) {
-  var c = new MqttWS(url, function (topic, payload) { netRecv(payload); }, function (cc) { cc.tries = 0; cc.sub(topicName()); chanStatus(); }, function (cc) {
+  var c = new MqttWS(url, function (topic, payload) { netRecv(payload, null, c); }, function (cc) { cc.tries = 0; cc.subOnce(topicName()); netSubPeers(cc); chanStatus(); }, function (cc) {
     chanStatus();
     if (NET.gen !== gen || NET.mq[i] !== cc) return;
     cc.retry = setTimeout(function () { if (NET.gen === gen && NET.mq[i] === cc) mqOpen(url, i, gen, (cc.tries || 0) + 1); }, MQ_RETRY[Math.min(MQ_RETRY.length - 1, cc.tries || 0)]);
   });
-  c.tries = tries || 0; NET.mq[i] = c;
+  c.tries = tries || 0; c.code = bkCode(url); NET.mq[i] = c;
 }
 /* вернулись из фона или в сеть: умершие брокеры - сразу заново, у живых проверяем, что они правда отвечают */
 function netWake() {
@@ -1505,7 +1585,7 @@ function startChannels() {
         });
       } else {
         NET.peer = new Peer(undefined, { config: ICE, debug: 0 });
-        NET.peer.on('open', function () { var c = NET.peer.connect(netPeerId(), { reliable: true }); NET.conn = c; c.on('data', function (d) { netRecv(d); }); c.on('open', function () { chanStatus(); netSend({ t: 'join', nick: NET.nick }); }); c.on('close', chanStatus); });
+        NET.peer.on('open', function () { var c = NET.peer.connect(netPeerId(), { reliable: true }); NET.conn = c; c.on('data', function (d) { netRecv(d); }); c.on('open', function () { chanStatus(); if (!NET.inRoom) netSend({ t: 'join', nick: NET.nick, nv: NV, bk: bkMine() }); }); c.on('close', chanStatus); });
       }
       NET.peer.on('error', function () { chanStatus(); });
     } catch (e) {}
@@ -1516,6 +1596,8 @@ function startTimers() {
   NET.timers.push(setInterval(function () {
     tick++; var now = performance.now(), gap = now - (NET.lastTick || now); NET.lastTick = now;
     NET.mq.forEach(function (c) { if (c && c.open && c.lastTx && now - c.lastTx < 2500 && now - c.lastRx > 6000) c.kill(); }); // этап 6.1: брокер молчит, хотя мы шлём - обрываем и переподключаемся
+    var on = !!NET.bc || NET.mq.some(function (c) { return c && c.open && now - c.lastRx < 3000; }); // этап 6.2: у меня связь есть (своё эхо приходит)
+    if (on && !NET.online) NET.onlineSince = now; NET.online = on;
     if (gap > 2500) { for (var pk in NET.peers) NET.peers[pk].heard = Math.max(NET.peers[pk].heard, now - 1000); NET.hostHeard = Math.max(NET.hostHeard, now - 1000); }
     var lim = (RACE.active || (VS && !VS.ended)) ? 16000 : 9000;
     if (NET.host) {
@@ -1526,10 +1608,16 @@ function startTimers() {
       if (NET.mode === 'run' && NET.roster.length === 2 && NET.roster[0].role === NET.roster[1].role) NET.roster[1].role = otherRole(NET.roster[0].role);
       if (gone.length || tick % 2 === 0) roomBroadcast(); else chanStatus();
     } else {
-      if (!NET.inRoom) netSend({ t: 'join', nick: NET.nick });
-      else { netSend({ t: 'hb' }); if (now - NET.hostHeard > lim) hostLost(); }
+      if (!NET.inRoom) netSend({ t: 'join', nick: NET.nick, nv: NV, bk: bkMine() });
+      else {
+        netSend({ t: 'hb', nv: NV, bk: bkMine(), hh: now - NET.hostHeard < 3000 ? 1 : 0 });
+        var sil = now - NET.hostHeard, onT = NET.online ? now - (NET.onlineSince || 0) : 0; // хоста не слышно, а у меня связь есть уже 3 с - выборы (этап 6.2)
+        var el = sil > ((RACE.active || (VS && !VS.ended)) ? 8000 : 6000) && onT > 3000 ? netElect(now, sil > lim) : null;
+        if (el !== 'host' && sil > lim) hostLost();
+      }
       chanStatus();
     }
+    if (tick % 5 === 0) for (var sq in NET.sentAt) if (now - NET.sentAt[sq] > 6000) delete NET.sentAt[sq];
   }, NET.bc ? 500 : 1000));
   NET.timers.push(setTimeout(function () { if (!NET.inRoom && !NET.host) lobbyStatus('Комната не отвечает. Проверь код и что хост не закрыл комнату', '#ff8c42'); }, 15000));
 }
@@ -1558,7 +1646,7 @@ function lobbyJoin() {
 function onNet(m) {
   if (!m || !m.t) return;
   if (RACE.active && /^r(?!oom$)[a-z0-9]{1,6}$/.test(m.t)) { RACE.onNet(m); return; }
-  if (m.t === 'start') { if (!m.roster || !m.roster.some(function (x) { return x.id === NET.id; })) return; NET.roster = m.roster; afterRoster(); setLobbyMode(m.mode || 'run'); vsCountdown(m.seed); return; }
+  if (m.t === 'start') { if (!m.roster || !m.roster.some(function (x) { return x.id === NET.id; })) return; if (NET.host || (NET.hostId && m._f !== NET.hostId)) return; /* этап 6.2: старт - только от хоста (после смены хоста старый не уведёт всех в свою гонку) */ NET.roster = m.roster; afterRoster(); setLobbyMode(m.mode || 'run'); vsCountdown(m.seed); return; }
   if (!VS) return;
   if (m.t === 's') { VS.r = m; VS.rRecv = performance.now(); if (VS.rd === null) VS.rd = m.d; VS.lastHeard = performance.now(); return; }
   if (m.t === 'trap' && VS.role === 'guard' && Game.g) { var z = m.w - Game.g.dist; if (z > 3) Game.add({ kind: 'trap', x: (m.l - 1) * LANE, y: 0, z: z, len: 0.8, ph: 0 }); return; }
@@ -4803,7 +4891,7 @@ var RACE = {
     this.Cs.forEach(function (M, i) { M.root.visible = i < self.cops.length; M.used = i < self.cops.length; }); this.Om.forEach(function (M) { M.root.visible = false; M.used = false; });
     this.list.forEach(function (c) { self.resetModel(c.M); self.nameTag(c); });
     this.updOt(); race3Start(this);
-    this.ar = 0; this.pk = 0; this.quack = 0; this.cd = {}; this.dyn = []; this.lastSend = 0; this.lastHeard = performance.now();
+    this.ar = 0; this.pk = 0; this.quack = 0; this.cd = {}; this.dyn = []; this.lastSend = 0; this.ls = null; this.lkT = null; this.sends = 0; this.lastHeard = performance.now();
     this.camA = this.me.a; this.camPos = null; this.shake = 0; this.cine.reset(); this.cine.solo = this.solo; this.shk.reset(); this.rig.reset(); this.frig.reset(); this.slowK = 1; Snd.slowFx(1); slowLook(0); RA.pk = 1; this.barsOn = false; document.body.classList.remove('cine'); this.ramCd = 0; this.maxSpd = 0; this.bellT = -1; this.hudT = 0; this.camYaw = this.camPitch = 0;
     (this.haz || []).forEach(function (h) { if (h.mesh) self.scene.remove(h.mesh); }); this.haz = [];
     var idx = RW.spots.map(function (_, i) { return i; }), rr = seededRand(seed ^ 0x9e37);
@@ -5267,14 +5355,37 @@ var RACE = {
     else { this.quack = 1.3; RA.radio(k); var line = pick(MEGAPHONE); if (k > 0.25) setTimeout(function () { rSay(line, 0.7, 1.05); }, 250); if (car.local || k > 0.25) this.toast('📢 ' + line.toUpperCase(), '#7bdff2'); }
     if (car.local && !this.solo) netSend({ t: 'rhorn' });
   },
+  /* этап 6.2: признаки состояния одной строкой - поменялся хоть один, шлём сразу */
+  netKey: function () {
+    var m = this.me;
+    return (m.nOn ? 'n' : '') + (m.brake ? 'b' : '') + (m.spin > 0 ? 's' : '') + (m.flat > 0 ? 'f' : '') + (m.sunk ? 'k' : '') + (m.wreck > 0 ? 'w' : '') + (m.fly > 0 ? 'y' : '') + (m.ghost > 0 ? 'g' : '') + (m.boost > 0 ? 'o' : '') + (m.armor > 0 ? 'a' : '') + (m.foot ? 'F' : '') + (this.firing ? 'S' : '') +
+      '|' + Math.round(m.hp) + '|' + (this.tasksDone || 0) + '|' + (m.vm || 'own') + '|' + this.pk + '|' + this.pkPtr + '|' + (m.pv ? m.pv.join(',') : '');
+  },
+  /* этап 6.2: слать ли состояние сейчас. Друг досчитывает машину от последнего снимка по дуге (NetTrack); пока досчёт
+     сходится с настоящей машиной (пороги DR в net/room.js: место 0,2 м, скорость 1,5 м/с, курс 3°, высота, руль) и
+     признаки те же - не шлём, но не реже 4 раз в секунду. На путях из игры: 6-8 снимков в секунду вместо 12-13, ошибка та же
+     (её почти целиком даёт задержка сети, а не частота снимков). */
+  sendDue: function () {
+    var m = this.me, L = this.ls; if (!L) return true;
+    if (this.netKey() !== L.k) return true;
+    if (this.role === 'gegich' ? Math.abs(this.ar - L.ar) > 0.04 : Math.abs(this.netGd() - L.gd) > 0.4) return true;
+    return drDue(L, m, this.t - L.t); // досчёт - net/room.js
+  },
+  netGd: function () { var g = this.geg, m = this.me; if (!g || g.local) return 99; var d = Math.hypot(g.x - m.x, g.z - m.z); return d < 30 ? Math.round(d * 10) / 10 : 99; },
   send: function () {
-    var m = this.me, r2 = function (v) { return Math.round(v * 100) / 100; };
-    var p = { t: 'rs', x: r2(m.x), z: r2(m.z), y: r2(m.y), a: r2(m.a), vx: r2(m.vx), vz: r2(m.vz), st: Math.round(m.st * 100), n: m.nOn ? 1 : 0, b: m.brake ? 1 : 0, sp: m.spin > 0 ? 1 : 0, fl: m.flat > 0 ? 1 : 0, sk: m.sunk ? 1 : 0, tm: r2(this.t), ts: Math.round(performance.now()),
-      hp: Math.round(m.hp), wr: m.wreck > 0 ? 1 : 0, fy: m.fly > 0 ? 1 : 0, gh: m.ghost > 0 ? 1 : 0, bo: m.boost > 0 ? 1 : 0, ar2: m.armor > 0 ? 1 : 0, tk: this.tasksDone || 0, ft: m.foot ? 1 : 0, vm: m.vm || 'own', sht: this.firing ? 1 : 0 };
+    var m = this.me, r2 = function (v) { return Math.round(v * 100) / 100; }, r1 = function (v) { return Math.round(v * 10) / 10; };
+    var p = { t: 'rs', x: r2(m.x), z: r2(m.z), y: r2(m.y), a: r2(m.a), vx: r1(m.vx), vz: r1(m.vz), st: Math.round(m.st * 100), tm: r2(this.t), ts: Math.round(performance.now()), hp: Math.round(m.hp) };
+    /* этап 6.2: признаки шлём, только когда они есть (старые версии отсутствующее читают как «нет») */
+    if (m.nOn) p.n = 1; if (m.brake) p.b = 1; if (m.spin > 0) p.sp = 1; if (m.flat > 0) p.fl = 1; if (m.sunk) p.sk = 1; if (m.wreck > 0) p.wr = 1; if (m.fly > 0) p.fy = 1;
+    if (m.ghost > 0) p.gh = 1; if (m.boost > 0) p.bo = 1; if (m.armor > 0) p.ar2 = 1; if (this.tasksDone) p.tk = this.tasksDone; if (m.foot) p.ft = 1; if (m.vm && m.vm !== 'own') p.vm = m.vm; if (this.firing) p.sht = 1;
     if (m.foot && m.pv) p.pv = m.pv;
-    if (m.lkS && (this.lkN = (this.lkN || 0) + 1) % 30 === 1) p.lk = m.lkS; // этап 5.3: внешний вид (старые версии поле не читают)
+    if (m.lkS && this.t - (this.lkT == null ? -9 : this.lkT) > 2) { p.lk = m.lkS; this.lkT = this.t; } // этап 5.3: внешний вид раз в 2 с (старые версии поле не читают)
     if (this.role === 'gegich') { p.ar = r2(this.ar); p.pk = this.pk; p.pp = this.pkPtr; }
-    netSend(p);
+    var gd = this.role === 'gegich' ? 99 : this.netGd(); if (gd < 30) p.gd = gd; /* этап 6.2: как полиция видит расстояние до Жиги - задержание по двум взглядам */
+    var L = this.ls, Rt = drRates(L, p, L ? this.t - L.t : 0);
+    this.ls = { t: this.t, x: p.x, z: p.z, y: m.y, a: p.a, vx: p.vx, vz: p.vz, st: m.st, q: Rt.q, w: Rt.w, k: this.netKey(), ar: this.ar, gd: gd }; /* досчёт друга - от того, что ушло в сеть (округлено) */
+    this.sends = (this.sends || 0) + 1;
+    netSendState(p);
   },
   onNet: function (m) {
     if (!this.active) return;
@@ -5283,6 +5394,7 @@ var RACE = {
       if (!o || o.local) return;
       var nowR = performance.now(); o.heard = nowR; o.net = m; o.netAt = nowR;
       (o.trk || (o.trk = new NetTrack())).push(netTs(m), nowR, m); /* этап 6.1: буфер состояний по часам отправителя */
+      if (o.role === 'guard' && this.role === 'gegich') { o.gd = typeof m.gd === 'number' ? Math.max(0, m.gd) : undefined; o.gdAt = nowR; }
       if (o.role === 'gegich' && this.role === 'guard' && m.ar !== undefined) { this.ar = m.ar; this.pk = m.pk; this.pkPtr = m.pp; if (Math.abs(m.tm - this.t) > 1.5) this.t += (m.tm - this.t) * 0.2; }
       if (m.wr && !(o.wreck > 0)) { this.boom(o.x, o.y + 0.8, o.z, 1); o.wreck = 1; if (o.role === 'guard' && this.me.role === 'gegich' && o.lastRamBy === this.me.id && this.t - (o.lastRamT || -9) < 2.5) playEvent(this, 'takedown'); } else if (!m.wr) o.wreck = 0;
       if (m.lk && o.role === 'gegich' && typeof m.lk === 'string' && m.lk.length < 64 && m.lk !== o.lkS) raceRemoteLook(this, o, m.lk);
@@ -5310,7 +5422,7 @@ var RACE = {
     var dts = Math.max(dt, 1e-3), vF0 = o.vF || 0, q = S.m || m;
     o.x = S.x; o.z = S.z; o.y = S.y; o.a = S.a;
     o.w = (o.w || 0) + (S.w - (o.w || 0)) * Math.min(1, dt * 6);
-    o.vx = S.vx; o.vz = S.vz; o.st = q.st / 100; o.nOn = !!q.n; o.brake = q.b; o.flat = q.fl ? 1 : 0; o.spin = q.sp ? 1 : 0; o.sunk = q.sk ? 1 : 0;
+    o.vx = S.vx; o.vz = S.vz; var st1 = (q.st || 0) / 100; o.st = isFinite(o.st) ? o.st + (st1 - o.st) * Math.min(1, dt * 14) : st1; /* этап 6.2: снимки реже - руль плавно */ o.nOn = !!q.n; o.brake = q.b; o.flat = q.fl ? 1 : 0; o.spin = q.sp ? 1 : 0; o.sunk = q.sk ? 1 : 0;
     if (o.foot && S.pv) o.pv = S.pv;
     var fx = -Math.sin(o.a), fz = -Math.cos(o.a); o.vF = o.vx * fx + o.vz * fz; o.vR = o.vx * Math.cos(o.a) - o.vz * Math.sin(o.a); o.slip = Math.abs(o.vR);
     o.axS = (o.axS || 0) + (clamp((o.vF - vF0) / dts, -40, 40) - (o.axS || 0)) * Math.min(1, dt * 4); o.thr = q.n ? 1 : 0.6; o.air = o.y > 0.3 && !o.fly && rwGroundH(o.x, o.z, o.y) < o.y - 0.3;
@@ -5349,8 +5461,13 @@ var RACE = {
       });
     }
     if (!auth || !g) return;
-    var gs = Math.hypot(g.vx, g.vz), near = 0;
-    this.cops.forEach(function (c) { if (c.wreck <= 0 && !c.calm && Math.hypot(g.x - c.x, g.z - c.z) < 7.5 && Math.abs(g.y - c.y) < 2) near++; });
+    var gs = Math.hypot(g.vx, g.vz), near = 0, nowR = performance.now();
+    this.cops.forEach(function (c) {
+      if (c.wreck > 0 || c.calm || Math.abs(g.y - c.y) >= 2) return;
+      var d = Math.hypot(g.x - c.x, g.z - c.z);
+      if (c.gd !== undefined && nowR - c.gdAt < 600) d = (d + c.gd) / 2; /* этап 6.2: среднее своего взгляда и взгляда полиции (у каждого чужая машина досчитана по сети) */
+      if (d < 7.5) near++;
+    });
     if (near && !g.air && !g.sunk && g.fly <= 0) this.ar += dt * (gs < 7 ? 0.55 : (gs < 14 ? 0.2 : 0.05)) * (1 + 0.5 * (near - 1)) * (this.arK || 1) * (racePerk(g).arrestK || 1);
     else this.ar -= dt * 0.2;
     this.ar = clamp(this.ar, 0, 1);
@@ -5496,7 +5613,7 @@ var RACE = {
     onbTick(this, dt); // этап 5.4: онбординг и подсказки, если застрял
     this.maxSpd = Math.max(this.maxSpd, Math.abs(me.vF || 0));
     if (!this.solo) {
-      this.lastSend += dt; if (this.lastSend > 1 / 15) { this.lastSend = 0; this.send(); }
+      this.lastSend += dt; if (this.lastSend > 1 / 15 && this.sendDue()) { this.lastSend = 0; this.send(); } // этап 6.2: не чаще 15 раз в секунду и только когда досчёт у друга разошёлся бы с машиной
       var nowT = performance.now(); if (dt > 0.5 || nowT - (this.lastTk || nowT) > 2000) this.list.forEach(function (c) { c.heard = Math.max(c.heard || 0, nowT - 1000); }); this.lastTk = nowT; if (!this.ended && !this.frozen && this.list.length > 1 && this.list.every(function (c) { return c.local || nowT - (c.heard || 0) > 16000; })) this.end(this.role, 'disconnect', false);
     }
     raceExtrasTick(this, dt); race3Tick(this, dt);

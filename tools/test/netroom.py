@@ -1,0 +1,347 @@
+"""Этап 6.2: онлайн-комната в браузерах - трафик, передача хоста, задержание по двум взглядам, старая и новая версии вместе.
+
+python3 -I tools/test/netroom.py index.html next/index.html /tmp/nr [traffic,host,back,lobby,arrest,mixed,webkit]
+4 локальных брокера (broker.mjs), у каждого игрока - свои 4 прокси (netsim.mjs: «мобильная» сеть 60 мс ± 25, счёт байт).
+Адреса публичных брокеров в игре подменяются на прокси (WebSocket в init-скрипте) - проверяется настоящий список BROKERS
+(у прода параметр #broker= понимает только один брокер).
+  traffic - прод и новая: 2 игрока, гонка 14 с (оба едут), байты и сообщения на игрока в секунду;
+  host    - 3 игрока (хост - полиция, Жига - второй): хост закрыл игру посреди гонки - кто стал хостом и когда, гонка идёт,
+            ушедший выпал из гонки; потом конец гонки - у нового хоста кнопка РЕВАНШ, реванш стартует у всех;
+  back    - у хоста пропала сеть (соединения молча умерли) на 10 с: хост переходит к следующему, вернувшийся играет дальше гостем;
+  lobby   - хост ушёл из лобби: комнату держит следующий, заходит новый игрок по коду, старт;
+  arrest  - полицейский встал в 6 м за стоящей Жигой: Жига получает его расстояние (gd), шкала задержания растёт;
+  mixed   - прод-хост и новая версия гостем, потом наоборот: машины ездят у обоих, новая шлёт по-старому;
+  webkit  - хост в движке Safari (WebKit), гость в Chrome: подтемы, два брокера, машины ездят у обоих, хост уходит - хостом становится гость.
+"""
+import functools, http.server, json, math, socketserver, subprocess, sys, threading, time
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+A = sys.argv[1:]
+PROD, NEW = Path(A[0]).resolve(), Path(A[1]).resolve()
+OUT = Path(A[2]).resolve(); OUT.mkdir(parents=True, exist_ok=True)
+SCENES = (A[3] if len(A) > 3 else 'traffic,host,back,lobby,arrest,mixed,webkit').split(',')
+HERE = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[2]
+GL = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
+BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt', 'wss://mqtt.eclipseprojects.io:443/mqtt']
+BP = [19101, 19102, 19103, 19104]
+def pport(i, j): return 19200 + i * 10 + j  # прокси игрока i к брокеру j
+
+broker = subprocess.Popen(["node", str(HERE / "broker.mjs")] + [str(p) for p in BP], stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
+pairs = ','.join(f"{pport(i, j)}:{BP[j]}" for i in range(5) for j in range(4))
+sim = subprocess.Popen(["node", str(HERE / "netsim.mjs"), pairs, '60', '25', '0', '0', '5'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+print(sim.stdout.readline().strip()[:80])
+time.sleep(1.0)
+
+
+def simcmd(cmd, want=None):
+    sim.stdin.write(cmd + '\n'); sim.stdin.flush()
+    while True:
+        line = sim.stdout.readline()
+        if not line: return None
+        if want is None or line.startswith(want): return line.strip()
+
+
+class Q(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a): pass
+srv = socketserver.TCPServer(("127.0.0.1", 0), functools.partial(Q, directory=str(ROOT)))
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+BASE = f"http://127.0.0.1:{srv.server_address[1]}/"
+def url_of(build): return BASE + str(build.relative_to(ROOT)) + "#debug&q=low"
+
+ERRS = []
+
+
+def wsmap(i):
+    M = {u: f"ws://127.0.0.1:{pport(i, j)}" for j, u in enumerate(BROKERS)}
+    return """(() => { const MAP = %s, W = window.WebSocket;
+  function P(url, prot) { const u = MAP[url] || (/^wss?:\\/\\/127\\.0\\.0\\.1/.test(url) ? url : 'ws://127.0.0.1:19999/'); return prot === undefined ? new W(u) : new W(u, prot); }
+  P.prototype = W.prototype; P.CONNECTING = 0; P.OPEN = 1; P.CLOSING = 2; P.CLOSED = 3; window.WebSocket = P;
+  try { localStorage.setItem('gegich_onb', '1'); } catch (e) {} })();""" % json.dumps(M)
+
+
+def open_page(b, build, i, name):
+    ctx = b.new_context(viewport={"width": 640, "height": 300})
+    ctx.route("**/*", lambda r: r.continue_() if r.request.url.startswith("http://127.0.0.1") else r.abort())
+    ctx.add_init_script(wsmap(i))
+    pg = ctx.new_page(); pg.on("pageerror", lambda e, n=name: ERRS.append(n + ": " + str(e)))
+    pg.goto(url_of(build), wait_until="load", timeout=120000)
+    pg.wait_for_function("document.getElementById('loading').classList.contains('hidden')", timeout=180000)
+    pg._ctx = pg.context; pg._name = name; pg._i = i
+    return pg
+
+
+def click(pg, sel): pg.evaluate(f"document.querySelector('{sel}').click()")
+
+
+def create(pg, nick):
+    click(pg, '#onlineBtn'); pg.fill('#nickIn', nick); click(pg, '#createBtn')
+    pg.wait_for_function("document.getElementById('roomCode').textContent.trim().length === 5 && !/-/.test(document.getElementById('roomCode').textContent)", timeout=20000)
+    return pg.inner_text('#roomCode').strip()
+
+
+def join(pg, nick, code):
+    click(pg, '#onlineBtn'); pg.fill('#nickIn', nick); pg.fill('#codeIn', code); click(pg, '#joinBtn')
+    pg.wait_for_function("window.__G.NET.inRoom && window.__G.NET.connected", timeout=60000)
+
+
+NETST = """(() => { const N = window.__G.NET, R = window.__G.RACE; return { id: N.id, host: N.host, hostId: N.hostId, ep: N.ep, roster: N.roster.map((x) => x.id),
+  inRoom: N.inRoom, connected: N.connected, active: R.active, ended: !!R.ended, list: R.active ? R.list.map((c) => c.id) : [], role: R.active ? R.role : null,
+  stR: N.stR, sends: R.sends || 0, t: R.t, mq: N.mq.map((c) => (c && c.open ? 1 : 0)).join(''), rtt: N.mq.map((c) => (c && c.rtt != null ? Math.round(c.rtt) : null)), moves: N.hostMoves || 0,
+  vsAgain: !document.getElementById('vsAgain').classList.contains('hidden') && !document.getElementById('vsOver').classList.contains('hidden') }; })()"""
+def st(pg): return pg.evaluate(NETST)
+
+
+def room(b, builds, nicks, zhiga=None, start=True):
+    """комната: первый - хост; zhiga - номер игрока-Жиги; start - сразу в гонку (ждём конец отсчёта)"""
+    pgs = [open_page(b, bd, i, nk) for i, (bd, nk) in enumerate(zip(builds, nicks))]
+    code = create(pgs[0], nicks[0])
+    for pg, nk in zip(pgs[1:], nicks[1:]): join(pg, nk, code)
+    pgs[0].wait_for_function(f"window.__G.NET.roster.length >= {len(pgs)}", timeout=30000)
+    if zhiga is not None and zhiga != 0:
+        zid = st(pgs[zhiga])['id']
+        pgs[0].evaluate(f"document.querySelector('.prow.pick[data-id=\"{zid}\"]').click()")
+        pgs[0].wait_for_timeout(2500)
+    if start:
+        click(pgs[0], '#vsStart')
+        for pg in pgs: pg.wait_for_function("window.__G.RACE.active", timeout=60000)
+        pgs[0].wait_for_timeout(5500)
+    return pgs, code
+
+
+def drive(pg, ms, slalom=True):
+    pg.keyboard.down("ArrowUp"); t = 0; i = 0
+    while t < ms:
+        if slalom:
+            k = "ArrowLeft" if i % 2 == 0 else "ArrowRight"
+            pg.keyboard.down(k); pg.wait_for_timeout(350); pg.keyboard.up(k); pg.wait_for_timeout(250); t += 600
+        else: pg.wait_for_timeout(300); t += 300
+        i += 1
+    pg.keyboard.up("ArrowUp")
+
+
+def close(pg):
+    try: pg._ctx.close()
+    except Exception: pass
+
+
+RES = {}
+
+
+def sc_traffic(b):
+    out = {}
+    for tag, build in (('prod', PROD), ('new', NEW)):
+        pgs, _ = room(b, [build, build], ['Жига', 'Мент'])
+        h, g = pgs
+        g.keyboard.down("ArrowUp")
+        FPS = "() => { window.__fr = 0; window.__frOn = true; const f = () => { if (!window.__frOn) return; window.__fr++; requestAnimationFrame(f); }; requestAnimationFrame(f); }"
+        h.evaluate(FPS); g.evaluate(FPS)
+        simcmd('reset', 'reset'); s0 = [st(h)['sends'], st(g)['sends']]; t0 = time.time()
+        drive(h, 14000, True)
+        g.keyboard.up("ArrowUp")
+        dt = time.time() - t0; S = json.loads(simcmd('stat', 'stat ')[5:]); s1 = [st(h)['sends'], st(g)['sends']]
+        fps = [round(pg.evaluate("window.__frOn = false, window.__fr") / dt, 1) for pg in (h, g)]
+        per = []
+        for i in range(2):
+            up = sum(S[str(pport(i, j))]['up'] for j in range(4)); down = sum(S[str(pport(i, j))]['down'] for j in range(4))
+            upP = sum(S[str(pport(i, j))]['upP'] for j in range(4)); downP = sum(S[str(pport(i, j))]['downP'] for j in range(4))
+            # «в эфире»: + заголовки WebSocket и TLS (~30 байт) и TCP/IP (40 байт) на пакет MQTT (публичные брокеры шлют пакет одним кадром)
+            per.append({'up_Bs': round(up / dt), 'down_Bs': round(down / dt), 'up_pkt_s': round(upP / dt, 1), 'down_pkt_s': round(downP / dt, 1),
+                        'air_KBs': round((up + down + 70 * (upP + downP)) / dt / 1024, 1), 'MB_hour': round((up + down + 70 * (upP + downP)) / dt * 3600 / 1048576)})
+        # 'rs' в секунду: у новой - счётчик игры, у прода - пакеты наверх в один брокер минус hb/room
+        rs = [round((s1[k] - s0[k]) / dt, 1) for k in range(2)] if tag == 'new' else [round(per[k]['up_pkt_s'] / 4 - (1.5 if k == 0 else 1.0), 1) for k in range(2)]
+        out[tag] = {'players': per, 'rs_per_s': rs, 'fps': fps, 'route': [st(h)['stR'], st(g)['stR']], 'rtt': st(h)['rtt']}
+        for pg in pgs: close(pg)
+    o, n = out['prod']['players'], out['new']['players']
+    out['checks'] = {
+        'трафик игрока меньше в 3+ раза (в эфире)': all(n[i]['air_KBs'] * 3 <= o[i]['air_KBs'] for i in range(2)),
+        'состояние идёт по подтеме в 2 брокера': out['new']['route'] == [2, 2],
+        'задержки брокеров измерены по эху': all(v is not None for v in out['new']['rtt']),
+    }
+    return out
+
+
+def wait_until(pgs, cond, limit_s, step_ms=500):
+    t0 = time.time(); last = None
+    while time.time() - t0 < limit_s:
+        last = [st(p) for p in pgs]
+        if cond(last): return round(time.time() - t0, 1), last
+        pgs[0].wait_for_timeout(step_ms)
+    return None, last
+
+
+def sc_host(b):
+    pgs, code = room(b, [NEW] * 3, ['Хост', 'Жига', 'Мент'], zhiga=1)
+    A, B, C = pgs; ida, idb, idc = st(A)['id'], st(B)['id'], st(C)['id']
+    B.keyboard.down("ArrowUp"); C.keyboard.down("ArrowUp"); A.wait_for_timeout(2000)
+    roleB = st(B)['role']
+    close(A); t0 = time.time()
+    th, s1 = wait_until([B, C], lambda s: s[0]['host'] and s[1]['hostId'] == idb, 25)
+    td, s2 = wait_until([B, C], lambda s: ida not in s[0]['list'] and ida not in s[1]['list'], 30)
+    td = round(time.time() - t0, 1) if td is not None else None
+    B.wait_for_timeout(3000); s3 = [st(B), st(C)]
+    B.keyboard.up("ArrowUp"); C.keyboard.up("ArrowUp")
+    out = {'role_B': roleB, 'new_host_s': th, 'old_host_dropped_s': td, 'after': [{k: x[k] for k in ('host', 'hostId', 'active', 'ended', 'list', 'roster', 'ep')} for x in s3]}
+    # конец гонки - у нового хоста реванш
+    B.evaluate("window.__G.RACE.end('gegich', 'time', true)")
+    ta, s4 = wait_until([B, C], lambda s: s[0]['ended'] and s[1]['ended'], 10)
+    B.wait_for_timeout(3500)
+    sB = st(B); out['revanche_button'] = sB['vsAgain']
+    if sB['vsAgain']:
+        t1 = time.time(); click(B, '#vsAgain')
+        tr, s5 = wait_until([B, C], lambda s: s[0]['active'] and s[1]['active'] and not s[0]['ended'] and not s[1]['ended'] and s[0]['t'] < 30 and s[1]['t'] < 30, 25)
+        out['revanche_s'] = tr; out['revanche_list'] = s5[1]['list'] if s5 else None
+    for pg in (B, C): close(pg)
+    out['checks'] = {
+        'хост закрыл игру - новый хост за 8-14 с': th is not None and 7 <= th <= 14,
+        'хостом стал следующий по составу (Жига), третий за ним': bool(s1) and s1[0]['host'] and s1[1]['hostId'] == idb,
+        'гонка идёт у оставшихся': all(x['active'] and not x['ended'] for x in s3),
+        'ушедший выпал из гонки через 14-24 с': td is not None and 14 <= td <= 24,
+        'у нового хоста кнопка РЕВАНШ': bool(out['revanche_button']),
+        'реванш стартовал у обоих': out.get('revanche_s') is not None and sorted(out.get('revanche_list') or []) == sorted([idb, idc]),
+    }
+    return out
+
+
+def sc_back(b):
+    pgs, code = room(b, [NEW] * 3, ['Хост', 'Жига', 'Мент'], zhiga=1)
+    A, B, C = pgs; ida, idb = st(A)['id'], st(B)['id']
+    B.keyboard.down("ArrowUp"); A.wait_for_timeout(1500)
+    simcmd('hole 10000 ' + ' '.join(str(pport(0, j)) for j in range(4)), 'hole'); t0 = time.time()
+    th, s1 = wait_until([B, C], lambda s: s[0]['host'] and s[1]['hostId'] == idb, 16)
+    tb, s2 = wait_until([A, B, C], lambda s: (not s[0]['host']) and s[0]['hostId'] == idb and s[0]['ep'] >= 1, 30)
+    tb = round(time.time() - t0, 1) if tb is not None else None
+    A.wait_for_timeout(3000); s3 = [st(p) for p in (A, B, C)]
+    B.keyboard.up("ArrowUp")
+    out = {'new_host_s': th, 'old_host_back_as_guest_s': tb, 'after': [{k: x[k] for k in ('host', 'hostId', 'active', 'ended', 'list', 'ep', 'mq')} for x in s3]}
+    for pg in pgs: close(pg)
+    out['checks'] = {
+        'хост пропал - новый хост (Жига) до его возвращения': th is not None and th < 14,
+        'вернувшийся уступил и играет гостем': tb is not None and not s3[0]['host'] and s3[0]['hostId'] == idb,
+        'гонка у всех троих продолжается, все в гонке': all(x['active'] and not x['ended'] and len(x['list']) == 3 for x in s3),
+        'хост один': sum(1 for x in s3 if x['host']) == 1,
+    }
+    return out
+
+
+def sc_lobby(b):
+    pgs, code = room(b, [NEW] * 3, ['Хост', 'Вася', 'Петя'], start=False)
+    A, B, C = pgs; idb = st(B)['id']
+    close(A)
+    th, s1 = wait_until([B, C], lambda s: s[0]['host'] and s[1]['hostId'] == idb, 20)
+    D = open_page(b, NEW, 3, 'Новый'); join(D, 'Новый', code)
+    tj, s2 = wait_until([B, C, D], lambda s: len(s[0]['roster']) == 3 and all(len(x['roster']) == 3 and x['roster'][0] == idb for x in s), 30)
+    B.wait_for_function("!document.getElementById('vsStart').classList.contains('hidden')", timeout=15000)
+    click(B, '#vsStart')
+    ts, s3 = wait_until([B, C, D], lambda s: all(x['active'] for x in s), 40)
+    out = {'new_host_s': th, 'joined_s': tj, 'started_s': ts, 'lists': [x['list'] for x in (s3 or [])]}
+    for pg in (B, C, D): close(pg)
+    out['checks'] = {
+        'хост ушёл из лобби - комнату держит следующий': th is not None and th < 14,
+        'новый игрок зашёл по коду к новому хосту': tj is not None,
+        'старт у всех троих': ts is not None and all(len(l) == 3 for l in out['lists']),
+    }
+    return out
+
+
+def sc_arrest(b):
+    pgs, _ = room(b, [NEW, NEW], ['Жига', 'Мент'])
+    G, P = pgs; idp = st(P)['id']
+    G.wait_for_timeout(1500)  # Жига стоит на старте
+    # полицейский - в 6 м за Жигой (как он её видит), стоит
+    P.evaluate("""(() => { const R = window.__G.RACE, g = R.geg, m = R.me; const bx = Math.sin(g.a) * 6, bz = Math.cos(g.a) * 6;
+      m.x = g.x + bx; m.z = g.z + bz; m.a = g.a; m.vx = m.vz = 0; m.vF = 0; m.y = g.y; })()""")
+    t0 = time.time(); seen = []
+    while time.time() - t0 < 9:
+        s = G.evaluate(f"(() => {{ const R = window.__G.RACE, c = R.byId['{idp}']; return {{ gd: c ? c.gd : null, d: c ? Math.hypot(c.x - R.me.x, c.z - R.me.z) : null, ar: R.ar, ended: !!R.ended, sp: Math.hypot(R.me.vx, R.me.vz) }}; }})()")
+        seen.append(s)
+        if s['ended']: break
+        G.wait_for_timeout(300)
+    gds = [s['gd'] for s in seen if isinstance(s['gd'], (int, float))]
+    out = {'gd_seen': gds[:8], 'own_d': [round(s['d'], 1) for s in seen if s['d'] is not None][:8], 'sp': [round(s['sp'], 1) for s in seen][:8], 'ar': [round(s['ar'], 2) for s in seen][:12], 'ar_max': max(s['ar'] for s in seen), 'ended': seen[-1]['ended']}
+    for pg in pgs: close(pg)
+    out['checks'] = {
+        'Жига получает расстояние от полиции (gd ≈ 6 м)': bool(gds) and all(3 < v < 9 for v in gds[:3]),
+        'шкала задержания растёт (задержали)': out['ar_max'] > 0.5,
+    }
+    return out
+
+
+def sc_mixed(b):
+    out = {}
+    for tag, builds in (('прод-хост, новая гостем', [PROD, NEW]), ('новый хост, прод гостем', [NEW, PROD])):
+        pgs, _ = room(b, builds, ['Хост', 'Гость'])
+        h, g = pgs; idh, idg = st(h)['id'], st(g)['id']
+        pos = "(id) => { const c = window.__G.RACE.byId[id]; return c ? [c.x, c.z] : null; }"
+        a0, b0 = g.evaluate(pos, idh), h.evaluate(pos, idg)
+        h.keyboard.down("ArrowUp"); g.keyboard.down("ArrowUp"); h.wait_for_timeout(5000); h.keyboard.up("ArrowUp"); g.keyboard.up("ArrowUp")
+        h.wait_for_timeout(800)
+        a1, b1 = g.evaluate(pos, idh), h.evaluate(pos, idg)
+        mv = lambda p, q: round(math.hypot(q[0] - p[0], q[1] - p[1]), 1) if p and q else None
+        newpg = g if builds[1] == NEW else h
+        out[tag] = {'guest_sees_host_move_m': mv(a0, a1), 'host_sees_guest_move_m': mv(b0, b1), 'new_route': st(newpg)['stR'], 'race_on': all(st(p)['active'] and not st(p)['ended'] for p in pgs)}
+        for pg in pgs: close(pg)
+    out['checks'] = {
+        'старая и новая версии видят, как ездят друг друга': all((v['guest_sees_host_move_m'] or 0) > 5 and (v['host_sees_guest_move_m'] or 0) > 5 for v in out.values() if isinstance(v, dict)),
+        'новая со старой шлёт по-старому (общая тема, все брокеры)': all(v['new_route'] == 0 for v in out.values() if isinstance(v, dict)),
+        'гонка идёт': all(v['race_on'] for v in out.values() if isinstance(v, dict)),
+    }
+    return out
+
+
+def sc_webkit(b):
+    wk = PW.webkit.launch()
+    try:
+        h = open_page(wk, NEW, 0, 'Хост-iPhone'); g = open_page(b, NEW, 1, 'Гость')
+        code = create(h, 'Хост'); join(g, 'Гость', code)
+        h.wait_for_function("window.__G.NET.roster.length >= 2", timeout=30000)
+        click(h, '#vsStart')
+        for pg in (h, g): pg.wait_for_function("window.__G.RACE.active", timeout=60000)
+        h.wait_for_timeout(5500)
+        idh, idg = st(h)['id'], st(g)['id']
+        pos = "(id) => { const c = window.__G.RACE.byId[id]; return c ? [c.x, c.z] : null; }"
+        a0, b0 = g.evaluate(pos, idh), h.evaluate(pos, idg)
+        h.keyboard.down("ArrowUp"); g.keyboard.down("ArrowUp"); h.wait_for_timeout(5000); h.keyboard.up("ArrowUp"); g.keyboard.up("ArrowUp")
+        h.wait_for_timeout(800)
+        a1, b1 = g.evaluate(pos, idh), h.evaluate(pos, idg)
+        mv = lambda p, q: round(math.hypot(q[0] - p[0], q[1] - p[1]), 1) if p and q else None
+        sh, sg = st(h), st(g)
+        out = {'guest_sees_host_move_m': mv(a0, a1), 'host_sees_guest_move_m': mv(b0, b1), 'route': [sh['stR'], sg['stR']], 'rtt_webkit': sh['rtt']}
+        close(h); t0 = time.time()
+        th, s1 = wait_until([g], lambda s: s[0]['host'], 25)
+        out['guest_became_host_s'] = th
+        close(g)
+    finally:
+        wk.close()
+    out['checks'] = {
+        'Safari и Chrome видят, как ездят друг друга': (out['guest_sees_host_move_m'] or 0) > 5 and (out['host_sees_guest_move_m'] or 0) > 5,
+        'у обоих состояние идёт по подтеме в 2 брокера': out['route'] == [2, 2],
+        'Safari ушёл - хостом стал гость': th is not None and th < 14,
+    }
+    return out
+
+
+PW = None
+try:
+    with sync_playwright() as p:
+        PW = p
+        b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=GL)
+        for sc in SCENES:
+            t = time.time()
+            try: RES[sc] = globals()['sc_' + sc](b)
+            except Exception as e:
+                RES[sc] = {'error': repr(e)[:400], 'checks': {'сцена прошла без исключений': False}}
+            RES[sc]['sec'] = round(time.time() - t)
+            print(sc, json.dumps(RES[sc], ensure_ascii=False)[:1500], flush=True)
+        b.close()
+finally:
+    sim.terminate(); broker.terminate(); srv.shutdown()
+RES['errors'] = ERRS[:8]
+allc = {f"{sc}: {k}": v for sc in SCENES for k, v in RES.get(sc, {}).get('checks', {}).items()}
+allc['без ошибок на страницах'] = not ERRS
+RES['checks'] = allc; RES['ok'] = all(allc.values())
+(OUT / 'netroom.json').write_text(json.dumps(RES, ensure_ascii=False, indent=1))
+for k, v in allc.items(): print(('  ok ' if v else 'FAIL ') + k)
+print('OK' if RES['ok'] else 'ПРОВАЛ')
+sys.exit(0 if RES['ok'] else 1)
