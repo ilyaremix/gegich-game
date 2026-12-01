@@ -541,6 +541,8 @@ body.paused #rHud, body.results #rHud, body.paused #vasBubble, body.results #vas
 #rRadarIn .rm.pk2 { background: #ff8c42; }
 #rRadarIn .rm.sr { background: #d8ff3a; color: #111; } /* этап 7.2: уличный гонщик */
 #rRadarIn .rm.stz { background: #ffe14a; color: #111; border: 1px dashed #111; } /* этап 7.4: где-то тут заначка */
+#rRadarIn .rm.bq { background: #4fd2ff; color: #0b2230; } /* этап 7.5: бабушка с корюшкой / Валя */
+.hc-x .bq { color: #1278a8; } .hc-x b.bq.lo { color: #c76a00; } .hc-x b.bq.late { color: #c0392b; }
 
 /* этап 5.4: меню - четыре кнопки в ряд; экран ралли; карточка ралли в HUD */
 .mn-grid.g4 { grid-template-columns: 1fr 0.9fr 0.9fr 1.25fr; gap: 7px; } .mn-grid.g4 .b { font-size: 11px; padding: 0 5px; }

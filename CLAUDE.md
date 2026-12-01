@@ -333,6 +333,18 @@
     `PROF.stash` (облако), стиль `stash`; все - «ПАКЕТ ПАКЕТОВ» +25 000 ₽ (`PROF.stashAll`). Подсказка раз в 100-140 с (без погони и гонки):
     `nearestHidden` дальше 140 м, `hintCircle` 70 м - жёлтый круг на миникарте (за краем - стрелка `edge`), «ЗАНАЧКА?» на рулетке.
     Итог смены - строка «заначки», задание дня `stash`.
+  - Бабушка с корюшкой (этап 7.5) - `src/play/babushka.js` (без зависимостей, `node tools/test/babushka.mjs`): места `grannySpots` - от вершин
+    улиц (середина улицы, главный кусок сети) поперёк к воде: первая точка вне проезжей части, вода дальше в пределах 14 м, тротуар не уже
+    3,7 м; бабушка в 1,2 м за бордюром, лицом к дороге; ~100 мест на карте, не ближе 70 м (считаются при первой бабушке, `RW.bqC`, ~0,1 с).
+    В game.js `R.bq` (не путать с `R.st`/`R.stz`/`R.sr`): ph idle -> offer -> carry -> done, gone - ушла. Первая через 150 с, потом раз в
+    200-260 с, только спокойно, без уличной гонки и онбординга; уличный гонщик не зовёт, пока бабушка зовёт или корюшка в багажнике (`bqBusy`).
+    Бабушка Зина и Валя - в толпе (`bqPeople` в `racePeopleDraw`, первыми), столик - `bqStallMesh` (MB + материал кузова машин, картонка -
+    MeshBasicMaterial как вывеска мойки: шейдеры уже собраны), столб - `questBeam` (общий с гонщиком). Подъехал ближе 9 м и почти встал -
+    сестра `sisterOrder` в 600-1100 м по прямой (сначала «за водой», не у точки заказа), на тротуаре у точки `bqSidewalk`; срок `bqTime` по пути
+    по улицам (поле Дейкстры `S.Ff`, пересчёт раз в 4 с - мосты), пунктир на миникарте, строка в карточке (`#hcX`), метка на рулетке.
+    Вмятины `bqDent` (хук в `crashFx`), довёз - `bqPay` в `R.earn`, свежая - пирожки (ремонт +35) и стиль `koryushka`; погоня до того, как
+    взял, - уходит; пронёсся вплотную на скорости - обиделась и звонит 02 (`cityOffense('ped')`). Итог смены - строка «корюшка», задание дня
+    `koryushka`. В #debug: `RACE.bqForce = true` - позвать сейчас, `__G.bqDrive(car)` - «идеальный» водитель к Вале.
   - `src/core/prefs.js` - настройки игрока (подсказки, автогаз, наклон, вибрация, громкость, кино-камера, тряска).
   - `src/ui/` - интерфейс «Протокол» (этап 1, вариант B из макетов): `ui.css` - все экраны и HUD,
     `hud.js` - HUD гонки (читает объект RACE, пишет в DOM), `notify.js` - надписи во время игры,
@@ -385,6 +397,7 @@ node tools/test/netroom.mjs                                      # 6.2 без б
 node tools/test/cloud.mjs && python3 -I tools/test/cloudsync.py next/index.html /tmp/cloud  # 7.1: облако Telegram - модель и два «устройства» в браузерах
 node tools/test/street.mjs && python3 -I tools/test/street.py next/index.html /tmp/street high [webkit] [offer,false,lose,bot,ideal,stuck,wreck,pursuit,ram,results]  # 7.2: уличные гонщики
 node tools/test/stash.mjs && python3 -I tools/test/stash.py next/index.html /tmp/stash high [webkit]  # 7.4: заначки - места, находка, подсказка, после перезапуска, итог смены
+node tools/test/babushka.mjs && python3 -I tools/test/babushka.py next/index.html /tmp/bq high [webkit] [spots,offer,rude,carry,fresh,late,cops,ideal,results]  # 7.5: бабушка с корюшкой
 node tools/test/netsign.mjs                                      # 6.3 без браузера: SHA-256/HMAC против node:crypto, подпись JSON и двоичного, раздача ключа (ECDH), двоичное = JSON
 python3 -I tools/test/netroom.py index.html next/index.html /tmp/nr [traffic,host,back,lobby,arrest,mixed,keys,forge,reload,bots,webkit]  # в браузерах: трафик прод/новая, хост ушёл, хост пропал и вернулся, лобби, задержание, старая+новая, ключ комнаты, подделки, перезапуск страницы, боты, Safari
                                                                  # прод для сравнения - копия прошлой сборки внутри репозитория (папка не коммитится, .git/info/exclude), например .prod62/index.html

@@ -20,6 +20,7 @@ export const STY = {
   evade: { t: 'ЧИСТЫЙ УХОД', p: 300 },
   bridge: { t: 'ПЕРЕПРЫГНУЛ РАЗВОДНОЙ МОСТ', p: 2500, big: true }, // этап 5.4
   stash: { t: 'ЗАНАЧКА', p: 200 }, // этап 7.4
+  koryushka: { t: 'КОРЮШКА СВЕЖАЯ', p: 300 }, // этап 7.5
 };
 export const HOLD = 2.5, LV_PTS = 900, LV_MAX = 4, LV_DECAY = 1 / 30, NITRO_PER_PT = 1 / 2000;
 

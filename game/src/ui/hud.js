@@ -163,7 +163,7 @@ export function slow(R) {
       setT(E.hcL2b, '+' + rub(Math.round(o.base * (R.sty ? R.sty.mult : 1))));
     }
     // этап 5.3: ещё заказы в кузове (Газель, ПАЗик)
-    const xs = R.extra && R.extra.length ? R.extra.map(function (e) { const sp = R.spotOf(e.ptr); return '<span>+ ' + esc(e.ord.addr) + '</span><b>' + Math.round(Math.hypot(sp[0] - me.x, sp[1] - me.z)) + ' м</b>'; }).join('') : '';
+    const xs = (R.extra && R.extra.length ? R.extra.map(function (e) { const sp = R.spotOf(e.ptr); return '<span>+ ' + esc(e.ord.addr) + '</span><b>' + Math.round(Math.hypot(sp[0] - me.x, sp[1] - me.z)) + ' м</b>'; }).join('') : '') + bqLine(R, me);
     if (E.hcX && E.hcX._h !== xs) { E.hcX._h = xs; E.hcX.innerHTML = xs; E.hcX.classList.toggle('on', !!xs); }
   } else {
     const dg = g ? Math.round(Math.hypot(g.x - me.x, g.z - me.z)) : 0;
@@ -294,6 +294,16 @@ function states(R) {
 }
 
 /* ---------- рулетка-радар сверху ---------- */
+/* этап 7.5: корюшка - строка в карточке заказа: бабушка зовёт / везёшь Вале (метры и срок свежести) */
+function bqLine(R, me) {
+  const S = R.bq; if (!S) return '';
+  if (S.ph === 'offer' && S.g) return '<span class="bq">корюшка: бабушка зовёт</span><b class="bq">' + Math.round(Math.hypot(S.g.x - me.x, S.g.z - me.z)) + ' м</b>';
+  if (S.ph === 'carry' && S.s) {
+    const left = S.T - (R.t - S.t0), lo = left < 0 ? ' late' : (left < 20 ? ' lo' : '');
+    return '<span class="bq">корюшка: ' + esc(S.addr || '') + '</span><b class="bq' + lo + '">' + Math.round(Math.hypot(S.s.x - me.x, S.s.z - me.z)) + ' м · ' + (left < 0 ? 'подвяла' : mm(left)) + '</b>';
+  }
+  return '';
+}
 export function radar(R) {
   const box = E.rRadarIn; if (!box || !R.cam) return;
   const me = R.me, m = R.cam.matrixWorld.elements, cy = Math.atan2(m[8], m[10]), W = box.clientWidth || 326;
@@ -313,6 +323,9 @@ export function radar(R) {
   const SR = R.sr, SRc = SR && SR.car && !SR.car.gone && SR.ph !== 'done' ? SR.car : null; // этап 7.2: уличный гонщик
   if (SRc) add(SRc.x, SRc.z, 'sr', SR.ph === 'offer' ? 'ГОНКА ' + Math.round(Math.hypot(SRc.x - me.x, SRc.z - me.z)) + 'м' : SR.rc.n.toUpperCase(), SR.ph === 'offer');
   const STh = R.stz && R.stz.hint; if (STh) add(STh.x, STh.z, 'stz', 'ЗАНАЧКА? ' + Math.round(Math.hypot(STh.x - me.x, STh.z - me.z)) + 'м'); // этап 7.4: подсказка Васи
+  const BQs = R.bq; // этап 7.5: бабушка с корюшкой, потом - Валя
+  if (BQs && BQs.ph === 'offer' && BQs.g) add(BQs.g.x, BQs.g.z, 'bq', 'КОРЮШКА ' + Math.round(Math.hypot(BQs.g.x - me.x, BQs.g.z - me.z)) + 'м', true);
+  if (BQs && BQs.ph === 'carry' && BQs.s) add(BQs.s.x, BQs.s.z, 'bq', 'ВАЛЯ ' + Math.round(Math.hypot(BQs.s.x - me.x, BQs.s.z - me.z)) + 'м');
   if (me.role === 'guard') {
     const g = R.geg; if (g) add(g.x, g.z, 'gg', 'ЖИГА ' + Math.round(Math.hypot(g.x - me.x, g.z - me.z)), true);
     (R.fakes || []).forEach(function (f) { add(f.x, f.z, 'gg', 'ЖИГА?', true); });
