@@ -64,6 +64,7 @@ export function renderFrame(renderer, scene, camera, dt) {
   const C = POST.composer;
   if (!C) { renderer.render(scene, camera); return; }
   renderer.info.reset();
+  if (POST.pre) POST.pre(scene, camera); // 7.18: планарные отражения - до основного прохода, в счётчик вызовов кадра
   if (POST.scene !== scene) { POST.scene = scene; POST.rp.mainScene = scene; }
   if (POST.camera !== camera) { POST.camera = camera; POST.rp.mainCamera = camera; POST.ep.mainCamera = camera; if (POST.cp) POST.cp.mainCamera = camera; }
   if (POST.ao && (POST.ao.scene !== scene || POST.ao.camera !== camera)) { POST.ao.scene = scene; POST.ao.camera = camera; }

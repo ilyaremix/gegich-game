@@ -3,6 +3,7 @@
 // Буферы сжаты кодеком meshopt (декодер из three/examples - wasm, ~10 КБ).
 import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { assetLog } from '../core/assetlog.js';
 import kitUrl from '../assets/chars/kit.bin?url';
 
 const TEXURLS = import.meta.glob('../assets/chars/*.webp', { eager: true, query: '?url', import: 'default' });
@@ -10,7 +11,9 @@ export function texUrl(name) { return TEXURLS['../assets/chars/' + name + '.webp
 
 /** Загрузить набор: { skel: {m, f}, geo: {gegich, cop, vasya, crowd_m0, ...}, clips: {m: {idle, walk, ...}, f: {...}}, info } */
 export async function loadKit(url) {
-  const [buf] = await Promise.all([fetch(url || kitUrl).then((r) => { if (!r.ok) throw new Error('kit ' + r.status); return r.arrayBuffer(); }), MeshoptDecoder.ready]);
+  const t0 = performance.now(), u = url || kitUrl;
+  const [buf] = await Promise.all([fetch(u).then((r) => { if (!r.ok) { assetLog('модель', 'kit.bin (люди)', 'Quaternius Universal Base Characters + Animation Library, CC0', false, { url: u, note: 'HTTP ' + r.status }); throw new Error('kit ' + r.status); } return r.arrayBuffer(); }), MeshoptDecoder.ready]);
+  assetLog('модель', 'kit.bin (люди: скелеты 65 костей, сетки, клипы)', 'Quaternius Universal Base Characters + Universal Animation Library 1-2, CC0 (glTF, сжато meshopt)', true, { ms: performance.now() - t0, bytes: buf.byteLength, url: u });
   const dv = new DataView(buf);
   if (dv.getUint32(0, true) !== 0x54494b47) throw new Error('kit: не тот файл'); // 'GKIT'
   const jl = dv.getUint32(8, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 12, jl))), base = 12 + jl, B = head.buffers;

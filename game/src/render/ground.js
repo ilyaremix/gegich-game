@@ -3,6 +3,7 @@
 // по мировым координатам, без UV и без файлов. Только для пресетов с PBR (Средне и выше):
 // на Низко остаются старые плоские цвета.
 import * as THREE from 'three';
+import { mirrorFrag, mirrorUniforms, MIRROR_DECL } from './mirror.js';
 
 // общие uniform: шум, время (вода, мерцание телевизоров), доля горящих окон
 export const GU = { uGN: { value: null }, uTime: { value: 0 }, uLit: { value: 0.46 } };
@@ -97,7 +98,7 @@ const G_COLOR = `
   vec3 tA = vec3( 1.0 );
   if ( tx ) {
     // против повторов: цвет - смесь двух масштабов фактуры по крупному шуму, нормаль и шероховатость - основной
-    tA = mix( texture2D( uA, gUVg ).rgb, texture2D( uA, gUVg * 0.43 + vec2( 0.37, 0.71 ) ).rgb, smoothstep( 0.3, 0.7, nL.g ) * 0.7 );
+    tA = uGK == 3 ? texture2D( uA, gUVg ).rgb : mix( texture2D( uA, gUVg ).rgb, texture2D( uA, gUVg * 0.43 + vec2( 0.37, 0.71 ) ).rgb, smoothstep( 0.3, 0.7, nL.g ) * 0.7 ); // плиты (7.18) - фото со своими швами, второй масштаб дал бы вторую сетку
     gNR = texture2D( uN, gUVg );
   }
   float tR = tx ? ( gNR.b - 0.5 ) * 0.14 : 0.0; // лужи стоят в низинах фактуры - края неровные, по трещинам
@@ -115,6 +116,17 @@ const G_COLOR = `
     pf = ( 0.72 + 0.28 * nF.r ) * mix( 1.0, 0.5, smoothstep( 0.4, 0.22, nF.g ) );
     cm = mix( 1.0, 0.3, max( wear * 0.8, crk ) ) * mix( 0.84, 1.0, nW.g ) * mix( 1.0, 0.62, gWet );
   } else if ( uGK == 3 ) {
+  if ( tx ) {
+    // 7.18: фото плит Poly Haven (granite_tile_04): швы, фаски и рельеф - из самой фотографии и её нормали; у каждой плиты
+    // свой тон и пятна, лужи - на части плит, грязь в швах темнее
+    vec2 id = floor( gUVg * 5.0 - 0.47 );
+    float r3 = gH12( id * 1.7 + 4.1 ), stain = smoothstep( 0.6, 0.85, gH12( id * 0.37 + floor( nL.g * 3.0 ) ) ) * 0.22 + smoothstep( 0.62, 0.86, nF.b ) * 0.18;
+    float pud = step( 0.72, r3 ) * smoothstep( 0.45, 0.62, nL.b ) * smoothstep( 0.52, 0.47, gNR.b );
+    gWet = max( smoothstep( 0.66, 0.7, nL.b + tR ) * 0.8, pud );
+    pf = ( 0.86 + 0.26 * r3 ) * ( 1.0 - stain );
+    cm = ( 0.92 + 0.16 * nL.g ) * mix( 1.0, 0.6, gWet );
+    tA *= pf;
+  } else {
     // 7.17: петербургские плиты тротуара 1,0 x 0,75 м вперевязку: рельеф швов и фасок, у каждой плиты свой тон и наклон
     // (вода собирается в низком углу), грязь и мох в швах, выбоины; фото-фактура - только мелкое зерно
     vec2 p = vGW.xz / vec2( 1.0, 0.75 ); p.x += 0.5 * mod( floor( p.y ), 2.0 );
@@ -130,7 +142,7 @@ const G_COLOR = `
     float stain = smoothstep( 0.58, 0.82, gH12( id * 0.37 + floor( nL.g * 3.0 ) ) ) * 0.25 + smoothstep( 0.6, 0.85, nF.b ) * 0.2;
     pf = mix( 0.8 + 0.3 * r3, 1.0, far * 0.7 ) * ( 0.86 + 0.28 * nF.r ) * ( 1.0 - 0.72 * jt ) * ( 1.0 - stain );
     cm = ( 0.92 + 0.16 * nL.g ) * mix( 1.0, 0.6, gWet );
-    if ( tx ) tA = mix( vec3( 1.0 ), vec3( dot( tA, vec3( 0.45 ) ) ), 0.3 ) * pf; // плиты рисуем сами, фото - зерно камня
+  } // без фото (Средне без текстур не бывает, но шейдер общий) - плиты рисуем сами
   } else if ( uGK == 4 ) {
     vec2 p = vGW.xz * vec2( 3.0, 4.2 ); p.x += 0.5 * mod( floor( p.y ), 2.0 );
     vec2 id = floor( p ), f = abs( fract( p ) - 0.5 ), w = fwidth( p );
@@ -183,7 +195,7 @@ const G_NORM = `
     vec2 nxy = ( gNR.xy * 2.0 - 1.0 ) * uNS * ( 1.0 - 0.9 * gWet );
     normal = normalize( gTBN( - vViewPosition, normal, gUVg ) * vec3( nxy, sqrt( max( 0.0, 1.0 - dot( nxy, nxy ) ) ) ) );
   }
-  if ( uGK == 3 ) { vec3 sp = - vViewPosition, sx = dFdx( sp ), sy = dFdy( sp ), r1 = cross( sy, normal ), r2 = cross( normal, sx ); float det = dot( sx, r1 );
+  if ( uGK == 3 && uTex < 0.5 ) { vec3 sp = - vViewPosition, sx = dFdx( sp ), sy = dFdy( sp ), r1 = cross( sy, normal ), r2 = cross( normal, sx ); float det = dot( sx, r1 );
     vec2 dH = vec2( dFdx( gS ), dFdy( gS ) ) * ( 1.0 - gWet * 0.8 ); vec3 g = sign( det ) * ( dH.x * r1 + dH.y * r2 ); normal = normalize( abs( det ) * normal - g ); }`;
 
 function shaderVertWorld(sh, extraPars) {
@@ -193,7 +205,7 @@ function shaderVertWorld(sh, extraPars) {
 
 /** Материал земли с процедурным узором. kind: см. uGK. Только MeshStandardMaterial. */
 export function groundMat(color, kind, rough, extra) {
-  const m = new THREE.MeshStandardMaterial(Object.assign({ color, roughness: rough, metalness: 0 }, extra || {}));
+  const m = new THREE.MeshStandardMaterial(Object.assign({ color, roughness: rough, metalness: 0, envMapIntensity: 0.2 }, extra || {}));
   m.onBeforeCompile = groundCompile;
   m.customProgramCacheKey = groundKey;
   m.userData.gk = kind;
@@ -207,7 +219,7 @@ export function groundTexture(m, set, o) {
   if (o.tint) m.color.set(o.tint);
   return true;
 }
-function groundKey() { return 'g3' + 'gnd'; }
+function groundKey() { return 'g5' + 'gnd'; }
 function groundCompile(sh) {
   sh.uniforms.uGN = GU.uGN; Object.assign(sh.uniforms, MU.get(this) || { uGK: { value: this.userData.gk || 1 }, uA: { value: T_WHITE }, uN: { value: T_FLAT }, uTex: { value: 0 }, uTS: { value: 0.25 }, uNS: { value: 1 }, uRK: { value: 1 } }); // this - материал (копия у батча делит uniform)
   shaderVertWorld(sh, ' varying vec2 vCU;');
@@ -216,8 +228,14 @@ function groundCompile(sh) {
       + ' varying vec3 vGW; float gWet = 0.0; float gGr = 0.5; vec4 gNR = vec4( 0.5, 0.5, 0.5, 1.0 ); vec2 gUVg = vec2( 0.0 ); float gS = 0.0;\n' + HASH)
     .replace('#include <color_fragment>', '#include <color_fragment>' + G_COLOR)
     .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>' + G_ROUGH)
-    .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + G_NORM);
+    .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + G_NORM)
+    .replace('#include <opaque_fragment>', mirrorFrag('gWet') + '\n#include <opaque_fragment>'); // 7.18: планарные отражения
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + MIRROR_DECL);
+  mirrorUniforms(sh);
 }
+
+/** 7.18: земля, вода, грязь - это сама плоскость отражения, в зеркальный проход их не рисуем. */
+export function isGroundLike(m) { const k = m && m.customProgramCacheKey; return k === groundKey || k === waterKey || (m && m.userData && m.userData.grime) === true; }
 
 /** Копия для BatchedMesh: clone() теряет onBeforeCompile и свои defines. */
 export function copyPatch(src, dst) {
@@ -232,7 +250,7 @@ export function copyPatch(src, dst) {
 // Цвет атласа нейтральный: штукатурку (маска B) красит цвет дома (цвет материала x цвет экземпляра батча),
 // декор, камень, кирпич, рамы - как есть. Рельеф - из карты высоты (G) по производным. Окна: стекло (R),
 // горит/нет и цвет - по пролёту, этажу и зерну дома, витрины горят чаще и белее.
-export const FAC_U = { uFD: { value: px1(0, 128, 255) } }; // до загрузки атласа: без стекла, ровная штукатурка
+export const FAC_U = { uFD: { value: px1(0, 128, 255) }, uPL: { value: T_WHITE } }; // до загрузки атласа: без стекла, ровная штукатурка
 const F_MAP = `
   vec2 fCell = vMapUv, fL = fract( fCell );
   float fBay = floor( fCell.x ), fFl = floor( fCell.y );
@@ -278,8 +296,12 @@ const F_COLOR = `
     // пятна краски (выгорела неровно) и отвалившаяся штукатурка с кирпичом под ней - чаще внизу
     vec4 fMn = texture2D( uGN, vec2( vGW.x + vGW.z, vGW.y ) * 0.014 + vSeed * 0.13 );
     diffuseColor.rgb *= mix( 1.0, 0.8 + 0.4 * fMn.g, fDd.b );
-    float fPeel = smoothstep( 0.86, 0.9, fMn.r + ( fSt2 - 0.5 ) * 0.12 ) * smoothstep( 7.0, 2.0, vGW.y - fBase ) * fDd.b * ( 1.0 - fWin ) * fWear;
-    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.5, 0.3, 0.22 ) * ( 0.75 + 0.5 * fSt2 ), fPeel * 0.85 );
+    // 7.18: отвалившаяся штукатурка - фото Poly Haven damaged_plaster: кирпич и сколы из фотографии, в зоне износа внизу дома
+    float fPeel = smoothstep( 0.8, 0.87, fMn.r + ( fSt2 - 0.5 ) * 0.12 ) * smoothstep( 7.0, 2.0, vGW.y - fBase ) * fDd.b * ( 1.0 - fWin ) * fWear;
+    vec3 fPl = texture2D( uPL, vec2( vGW.x + vGW.z, vGW.y ) * 0.54 ).rgb;
+    float fBr = smoothstep( 0.04, 0.14, fPl.r - fPl.b ) * fPeel;
+    diffuseColor.rgb *= mix( 1.0, clamp( dot( fPl, vec3( 0.42 ) ) * 1.25, 0.4, 1.2 ), fPeel * 0.7 );
+    diffuseColor.rgb = mix( diffuseColor.rgb, fPl * 0.85, fBr );
     // 7.15: подтёки под подоконником (окна этажей) - тёмные полосы вниз от отлива
     if ( fRow > 0.5 && fRow < 1.5 ) { float sx = abs( fL.x - 0.5 ); float col = step( sx, 0.2 ) * ( 0.5 + 0.5 * texture2D( uGN, vec2( fL.x * 3.0 + vSeed + fBay * 0.37, 0.5 ) ).r );
       diffuseColor.rgb *= 1.0 - 0.32 * fWear * col * smoothstep( 0.2, 0.18, fL.y ) * smoothstep( -0.1, 0.18, fL.y ) * ( 1.0 - fWin ); }
@@ -317,9 +339,9 @@ export function facadeTexture(m, set) {
   const u = MU.get(m); if (!u || !set || !set.a || !set.n) return false;
   u.uPA.value = set.a; u.uPN.value = set.n; u.uPT.value = 1; return true;
 }
-function facadeKey() { return 'fac6'; }
+function facadeKey() { return 'fac7'; }
 function facadeCompile(sh) {
-  sh.uniforms.uGN = GU.uGN; sh.uniforms.uLit = GU.uLit; sh.uniforms.uTime = GU.uTime; sh.uniforms.uFD = FAC_U.uFD;
+  sh.uniforms.uGN = GU.uGN; sh.uniforms.uLit = GU.uLit; sh.uniforms.uTime = GU.uTime; sh.uniforms.uFD = FAC_U.uFD; sh.uniforms.uPL = FAC_U.uPL;
   Object.assign(sh.uniforms, MU.get(this) || { uPA: { value: T_WHITE }, uPN: { value: T_FLAT }, uPT: { value: 0 } });
   shaderVertWorld(sh, ' varying float vSeed; varying vec3 vGN;');
   sh.vertexShader = sh.vertexShader.replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\n  vGN = ( vec4( transformedNormal, 0.0 ) * viewMatrix ).xyz;');
@@ -336,7 +358,7 @@ function facadeCompile(sh) {
     #ifdef FAC_BID
       { float fBid = floor( vMapUv.x / 1000.0 ); vMapUv.x -= fBid * 1000.0; vSeed = fract( fBid * 0.6180339 + 0.37 ) * 97.0; }
     #endif`);
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uGN; uniform float uLit; uniform float uTime; uniform sampler2D uPA; uniform sampler2D uPN; uniform float uPT; uniform sampler2D uFD;'
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uGN; uniform float uLit; uniform float uTime; uniform sampler2D uPA; uniform sampler2D uPN; uniform float uPT; uniform sampler2D uFD; uniform sampler2D uPL;'
       + ' varying vec3 vGW; varying float vSeed; float fWin = 0.0, fRow = 1.0, fBay = 0.0, fFl = 0.0; vec4 fDd = vec4( 0.0, 0.5, 1.0, 1.0 ), fPN = vec4( 0.5, 0.5, 0.6, 1.0 );'
       + ' vec3 fTint = vec3( 1.0 ), fAlb = vec3( 1.0 ); vec2 fUV = vec2( 0.0 ), fCell = vec2( 0.0 ), fL = vec2( 0.0 ); float fBase = 0.0; varying vec3 vGN;\n' + HASH + ROOM_GLSL
       + '\nbool fOpen( vec2 l, vec4 ob, bool arc ) { if ( l.x > ob.x && l.x < ob.z && l.y > ob.y && l.y < ob.w ) return true; if ( !arc || l.y <= ob.w ) return false; float r = ( ob.z - ob.x ) * 0.5; vec2 c = vec2( ob.x + r, ob.w ); return dot( l - c, l - c ) < r * r; }\n'
@@ -365,10 +387,12 @@ export function waterMat(repeat) {
   m.customProgramCacheKey = waterKey;
   return m;
 }
-function waterKey() { return 'water'; }
+function waterKey() { return 'water2'; }
 function waterCompile(sh) {
-  sh.uniforms.uTime = GU.uTime;
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uTime;')
+  sh.uniforms.uTime = GU.uTime; mirrorUniforms(sh);
+  shaderVertWorld(sh, '');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uTime; varying vec3 vGW; ' + MIRROR_DECL)
+    .replace('#include <opaque_fragment>', mirrorFrag('1.0') + '\n#include <opaque_fragment>')
     .replace('vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', `
       vec3 mapN1 = texture2D( normalMap, vNormalMapUv + uTime * vec2( 0.011, 0.006 ) ).xyz * 2.0 - 1.0;
       vec3 mapN2 = texture2D( normalMap, vNormalMapUv * 0.57 + vec2( 0.37, 0.11 ) - uTime * vec2( 0.004, 0.009 ) ).xyz * 2.0 - 1.0;
@@ -491,7 +515,7 @@ function grimeCompile(sh) {
 export function grimeMat() {
   const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.95, metalness: 0, vertexColors: true, transparent: true, depthWrite: false,
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
-  m.onBeforeCompile = grimeCompile; m.customProgramCacheKey = function () { return 'grime1'; }; return m;
+  m.onBeforeCompile = grimeCompile; m.customProgramCacheKey = function () { return 'grime1'; }; m.userData.grime = true; return m;
 }
 
 /* ---------- этап 7.12: стекло с комнатами за ним (interior mapping) ----------
@@ -575,6 +599,7 @@ export function interiorMat(kind, k) {
    Тот же свет, что у stoneMat (STONE_FL), но поверх обычного MeshStandardMaterial с map/normalMap/roughnessMap. */
 function floodCompile(sh) {
   sh.uniforms.uFL = STONE_FL;
+  if (this.userData.packedN) packedChunks(sh);
   shaderVertWorld(sh, '');
   const S = this.userData.str;
   if (S) { // 7.15: подтёки от дождя под карнизами и подоконниками (высоты - S.sill [y, длина], S.corn [y, длина]; пролёт B, доля окна в пролёте)
@@ -598,6 +623,27 @@ function floodCompile(sh) {
     float fl = ( 0.25 + 0.75 * max( dot( nW.xz, hv ), 0.0 ) + 0.6 * max( - nW.y, 0.0 ) ) * mix( 0.28, 1.0, smoothstep( 30.0, 4.0, vGW.y ) );
     totalEmissiveRadiance += diffuseColor.rgb * uFL * fl * vec3( 1.0, 0.86, 0.66 ); }`);
 }
-function floodKey() { return 'flood2' + (this.userData.str ? 's' + this.userData.str.sill.length + '-' + this.userData.str.corn.length : ''); }
+function floodKey() { return 'flood2' + (this.userData.packedN ? 'p' : '') + (this.userData.str ? 's' + this.userData.str.sill.length + '-' + this.userData.str.corn.length : ''); }
+/* 7.18: фото-материалы с картой n игры (RG - нормаль, B - шероховатость): normalMap и roughnessMap - одна и та же текстура,
+   z нормали восстанавливается, шероховатость берётся из B (у three - из G). Ставится патчем PACKED_N, работает и вместе с floodPatch. */
+function packedChunks(sh) {
+  sh.fragmentShader = sh.fragmentShader
+    .replace('vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', 'vec3 mapN; mapN.xy = texture2D( normalMap, vNormalMapUv ).xy * 2.0 - 1.0; mapN.z = sqrt( max( 0.0, 1.0 - dot( mapN.xy, mapN.xy ) ) );')
+    .replace('roughnessFactor *= texelRoughness.g;', 'roughnessFactor *= texelRoughness.b;');
+}
+function packedCompile(sh) { packedChunks(sh); }
+function packedKey() { return 'pkn1'; }
+/** Фото-материал: map/normalMap/roughnessMap придут из TEX[key] (applyPhoto в game.js). */
+export function photoMat(key, o) {
+  const m = new THREE.MeshStandardMaterial(Object.assign({ color: '#ffffff', roughness: 1, metalness: 0 }, o || {}));
+  m.userData.photo = key; m.userData.packedN = true; m.onBeforeCompile = packedCompile; m.customProgramCacheKey = packedKey;
+  return m;
+}
+/** Поставить фото-текстуры набора set ({ a, n }) на материал; rep - повторов на единицу UV. */
+export function applyPhoto(m, set, rep) {
+  if (!set || !set.a || !set.n) return false;
+  const a = set.a.clone(), n = set.n.clone(); [a, n].forEach(function (t) { t.repeat.set(rep || 1, rep || 1); t.needsUpdate = true; });
+  m.map = a; m.normalMap = n; m.roughnessMap = n; m.userData.packedN = true; m.needsUpdate = true; return true;
+}
 /** Подключить подсветку снизу к MeshStandardMaterial (карты остаются). */
 export function floodPatch(m, str) { if (str) m.userData.str = str; m.onBeforeCompile = floodCompile; m.customProgramCacheKey = floodKey; return m; }

@@ -2,7 +2,7 @@
 
 python3 -I tools/test/views.py next/index.html /tmp/v high gostiny     (наборы - VIEWS ниже; [webkit] последним - движок Safari)
 """
-import functools, http.server, json, socketserver, sys, threading
+import functools, os, http.server, json, socketserver, sys, threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -18,7 +18,7 @@ VIEWS = {
                 '05_above': [-470, 95, 940, -540, 0, 1180, 55]},
     # Елисеевский магазин (этап 7.10): с Невского напротив, угол с Малой Садовой, вдоль Невского издали
     # Пассаж (этап 7.11): напротив через Невский, наискось
-    'street': {'04_close': [-346, 1.7, 1046, -332, 6, 1037, 58], '01_wall': [-352, 2.0, 1056, -340, 7, 1036, 60], '02_along': [-390, 1.8, 1050, -300, 7, 1038, 60], '03_far': [-420, 3.0, 1062, -300, 12, 1040, 64]},
+    'one': {'02_along': [-390, 1.8, 1050, -300, 7, 1038, 60]}, 'street': {'04_close': [-346, 1.7, 1046, -332, 6, 1037, 58], '01_wall': [-352, 2.0, 1056, -340, 7, 1036, 60], '02_along': [-390, 1.8, 1050, -300, 7, 1038, 60], '03_far': [-420, 3.0, 1062, -300, 12, 1040, 64]},
     'cross': {'04_curbc': [-352.5, 1.1, 1075.0, -349.5, 0.0, 1079.2, 55], '01_cross': [-349, 1.7, 1081, -358, 0.4, 1068, 62], '02_curb': [-343, 0.9, 1079.5, -333, 0.1, 1078, 60], '03_tl': [-366, 1.7, 1050, -352, 2.6, 1060, 60], '05_curbz': [-352.0, 0.55, 1076.6, -349.6, 0.05, 1079.6, 50]},
     'kazan': {'01_col': [-860, 2.2, 1020, -900, 9, 1050, 60], '02_mid': [-884, 2.8, 990, -906, 14, 1065, 62]},
     'passage': {'01_front': [-366, 2.8, 1066, -373, 8, 1034, 62], '02_oblique': [-320, 3.2, 1062, -372, 8, 1034, 60],
@@ -35,7 +35,7 @@ with sync_playwright() as p:
     else: b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=GL); ctx = b.new_context(viewport={"width": 915, "height": 412}, device_scale_factor=2)
     pg = ctx.new_page(); pg.add_init_script("try { localStorage.setItem('gegich_onb', '1'); } catch (e) {}")
     pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("console", lambda m: errs.append(m.text) if (m.type == "error" or 'NaN' in m.text) and "404" not in m.text and "telegram" not in m.text.lower() and "ERR_FAILED" not in m.text else None)
-    pg.goto(f"http://127.0.0.1:{srv.server_address[1]}/{SRC.relative_to(ROOT)}#debug&q={Q}", wait_until="load", timeout=180000)
+    pg.goto(f"http://127.0.0.1:{srv.server_address[1]}/{SRC.relative_to(ROOT)}#debug&q={Q}{os.environ.get('VHASH', '')}", wait_until="load", timeout=180000)
     pg.wait_for_function("document.getElementById('loading').classList.contains('hidden')", timeout=240000)
     pg.evaluate("window.__G.RACE.weatherForce = '" + WEA + "'"); pg.evaluate("document.getElementById('startBtn').click()")
     pg.wait_for_function("(() => { const R = window.__G.RACE; return R.active && !R.frozen && R.t > 0.3; })()", timeout=60000)

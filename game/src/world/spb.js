@@ -8,11 +8,15 @@
 //  - стены домов - односторонние отрезки (коллизия rwSeg с нормалью наружу), парапеты и перила - двусторонние;
 //  - мелкие повторяющиеся детали (парапеты, мосты, сады) склеиваются кусками по 256 м.
 import * as THREE from 'three';
+import { assetLog, assetBytes } from '../core/assetlog.js';
 import mapUrl from '../assets/map/spb.json?url';
 import { buildLandmarks } from './landmarks.js';
 
 export function loadSpb() {
-  return fetch(mapUrl).then(function (r) { if (!r.ok) throw new Error('map ' + r.status); return r.json(); });
+  const t0 = performance.now();
+  return fetch(mapUrl).then(function (r) { if (!r.ok) throw new Error('map ' + r.status); return r.json(); })
+    .then(function (d) { assetLog('карта', 'spb.json (центр Петербурга 1:1)', '© участники OpenStreetMap, ODbL', true, { ms: performance.now() - t0, bytes: assetBytes(mapUrl), url: mapUrl }); return d; },
+      function (e) { assetLog('карта', 'spb.json', 'OpenStreetMap', false, { url: mapUrl, note: String(e) }); throw e; });
 }
 
 const CARK = { primary: 'ave', secondary: 'ave', trunk: 'ave', motorway: 'ave', primary_link: 'st', secondary_link: 'st', trunk_link: 'st',

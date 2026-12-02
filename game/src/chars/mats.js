@@ -9,6 +9,10 @@ const NRM = `
 	vec3 mapN = vec3( nrT.xy * 2.0 - 1.0, 0.0 );
 	mapN.z = sqrt( saturate( 1.0 - dot( mapN.xy, mapN.xy ) ) );
 	mapN.xy *= normalScale;
+// 7.18: фактура ткани - фото-нормали Poly Haven: джинсы (denim_fabric) ниже пояса, кожа куртки (leather_white) выше; на коже тела нет
+{ float lo = step( vH, 0.98 ) * clothK, hi = ( 1.0 - step( vH, 0.98 ) ) * step( vH, uReg.y ) * clothK;
+  vec2 dn = texture2D( uDen, vNormalMapUv * 26.0 ).xy * 2.0 - 1.0, lt = texture2D( uLth, vNormalMapUv * 9.0 ).xy * 2.0 - 1.0;
+  mapN.xy += ( dn * lo * 0.7 + lt * hi * 0.55 ) * uCK; mapN.z = sqrt( saturate( 1.0 - dot( mapN.xy, mapN.xy ) ) ); }
 	normal = normalize( tbn * mapN );
 // 7.17: складки ткани - поперечные морщины (гуще у локтей и колен, по высоте в позе покоя), неровные по развёртке; кожа - почти без них
 { float kn = uReg.x - 0.04, fz = step( uReg.z * 0.4, vH ) * step( vH, uReg.y - 0.02 );
@@ -41,12 +45,17 @@ function lookUniforms(u) {
   return u;
 }
 
+/** 7.18: фото-нормали ткани (ставит game.js, когда загрузились текстуры denim/leather) */
+const FLATN = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1); FLATN.needsUpdate = true;
+export const CLOTH = { uDen: { value: FLATN }, uLth: { value: FLATN }, uCK: { value: 0 } };
+
 /** Общая часть: нормаль и шероховатость из одной карты (как у текстур земли), оружие прячется по варианту 15 */
 function patch(sh, u) {
+  sh.uniforms.uDen = CLOTH.uDen; sh.uniforms.uLth = CLOTH.uLth; sh.uniforms.uCK = CLOTH.uCK;
   sh.uniforms.uGun = u.uGun; sh.uniforms.uTop = u.uTop; sh.uniforms.uBot = u.uBot; sh.uniforms.uShoe = u.uShoe; sh.uniforms.uReg = u.uReg;
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aRV;\nuniform float uGun;\nvarying float vH;')
     .replace('#include <begin_vertex>', '#include <begin_vertex>\nvH = position.y;\nif ( floor( aRV / 16.0 + 0.01 ) > 14.5 && uGun < 0.5 ) transformed = vec3( 0.0 );');
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vH;\nuniform vec4 uTop, uBot, uShoe;\nuniform vec3 uReg;\nfloat clothK = 1.0;')
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vH;\nuniform vec4 uTop, uBot, uShoe;\nuniform vec3 uReg;\nfloat clothK = 1.0;\nuniform sampler2D uDen, uLth; uniform float uCK;')
     .replace('#include <color_fragment>', '#include <color_fragment>\n' + LOOK_FRAG)
     .replace('#include <normal_fragment_maps>', NRM)
     .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n#ifdef USE_NORMALMAP_TANGENTSPACE\nroughnessFactor = texture2D( normalMap, vNormalMapUv ).b;\n#endif');
@@ -58,7 +67,7 @@ export function heroMat(pbr, albedo, nmap) {
   const m = pbr ? new THREE.MeshStandardMaterial(Object.assign(p, { normalMap: nmap || null, roughness: 1, metalness: 0, envMapIntensity: 0.55 })) : new THREE.MeshLambertMaterial(p);
   m.userData.uGun = { value: 0 }; lookUniforms(m.userData);
   m.onBeforeCompile = function (sh) { patch(sh, this.userData); };
-  m.customProgramCacheKey = function () { return 'hero2' + (pbr ? 'p' : 'l') + (nmap ? 'n' : ''); };
+  m.customProgramCacheKey = function () { return 'hero3' + (pbr ? 'p' : 'l') + (nmap ? 'n' : ''); };
   return m;
 }
 export function cloneHeroMat(m) {

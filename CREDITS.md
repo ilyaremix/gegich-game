@@ -61,3 +61,19 @@ https://github.com/tilakpatell/tilakverse-assets - Universal Animation Library 1
 
 Машины, город, вода, окна и звуки игры (кроме трека) генерируются кодом. Новые ассеты добавляются сюда
 с названием, автором, ссылкой и лицензией (только CC0 или свободные для коммерческого использования).
+
+## Этап 7.18: фото-ассеты и HDRI
+
+| Ассет | Источник | Лицензия | Где в игре |
+|---|---|---|---|
+| granite_tile_04 | Poly Haven (Amal Kumar) | CC0 | плиты тротуаров (`slab_*`) |
+| large_sandstone_blocks | Poly Haven (Rob Tuytel) | CC0 | камень стены Пассажа (`sandst_*`) |
+| damaged_plaster | Poly Haven (Amal Kumar) | CC0 | отвалившаяся штукатурка с кирпичом на фасадах (`peel_*`) |
+| denim_fabric | Poly Haven (Rob Tuytel) | CC0 | рельеф джинсов героев (`denim_n*`) |
+| leather_white | Poly Haven (Rob Tuytel) | CC0 | рельеф кожаной куртки героев (`leather_n*`) |
+| Grate001 | ambientCG | CC0 | ливнёвки у поребриков (`grate_*`) |
+| ManholeCover005 | ambientCG | CC0 | люки на проезжей части (`manhole_*`) |
+| vignaioli_night (HDRI) | Poly Haven | CC0 | окружение ночью и в дождь: отражения в машинах, стёклах, лужах (`game/src/assets/hdr/night.hdr`) |
+| venice_dawn_2 (HDRI) | Poly Haven | CC0 | окружение в белые ночи и в меню (`game/src/assets/hdr/dawn.hdr`) |
+
+Скачиваются и переводятся в формат игры скриптом `tools/assets/polyhaven.py` (API Poly Haven и ambientCG).

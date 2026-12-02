@@ -9,8 +9,9 @@ import { NukeFx } from '../render/nuke.js';
 import { bakeEnv } from '../render/env.js';
 import { makeFacadeKit } from '../world/facadeKit.js';
 import { makeCurbKit } from '../world/curbKit.js';
-import { streetIronTex } from '../render/ornament.js';
-import { GU, noiseTex, groundMat, copyPatch, facadePatch, waterMat, makeStreaks, SKY_STARS, groundTexture, facadeTexture, FAC_U, stoneMat, stoneTexture, interiorMat, STONE_FL, grimeMat } from '../render/ground.js';
+import { GU, noiseTex, groundMat, copyPatch, facadePatch, waterMat, makeStreaks, SKY_STARS, groundTexture, facadeTexture, FAC_U, stoneMat, stoneTexture, interiorMat, STONE_FL, grimeMat, isGroundLike, photoMat, applyPhoto } from '../render/ground.js';
+import { loadHdri } from '../render/hdri.js';
+import { GroundMirror, NOMIR, MIR } from '../render/mirror.js';
 import { loadTextures, TEX } from '../render/textures.js';
 import { loadSpb, spbLayout, spbBuild, spbInWater, spbRoofH, spbOnRoad, spbBase, SW as SPB_SW, spbSpawns, spbFindPlace, spbWetMask, spbMinimap } from '../world/spb.js';
 import { P as PREF } from '../core/prefs.js';
@@ -26,6 +27,7 @@ import { VEH, vehType, vehCol } from '../vehicles/specs.js';
 import { driveGround, driveAir, bodyMotion, GEARS } from '../vehicles/drive.js';
 import { EngineVoice, SirenVoice, SquealVoice, NoiseVoice, spatial, starter, engineInput, engineProfile } from '../audio/cars.js';
 import { PPL, pplLoad, pplHero, pplRifle, pplCrowd, npcLook, banditLook, Rider, FLAG as PFLAG } from '../chars/people.js';
+import { CLOTH } from '../chars/mats.js';
 import { playInit, playStart, playOrder, playDeliver, playHit, playEvent, playTick, playResult, playSlots } from '../play/race.js';
 import { cityInit, cityStart, cityStop, cityTick, cityAI, cityOffense, cityWash, cityHud, cityResult, starsTxt, cityRoadCut, cityBridgeJump, cityNet } from '../play/city.js';
 import { makeSkyline, makeFarMarks, skylineUpdate } from '../render/skyline.js';
@@ -46,6 +48,8 @@ import { NV, bkCode, bkHas, hostBeats, liveCount, electPick, rosterAfterElect, s
 import { hmacKey, signJson, checkJson, tagBin, checkBin, ekNew, kWrap, kUnwrap, keyId, b64, b64d } from '../net/sign.js';
 import { rsEncode, rsDecode, RS_BIN } from '../net/wire.js';
 import { bundle as cloudBundle, decide as cloudDecide, cloudMeta, cloudPull, cloudPush, applyBundle } from '../core/cloud.js';
+/* 7.18: рассеянный свет HDRI-окружения слабее отражённого (ночью стены освещают фонари, а не небо), блики и отражения - в полную силу */
+THREE.ShaderChunk.lights_fragment_maps = THREE.ShaderChunk.lights_fragment_maps.replace('iblIrradiance += getIBLIrradiance( geometryNormal );', 'iblIrradiance += getIBLIrradiance( geometryNormal ) * 0.5;');
 Load.set('code', 'ok'); Load.set('city', 'run'); Load.tip();
 /* этап 2.5: карта - центр Петербурга по OpenStreetMap (1:1); старая выдуманная карта - #map=old */
 var MAPID = /[#&]map=old\b/.test(location.hash) ? 'old' : 'spb', SPB = { data: null, err: null };
@@ -61,7 +65,7 @@ var LIGHT_K = 1, POINT_K = 4 * Math.PI, PBR = QL.Q.p.pbr, CLEARCOAT = !!QL.Q.p.c
 var LOOK = {
   menuK: 2.2, menuEnv: { top: '#2a2b5e', mid: '#c8705e', bot: '#2a2228', glow: '#ff9a6a', lights: 50, lightK: 2.2, city: { n: 34, lit: 0.3, k: 1.5 }, seed: 7 },
   raceEnv: { top: '#05070f', mid: '#18203a', bot: '#0c0c10', glow: '#b8743a', lights: 80, lightK: 4, city: { n: 40, lit: 0.42, k: 2.2 }, moon: [-160, 120, -340], moonK: 5, seed: 2104 },
-  raceSky: ['#04060d', '#121a30', '#3b2c24'], raceFog: '#161a27', raceExp: 0.97, raceEnvK: 0.85, /* 7.16: ночь без розового - холодное небо, тёплое зарево натрия у горизонта */
+  raceSky: ['#04060d', '#121a30', '#3b2c24'], raceFog: '#161a27', raceExp: 0.97, raceEnvK: 0.85, hdriK: 0.6, hdriMenu: 1.0, /* 7.18: яркость HDRI-окружения в гонке и в меню */ /* 7.16: ночь без розового - холодное небо, тёплое зарево натрия у горизонта */
   hemi: ['#6a7cb0', '#151311', 1.05], moon: ['#aebde8', 1.45], winK: 2.4, signK: 2.2,
   streak: ['#ffa858', 1.0], carStreak: 0.45, glowK: 0.75, hlSpot: ['#fff0d8', 160], hlPool: '#a89a86', menuLit: 0.34, raceLit: 0.5,
 };
@@ -243,15 +247,21 @@ setupPost(renderer, QL.Q.p);
 if (PBR) noiseTex(Math.min(QL.Q.p.post >= 2 ? 4 : 2, renderer.capabilities.getMaxAnisotropy()));
 /* этап 2.3: фото-текстуры поверхностей (Poly Haven, CC0): Высоко/Ультра - 1024, Средне - 512, Низко - без них */
 var TEX_READY = false;
-var TEXSET = { road: ['asphalt', { ts: 0.25, ns: 1.0, rk: 0.8, tint: '#d7dbe3' }], walk: ['tiles', { ts: 0.36, ns: 1.0, rk: 0.95, tint: '#e2ddd6' }],
+var TEXSET = { road: ['asphalt', { ts: 0.25, ns: 1.0, rk: 0.8, tint: '#d7dbe3' }], walk: ['slab', { ts: 0.286, ns: 1.3, rk: 1.0, tint: '#ece8e2' }], /* 7.18: плиты 0,7 м - фото Poly Haven granite_tile_04 */
   cobble: ['cobble', { ts: 0.5, ns: 1.2, rk: 0.95, tint: '#e0d6c8' }], grass: ['grass', { ts: 0.33, ns: 0.9, rk: 1.0, tint: '#a9c48e' }],
   conc: ['concrete', { ts: 0.2, ns: 0.8, rk: 0.95, tint: '#e2e2e6' }], paved: ['concrete', { ts: 0.2, ns: 0.8, rk: 0.95, tint: '#cfcfd4' }],
   granite: ['granite', { ts: 0.45, ns: 1.0, rk: 0.95, tint: '#d8ccc4' }], curb: ['granite', { ts: 0.9, ns: 1.0, rk: 0.95, tint: '#d6d2ce' }], path: ['granite', { ts: 1.1, ns: 0.7, rk: 1.0, tint: '#c99a84' }] }; // дорожки садов - красная гранитная крошка
+/* 7.18: фото-материалы (камень Пассажа, ливнёвки, люки): карты ставятся, когда загрузились текстуры */
+var PHOTO = [];
+function photoReg(m, key, rep) { PHOTO.push([m, key, rep]); if (TEX_READY) applyPhoto(m, TEX[key], rep); }
 function applyTextures() {
   if (!TEX_READY) return;
+  PHOTO.forEach(function (p) { applyPhoto(p[0], TEX[p[1]], p[2]); });
+  if (TEX.denim && TEX.denim.n && TEX.leather && TEX.leather.n) { CLOTH.uDen.value = TEX.denim.n; CLOTH.uLth.value = TEX.leather.n; CLOTH.uCK.value = 1; } // 7.18: ткань героев
   var facs = FMAT.concat(FAC_RACE ? [FAC_RACE] : [], FAC_SPB && PBR ? [FAC_SPB] : []);
   if (TEX.facade && TEX.facade.a && TEX.facade.n) {
     FAC_U.uFD.value = TEX.facade.n;
+    if (TEX.peel && TEX.peel.a) FAC_U.uPL.value = TEX.peel.a; // 7.18
     facs.forEach(function (m) { m.map = TEX.facade.a; var c = BATCH_MATS.get(m); if (c) c.map = TEX.facade.a; });
   }
   facs.forEach(function (m) { facadeTexture(m, TEX.plaster); });
@@ -260,7 +270,33 @@ function applyTextures() {
   if (!RW.gm) return;
   for (var k in TEXSET) { var m = RW.gm[k], d = TEXSET[k]; if (!m) continue; groundTexture(m, TEX[d[0]], d[1]); var c = BATCH_MATS.get(m); if (c) c.color.copy(m.color); }
 }
-if (PBR) loadTextures(renderer, QL.Q.p.post >= 2 ? '1k' : '512', ['asphalt', 'tiles', 'cobble', 'grass', 'concrete', 'granite', 'plaster', 'facade', 'bark', 'leaves'], function () { TEX_READY = true; applyTextures(); });
+/* 7.18: планарные отражения - перед основным проходом (post.js POST.pre); раз в 3 с метим землю, тени-пятна, полосы бликов и дождь слоем NOMIR */
+function mirrorTag(sc) {
+  // в зеркальный проход - только крупное: дома и потоки машин (пачки), кузова, небо, неон, дымка фонарей, дальние кварталы, стена Пассажа;
+  // земля и всё мелкое (детали патрульных, мигалки, колёса, фонари, деревья, знаки, люди) - в слое NOMIR: в лужах не разглядеть, а вызовов - десятки
+  sc.traverse(function (o) {
+    if (!o.isMesh && !o.isLine && !o.isPoints && !o.isSprite) return;
+    if (o.isSprite && o.layers.mask === 2) return; // одиночные ореолы слоя 1 - их рисует GlowBatch, зеркальная камера слой 1 не видит
+    var m = o.material, keep = !o.userData.nomir && !isGroundLike(m) && !(CM && m === CM.sh) && !(m && m.uniforms && m.uniforms.uMask) && RACE.rain !== o
+      && (o.isBatchedMesh || o.isPoints || (m && m.isShaderMaterial) || (m && m.isMeshPhysicalMaterial && !o.isInstancedMesh) || /^passage-(wall|orn)$/.test(o.name));
+    if (!keep) o.layers.set(NOMIR);
+  });
+}
+POST.pre = function (sc, cam) {
+  if (!RW.mirror || sc !== RACE.scene || QL.Q.p.post < 2) { MIR.on.value = 0; return; } // пресет понизился - без отражений
+  var t = performance.now(); if (t - RW.mirT > 3000) { RW.mirT = t; mirrorTag(sc); }
+  // бюджет вызовов: кадры тяжёлые (погоня на 4-5 звёздах - много машин) больше секунды - отражения плавно гаснут, лёгкие две секунды - возвращаются
+  var heavy = (RW.mirLast || 0) - (MIR.k.value > 0.02 ? RW.mirror.calls : 0) > 230;
+  var dt = Math.min(0.25, (t - (RW.mirT0 || t)) / 1000); RW.mirT0 = t;
+  RW.mirH = Math.max(-2, Math.min(1, (RW.mirH || 0) + (heavy ? dt : -dt))); // секунды: тяжело 1 с - гасим, легко 2 с - включаем
+  MIR.k.value = Math.max(0, Math.min(1, MIR.k.value + (RW.mirH >= 1 ? -dt * 2 : (RW.mirH <= -2 ? dt * 1.5 : 0))));
+  if (MIR.k.value < 0.02) { MIR.on.value = 0; return; }
+  RW.mirror.update(sc, cam);
+};
+/* 7.18: HDRI-окружение (Poly Haven) - ночь и рассвет белых ночей; мир гонки ждёт ночное до 8 с, иначе процедурное (bakeEnv) */
+var HDRI = { night: null, dawn: null, pend: 0, t0: performance.now() };
+if (PBR) ['night', 'dawn'].forEach(function (k) { HDRI.pend++; loadHdri(renderer, k).then(function (t) { HDRI[k] = t; HDRI.pend--; if (k === 'dawn' && t && scene.environment && !HDRI.menu) { HDRI.menu = 1; scene.environment = t; scene.environmentIntensity = LOOK.hdriMenu; } }); });
+if (PBR) loadTextures(renderer, QL.Q.p.post >= 2 ? '1k' : '512', ['asphalt', 'cobble', 'grass', 'concrete', 'granite', 'plaster', 'facade', 'bark', 'leaves', 'slab', 'sandst', 'peel', 'denim', 'leather', 'grate', 'manhole'], function () { TEX_READY = true; applyTextures(); });
 renderer.shadowMap.enabled = QL.Q.p.shadows; renderer.shadowMap.type = THREE.PCFShadowMap;
 var scene = new THREE.Scene();
 var FOG = new THREE.Color('#8f6c88');
@@ -3721,7 +3757,7 @@ function rwBuildSpb(sc, bt, whiteM) {
   var D = SPB.data, gm = RW.gm, t0 = performance.now();
   gm.road = PBR ? groundMat('#3e414b', 1, 0.62) : mat('#3b3e48'); // асфальт: и вся проезжая часть, и мосты, и проезды во дворах
   gm.path = PBR ? groundMat('#9a6f5a', 7, 0.95) : mat('#9a6f5a'); // дорожки садов - гранитная крошка
-  var K = { RW: RW, bt: bt, textTex: textTex, stoneM: stoneM, intM: intM, rr: RW.rr, rwRoad: rwRoad, rwSeg: rwSeg, rwCircle: rwCircle, rwRoadDist: rwRoadDist, rwFreeRect: rwFreeRect, facCol: facCol, colOf: colOf, matC: matC, matE: matE, mat: mat, lod: Math.min(2, QL.Q.p.post || 0),
+  var K = { RW: RW, bt: bt, textTex: textTex, stoneM: stoneM, intM: intM, photo: photoReg, rr: RW.rr, rwRoad: rwRoad, rwSeg: rwSeg, rwCircle: rwCircle, rwRoadDist: rwRoadDist, rwFreeRect: rwFreeRect, facCol: facCol, colOf: colOf, matC: matC, matE: matE, mat: mat, lod: Math.min(2, QL.Q.p.post || 0),
     geoMerge: geoMerge, facadeGeo: facadeGeo, boxG: boxG, unitBox: boxG(1, 1, 1),
     mats: { water: PBR ? waterMat((2 * D.R + 1200) / 16) : new THREE.MeshPhongMaterial({ color: '#2b5f86', emissive: '#0d2236', shininess: 90, specular: '#9fd0ff', transparent: true, opacity: 0.92 }),
       land: gm.walk, grass: gm.grass, cobble: gm.cobble, granite: gm.granite, road: gm.road, path: gm.path, curb: gm.curb || gm.granite, grime: PBR ? grimeMat() : null, bridge: mat('#55585f'), rail: mat('#2b2d35'), facade: FAC_RACE, fmat: FMAT, roofs: ROOF_M,
@@ -3731,11 +3767,12 @@ function rwBuildSpb(sc, bt, whiteM) {
   RW.spb.stat = spbBuild(sc, K);
   // этап 7.16: ливнёвки у поребриков и люки - чугун с рельефом (2 вызова на весь город)
   if (PBR && RW.grates && RW.grates.length) {
-    var IT = streetIronTex(QL.Q.p.post >= 2 ? 256 : 128), gr = RW.grates, ng = 0, nh = 0, q, Mt = new THREE.Matrix4(), Qr = new THREE.Quaternion(), Vp = new THREE.Vector3(), Vs = new THREE.Vector3(1, 1, 1), Eu = new THREE.Euler();
+    // 7.18: фото-сканы ambientCG (CC0): ливнёвка Grate001 (решётка в бетонной обойме), люк ManholeCover005; края - по альфе
+    var gr = RW.grates, ng = 0, nh = 0, q, Mt = new THREE.Matrix4(), Qr = new THREE.Quaternion(), Vp = new THREE.Vector3(), Vs = new THREE.Vector3(1, 1, 1), Eu = new THREE.Euler();
     for (q = 0; q < gr.length; q += 4) { if (gr[q + 3]) nh++; else ng++; }
-    var mkI = function (geo, T, n) { var m = new THREE.MeshStandardMaterial({ map: T.map, normalMap: T.normalMap, roughnessMap: T.roughnessMap, metalness: 0.55, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); var im = new THREE.InstancedMesh(geo, m, Math.max(1, n)); im.count = 0; im.receiveShadow = true; sc.add(im); return im; };
-    var gG = new THREE.PlaneGeometry(0.45, 0.85); gG.rotateX(-Math.PI / 2); var hG = new THREE.CircleGeometry(0.36, 20); hG.rotateX(-Math.PI / 2);
-    var Ig = mkI(gG, IT.grate, ng), Ih = mkI(hG, IT.hole, nh);
+    var mkI = function (geo, key, n) { var m = photoMat(key, { metalness: 0.5, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); photoReg(m, key, 1); var im = new THREE.InstancedMesh(geo, m, Math.max(1, n)); im.count = 0; im.receiveShadow = true; sc.add(im); return im; };
+    var gG = new THREE.PlaneGeometry(0.95, 0.95); gG.rotateX(-Math.PI / 2); var hG = new THREE.PlaneGeometry(0.95, 0.95); hG.rotateX(-Math.PI / 2);
+    var Ig = mkI(gG, 'grate', ng), Ih = mkI(hG, 'manhole', nh);
     for (q = 0; q < gr.length; q += 4) { var I = gr[q + 3] ? Ih : Ig; Qr.setFromEuler(Eu.set(0, gr[q + 2], 0)); Vp.set(gr[q], 0.024, gr[q + 1]); Mt.compose(Vp, Qr, Vs); I.setMatrixAt(I.count++, Mt); }
     RW.grateM = [Ig, Ih];
   }
@@ -3744,6 +3781,7 @@ function rwBuildSpb(sc, bt, whiteM) {
     var fq = QL.Q.p.post || 1, fkM = stoneMat('#ffffff', 0.8, 0, 'q', '#000000', 0); fkM.vertexColors = true;
     RW.fkit = makeFacadeKit(RW.facE, fkM, { r: fq >= 3 ? 125 : (fq >= 2 ? 95 : 60), max: fq >= 3 ? 14000 : (fq >= 2 ? 9000 : 3000), bal: fq >= 2 });
     sc.add(RW.fkit.mesh);
+    if (fq >= 2 && POST.composer && !/[#&]nomir\b/.test(location.hash)) { RW.mirror = new GroundMirror(renderer, { scale: fq >= 3 ? 0.6 : 0.45, half: !!POST.hdr, h: 0.03, far: fq >= 3 ? 260 : 170 }); RW.mirT = -1e9; } // 7.18: отражения в мокром асфальте и воде
     if (RW.curbE && RW.curbE.length) { RW.ckit = makeCurbKit(RW.curbE, stoneMat('#a7a29d', 0.72, 0, 'k'), { r: fq >= 3 ? 90 : (fq >= 2 ? 70 : 40), max: fq >= 3 ? 6000 : (fq >= 2 ? 4500 : 2000), sw: 0.12 }); sc.add(RW.ckit.mesh); } // 7.17
   }
   RW.spbBt = bt; rwRoadMeshes(sc, whiteM, RW.spb.minor); RW.spbBt = null;
@@ -5056,8 +5094,9 @@ var RACE = {
   prepWorld: function () {
     var sc = this.scene = new THREE.Scene();
     sc.fog = new THREE.Fog(LOOK.raceFog, 80, 430);
-    if (PBR) { sc.environment = bakeEnv(renderer, LOOK.raceEnv); sc.environmentIntensity = LOOK.raceEnvK; }
+    if (PBR) { sc.environment = HDRI.night || bakeEnv(renderer, LOOK.raceEnv); sc.environmentIntensity = HDRI.night ? LOOK.hdriK : LOOK.raceEnvK; } // 7.18: настоящее HDRI, если пришло
     this.cam = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.1, 520); // дальше 430 м всё равно туман, небо - сфера 470 м
+    this.cam.layers.enable(NOMIR); // 7.18: слой «не отражать» основная камера видит
     this.rig = new ChaseRig(CAMW); this.frig = new FootRig(CAMW); this.shk = new Shaker(); this.cine = new Cine(CAMW); // кино-камера (этап 4.2)
     sc.add(this.hemi = new THREE.HemisphereLight(LOOK.hemi[0], LOOK.hemi[1], LOOK.hemi[2]));
     var sun = this.sun = new THREE.DirectionalLight(LOOK.moon[0], LOOK.moon[1]); sun.castShadow = true; var ms = QL.Q.p.shadowMap; sun.shadow.mapSize.set(ms, ms);
@@ -5981,7 +6020,7 @@ var RACE = {
     if (RW.fkit) RW.fkit.update(this.cam.position.x, this.cam.position.z, performance.now() / 1000); // 7.15
     if (RW.ckit) RW.ckit.update(this.cam.position.x, this.cam.position.z);
     tlightTick(performance.now() / 1000); // 7.16
-    if (!this.dbgNoDraw) renderFrame(renderer, this.scene, this.cam, rdt); // dbgNoDraw - тесты гоняют логику без кадров
+    if (!this.dbgNoDraw) { renderFrame(renderer, this.scene, this.cam, rdt); RW.mirLast = renderer.info.render.calls; } // dbgNoDraw - тесты гоняют логику без кадров
     this.hud(rdt);
   },
   buildProps: function (sc) {
@@ -8255,6 +8294,7 @@ function bootRace() {
     function step() {
       if (RACE.built) { Load.done(afterBoot); return; }
       if (!RACE.prepI && MAPID === 'spb' && !SPB.data && !SPB.err) { setTimeout(step, 50); return; } // ждём карту Петербурга
+      if (!RACE.prepI && HDRI.pend && !HDRI.night && performance.now() - HDRI.t0 < 8000) { setTimeout(step, 50); return; } // 7.18: ждём ночное HDRI
       var nxs = RACE_PREP[RACE.prepI || 0]; if (nxs && nxs.k === 'people' && !PPL.ready && !PPL.err && performance.now() - PPL_T0 < 25000) { setTimeout(step, 60); return; } // ждём персонажей
       try { var k = RACE.prepNext(); Load.set(k, 'ok'); var nx = RACE_PREP[RACE.prepI]; if (nx) Load.set(nx.k, 'run'); }
       catch (e) { if (window.console) console.error(e); RACE.built = true; }
@@ -8441,6 +8481,9 @@ function raceWeather(R) {
   R.scene.fog.color.set(W.fog || LOOK.raceFog); R.scene.fog.near = W.near; R.scene.fog.far = W.far;
   renderer.toneMappingExposure = LOOK.raceExp * W.exp;
   if (R.hemi) R.hemi.intensity = LOOK.hemi[2] * W.hemi;
+  var ht = k === 'white' ? (HDRI.dawn || HDRI.night) : HDRI.night; // 7.18: HDRI по погоде (белые ночи - рассвет)
+  MIR.wa.value = W.rain ? 1 : (k === 'white' ? 0.12 : 0.25); // 7.18: мокрота земли для отражений
+  if (PBR && ht) { R.scene.environment = ht; R.scene.environmentIntensity = LOOK.hdriK * (W.envK || 1); }
   if (R.sun) R.sun.intensity = LOOK.moon[1] * W.moon;
   GU.uLit.value = LOOK.raceLit * W.lit;
   if (R.carStreak) R.carStreak.material.uniforms.uK.value = LOOK.carStreak * W.streak;
@@ -8776,7 +8819,7 @@ loadMissions();
 Game.init();
 renderMissions();
 // отладочный доступ для тестового стенда: открыть игру с #debug в адресе
-if (/debug/.test(location.hash)) window.__G = { rwInWater: rwInWater, rwInBuilding: rwInBuilding, bqCands: bqCands, bqDrive: function (car) { // этап 7.5: «идеальный» водитель к Вале (тот же, что у полиции и гонщиков) - проверить срок свежести
+if (/debug/.test(location.hash)) window.__G = { MIR: MIR,  rwInWater: rwInWater, rwInBuilding: rwInBuilding, bqCands: bqCands, bqDrive: function (car) { // этап 7.5: «идеальный» водитель к Вале (тот же, что у полиции и гонщиков) - проверить срок свежести
   var S = RACE.bq; if (!S || !S.s) return { gas: 0, brake: 1, steer: 0 }; if (!car.srU) car.srU = unitState(); var f = S.s, d = Math.hypot(f.x - car.x, f.z - car.z);
   var inp = policeDrive(car, car.srU, 'chase', { net: cityNet(), fChase: S.Ff, fIcpt: null, iD: 0, fZone: null, P: { x: f.x, z: f.z, vx: 0, vz: 0, a: 0 }, zone: { x: f.x, z: f.z, r: 10 }, t: RACE.t, dt: 1 / 30, clear: rwClear, vK: 1 });
   inp.nitro = d > 70 && Math.abs(inp.steer || 0) < 0.25 && Math.hypot(car.vx, car.vz) > 12; inp.ram = false; return inp; }, srDrive: function (car, vK) { if (!car.srU) car.srU = unitState(); car.srVK = vK || 1; var sv = RACE.sr.car; RACE.sr.car = car; var inp = streetAI(RACE, car, 1 / 30); RACE.sr.car = sv; return inp; }, CLOUD: CLOUD, cloudTick: cloudTick, netKeyId: function () { return NET.K ? keyId(NET.K) : null; }, THREE: THREE, playEvent: playEvent, playOrder: playOrder, playTick: playTick, raceCity: raceCity, cityHud: cityHud, cityOffense: cityOffense, carRepaint: carRepaint, renderer: renderer, RACE: RACE, RW: RW, MAP: function () { return MAPID; }, spbRoofH: spbRoofH, NET: NET, Game: Game, raceSolo: raceSolo, raceCountdown: raceCountdown, QL: QL, BENCH: BENCH, applyQualityRuntime: applyQualityRuntime, Notify: Notify, HUD: HUD, PROFILE: PROFILE, PREF: PREF, UI: UI, pauseOpen: pauseOpen, menuRefresh: menuRefresh, POST: POST, LOOK: LOOK, FMAT: FMAT, BATCH_MATS: BATCH_MATS, raceDoor: raceDoor, VSPEC: VSPEC, GAR3D: GAR3D, carImpact: carImpact, carRepair: carRepair, rwGroundH: rwGroundH, carGround: carGround, Snd: Snd, RA: RA, CAMW: CAMW, raceNuke: raceNuke, rwLOS: rwLOS, garModel: garModel, carPrep: carPrep, raceRally: raceRally, rallyRecs: rallyRecs, voiceList: voiceList, voiceFiles: voiceFiles, voiceLast: voiceLast, voiceState: voiceState, voiceBuf: voiceBuf, voiceChain: voiceChain, rSay: rSay };

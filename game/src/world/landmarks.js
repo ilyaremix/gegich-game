@@ -4,7 +4,7 @@
 // Ростральной колонны, бирюзовый купол и минареты мечети, узорные луковицы Спаса на Крови, вечный огонь на Марсовом поле,
 // памятники, фонтаны, кресты на куполах. Всё строится поверх данных карты (в тех же координатах, масштаб 1:1).
 import * as THREE from 'three';
-import { ornamentAtlas, ashlarTex, ORN } from '../render/ornament.js';
+import { ornamentAtlas, ORN } from '../render/ornament.js';
 import { floodPatch } from '../render/ground.js';
 
 const LAT0 = 59.94396, LON0 = 30.34082, KX = 111320 * Math.cos(LAT0 * Math.PI / 180), KZ = 110574;
@@ -569,9 +569,11 @@ export function buildLandmarks(X) {
     let wallM = null, ornM = null;
     if (TEX) {
       const sz = lod >= 2 ? 1024 : 512;
-      if (!PASS_TEX[sz]) PASS_TEX[sz] = { orn: ornamentAtlas(sz), ash: ashlarTex(sz) };
-      const T = PASS_TEX[sz]; ['map', 'normalMap', 'roughnessMap'].forEach(function (k) { T.ash[k].repeat.set(0.25, 0.25); });
-      wallM = new THREE.MeshStandardMaterial({ color: STC, map: T.ash.map, normalMap: T.ash.normalMap, roughnessMap: T.ash.roughnessMap, normalScale: new THREE.Vector2(1.6, 1.6) }); // подтёки - по ребру ниже (floodPatch)
+      if (!PASS_TEX[sz]) PASS_TEX[sz] = { orn: ornamentAtlas(sz) };
+      const T = PASS_TEX[sz];
+      // 7.18: камень стены - фото Poly Haven large_sandstone_blocks (3 x 3 м, руст с тягой), карты приходят с загрузкой текстур (K.photo)
+      wallM = new THREE.MeshStandardMaterial({ color: '#d8d4c4', normalScale: new THREE.Vector2(1.3, 1.3) }); wallM.userData.packedN = true;
+      if (K.photo) K.photo(wallM, 'sandst', 1 / 3); // подтёки - по ребру ниже (floodPatch)
       ornM = floodPatch(new THREE.MeshStandardMaterial({ color: STC, map: T.orn.map, normalMap: T.orn.normalMap, roughnessMap: T.orn.roughnessMap, normalScale: new THREE.Vector2(2.2, 2.2),
         polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     }
