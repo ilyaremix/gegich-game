@@ -56,7 +56,7 @@ function boxBlur(src, w, h, r, wrap) {
 }
 
 /** Из высоты H (0..1) и цвета-альбедо (функция) - три текстуры. */
-function bake(H, w, h, o) {
+export function bake(H, w, h, o) {
   const wrap = !!o.wrap, Hs = boxBlur(H, w, h, 1, wrap), Hb = boxBlur(Hs, w, h, Math.round(w / 64), wrap);
   const cN = document.createElement('canvas'), cA = document.createElement('canvas'), cR = document.createElement('canvas');
   [cN, cA, cR].forEach(function (c) { c.width = w; c.height = h; });
@@ -185,4 +185,17 @@ export function ashlarTex(size) {
   return bake(H, W, W, { strength: 5, ao: 1.4, wrap: true,
     albedo: function (x, y, h, ao) { const i = y * W + x, t = T[i] < 0 ? 0.8 : T[i], st = 0.92 + 0.12 * ns(G2, x * q * 2, y * q), n = 0.92 + 0.12 * ns(G1, x * q * 32, y * q * 32); const v = t * st * n * ao; return [0.96 * v, 0.93 * v, 0.85 * v]; },
     rough: function (x, y, h, ao) { return Math.min(1, 0.72 + 0.16 * ns(G1, x * q * 16 + 31, y * q * 16) + (1 - ao) * 0.4); } });
+}
+
+/** 7.16: ливнёвка (решётка 0,45 x 0,85 м) и люк (круг 0,72 м): чугун с рельефом, щели тёмные, края блестят от шин. */
+export function streetIronTex(size) {
+  const W = size || 256, mk = function (draw) { const c = document.createElement('canvas'); c.width = W; c.height = W; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, W, W); g.scale(W / 256, W / 256); draw(g); const D = g.getImageData(0, 0, W, W).data, H = new Float32Array(W * W); for (let i = 0; i < H.length; i++) H[i] = D[i * 4] / 255; return H; };
+  const G1 = grid(41);
+  const Hg = mk(function (g) { g.fillStyle = hv(0.75); g.fillRect(6, 6, 244, 244); g.fillStyle = hv(0.0); for (let x = 22; x < 236; x += 20) g.fillRect(x, 18, 10, 220); g.fillStyle = hv(0.85); g.fillRect(6, 120, 244, 14); });
+  const Hm = mk(function (g) { g.fillStyle = hv(0.6); g.beginPath(); g.arc(128, 128, 124, 0, 7); g.fill(); g.strokeStyle = hv(0.9); g.lineWidth = 8; for (const r of [116, 84, 52]) { g.beginPath(); g.arc(128, 128, r, 0, 7); g.stroke(); }
+    for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; g.beginPath(); g.moveTo(128 + Math.cos(a) * 52, 128 + Math.sin(a) * 52); g.lineTo(128 + Math.cos(a) * 116, 128 + Math.sin(a) * 116); g.stroke(); }
+    g.fillStyle = hv(0.95); g.beginPath(); g.arc(128, 128, 22, 0, 7); g.fill(); });
+  const al = function (H) { return function (x, y, h, ao) { const n = 0.85 + 0.25 * ns(G1, x / W * 64, y / W * 64), v = (0.1 + 0.3 * h) * n * ao; return [v * 1.05, v, v * 0.95]; }; };
+  const ro = function (H) { return function (x, y, h, ao) { return Math.max(0.2, 0.8 - h * 0.45 - 0.15 * ns(G1, x / W * 32 + 9, y / W * 32)); }; };
+  return { grate: bake(Hg, W, W, { strength: 6, ao: 3, wrap: false, albedo: al(Hg), rough: ro(Hg) }), hole: bake(Hm, W, W, { strength: 5, ao: 2, wrap: false, albedo: al(Hm), rough: ro(Hm) }) };
 }

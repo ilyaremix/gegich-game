@@ -24,7 +24,7 @@ export function carMats(pbr, clearcoat, envK) {
   const out = {};
   if (pbr) {
     const p = { color: '#ffffff', vertexColors: true, roughness: 1, metalness: 1, envMapIntensity: envK || 1 };
-    out.body = clearcoat ? new THREE.MeshPhysicalMaterial(Object.assign({ clearcoat: 1, clearcoatRoughness: 0.08 }, p)) : new THREE.MeshStandardMaterial(p);
+    out.body = clearcoat ? new THREE.MeshPhysicalMaterial(Object.assign({ clearcoat: 1, clearcoatRoughness: 0.03 }, p, { envMapIntensity: (envK || 1) * 1.3 })) : new THREE.MeshStandardMaterial(p);
     out.body.onBeforeCompile = function (sh) { pbrVert(sh, true); pbrFrag(sh); };
     out.body.customProgramCacheKey = function () { return 'carvc' + (clearcoat ? 'cc' : ''); };
     out.em = new THREE.MeshStandardMaterial({ color: '#000000', vertexColors: true, roughness: 0.25, metalness: 0, emissive: '#ffffff', emissiveIntensity: 2.6 });

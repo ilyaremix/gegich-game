@@ -8,6 +8,7 @@ import { GpuFx } from '../render/particles.js';
 import { NukeFx } from '../render/nuke.js';
 import { bakeEnv } from '../render/env.js';
 import { makeFacadeKit } from '../world/facadeKit.js';
+import { streetIronTex } from '../render/ornament.js';
 import { GU, noiseTex, groundMat, copyPatch, facadePatch, waterMat, makeStreaks, SKY_STARS, groundTexture, facadeTexture, FAC_U, stoneMat, stoneTexture, interiorMat, STONE_FL } from '../render/ground.js';
 import { loadTextures, TEX } from '../render/textures.js';
 import { loadSpb, spbLayout, spbBuild, spbInWater, spbRoofH, spbOnRoad, spbBase, SW as SPB_SW, spbSpawns, spbFindPlace, spbWetMask, spbMinimap } from '../world/spb.js';
@@ -58,9 +59,9 @@ QL.init(); // пресет качества выбираем до создани
 var LIGHT_K = 1, POINT_K = 4 * Math.PI, PBR = QL.Q.p.pbr, CLEARCOAT = !!QL.Q.p.clearcoat;
 var LOOK = {
   menuK: 2.2, menuEnv: { top: '#2a2b5e', mid: '#c8705e', bot: '#2a2228', glow: '#ff9a6a', lights: 50, lightK: 2.2, city: { n: 34, lit: 0.3, k: 1.5 }, seed: 7 },
-  raceEnv: { top: '#0b0f2c', mid: '#352a5c', bot: '#15121c', glow: '#a04878', lights: 80, lightK: 4, city: { n: 40, lit: 0.42, k: 2.2 }, moon: [-160, 120, -340], moonK: 5, seed: 2104 },
-  raceSky: ['#0b0f2c', '#3c2c66', '#d0607a'], raceFog: '#2b2342', raceExp: 1.05, raceEnvK: 0.85,
-  hemi: ['#8a96ff', '#3a2a3a', 1.15], moon: ['#b8c6ff', 1.7], winK: 2.4, signK: 2.2,
+  raceEnv: { top: '#05070f', mid: '#18203a', bot: '#0c0c10', glow: '#b8743a', lights: 80, lightK: 4, city: { n: 40, lit: 0.42, k: 2.2 }, moon: [-160, 120, -340], moonK: 5, seed: 2104 },
+  raceSky: ['#04060d', '#121a30', '#3b2c24'], raceFog: '#161a27', raceExp: 0.97, raceEnvK: 0.85, /* 7.16: ночь без розового - холодное небо, тёплое зарево натрия у горизонта */
+  hemi: ['#6a7cb0', '#151311', 1.05], moon: ['#aebde8', 1.45], winK: 2.4, signK: 2.2,
   streak: ['#ffa858', 1.0], carStreak: 0.45, glowK: 0.75, hlSpot: ['#fff0d8', 160], hlPool: '#a89a86', menuLit: 0.34, raceLit: 0.5,
 };
 GU.uLit.value = LOOK.menuLit;
@@ -244,7 +245,7 @@ var TEX_READY = false;
 var TEXSET = { road: ['asphalt', { ts: 0.25, ns: 1.0, rk: 0.8, tint: '#d7dbe3' }], walk: ['tiles', { ts: 0.36, ns: 1.0, rk: 0.95, tint: '#e2ddd6' }],
   cobble: ['cobble', { ts: 0.5, ns: 1.2, rk: 0.95, tint: '#e0d6c8' }], grass: ['grass', { ts: 0.33, ns: 0.9, rk: 1.0, tint: '#a9c48e' }],
   conc: ['concrete', { ts: 0.2, ns: 0.8, rk: 0.95, tint: '#e2e2e6' }], paved: ['concrete', { ts: 0.2, ns: 0.8, rk: 0.95, tint: '#cfcfd4' }],
-  granite: ['granite', { ts: 0.45, ns: 1.0, rk: 0.95, tint: '#d8ccc4' }], path: ['granite', { ts: 1.1, ns: 0.7, rk: 1.0, tint: '#c99a84' }] }; // дорожки садов - красная гранитная крошка
+  granite: ['granite', { ts: 0.45, ns: 1.0, rk: 0.95, tint: '#d8ccc4' }], curb: ['granite', { ts: 0.9, ns: 1.0, rk: 0.95, tint: '#d6d2ce' }], path: ['granite', { ts: 1.1, ns: 0.7, rk: 1.0, tint: '#c99a84' }] }; // дорожки садов - красная гранитная крошка
 function applyTextures() {
   if (!TEX_READY) return;
   var facs = FMAT.concat(FAC_RACE ? [FAC_RACE] : [], FAC_SPB && PBR ? [FAC_SPB] : []);
@@ -3722,11 +3723,21 @@ function rwBuildSpb(sc, bt, whiteM) {
   var K = { RW: RW, bt: bt, textTex: textTex, stoneM: stoneM, intM: intM, rr: RW.rr, rwRoad: rwRoad, rwSeg: rwSeg, rwCircle: rwCircle, rwRoadDist: rwRoadDist, rwFreeRect: rwFreeRect, facCol: facCol, colOf: colOf, matC: matC, matE: matE, mat: mat, lod: Math.min(2, QL.Q.p.post || 0),
     geoMerge: geoMerge, facadeGeo: facadeGeo, boxG: boxG, unitBox: boxG(1, 1, 1),
     mats: { water: PBR ? waterMat((2 * D.R + 1200) / 16) : new THREE.MeshPhongMaterial({ color: '#2b5f86', emissive: '#0d2236', shininess: 90, specular: '#9fd0ff', transparent: true, opacity: 0.92 }),
-      land: gm.walk, grass: gm.grass, cobble: gm.cobble, granite: gm.granite, road: gm.road, path: gm.path, curb: gm.granite, bridge: mat('#55585f'), rail: mat('#2b2d35'), facade: FAC_RACE, fmat: FMAT, roofs: ROOF_M,
+      land: gm.walk, grass: gm.grass, cobble: gm.cobble, granite: gm.granite, road: gm.road, path: gm.path, curb: gm.curb || gm.granite, bridge: mat('#55585f'), rail: mat('#2b2d35'), facade: FAC_RACE, fmat: FMAT, roofs: ROOF_M,
       facadeV: FAC_SPB, roofV: ROOF_SPB, roofCols: ROOF_M.map(function (m) { return m.color; }) } };
   spbLayout(D, K); rwBuildGraph();
   RW.spans = findSpans(RW.spb.bridges, function (x, z) { return spbInWater(RW, x, z); }); // этап 5.4: разводные пролёты
   RW.spb.stat = spbBuild(sc, K);
+  // этап 7.16: ливнёвки у поребриков и люки - чугун с рельефом (2 вызова на весь город)
+  if (PBR && RW.grates && RW.grates.length) {
+    var IT = streetIronTex(QL.Q.p.post >= 2 ? 256 : 128), gr = RW.grates, ng = 0, nh = 0, q, Mt = new THREE.Matrix4(), Qr = new THREE.Quaternion(), Vp = new THREE.Vector3(), Vs = new THREE.Vector3(1, 1, 1), Eu = new THREE.Euler();
+    for (q = 0; q < gr.length; q += 4) { if (gr[q + 3]) nh++; else ng++; }
+    var mkI = function (geo, T, n) { var m = new THREE.MeshStandardMaterial({ map: T.map, normalMap: T.normalMap, roughnessMap: T.roughnessMap, metalness: 0.55, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); var im = new THREE.InstancedMesh(geo, m, Math.max(1, n)); im.count = 0; im.receiveShadow = true; sc.add(im); return im; };
+    var gG = new THREE.PlaneGeometry(0.45, 0.85); gG.rotateX(-Math.PI / 2); var hG = new THREE.CircleGeometry(0.36, 20); hG.rotateX(-Math.PI / 2);
+    var Ig = mkI(gG, IT.grate, ng), Ih = mkI(hG, IT.hole, nh);
+    for (q = 0; q < gr.length; q += 4) { var I = gr[q + 3] ? Ih : Ig; Qr.setFromEuler(Eu.set(0, gr[q + 2], 0)); Vp.set(gr[q], 0.024, gr[q + 1]); Mt.compose(Vp, Qr, Vs); I.setMatrixAt(I.count++, Mt); }
+    RW.grateM = [Ig, Ih];
+  }
   // этап 7.15: объёмные детали фасадов у камеры (наличники, балконы, карнизы, цоколь, трубы) - Средне и выше
   if (PBR && RW.facE && RW.facE.length && (QL.Q.p.post || 0) >= 1) {
     var fq = QL.Q.p.post || 1, fkM = stoneMat('#ffffff', 0.8, 0, 'q', '#000000', 0); fkM.vertexColors = true;
@@ -3812,7 +3823,7 @@ function rwBuild(sc) {
   // PBR: узоры и лужи в шейдере (render/ground.js); Низко - плоские цвета, как раньше
   var G = PBR ? groundMat : function (c) { return mat(c); };
   var walkM = G('#8a8582', 3, 0.82), grass = G(PBR ? '#3f6b34' : '#4f8a3c', 5, 0.95), cobble = G('#ad9a82', 4, 0.72), dirt = G('#8f714e', 7, 0.95), conc = G('#8a8c90', 6, 0.86), paved = G('#77757a', 6, 0.84);
-  var granite = G('#7d6f6a', 8, 0.72); RW.gm = { walk: walkM, grass: grass, cobble: cobble, conc: conc, paved: paved, granite: granite };
+  var granite = G('#7d6f6a', 8, 0.72), curbM = G('#8e8a88', 9, 0.68); RW.gm = { walk: walkM, grass: grass, cobble: cobble, conc: conc, paved: paved, granite: granite, curb: curbM };
   var water = PBR ? waterMat(3000 / 16) : new THREE.MeshPhongMaterial({ color: '#2b5f86', emissive: '#0d2236', shininess: 90, specular: '#9fd0ff', transparent: true, opacity: 0.92 });
   var whiteM = mat('#eeeeee', { emissive: '#777777', emissiveIntensity: 0.25 });
   RW.mats = { roof: mat('#4a4458'), trim: mat('#f4e8c8'), white: whiteM };
@@ -3923,9 +3934,24 @@ function rwRoadMeshes(sc, whiteM, extra) {
     if (!RW.spb || r.bridge) for (i = 0; i < m; i++) { var b2 = (i + 1) % n; addQuad(pos, idx, L[i], R[i], L[b2], R[b2], 0.02); }
     if (r.minor) return; // проезды - без кругов на концах и без разметки
     if (!r.closed && !RW.spb) { disc(pos, idx, P[0][0], P[0][1], hw, 0.021); disc(pos, idx, P[n - 1][0], P[n - 1][1], hw, 0.021); } // проезды - без разметки
-    /* пунктир */
+    /* 7.16: разметка по ГОСТу - широкие улицы (2+ полосы в сторону): двойная сплошная 1.3 по оси и прерывистые 1.5 между полосами
+       (штрих 3 м, разрыв 9 м); узкие - одна прерывистая по оси. У перекрёстков разметки нет (там стоп-линии и «зебры» ниже). */
+    var lanes = RW.spb ? Math.max(1, Math.floor((hw - 0.3) / 3.4)) : 1, wide = RW.spb && r.w >= 13 && lanes >= 2;
     for (i = 0; i < m; i++) {
       var A = P[i], B = P[(i + 1) % n], len = Math.hypot(B[0] - A[0], B[1] - A[1]), dx = (B[0] - A[0]) / len, dz = (B[1] - A[1]) / len;
+      if (wide) {
+        var run0 = -1, flush = function (a, b) { if (b - a < 0.5) return; var mx0 = A[0] + dx * (a + b) / 2, mz0 = A[1] + dz * (a + b) / 2;
+          rect(mk, mi, mx0 + dz * 0.13, mz0 - dx * 0.13, dx, dz, b - a, 0.12, 0.035); rect(mk, mi, mx0 - dz * 0.13, mz0 + dx * 0.13, dx, dz, b - a, 0.12, 0.035); };
+        for (var s0 = 0; s0 <= len; s0 += 1.5) { // двойная сплошная - отрезками (обрывается у перекрёстков, вне проезжей части, над водой)
+          var qx = A[0] + dx * Math.min(s0, len), qz = A[1] + dz * Math.min(s0, len), good = !(rwJuncNear(qx, qz, 6) || (RW.spb && !spbOnRoad(RW, qx, qz)) || rwInWater(qx, qz));
+          if (good && run0 < 0) run0 = s0; if ((!good || s0 + 1.5 > len) && run0 >= 0) { flush(run0, good ? len : s0); run0 = -1; }
+        }
+        for (var ln = 1; ln < lanes; ln++) for (var sg = -1; sg <= 1; sg += 2) {
+          var off = ln * (hw / lanes) * sg;
+          for (var s = 2; s < len - 1.5; s += 12) { var cx = A[0] + dx * s + dz * off, cz = A[1] + dz * s - dx * off; if (rwJuncNear(cx, cz, 6) || !spbOnRoad(RW, cx, cz) || rwInWater(cx, cz)) continue; rect(mk, mi, cx, cz, dx, dz, 3, 0.12, 0.035); }
+        }
+        continue;
+      }
       for (var s = 3; s < len - 1.5; s += 6.5) {
         var cx = A[0] + dx * s, cz = A[1] + dz * s;
         if (rwJuncNear(cx, cz, 4)) continue;
@@ -3936,6 +3962,7 @@ function rwRoadMeshes(sc, whiteM, extra) {
     }
   });
   /* зебры в центре */
+  RW.xwalks = [];
   RW.gv.forEach(function (J) {
     if (!J.j || J.round || (RW.spb ? J.w < 11 || rwHash(Math.round(J.x), Math.round(J.z)) < 0.35 : (J.x > 14 || J.x < -270))) return;
     J.n.forEach(function (ni) {
@@ -3943,6 +3970,10 @@ function rwRoadMeshes(sc, whiteM, extra) {
       var cx = J.x + dx * (J.w / 2 + 2.4), cz = J.z + dz * (J.w / 2 + 2.4), w = Math.min(J.w, N.w);
       if (rwInWater(cx, cz) || (RW.spb && !spbOnRoad(RW, cx, cz))) return;
       for (var s = -w / 2 + 1; s <= w / 2 - 1; s += 1.1) rect(mk, mi, cx - dz * s, cz + dx * s, dx, dz, 2.8, 0.55, 0.036);
+      // 7.16: стоп-линия перед «зеброй» - на полосах, которые едут к перекрёстку (правостороннее движение: справа от направления к J)
+      var sx = J.x + dx * (J.w / 2 + 5.2), sz = J.z + dz * (J.w / 2 + 5.2);
+      if (RW.spb && spbOnRoad(RW, sx, sz)) for (var q = 0.3; q < w / 2 - 0.5; q += 0.5) rect(mk, mi, sx + dz * (q + 0.25), sz - dx * (q + 0.25), dx, dz, 0.4, 0.52, 0.036);
+      if (RW.spb) RW.xwalks.push({ x: cx, z: cz, dx: dx, dz: dz, w: w });
     });
   });
   function geo(P, I) { var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g; }
@@ -3950,7 +3981,7 @@ function rwRoadMeshes(sc, whiteM, extra) {
   if (RW.spb && RW.spbBt) RW.spbBt.add('slabroad', roadM, geo(pos, idx), 0, 0, 0); // Петербург: асфальт мостов - в одном батче со всей проезжей частью
   else { var road = new THREE.Mesh(geo(pos, idx), roadM); road.receiveShadow = true; sc.add(road); }
   if (RW.gm) RW.gm.road = roadM;
-  var marks = new THREE.Mesh(geo(mk, mi), PBR ? groundMat('#e8e8e8', 2, 0.6, { emissive: '#777777', emissiveIntensity: 0.25 }) : whiteM); marks.receiveShadow = true; sc.add(marks);
+  var marks = new THREE.Mesh(geo(mk, mi), PBR ? groundMat('#d9d7cf', 2, 0.6, { emissive: '#777777', emissiveIntensity: 0.07 }) : whiteM); marks.receiveShadow = true; sc.add(marks);
 }
 /* портальный кран на причале */
 function rwCrane(bt, x, z) {
@@ -4094,6 +4125,7 @@ function rwLampsAndSigns() {
           var off = r.w / 2 + (r.kind === 'pier' ? 1.6 : 1.3), x = cx - dz * off * sd, z = cz + dx * off * sd;
           if (!rwSignOK(x, z, 0.6)) return;
           RW.props.push({ x: x, z: z, kind: 'lamp', ry: Math.atan2(dz * sd, -dx * sd) });
+          if (RW.spb && r.w >= 12 && rr() < 0.14) { var nx2 = x + dx * 4, nz2 = z + dz * 4; if (rwSignOK(nx2, nz2, 0.5)) RW.props.push({ x: nx2, z: nz2, kind: 'sign5', ry: Math.atan2(-dx * sd, -dz * sd) }); }
           if (r.kind === 'st' && x < 10 && rr() < 0.18) { var hx = x + dx * 3, hz = z + dz * 3; if (rwSignOK(hx, hz, 0.6)) RW.props.push({ x: hx, z: hz, kind: 'hydrant' }); }
         });
       }
@@ -4110,6 +4142,20 @@ function rwLampsAndSigns() {
       var h = rwHash(Math.round(x), Math.round(z)), t = h < 0.3 ? 'sign0' : (h < 0.55 ? 'sign1' : (h < 0.8 ? 'sign3' : 'sign2'));
       RW.props.push({ x: x, z: z, kind: t, ry: Math.atan2(dx, dz) });
     });
+  });
+  // 7.16: у «зебр» - знаки «Пешеходный переход», светофоры (справа по ходу к перекрёстку), чугунные ограждения на широких улицах
+  if (RW.spb && RW.xwalks) RW.xwalks.forEach(function (X) {
+    var dx = X.dx, dz = X.dz, hw = X.w / 2, ok = function (x, z) { return !rwInWater(x, z) && !spbRoofH(RW, x, z) && !spbOnRoad(RW, x, z) && rwRoadDist(x, z) > 0.4; };
+    [-1, 1].forEach(function (sg) {
+      var x = X.x - dz * (hw + 1.0) * sg, z = X.z + dx * (hw + 1.0) * sg;
+      if (rwSignOK(x, z, 0.5)) RW.props.push({ x: x, z: z, kind: 'sign4', ry: Math.atan2(dx, dz) + (sg > 0 ? 0 : Math.PI) });
+    });
+    var tx = X.x + dz * (hw + 0.8) + dx * 1.8, tz = X.z - dx * (hw + 0.8) + dz * 1.8;
+    if (ok(tx, tz)) RW.props.push({ x: tx, z: tz, kind: 'tlight', ry: Math.atan2(dx, dz) });
+    if (X.w >= 13) [-1, 1].forEach(function (sg) { for (var k = 0; k < 5; k++) {
+      var a = 3.2 + k * 2.5, fx = X.x + dx * a - dz * (hw + 0.45) * sg, fz = X.z + dz * a + dx * (hw + 0.45) * sg;
+      if (!ok(fx, fz)) break; RW.props.push({ x: fx, z: fz, kind: 'ifence', ry: Math.atan2(-dz, dx) });
+    } });
   });
 }
 /* лужи, ремонт, камеры */
@@ -4291,10 +4337,17 @@ function racePropKinds() {
       if (kind === 0) { c.fillStyle = '#d62828'; c.beginPath(); for (var i = 0; i < 8; i++) { var a = (i + 0.5) / 8 * Math.PI * 2; c.lineTo(64 + Math.cos(a) * 60, 64 + Math.sin(a) * 60); } c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 5; c.stroke(); c.fillStyle = '#fff'; c.font = 'bold 34px Inter, Arial'; c.textAlign = 'center'; c.fillText('СТОП', 64, 77); }
       else if (kind === 1) { c.fillStyle = '#fff'; c.beginPath(); c.arc(64, 64, 60, 0, 7); c.fill(); c.lineWidth = 13; c.strokeStyle = '#d62828'; c.beginPath(); c.arc(64, 64, 52, 0, 7); c.stroke(); c.fillStyle = '#111'; c.font = 'bold 50px Inter, Arial'; c.textAlign = 'center'; c.fillText('60', 64, 82); }
       else if (kind === 2) { c.fillStyle = '#7a4a22'; c.fillRect(4, 24, 120, 80); c.strokeStyle = '#fff'; c.lineWidth = 4; c.strokeRect(9, 29, 110, 70); c.fillStyle = '#fff'; c.font = 'bold 22px Inter, Arial'; c.textAlign = 'center'; c.fillText('ВАСЯ', 64, 60); c.fillText('→ 300 м', 64, 88); }
-      else { c.fillStyle = '#fff'; c.beginPath(); c.moveTo(64, 4); c.lineTo(124, 64); c.lineTo(64, 124); c.lineTo(4, 64); c.fill(); c.fillStyle = '#ffd23f'; c.beginPath(); c.moveTo(64, 22); c.lineTo(106, 64); c.lineTo(64, 106); c.lineTo(22, 64); c.fill(); }
+      else if (kind === 3) { c.fillStyle = '#fff'; c.beginPath(); c.moveTo(64, 4); c.lineTo(124, 64); c.lineTo(64, 124); c.lineTo(4, 64); c.fill(); c.fillStyle = '#ffd23f'; c.beginPath(); c.moveTo(64, 22); c.lineTo(106, 64); c.lineTo(64, 106); c.lineTo(22, 64); c.fill(); }
+      else if (kind === 4) { // 5.19.1 «Пешеходный переход»: синий квадрат, белый треугольник, человек на «зебре»
+        c.fillStyle = '#fff'; c.fillRect(4, 4, 120, 120); c.fillStyle = '#1f5fb8'; c.fillRect(9, 9, 110, 110); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(64, 16); c.lineTo(112, 108); c.lineTo(16, 108); c.fill();
+        c.fillStyle = '#111'; for (var zx = 34; zx < 96; zx += 12) c.fillRect(zx, 96, 7, 8); c.beginPath(); c.arc(66, 46, 7, 0, 7); c.fill(); c.lineWidth = 6; c.strokeStyle = '#111'; c.beginPath(); c.moveTo(64, 54); c.lineTo(60, 74); c.lineTo(50, 90); c.moveTo(60, 74); c.lineTo(72, 90); c.moveTo(63, 60); c.lineTo(76, 68); c.moveTo(62, 60); c.lineTo(50, 68); c.stroke(); }
+      else { // 3.27 «Остановка запрещена»: синий круг, красный кант и крест
+        c.fillStyle = '#d62828'; c.beginPath(); c.arc(64, 64, 60, 0, 7); c.fill(); c.fillStyle = '#1f5fb8'; c.beginPath(); c.arc(64, 64, 49, 0, 7); c.fill(); c.strokeStyle = '#d62828'; c.lineWidth = 11; c.beginPath(); c.moveTo(30, 30); c.lineTo(98, 98); c.moveTo(98, 30); c.lineTo(30, 98); c.stroke(); }
     });
   }
   var pole = mat('#9aa0a8'), dark = mat('#1f2228');
+  var tor = function (r) { var g = new THREE.TorusGeometry(r, 0.018, 4, 10); return g; };
+  TLM = { r: emis('#ff2a14', 0.2), y: emis('#ffae1a', 0.2), g: emis('#25ff8a', 0.2) };
   var signPole = G([{ geo: CylG(0.05, 0.05, 2.6, 8), y: 1.3 }]);
   var plate = new THREE.PlaneGeometry(0.95, 0.95); plate.translate(0, 2.35, 0.07);
   var list = [
@@ -4308,9 +4361,15 @@ function racePropKinds() {
     { id: 'barrier', r: 1.1, y: 0.45, slow: 0.84, dmg: 3, parts: [[boxG(2.2, 0.9, 0.6), mat('#c9c3bb')], [G([{ geo: boxG(2.22, 0.16, 0.62), y: 0.18 }]), mat('#e63946')]] },
     { id: 'pump', r: 0.6, y: 0.8, slow: 0.86, dmg: 2, parts: [[RBox(0.8, 1.6, 0.6, 0.08), mat('#e63946')]] },
     { id: 'lamp', r: 0.4, top: 1, slow: 0.88, dmg: 2, lines: ['МИНУС ФОНАРЬ!', 'СВЕТ ВЫРУБИЛ!', 'ЖКХ ЗАПЛАЧЕТ!'], parts: [[G([{ geo: CylG(0.08, 0.12, 5.2, 8), y: 2.6 }, { geo: boxG(0.08, 0.08, 1.05), y: 5.12, z: 0.5 }]), dark], [G([{ geo: SphG(0.22, 10, 8), y: 5.12, z: 1.0 }]), emis('#ffc890', 2.6)]] },
+    // 7.16: светофор (секции горят по циклу - TLM в game.js) и чугунное пешеходное ограждение (секция 2,5 м)
+    { id: 'tlight', r: 0.35, top: 1, slow: 0.9, dmg: 2, lines: ['СВЕТОФОР СНЕСЁН!', 'ЗЕЛЁНЫЙ НАВСЕГДА!', 'ГИБДД ЗАПЛАЧЕТ!'], parts: [[G([{ geo: CylG(0.07, 0.085, 3.5, 8), y: 1.75 }, { geo: boxG(0.36, 1.02, 0.26), y: 3.0, z: 0.05 }, { geo: boxG(0.52, 1.2, 0.03), y: 3.0, z: -0.09 },
+      { geo: boxG(0.3, 0.05, 0.16), y: 3.36, z: 0.24 }, { geo: boxG(0.3, 0.05, 0.16), y: 3.05, z: 0.24 }, { geo: boxG(0.3, 0.05, 0.16), y: 2.74, z: 0.24 }]), mat('#23262a', { roughness: 0.55, metalness: 0.4 })],
+      [G([{ geo: CylG(0.105, 0.105, 0.04, 16), y: 3.3, z: 0.18, rx: Math.PI / 2 }]), TLM.r], [G([{ geo: CylG(0.105, 0.105, 0.04, 16), y: 3.0, z: 0.18, rx: Math.PI / 2 }]), TLM.y], [G([{ geo: CylG(0.105, 0.105, 0.04, 16), y: 2.7, z: 0.18, rx: Math.PI / 2 }]), TLM.g]] },
+    { id: 'ifence', r: 1.2, y: 0, slow: 0.95, parts: [[G((function () { var L = [{ geo: boxG(2.5, 0.05, 0.05), y: 0.95 }, { geo: boxG(2.5, 0.04, 0.04), y: 0.22 }, { geo: CylG(0.045, 0.06, 1.05, 8), x: -1.25, y: 0.52 }, { geo: SphG(0.07, 8, 6), x: -1.25, y: 1.08 }];
+      for (var b = -0.96; b <= 0.97; b += 0.32) L.push({ geo: boxG(0.022, 0.7, 0.022), x: b, y: 0.58 }); L.push({ geo: tor(0.12), x: 0, y: 0.6 }); return L; })()), mat('#17191b', { roughness: 0.5, metalness: 0.55 })]] },
     { id: 'tree', r: 0.6, top: 1, slow: 0.82, dmg: 3, lie: 1.42, spark: '#5a9a45', lines: ['ДЕРЕВО СРУБИЛ!', 'ЛЕСОРУБ НА ЖИГЕ!', 'МИНУС БЕРЁЗКА!'], parts: treeParts(G) }
   ];
-  for (var s = 0; s < 4; s++) list.push({ id: 'sign' + s, r: 0.35, top: 1, slow: 0.96, lines: ['ЗНАК СНЕСЁН!', 'ПДД? НЕ СЛЫШАЛ!', 'ГАИ ЭТО ЗАПОМНИТ!'], parts: [[signPole, pole], [plate, litMat({ map: signTex(s), roughness: 0.45, metalness: 0.3, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide })]] });
+  for (var s = 0; s < 6; s++) list.push({ id: 'sign' + s, r: 0.35, top: 1, slow: 0.96, lines: ['ЗНАК СНЕСЁН!', 'ПДД? НЕ СЛЫШАЛ!', 'ГАИ ЭТО ЗАПОМНИТ!'], parts: [[signPole, pole], [plate, litMat({ map: signTex(s), roughness: 0.45, metalness: 0.3, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide })]] });
   var idx = {}; list.forEach(function (d, i) { idx[d.id] = i; });
   PROPKINDS = { list: list, idx: idx };
   return PROPKINDS;
@@ -4319,6 +4378,9 @@ function racePropKinds() {
 /* =====================================================================
    ГОНКА v2: ЖИГА 2104 против ПОЛИЦИИ - ядро (машины, физика, урон, сеть)
    ===================================================================== */
+var TLM = null; // 7.16: секции светофоров (общие материалы - один цикл на весь город)
+function tlightTick(t) { if (!TLM) return; var c = t % 34, g = c < 15, y = (c >= 15 && c < 18) || (c >= 32), r = c >= 18 && c < 32;
+  TLM.r.emissiveIntensity = r ? 3.2 : 0.12; TLM.y.emissiveIntensity = y ? 3.0 : 0.12; TLM.g.emissiveIntensity = g ? (c > 12 && Math.floor(c * 2) % 2 ? 0.12 : 3.0) : 0.12; }
 var RACE_LIMIT = 180, RACE_PK = 8, CAR_R = 1.5, TASKS_WIN = 5, ULT_COST = 10, CIRC1 = [[0, 1.5]], TCIRC1 = [[0, 1.6]];
 function carKg(c) { var S = c.spec || c.spec0; return (S && S.kg) || 1100; }
 var RSPEC = { gegich: { max: 33, acc: 17, turn: 2.35, grip: 7.5, arm: 1 }, guard: { max: 34.5, acc: 18, turn: 2.2, grip: 8, arm: 0.8 } };
@@ -4475,19 +4537,21 @@ function rcFinish(g, bodyCol) {
   for (i = -1; i <= 1; i += 2) { var b = glow('#ff2a2a', 1.0, out, 0.35, null, true); b.position.set(i * 0.6, 0.8, 2.25); br.push(b); }
   for (i = 0; i < 2; i++) { var f = glow(i ? '#ffd23f' : '#3bb4ff', 1.2 - i * 0.4, out, 0, null, true); f.position.set(0.5, 0.32, 2.5 + i * 0.25); nf.push(f); }
   [[-0.8, -1.3], [0.8, -1.3], [-0.8, 1.3], [0.8, 1.3]].forEach(function (p) { var j = glow('#5cc8ff', 2.2, out, 0, null, true); j.position.set(p[0], -0.1, p[1]); jets.push(j); });
-  var cone = new THREE.Mesh(new THREE.PlaneGeometry(6, 13), new THREE.MeshBasicMaterial({ map: cachedTex('hlcone2', hlConeTex), color: LOOK.hlPool, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  var cone = new THREE.Mesh(new THREE.PlaneGeometry(6, 13), new THREE.MeshBasicMaterial({ map: cachedTex('hlcone3', hlConeTex), color: LOOK.hlPool, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
   cone.rotation.x = -Math.PI / 2; cone.position.set(0, 0.05, -8.6); out.add(cone);
   var shadow = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 5), new THREE.MeshBasicMaterial({ map: cachedTex('carsh', function () { return canvasTex(64, 128, function (c) { var gr = c.createRadialGradient(32, 64, 4, 32, 64, 60); gr.addColorStop(0, 'rgba(0,0,0,0.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(0, 0, 64, 128); }); }), transparent: true, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.04; root.add(shadow);
   return { root: root, body: out, wheels: wheels, hl: hl, br: br, nf: nf, jets: jets, cone: cone, shadow: shadow, parts: parts, glass: glass, mats: mats, off: {}, hpShown: 100 };
 }
 /* пятно света фар на асфальте: узкое у машины, шире и мягче вдаль */
-function hlConeTex() {
+function hlConeTex() { // 7.16: мягкое пятно фар на асфальте - два овала с плавным спадом, без острых краёв «треугольника»
   return canvasTex(64, 128, function (c) {
     var im = c.createImageData(64, 128), d = im.data;
     for (var y = 0; y < 128; y++) for (var x = 0; x < 64; x++) {
-      var t = 1 - y / 127, hw = 0.1 + 0.4 * t, u = Math.abs(x / 63 - 0.5) / hw, a = Math.max(0, 1 - u * u) * Math.min(1, t * 4) * Math.pow(1 - t, 1.3);
-      var i = (y * 64 + x) * 4; d[i] = 255; d[i + 1] = 240; d[i + 2] = 214; d[i + 3] = Math.round(255 * Math.min(1, a * 1.5));
+      var t = 1 - y / 127, a = 0;
+      for (var s = -1; s <= 1; s += 2) { var ex = (x / 63 - 0.5 - s * 0.16) / (0.18 + 0.2 * t), ey = (t - 0.3) / 0.34; a += Math.exp(-(ex * ex + ey * ey) * 2.2); }
+      a *= Math.min(1, t * 6);
+      var i = (y * 64 + x) * 4; d[i] = 255; d[i + 1] = 236; d[i + 2] = 205; d[i + 3] = Math.round(255 * Math.min(1, a * 0.55));
     }
     c.putImageData(im, 0, 0);
   });
@@ -4555,7 +4619,7 @@ function makeCarModel(type, o) {
   var ex = V.ex[0] || [0.45, 0.3, V.L / 2 + 0.2];
   for (i = 0; i < 2; i++) { var f = glow(i ? '#ffd23f' : '#3bb4ff', 1.2 - i * 0.4, out, 0, null, true); f.position.set(ex[0], ex[1], ex[2] + i * 0.25); M.nf.push(f); }
   M.wheels.slice(0, 4).forEach(function (w) { var j = glow('#5cc8ff', 2.2, out, 0, null, true); j.position.set(w.position.x, -0.1, w.position.z); M.jets.push(j); });
-  var cone = new THREE.Mesh(new THREE.PlaneGeometry(6, 13), new THREE.MeshBasicMaterial({ map: cachedTex('hlcone2', hlConeTex), color: LOOK.hlPool, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  var cone = new THREE.Mesh(new THREE.PlaneGeometry(6, 13), new THREE.MeshBasicMaterial({ map: cachedTex('hlcone3', hlConeTex), color: LOOK.hlPool, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
   cone.rotation.x = -Math.PI / 2; cone.position.set(0, 0.05, -V.L / 2 - 6.5); out.add(cone); M.cone = cone;
   var shadow = new THREE.Mesh(new THREE.PlaneGeometry(V.W * 1.45, V.L * 1.2), C.sh); shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.04; root.add(shadow); M.shadow = shadow;
   if (V.red) { M.redM = C.lamp('#ff1a26'); M.bluM = C.lamp('#1e52ff'); M.redM.userData.anim = M.bluM.userData.anim = true; out.add(new THREE.Mesh(V.red, M.redM)); out.add(new THREE.Mesh(V.blue, M.bluM)); }
@@ -4774,6 +4838,7 @@ function carRepair(car) {
  * (было ~2-3 вызова на каждую). Логика игры по-прежнему двигает модель машины (T.m), а её непрозрачные меши
  * скрыты: каждый кадр их матрицы и видимость переносятся в батч. Обгоревшая машина - тёмный цвет экземпляра.
  */
+var CB_SV = new THREE.Vector3();
 function CarBatch() { this.items = []; this.byMat = new Map(); this.batches = []; this.bs = new THREE.Sphere(new THREE.Vector3(0, -1e5, 0), 1); this.box = new THREE.Box3(); }
 CarBatch.prototype.add = function (root) {
   root.updateMatrixWorld(true);
@@ -4859,10 +4924,16 @@ GlowBatch.prototype.update = function (fog) {
 var GB_M = new THREE.Matrix4(), GB_C = new THREE.Color();
 CarBatch.prototype.update = function (cam) {
   var box = this.box; box.makeEmpty();
+  if (!this.shd && CM && CM.sh && this.items.length) { // 7.16: мягкая тень-пятно под каждой машиной потока (один вызов)
+    var sg = new THREE.PlaneGeometry(1, 1); sg.rotateX(-Math.PI / 2); this.shd = new THREE.InstancedMesh(sg, CM.sh, this.items.length); this.shd.frustumCulled = false; this.shd.renderOrder = 1;
+    this.items.forEach(function (R) { var b = new THREE.Box3().setFromObject(R.root), sz = b.getSize(new THREE.Vector3()); R.sw = Math.max(1.6, Math.min(sz.x, sz.z)) * 1.35; R.sl = Math.max(3.5, Math.max(sz.x, sz.z)) * 1.12; });
+    (this.batches[0] && this.batches[0].parent || RW.scene).add(this.shd);
+  }
+  var SH = this.shd, sn = 0;
   for (var i = 0; i < this.items.length; i++) {
     var R = this.items[i], root = R.root, vis = root.visible && (!root.parent || root.parent.visible), burnt = !!root.userData.burnt;
     if (vis && cam) { var cdx = root.position.x - cam.position.x, cdz = root.position.z - cam.position.z; vis = cdx * cdx + cdz * cdz < 52900; } // дальше 230 м машины - точки в тумане
-    if (vis) { root.updateMatrix(); box.expandByPoint(root.position); }
+    if (vis) { root.updateMatrix(); box.expandByPoint(root.position); if (SH) { CB_M.makeRotationY(root.rotation.y); CB_M.scale(CB_SV.set(R.sw, 1, R.sl)); CB_M.setPosition(root.position.x, root.position.y + 0.045, root.position.z); SH.setMatrixAt(sn++, CB_M); } }
     for (var j = 0; j < R.parts.length; j++) {
       var p = R.parts[j]; if (!p.bm) continue;
       p.bm.setVisibleAt(p.id, vis);
@@ -4871,6 +4942,7 @@ CarBatch.prototype.update = function (cam) {
     }
     R.burnt = burnt;
   }
+  if (SH) { SH.count = sn; SH.instanceMatrix.needsUpdate = true; }
   if (box.isEmpty()) { this.bs.center.set(0, -1e5, 0); this.bs.radius = 1; } else { box.getBoundingSphere(this.bs); this.bs.radius += 7; } // + длина машины и поднятый кузов
 };
 function buildVasya() {
@@ -5905,6 +5977,7 @@ var RACE = {
     if (this.skyline) skylineUpdate(this.skyline, this.farMarks, this.cam, this.scene.fog, this.skyL || SKYL.night); // этап 7.3
     if (this.pcull) propCull(this, this.cam);
     if (RW.fkit) RW.fkit.update(this.cam.position.x, this.cam.position.z, performance.now() / 1000); // 7.15
+    tlightTick(performance.now() / 1000); // 7.16
     if (!this.dbgNoDraw) renderFrame(renderer, this.scene, this.cam, rdt); // dbgNoDraw - тесты гоняют логику без кадров
     this.hud(rdt);
   },
@@ -8340,8 +8413,8 @@ var SKYL = { // этап 7.3: дальние кварталы (окна, дым�
 };
 var WEATHER = {
   night: { sky: null, fog: null, near: 80, far: 430, exp: 1, hemi: 1, moon: 1, lit: 1, streak: 1 },
-  white: { sky: ['#6f7fb4', '#c9a6c6', '#f4c9a2'], fog: '#a597b8', near: 110, far: 470, exp: 1.45, hemi: 2.4, moon: 1.8, lit: 0.45, streak: 0.5, say: 'БЕЛЫЕ НОЧИ: светло почти как днём' },
-  rain: { sky: ['#0a0d18', '#232838', '#3d3f55'], fog: '#262a36', near: 50, far: 330, exp: 1, hemi: 0.85, moon: 0.6, lit: 1.15, streak: 1.7, rain: 1, say: 'ДОЖДЬ: мокро, заносит сильнее' },
+  white: { sky: ['#5f74a8', '#a8afc8', '#e9cdb2'], fog: '#9da3b6', near: 110, far: 470, exp: 1.45, hemi: 2.4, moon: 1.8, lit: 0.45, streak: 0.5, say: 'БЕЛЫЕ НОЧИ: светло почти как днём' },
+  rain: { sky: ['#06080f', '#1a2030', '#33302c'], fog: '#1c2029', near: 50, far: 330, exp: 1, hemi: 0.85, moon: 0.6, lit: 1.15, streak: 1.7, rain: 1, say: 'ДОЖДЬ: мокро, заносит сильнее' },
 };
 function raceWeather(R) {
   var k = R.mode === 'rally' ? 'night' : (R.weatherForce || ['night', 'night', 'white', 'rain', 'night', 'white', 'rain', 'night'][((R.seed >>> 3) ^ (R.seed >>> 11)) & 7]), W = WEATHER[k], N = WEATHER.night;

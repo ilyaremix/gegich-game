@@ -284,11 +284,19 @@ export function spbBuild(sc, K) {
   const layer = function (L, key, m, y) { L.forEach(function (p) { if (Math.abs(ringArea(p[0])) < 1) return; const b = bbox(p[0]); CH.add(key, m, shapeGeo(p, y), (b[0] + b[2]) / 2, (b[1] + b[3]) / 2); }); };
   layer(S.walk, 'slabwalk', MT.land, SW); layer(S.grass, 'slabpark', MT.grass, SW + 0.01); layer(S.paths, 'slabpath', MT.path, SW + 0.013); layer(S.cob, 'slabsq', MT.cobble, SW + 0.013);
   // бордюры: вертикальная грань по краю тротуара там, где за ним проезжая часть (не вода и не край карты)
+  RW.grates = [];
   S.walk.forEach(function (p) {
     outEdges(p).forEach(function (e) {
       const mx = (e.ax + e.bx) / 2, mz = (e.az + e.bz) / 2, ox = mx + e.nx * 0.6, oz = mz + e.nz * 0.6;
       if (Math.hypot(mx, mz) > R - 3 || spbInWater(RW, ox, oz)) return;
-      CH.add('parapet', MT.curb, curbGeo(e), mx, mz); // бордюры - в одном батче с парапетами набережных (тот же гранит)
+      CH.add('curb', MT.curb, curbGeo(e), mx, mz); // 7.16: поребрик - свой материал (блоки, стыки, грязь у основания)
+      // 7.16: ливнёвки у поребрика (через ~25-40 м) и люки на проезжей части рядом
+      const ux = (e.bx - e.ax) / e.L, uz = (e.bz - e.az) / e.L;
+      for (let t = 6 + h2(mx, mz) * 20; t < e.L - 2; t += 25 + h2(t, mx) * 15) {
+        const gx = e.ax + ux * t + e.nx * 0.34, gz = e.az + uz * t + e.nz * 0.34;
+        if (spbOnRoad(RW, gx + e.nx * 0.4, gz + e.nz * 0.4) && !spbInWater(RW, gx, gz)) RW.grates.push(gx, gz, Math.atan2(ux, uz), 0);
+        if (h2(t * 1.7, mz) < 0.35) { const hx = gx + e.nx * (2.6 + h2(t, mz) * 2), hz = gz + e.nz * (2.6 + h2(t, mz) * 2); if (spbOnRoad(RW, hx, hz) && !spbInWater(RW, hx, hz)) RW.grates.push(hx, hz, h2(hx, hz) * 6.28, 1); }
+      }
     });
   });
   // проезды во дворах - асфальт на уровне тротуара (без бордюров), обрезаны у проезжей части

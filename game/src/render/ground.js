@@ -92,7 +92,7 @@ const G_COLOR = `
   vec4 nF = texture2D( uGN, vGW.xz * 0.09 );
   vec4 nL = texture2D( uGN, vGW.xz * 0.011 + vec2( 0.31, 0.67 ) );
   gGr = nF.r;
-  gUVg = ( uGK == 8 ) ? vec2( vGW.x + vGW.z, vGW.y ) * uTS : vGW.xz * uTS;
+  gUVg = ( uGK == 8 ) ? vec2( vGW.x + vGW.z, vGW.y ) * uTS : ( uGK == 9 ? vec2( vCU.x, vCU.y * 0.15 ) * uTS * 2.0 : vGW.xz * uTS );
   bool tx = uTex > 0.5;
   vec3 tA = vec3( 1.0 );
   if ( tx ) {
@@ -108,9 +108,12 @@ const G_COLOR = `
     pf = ( 0.72 + 0.52 * nF.r ) * ( 1.0 - 0.45 * crack );
     cm = ( 0.88 + 0.24 * nL.g ) * mix( 1.0, 0.55, gWet );
   } else if ( uGK == 2 ) {
+    // 7.16: краска потёрта шинами и временем: проплешины до асфальта, трещины, грязь; не стерильно белая
     gWet = smoothstep( 0.55, 0.66, nL.b + ( nF.g - 0.5 ) * 0.14 );
+    vec4 nW = texture2D( uGN, vGW.xz * 1.4 + 0.5 );
+    float wear = smoothstep( 0.6, 0.78, nW.r * 0.75 + nL.g * 0.4 ), crk = smoothstep( 0.88, 0.96, nF.a );
     pf = ( 0.72 + 0.28 * nF.r ) * mix( 1.0, 0.5, smoothstep( 0.4, 0.22, nF.g ) );
-    cm = mix( 1.0, 0.62, gWet );
+    cm = mix( 1.0, 0.3, max( wear * 0.8, crk ) ) * mix( 0.84, 1.0, nW.g ) * mix( 1.0, 0.62, gWet );
   } else if ( uGK == 3 ) {
     vec2 p = vGW.xz * 2.0, id = floor( p ), f = abs( fract( p ) - 0.5 ), w = fwidth( p );
     float far = smoothstep( 0.12, 0.3, max( w.x, w.y ) );
@@ -142,6 +145,15 @@ const G_COLOR = `
     gWet = smoothstep( 0.58, 0.7, nL.b );
     pf = ( 0.7 + 0.5 * nF.g ) * ( 0.85 + 0.3 * nF.r );
     cm = mix( 1.0, 0.5, gWet );
+  } else if ( uGK == 9 ) {
+    // 7.16: поребрик - гранитные блоки ~1 м: стыки, фаска сверху (светлее), сколы по кромке, тёмная полоса грязи у асфальта
+    float bx = vCU.x / 1.05, bi = floor( bx ), bf = fract( bx ), wv = fwidth( bx );
+    float jt = ( 1.0 - smoothstep( 0.0, 0.025 + wv, bf ) ) + smoothstep( 0.975 - wv, 1.0, bf );
+    float chip = step( 0.8, gH12( vec2( bi * 3.1 + floor( bf * 7.0 ), 7.7 ) ) ) * smoothstep( 0.72, 0.92, vCU.y ) * step( 0.2, fract( bf * 7.0 ) );
+    float dirt = smoothstep( 0.55, 0.0, vCU.y ) * ( 0.7 + 0.3 * nF.g );
+    gWet = smoothstep( 0.3, 0.0, vCU.y ) * smoothstep( 0.45, 0.6, nL.b );
+    pf = 1.0;
+    cm = ( 0.82 + 0.3 * gH12( vec2( bi, 3.1 ) ) ) * ( 1.0 - 0.65 * jt ) * ( 1.0 - 0.4 * chip ) * mix( 1.0, 0.45, dirt ) * mix( 1.0, 1.18, smoothstep( 0.78, 0.95, vCU.y ) );
   } else {
     vec2 p = vec2( vGW.x + vGW.z, vGW.y ) * vec2( 0.6, 1.25 ), id = floor( p ), f = abs( fract( p ) - 0.5 ), w = fwidth( p );
     float e = max( smoothstep( 0.485 - w.x * 1.5, 0.5, f.x ), smoothstep( 0.485 - w.y * 1.5, 0.5, f.y ) );
@@ -183,11 +195,12 @@ export function groundTexture(m, set, o) {
   if (o.tint) m.color.set(o.tint);
   return true;
 }
-function groundKey() { return 'gnd'; }
+function groundKey() { return 'g2' + 'gnd'; }
 function groundCompile(sh) {
   sh.uniforms.uGN = GU.uGN; Object.assign(sh.uniforms, MU.get(this) || { uGK: { value: this.userData.gk || 1 }, uA: { value: T_WHITE }, uN: { value: T_FLAT }, uTex: { value: 0 }, uTS: { value: 0.25 }, uNS: { value: 1 }, uRK: { value: 1 } }); // this - материал (копия у батча делит uniform)
-  shaderVertWorld(sh);
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uGN; uniform int uGK; uniform sampler2D uA; uniform sampler2D uN; uniform float uTex; uniform float uTS; uniform float uNS; uniform float uRK;'
+  shaderVertWorld(sh, ' varying vec2 vCU;');
+  sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vCU = uv;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vCU; uniform sampler2D uGN; uniform int uGK; uniform sampler2D uA; uniform sampler2D uN; uniform float uTex; uniform float uTS; uniform float uNS; uniform float uRK;'
       + ' varying vec3 vGW; float gWet = 0.0; float gGr = 0.5; vec4 gNR = vec4( 0.5, 0.5, 0.5, 1.0 ); vec2 gUVg = vec2( 0.0 );\n' + HASH)
     .replace('#include <color_fragment>', '#include <color_fragment>' + G_COLOR)
     .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>' + G_ROUGH)
