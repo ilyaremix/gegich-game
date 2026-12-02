@@ -128,7 +128,7 @@ export function cityTick(R, dt) {
 
 /* события розыска -> надписи, звук, деньги */
 function cityEvent(R, e) {
-  const C = R.city;
+  const C = R.city; if (K.ev) try { K.ev(R, e); } catch (er) { /* этап 7.20: событие - друзьям, не обязательно */ }
   if (e.e === 'spotted') { R.toast('ПОГОНЯ', '#D9261C', 'b'); R.toast(spottedLine(e.kind), '#ff5a5f'); snd('radio'); K.hap('heavy'); }
   else if (e.e === 'star') { R.toast('РОЗЫСК: ' + STAR_TXT[e.stars], '#D9261C', 'b'); if (STAR_SAY[e.stars]) R.toast(STAR_SAY[e.stars], '#ff8c42'); snd('radio'); }
   else if (e.e === 'lost') R.toast('ПОТЕРЯЛИ ИЗ ВИДУ - ЗАТАИСЬ', '#7bdff2');
@@ -208,11 +208,24 @@ export function cityHud(R) {
   return { stars: W.stars, state: W.state, ev: W.ev, seen: C.seen, hide: C.hide, hideK: C.hideK, zone: W.state === 'search' ? { x: W.lx, z: W.lz, r: W.zoneR } : null, heli: C.heli.on ? C.heli : null, units: C.units.length };
 }
 
+/* ---------- этап 7.20: «Город вместе» - задержали или разнесли в погоне: штраф 30% выручки, розыск снят, полиция уезжает,
+   смена идёт дальше (друзья катаются). Счёт уходов и макс. звёзды сохраняются. Вернёт штраф. ---------- */
+export function cityBust(R) {
+  const C = R.city; if (!C) return 0;
+  const earn = Math.max(0, Math.round(R.earn || 0)), fine = Math.round(earn * 0.3 / 10) * 10;
+  R.earn = earn - fine; C.fines = (C.fines || 0) + fine; C.busts = (C.busts || 0) + 1;
+  C.units.slice().forEach(function (c) { K.unitDrop(R, c); }); C.units.length = 0;
+  const W = C.W, ev = W.evaded, bo = W.bounty, mx = W.maxStars; W.reset(); W.evaded = ev; W.bounty = bo; W.maxStars = mx;
+  C.heli.on = false; C.heli.was = false; C.seen = false; C.seenBy = null; C.wasCalm = true; C.spawnT = 8; C.offT = {}; C.haveC = C.haveI = C.haveZ = false;
+  R.ar = 0;
+  return fine;
+}
+
 /* ---------- итог смены ---------- */
 export function cityResult(R, res, busted) {
   const C = R.city || { evadeMoney: 0, maxStars: 0, W: { evaded: 0 }, pursuits: 0, washN: 0 };
   const earn = Math.round(R.earn || 0), fine = busted ? Math.round(earn * 0.3 / 10) * 10 : 0;
-  res.mode = 'city'; res.busted = !!busted; res.cityEarn = earn; res.fine = fine; res.cityPay = Math.max(0, earn - fine);
+  res.mode = 'city'; res.busted = !!busted; res.cityEarn = earn; res.fine = fine + (C.fines || 0); res.cityPay = Math.max(0, earn - fine); res.busts = C.busts || 0; // 7.20: штрафы по ходу смены - уже вычтены из выручки
   res.evaded = C.W.evaded || 0; res.evadeMoney = C.evadeMoney || 0; res.maxStars = C.maxStars || 0; res.pursuits = C.pursuits || 0; res.washN = C.washN || 0;
   return res;
 }

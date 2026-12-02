@@ -591,3 +591,9 @@ body.touch #rAb .st.tx { display: none; }
 .se-how { font-size: 16px; }
 .res-daily .se { color: #7a3fb0; }
 body.port .se-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: visible; }
+
+/* этап 7.20: «Город вместе» - друзья на рулетке, выбор режима в лобби */
+#rRadarIn .rm.fr { background: #ffd23f; color: #111; border: 1px solid #111; }
+#roomMode .ck.pick { cursor: pointer; }
+#roomMode .ck.soon.on { border-style: solid; }
+#roomModeNote { display: block; margin-top: 4px; font-size: 11px; line-height: 1.25; }

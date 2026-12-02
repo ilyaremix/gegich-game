@@ -1,0 +1,399 @@
+{
+ "lobby": {
+  "host_coop": true,
+  "ok": true,
+  "note": "свободный город: заказы, звёзды, гонщики, бабушка, заначки - каждый на своей машине из гаража",
+  "status": "Город вместе: игроков 2/5. У каждого своя машина из гаража, свои заказы и своя полиция. Жми СТАРТ!",
+  "guest_coop": true,
+  "guest_status": "Ты в комнате (2/5), режим «Город вместе». Ждём, пока хост нажмёт СТАРТ"
+ },
+ "start": [
+  {
+   "coop": true,
+   "mode": "city",
+   "n": 2,
+   "frozen": false,
+   "t": 2,
+   "me": [
+    -846.3239738876948,
+    943.705659956325
+   ],
+   "car": "taxi",
+   "slots": 1,
+   "geg": true,
+   "key": "taxi|gold|chrome|flame|none|courier",
+   "other": {
+    "x": -839.7,
+    "z": 943.98,
+    "car": "gazel",
+    "key": "gazel|stock|stock|none|none|classic",
+    "stars": 0,
+    "cst": 0,
+    "earn": 0,
+    "nick": "Гость"
+   },
+   "stars": 0,
+   "state": "calm",
+   "units": 1,
+   "phan": 1,
+   "jail": 0,
+   "earn": 0,
+   "spanOn": true,
+   "calls": 81
+  },
+  {
+   "coop": true,
+   "mode": "city",
+   "n": 2,
+   "frozen": false,
+   "t": 1.9,
+   "me": [
+    -839.700798936026,
+    943.9768675513287
+   ],
+   "car": "gazel",
+   "slots": 2,
+   "geg": true,
+   "key": "gazel|stock|stock|none|none|classic",
+   "other": {
+    "x": -846.32,
+    "z": 943.71,
+    "car": "taxi",
+    "key": "taxi|gold|chrome|flame|none|courier",
+    "stars": 0,
+    "cst": 0,
+    "earn": 0,
+    "nick": "Хост"
+   },
+   "stars": 0,
+   "state": "calm",
+   "units": 1,
+   "phan": 0,
+   "jail": 0,
+   "earn": 0,
+   "spanOn": true,
+   "calls": 72
+  }
+ ],
+ "sync_m": [
+  0.5,
+  0.01
+ ],
+ "drive": [
+  {
+   "coop": true,
+   "mode": "city",
+   "n": 2,
+   "frozen": false,
+   "t": 5.2,
+   "me": [
+    -885.9056504534565,
+    934.0897724290492
+   ],
+   "car": "taxi",
+   "slots": 1,
+   "geg": true,
+   "key": "taxi|gold|chrome|flame|none|courier",
+   "other": {
+    "x": -874.1276728589385,
+    "z": 935.6141116476352,
+    "car": "gazel",
+    "key": "gazel|stock|stock|none|none|classic",
+    "stars": 0,
+    "cst": 0,
+    "earn": 0,
+    "nick": "Гость"
+   },
+   "stars": 0,
+   "state": "calm",
+   "units": 2,
+   "phan": 1,
+   "jail": 0,
+   "earn": 0,
+   "spanOn": true,
+   "calls": 85
+  },
+  {
+   "coop": true,
+   "mode": "city",
+   "n": 2,
+   "frozen": false,
+   "t": 5.1,
+   "me": [
+    -874.1373080515224,
+    935.6109359582981
+   ],
+   "car": "gazel",
+   "slots": 2,
+   "geg": true,
+   "key": "gazel|stock|stock|none|none|classic",
+   "other": {
+    "x": -886.3888072920158,
+    "z": 933.9777428419962,
+    "car": "taxi",
+    "key": "taxi|gold|chrome|flame|none|courier",
+    "stars": 0,
+    "cst": 0,
+    "earn": 0,
+    "nick": "Хост"
+   },
+   "stars": 0,
+   "state": "calm",
+   "units": 2,
+   "phan": 1,
+   "jail": 0,
+   "earn": 0,
+   "spanOn": true,
+   "calls": 84
+  }
+ ],
+ "chase": [
+  {
+   "coop": true,
+   "mode": "city",
+   "n": 2,
+   "frozen": false,
+   "t": 5.9,
+   "me": [
+    -893.2929047276771,
+    932.2951287353119
+   ],
+   "car": "taxi",
+   "slots": 1,
+   "geg": true,
+   "key": "taxi|gold|chrome|flame|none|courier",
+   "other": {
+    "x": -881.1654297178203,
+    "z": 933.8940988270904,
+    "car": "gazel",
+    "key": "gazel|stock|stock|none|none|classic",
+    "stars": 0,
+    "cst": 0,
+    "earn": 0,
+    "nick": "Гость"
+   },
+   "stars": 3,
+   "state": "pursuit",
+   "units": 1,
+   "phan": 1,
+   "jail": 0,
+   "earn": 1000,
+   "spanOn": true,
+   "calls": 78
+  },
+  {
+   "coop": true,
+   "mode": "city",
+   "n": 2,
+   "frozen": false,
+   "t": 5.8,
+   "me": [
+    -881.0737180448718,
+    933.9258194062415
+   ],
+   "car": "gazel",
+   "slots": 2,
+   "geg": true,
+   "key": "gazel|stock|stock|none|none|classic",
+   "other": {
+    "x": -893.6669750420417,
+    "z": 932.2128146419399,
+    "car": "taxi",
+    "key": "taxi|gold|chrome|flame|none|courier",
+    "stars": 3,
+    "cst": 1,
+    "earn": 1000,
+    "nick": "Хост"
+   },
+   "stars": 0,
+   "state": "calm",
+   "units": 2,
+   "phan": 1,
+   "jail": 0,
+   "earn": 0,
+   "spanOn": true,
+   "calls": 85
+  }
+ ],
+ "guest_toasts1": [
+  "ХОСТ: ЗА НИМ ПОГОНЯ"
+ ],
+ "cost": {
+  "on": 87,
+  "off": 68,
+  "phan": 0
+ },
+ "jail": {
+  "coop": true,
+  "mode": "city",
+  "n": 2,
+  "frozen": false,
+  "t": 6.9,
+  "me": [
+   -900.1489819580945,
+   930.6295280522164
+  ],
+  "car": "taxi",
+  "slots": 1,
+  "geg": true,
+  "key": "taxi|gold|chrome|flame|none|courier",
+  "other": {
+   "x": -891.8311973386892,
+   "z": 938.9380541601703,
+   "car": "gazel",
+   "key": "gazel|stock|stock|none|none|classic",
+   "stars": 0,
+   "cst": 0,
+   "earn": 0,
+   "nick": "Гость"
+  },
+  "stars": 3,
+  "state": "pursuit",
+  "units": 1,
+  "phan": 1,
+  "jail": 5,
+  "earn": 1000,
+  "spanOn": true,
+  "calls": 83
+ },
+ "free": {
+  "coop": true,
+  "mode": "city",
+  "n": 2,
+  "frozen": false,
+  "t": 12.3,
+  "me": [
+   -849.6218210834596,
+   943.9335744298708
+  ],
+  "car": "taxi",
+  "slots": 1,
+  "geg": true,
+  "key": "taxi|gold|chrome|flame|none|courier",
+  "other": {
+   "x": -881.1774514664743,
+   "z": 932.2700945064239,
+   "car": "gazel",
+   "key": "gazel|stock|stock|none|none|classic",
+   "stars": 0,
+   "cst": 0,
+   "earn": 0,
+   "nick": "Гость"
+  },
+  "stars": 0,
+  "state": "calm",
+  "units": 1,
+  "phan": 1,
+  "jail": 0,
+  "earn": 700,
+  "spanOn": true,
+  "calls": 85
+ },
+ "host_toasts": [
+  "ПОГОНЯ",
+  "тебя засекли",
+  "ЗАДЕРЖАН",
+  "отсидка 5 с и штраф 30% выручки - потом снова в город",
+  "ВПЕРЕДИ БЛОКПОСТ",
+  "ВЫРВАЛСЯ",
+  "ОТПУСТИЛИ · ШТРАФ 300 ₽",
+  "машину вернули со штрафстоянки"
+ ],
+ "guest_toasts2": [
+  "ХОСТ: ЗА НИМ ПОГОНЯ",
+  "🔫 БАНДИТ: ПОЛИЦИЯ? НЕ СЛЫШАЛИ!",
+  "💊 ВАСЯ ГДЕ-ТО РЯДОМ - ИДИ ПО СЛЕДУ ИЗ КАПСУЛ!",
+  "🛩 ИЗ ОКНА ДОМА ЗИНГЕРА ЛЕТЯТ ПЯТИТЫСЯЧНЫЕ - ЛОВИ!",
+  "ДРИФТ +137",
+  "ХОСТ: ЗАДЕРЖАЛИ · штраф 300 ₽"
+ ],
+ "guest_res": {
+  "screen": "vsover",
+  "verdict": "город вместе · игроков 2 · смена 00:14\nСМЕНА СДАНА\nсмена сдана, выручка в кармане\n+0 ₽\n+31 РЕПУТАЦИИ\nуровень 5\nдо 6-го: 169 репутации\nсезон 1: ступень 0/20 · до следующей 189\nПОДЕЛИТЬСЯ\nМЕНЮ\nждём, пока хост позовёт на новую смену...\nРАПОРТ\nдело № 2104\nвремя смены\n00:14\nмашина\nГазель\nзаказы\n0 · 0 ₽\nмакс. розыск\nне искали\nстиль\n137 · лучшая цепочка 137\nмакс. скорость\n65 км/ч\nФИГУРАНТЫ\nЖИГА\nТы\nзаказы",
+  "wait": "ждём, пока хост позовёт на новую смену...",
+  "waitShown": true,
+  "again": false
+ },
+ "host_after_guest": {
+  "n": 2,
+  "off": 1,
+  "active": true,
+  "ended": false
+ },
+ "host_res": {
+  "screen": "vsover",
+  "again": true,
+  "againTxt": "ЕЩЁ СМЕНУ\nвсех снова в город",
+  "players": "ЖИГА\nТы\nзаказы 0 · 700 ₽\nЖИГА\nГость\nзаказы 0 · 0 ₽ · сдал"
+ },
+ "again": [
+  {
+   "coop": true,
+   "mode": "city",
+   "n": 2,
+   "frozen": false,
+   "t": 0.4,
+   "me": [
+    -846.3239738876948,
+    943.705659956325
+   ],
+   "car": "taxi",
+   "slots": 1,
+   "geg": true,
+   "key": "taxi|gold|chrome|flame|none|courier",
+   "other": {
+    "x": -839.7,
+    "z": 943.98,
+    "car": "gazel",
+    "key": "gazel|stock|stock|none|none|classic",
+    "stars": 0,
+    "cst": 0,
+    "earn": 0,
+    "nick": "Гость"
+   },
+   "stars": 0,
+   "state": "calm",
+   "units": 1,
+   "phan": 0,
+   "jail": 0,
+   "earn": 0,
+   "spanOn": true,
+   "calls": 77
+  },
+  {
+   "coop": true,
+   "mode": "city",
+   "n": 2,
+   "frozen": false,
+   "t": 0.3,
+   "me": [
+    -839.700798936026,
+    943.9768675513287
+   ],
+   "car": "gazel",
+   "slots": 2,
+   "geg": true,
+   "key": "gazel|stock|stock|none|none|classic",
+   "other": {
+    "x": -846.32,
+    "z": 943.71,
+    "car": "taxi",
+    "key": "taxi|gold|chrome|flame|none|courier",
+    "stars": 0,
+    "cst": 0,
+    "earn": 0,
+    "nick": "Хост"
+   },
+   "stars": 0,
+   "state": "calm",
+   "units": 1,
+   "phan": 0,
+   "jail": 0,
+   "earn": 0,
+   "spanOn": true,
+   "calls": 77
+  }
+ ],
+ "errs": [],
+ "ok": true
+}

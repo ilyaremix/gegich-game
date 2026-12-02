@@ -326,6 +326,7 @@ export function radar(R) {
   const BQs = R.bq; // этап 7.5: бабушка с корюшкой, потом - Валя
   if (BQs && BQs.ph === 'offer' && BQs.g) add(BQs.g.x, BQs.g.z, 'bq', 'КОРЮШКА ' + Math.round(Math.hypot(BQs.g.x - me.x, BQs.g.z - me.z)) + 'м', true);
   if (BQs && BQs.ph === 'carry' && BQs.s) add(BQs.s.x, BQs.s.z, 'bq', 'ВАЛЯ ' + Math.round(Math.hypot(BQs.s.x - me.x, BQs.s.z - me.z)) + 'м');
+  if (R.coop) R.list.forEach(function (c) { if (c.remote && !c.off) add(c.x, c.z, 'fr', esc(String(c.nick || 'друг').slice(0, 10)) + ' ' + Math.round(Math.hypot(c.x - me.x, c.z - me.z)) + 'м' + (c.stars ? ' ' + '★'.repeat(Math.min(5, c.stars)) : '')); }); // этап 7.20: друзья
   if (me.role === 'guard') {
     const g = R.geg; if (g) add(g.x, g.z, 'gg', 'ЖИГА ' + Math.round(Math.hypot(g.x - me.x, g.z - me.z)), true);
     (R.fakes || []).forEach(function (f) { add(f.x, f.z, 'gg', 'ЖИГА?', true); });

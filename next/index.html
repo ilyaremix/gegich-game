@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#121314">
 <title>Гегич: Пакетный режим 3D</title>
 <script src="https://telegram.org/js/telegram-web-app.js" async onload="window.__tgLoaded && window.__tgLoaded()"></script>
-  <script type="module" crossorigin src="./assets/index-Dl6fquZg.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-CwXhNG2V.css">
+  <script type="module" crossorigin src="./assets/index-Cj0bOibH.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-BZ061lXq.css">
 </head>
 <body>
 <canvas id="gl"></canvas>
@@ -107,6 +107,7 @@
           <span><span class="g">Жига</span>: доставь 8 заказов, продержись 3:00 или сделай 5 заданий</span>
           <span><span class="c">Полиция</span>: прижми Жигу, разнеси её или сделай 5 заданий</span>
           <span>По ходу: ящики «?», ульты за молнии, Вася с бустом, бандиты с пулемётами</span>
+          <span><span class="g">Город вместе</span>: свободный город на всех - у каждого своя машина из гаража, свои заказы и звёзды</span>
         </div>
         <button class="b b-paper mono solo" id="soloRaceBtn" type="button">или погонять одному против бота</button>
         <span class="mono small-rec" id="lobbyRec"></span>
@@ -119,7 +120,8 @@
         <div class="coderow"><span class="hd code" id="roomCode">-----</span><button class="pp sq" id="copyBtn" type="button" aria-label="Скопировать код"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12"/><path d="M5 15V3h12"/></svg></button></div>
         <button class="hd b b-blue" id="inviteBtn" type="button">ПОЗВАТЬ В TELEGRAM</button>
         <span class="hd cap">РЕЖИМ</span>
-        <div class="chips" id="roomMode"><span class="ck on">ПОГОНЯ</span><span class="ck soon">ралли · скоро</span><span class="ck soon">свободный город · скоро</span></div>
+        <div class="chips" id="roomMode"><span class="ck on" data-cm="0">ПОГОНЯ</span><span class="ck" data-cm="1">ГОРОД ВМЕСТЕ</span><span class="ck soon">ралли · скоро</span></div>
+        <span class="hw note" id="roomModeNote"></span>
         <span class="mono chan" id="chanInfo"></span>
       </div>
       <div class="pp card lb-r room">
