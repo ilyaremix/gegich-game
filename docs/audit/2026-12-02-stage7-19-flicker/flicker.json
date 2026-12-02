@@ -1,0 +1,42 @@
+{
+ "index.html": {
+  "nevsky": {
+   "still": 0.003,
+   "move": 4.285,
+   "top": 3.154,
+   "spark%": 1.66
+  },
+  "far": {
+   "still": 0.125,
+   "move": 3.504,
+   "top": 2.136,
+   "spark%": 1.171
+  },
+  "cross": {
+   "still": 0.01,
+   "move": 3.108,
+   "top": 1.819,
+   "spark%": 0.66
+  }
+ },
+ "next/index.html": {
+  "nevsky": {
+   "still": 0.002,
+   "move": 4.215,
+   "top": 3.123,
+   "spark%": 1.661
+  },
+  "far": {
+   "still": 0.062,
+   "move": 3.332,
+   "top": 2.044,
+   "spark%": 1.171
+  },
+  "cross": {
+   "still": 0.002,
+   "move": 2.97,
+   "top": 1.66,
+   "spark%": 0.763
+  }
+ }
+}

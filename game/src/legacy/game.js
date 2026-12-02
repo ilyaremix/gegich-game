@@ -48,6 +48,19 @@ import { NV, bkCode, bkHas, hostBeats, liveCount, electPick, rosterAfterElect, s
 import { hmacKey, signJson, checkJson, tagBin, checkBin, ekNew, kWrap, kUnwrap, keyId, b64, b64d } from '../net/sign.js';
 import { rsEncode, rsDecode, RS_BIN } from '../net/wire.js';
 import { bundle as cloudBundle, decide as cloudDecide, cloudMeta, cloudPull, cloudPush, applyBundle } from '../core/cloud.js';
+/* 7.19: антиалиасинг бликов (Kaplanyan/Tokuyoshi): если нормаль (с картой рельефа) быстро меняется от пикселя к пикселю - на мокром
+   асфальте, плитке, камне, лаке вдали - шероховатость поднимается на дисперсию нормали в пикселе. Иначе узкие блики фонарей «искрят» и мерцают при движении. */
+THREE.ShaderChunk.lights_physical_fragment = THREE.ShaderChunk.lights_physical_fragment.replace('material.roughness = min( material.roughness, 1.0 );',
+  '{ vec3 sdu = dFdx( normal ), sdv = dFdy( normal ); float sk = min( 0.5 * ( dot( sdu, sdu ) + dot( sdv, sdv ) ), 0.18 ); material.roughness = sqrt( min( material.roughness * material.roughness + sk, 1.0 ) ); }\nmaterial.roughness = min( material.roughness, 1.0 );');
+/* 7.19: камера теней луны ходит за машиной шагами в один тексель карты теней (в осях света) - иначе края теней «плывут» и мерцают при движении */
+var SUN_OFF = new THREE.Vector3(-35, 70, 28), SUN_Z = SUN_OFF.clone().normalize(), SUN_X = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), SUN_Z).normalize(), SUN_Y = new THREE.Vector3().crossVectors(SUN_Z, SUN_X), SUN_T = new THREE.Vector3();
+function sunAt(sun, x, y, z) {
+  var c = sun.shadow.camera, tex = (c.right - c.left) / Math.max(1, sun.shadow.mapSize.x);
+  SUN_T.set(x, y, z);
+  var a = Math.round(SUN_T.dot(SUN_X) / tex) * tex, b = Math.round(SUN_T.dot(SUN_Y) / tex) * tex, d = SUN_T.dot(SUN_Z);
+  SUN_T.copy(SUN_X).multiplyScalar(a).addScaledVector(SUN_Y, b).addScaledVector(SUN_Z, d);
+  sun.target.position.copy(SUN_T); sun.position.copy(SUN_T).add(SUN_OFF);
+}
 /* 7.18: рассеянный свет HDRI-окружения слабее отражённого (ночью стены освещают фонари, а не небо), блики и отражения - в полную силу */
 THREE.ShaderChunk.lights_fragment_maps = THREE.ShaderChunk.lights_fragment_maps.replace('iblIrradiance += getIBLIrradiance( geometryNormal );', 'iblIrradiance += getIBLIrradiance( geometryNormal ) * 0.5;');
 Load.set('code', 'ok'); Load.set('city', 'run'); Load.tip();
@@ -6197,7 +6210,7 @@ var RACE = {
   },
   camera: function (dt, rdt) {
     if (rdt === undefined) rdt = dt;
-    if (this.dbgCam) { var D = this.dbgCam, cm = this.cam; cm.position.set(D[0], D[1], D[2]); cm.lookAt(D[3], D[4], D[5]); cm.fov = D[6] || 64; cm.updateProjectionMatrix(); this.sun.position.set(D[3] - 35, 70, D[5] + 28); this.sun.target.position.set(D[3], 0, D[5]); return; }
+    if (this.dbgCam) { var D = this.dbgCam, cm = this.cam; cm.position.set(D[0], D[1], D[2]); cm.lookAt(D[3], D[4], D[5]); cm.fov = D[6] || 64; cm.updateProjectionMatrix(); sunAt(this.sun, D[3], 0, D[5]); return; }
     var me = this.me, cam = this.cam, cine = this.cine, S = this.shk, sp = Math.hypot(me.vx, me.vz);
     if (cam.aspect !== window.innerWidth / window.innerHeight) { cam.aspect = window.innerWidth / window.innerHeight; cam.updateProjectionMatrix(); }
     cine.on = PREF.cine !== false && this.camMode !== 2; cine.solo = !!this.solo; S.k = PREF.shake === false ? 0 : 1;
@@ -6225,7 +6238,7 @@ var RACE = {
     if (me.halu > 0) cam.rotateZ(Math.sin(this.t * 1.3) * 0.045 * Math.min(1, me.halu / 2)); // этап 5.5: качка камеры мягче и затухает
     if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
     if (cine.bars !== !!this.barsOn) { this.barsOn = cine.bars; document.body.classList.toggle('cine', cine.bars); }
-    this.sun.position.set(me.x - 35, me.y + 70, me.z + 28); this.sun.target.position.set(me.x, me.y, me.z);
+    sunAt(this.sun, me.x, me.y, me.z);
   },
   hud: function (dt) {
     var me = this.me;
@@ -7865,7 +7878,7 @@ BENCH.tick = function (dt) {
   cam.position.set(x, y, z); cam.lookAt(c0 + Math.cos(u + 0.3) * 170, 0, c1 + Math.sin(u + 0.3) * 100);
   if (RACE.sky) RACE.sky.position.copy(cam.position);
   if (RACE.skyline) skylineUpdate(RACE.skyline, RACE.farMarks, cam, RACE.scene.fog, RACE.skyL || SKYL.night);
-  if (RACE.sun) { RACE.sun.position.set(x - 35, 70, z + 28); RACE.sun.target.position.set(x, 0, z); }
+  if (RACE.sun) sunAt(RACE.sun, x, 0, z);
   if (RACE.pcull) propCull(RACE, cam);
   if (RW.fkit) RW.fkit.update(cam.position.x, cam.position.z, performance.now() / 1000);
   if (RW.ckit) RW.ckit.update(cam.position.x, cam.position.z);

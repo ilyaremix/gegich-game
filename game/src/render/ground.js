@@ -252,13 +252,15 @@ export function copyPatch(src, dst) {
 // горит/нет и цвет - по пролёту, этажу и зерну дома, витрины горят чаще и белее.
 export const FAC_U = { uFD: { value: px1(0, 128, 255) }, uPL: { value: T_WHITE } }; // до загрузки атласа: без стекла, ровная штукатурка
 const F_MAP = `
+  fSd = floor( vSeed * 8.0 + 0.5 ) * 0.125; // 7.19: зерно дома ровное по всему дому - интерполяция давала дрожь в младших разрядах, хеш её раздувал (окна и товар рябили)
   vec2 fCell = vMapUv, fL = fract( fCell );
   float fBay = floor( fCell.x ), fFl = floor( fCell.y );
-  float fH0 = gH12( vec2( vSeed * 0.731, 3.7 ) );
+  float fH0 = gH12( vec2( fSd * 0.731, 3.7 ) );
   float fStyle = fH0 < 0.3 ? 0.0 : ( fH0 < 0.58 ? 1.0 : ( fH0 < 0.86 ? 2.0 : 3.0 ) );
-  float fHb = gH12( vec2( fBay * 1.13 + vSeed * 0.37, fFl * 1.7 + 5.1 ) );
+  float fHb = gH12( vec2( fBay * 1.13 + fSd * 0.37, fFl * 1.7 + 5.1 ) );
   fRow = fFl < 0.5 ? ( fHb < 0.3 ? 3.0 : 0.0 ) : ( ( fFl < 1.5 && fHb < 0.45 ) || fHb < 0.1 ? 2.0 : 1.0 );
   vec2 fGx = dFdx( fCell ) * 0.25, fGy = dFdy( fCell ) * 0.25;
+  fFar = smoothstep( 0.035, 0.11, max( length( fGx ), length( fGy ) ) * 4.0 ); // 7.19: ячейка мельче ~25 px - детали комнат и откосов гасим (иначе рябь при движении)
   // 7.15: проём утоплен в стену на 0,26 м - что видно сквозь проём, ищем по лучу (параллакс); луч упёрся в откос - рисуем откос
   float fSx; { vec3 iN0 = normalize( vGN ); vec3 iT0 = normalize( vec3( - iN0.z, 0.0, iN0.x ) ); fSx = dot( iT0, dFdx( vGW ) ) * dFdx( fCell.x ) + dot( iT0, dFdy( vGW ) ) * dFdy( fCell.x ) < 0.0 ? -1.0 : 1.0; }
   vec4 fOb = fRow < 0.5 ? vec4( 0.164, 0.148, 0.836, 0.695 ) : ( fRow < 1.5 ? vec4( 0.32, 0.203, 0.68, 0.781 ) : ( fRow < 2.5 ? vec4( 0.32, 0.164, 0.68, 0.766 ) : vec4( 0.344, 0.117, 0.656, 0.727 ) ) );
@@ -267,7 +269,7 @@ const F_MAP = `
   if ( fOpen( fL, fOb, fArc ) ) {
     vec3 iN = normalize( vGN ), rd = normalize( vGW - cameraPosition ); if ( dot( iN, rd ) > 0.0 ) iN = - iN;
     vec3 iT = normalize( vec3( - iN.z, 0.0, iN.x ) );
-    float t = ( fRow < 0.5 ? 0.2 : 0.26 ) / max( - dot( rd, iN ), 0.08 );
+    float t = ( fRow < 0.5 ? 0.2 : 0.26 ) / max( - dot( rd, iN ), 0.08 ) * ( 1.0 - fFar );
     vec2 q = fL + vec2( fSx * dot( rd, iT ), rd.y ) * t / vec2( 3.3, 3.6 );
     if ( fOpen( q, fOb, fArc ) ) fLs = q;
     else fRevK = q.y < fOb.y ? 0.95 : ( q.y > fOb.w + ( fArc ? ( fOb.z - fOb.x ) * 0.5 : 0.0 ) || ( fArc && q.y > fOb.w ) ? 0.42 : 0.6 );
@@ -276,6 +278,7 @@ const F_MAP = `
   vec3 fA = textureGrad( map, fAuv, fGx, fGy ).rgb;
   fDd = textureGrad( uFD, fAuv, fGx, fGy );
   if ( fRevK < 0.99 ) { fA = vec3( 0.8, 0.79, 0.76 ); fDd = vec4( 0.0, 0.5, 1.0, 1.0 ); }
+  fRevK = mix( fRevK, 1.0, fFar );
   fCell += fLs - fL; fL = fLs;
   fWin = fDd.r; fTint = diffuseColor.rgb; diffuseColor.rgb = vec3( 1.0 ); fBase = vGW.y - fCell.y * 3.6;
   fAlb = fA;`;
@@ -287,14 +290,14 @@ const F_COLOR = `
     diffuseColor.rgb *= ( 0.9 + 0.16 * nS.g ) * mix( 0.62, 1.0, smoothstep( 0.0, 2.0, vGW.y ) ) * mix( 1.0, 0.82, smoothstep( 0.55, 0.85, nS.b ) * ( 1.0 - fWin ) );
     if ( uPT > 0.5 ) { fUV = fCell * vec2( 1.65, 1.8 ); fPN = texture2D( uPN, fUV ); diffuseColor.rgb *= mix( 1.0, texture2D( uPA, fUV ).r * 2.0, 0.7 * fDd.b ); }
     // 7.13: старение - подтёки сверху вниз (полосы по горизонтали стены), грязь у цоколя, пятна; дом к дому - разный износ
-    float fWear = 0.5 + 0.5 * fract( vSeed * 3.71 );
-    float fSt = texture2D( uGN, vec2( ( vGW.x + vGW.z ) * 0.035 + vSeed, vGW.y * 0.004 ) ).r, fSt2 = texture2D( uGN, vec2( ( vGW.x - vGW.z ) * 0.31 + vSeed * 0.7, vGW.y * 0.02 ) ).g;
-    float fPatch = smoothstep( 0.35, 0.75, texture2D( uGN, vec2( ( vGW.x + vGW.z ) * 0.008 + vSeed * 0.1, vGW.y * 0.025 ) ).b );
+    float fWear = 0.5 + 0.5 * fract( fSd * 3.71 );
+    float fSt = texture2D( uGN, vec2( ( vGW.x + vGW.z ) * 0.035 + fSd, vGW.y * 0.004 ) ).r, fSt2 = texture2D( uGN, vec2( ( vGW.x - vGW.z ) * 0.31 + fSd * 0.7, vGW.y * 0.02 ) ).g;
+    float fPatch = smoothstep( 0.35, 0.75, texture2D( uGN, vec2( ( vGW.x + vGW.z ) * 0.008 + fSd * 0.1, vGW.y * 0.025 ) ).b );
     float fDirt = smoothstep( 0.45, 0.85, fSt ) * 0.22 * fPatch + smoothstep( 0.5, 0.9, fSt2 ) * 0.14 * smoothstep( 0.62, 0.25, fL.y );
     fDirt += smoothstep( 1.6, 0.1, vGW.y - fBase ) * 0.28;
     diffuseColor.rgb *= 1.0 - fDirt * fWear * ( 0.35 + 0.65 * fDd.b ) * ( 1.0 - fWin );
     // пятна краски (выгорела неровно) и отвалившаяся штукатурка с кирпичом под ней - чаще внизу
-    vec4 fMn = texture2D( uGN, vec2( vGW.x + vGW.z, vGW.y ) * 0.014 + vSeed * 0.13 );
+    vec4 fMn = texture2D( uGN, vec2( vGW.x + vGW.z, vGW.y ) * 0.014 + fSd * 0.13 );
     diffuseColor.rgb *= mix( 1.0, 0.8 + 0.4 * fMn.g, fDd.b );
     // 7.18: отвалившаяся штукатурка - фото Poly Haven damaged_plaster: кирпич и сколы из фотографии, в зоне износа внизу дома
     float fPeel = smoothstep( 0.8, 0.87, fMn.r + ( fSt2 - 0.5 ) * 0.12 ) * smoothstep( 7.0, 2.0, vGW.y - fBase ) * fDd.b * ( 1.0 - fWin ) * fWear;
@@ -303,26 +306,32 @@ const F_COLOR = `
     diffuseColor.rgb *= mix( 1.0, clamp( dot( fPl, vec3( 0.42 ) ) * 1.25, 0.4, 1.2 ), fPeel * 0.7 );
     diffuseColor.rgb = mix( diffuseColor.rgb, fPl * 0.85, fBr );
     // 7.15: подтёки под подоконником (окна этажей) - тёмные полосы вниз от отлива
-    if ( fRow > 0.5 && fRow < 1.5 ) { float sx = abs( fL.x - 0.5 ); float col = step( sx, 0.2 ) * ( 0.5 + 0.5 * texture2D( uGN, vec2( fL.x * 3.0 + vSeed + fBay * 0.37, 0.5 ) ).r );
+    if ( fRow > 0.5 && fRow < 1.5 ) { float sx = abs( fL.x - 0.5 ); float col = step( sx, 0.2 ) * ( 0.5 + 0.5 * texture2D( uGN, vec2( fL.x * 3.0 + fSd + fBay * 0.37, 0.5 ) ).r );
       diffuseColor.rgb *= 1.0 - 0.32 * fWear * col * smoothstep( 0.2, 0.18, fL.y ) * smoothstep( -0.1, 0.18, fL.y ) * ( 1.0 - fWin ); }
     diffuseColor.rgb *= fRevK;
     diffuseColor.rgb = mix( diffuseColor.rgb, fRow < 0.5 ? vec3( 0.13, 0.14, 0.15 ) : vec3( 0.25, 0.27, 0.3 ), fWin * 0.95 ); /* 7.17: витрины прозрачнее */ // стекло: дальше отражает как металл (свет - от комнаты) тёмное - свет даёт комната за ним
   }`;
 const F_EMIS = `
 {
-  float h1 = gH12( vec2( fBay, fFl ) + vec2( vSeed, vSeed * 1.37 ) ), h2 = gH12( vec2( fFl, fBay ) * 1.7 + vec2( vSeed * 0.61 + 7.3, 3.1 ) );
+  float h1 = gH12( vec2( fBay, fFl ) + vec2( fSd, fSd * 1.37 ) ), h2 = gH12( vec2( fFl, fBay ) * 1.7 + vec2( fSd * 0.61 + 7.3, 3.1 ) );
   bool shop = fRow < 0.5;
   float on = shop ? step( 0.3, h1 ) : step( 1.0 - uLit, h1 );
   vec3 wc = shop ? vec3( 1.0, 0.7, 0.42 ) : ( h2 < 0.56 ? vec3( 1.0, 0.5, 0.15 ) : ( h2 < 0.76 ? vec3( 1.0, 0.36, 0.08 ) : ( h2 < 0.9 ? vec3( 0.36, 0.55, 1.0 ) : vec3( 1.0, 0.22, 0.42 ) ) ) );
   float k = on * ( shop ? 0.55 + 0.25 * fract( h2 * 7.7 ) : 0.45 + 0.7 * fract( h1 * 17.31 ) );
   k *= ( !shop && h2 > 0.3 && h2 < 0.5 ) ? mix( 1.0, 0.3, smoothstep( 0.1, 0.18, abs( fL.x - 0.5 ) ) ) : 1.0;
-  k *= ( !shop && h2 >= 0.76 && h2 < 0.9 ) ? 0.7 + 0.3 * sin( uTime * 9.0 + h1 * 50.0 ) * sin( uTime * 2.3 + h2 * 20.0 ) : 1.0;
+  // 7.19: «телевизор» в окне больше не мигает (sin по времени давал мерцание сотен окон) - просто холодный свет
   // 7.13: за стеклом комната (interior mapping по ячейкам фасада); горит - тёплым светом лампы, нет - почти тёмная
+  { // 7.19: ячеек задней стены комнаты на пиксель (с учётом косого взгляда сквозь стекло) - вне ветвлений, для LOD узоров комнаты
+    vec3 jN = normalize( vGN ), jd = normalize( vGW - cameraPosition ); if ( dot( jN, jd ) > 0.0 ) jN = - jN;
+    vec3 jT = normalize( vec3( - jN.z, 0.0, jN.x ) ); float dz = max( - dot( jd, jN ), 0.03 ) / ( fRow < 0.5 ? 6.0 : 4.5 );
+    vec2 bw = fCell + vec2( fSx * dot( jd, jT ) / 3.3, jd.y / 3.6 ) / dz;
+    rLod = max( max( length( dFdx( bw ) ), length( dFdy( bw ) ) ), max( length( fGx ), length( fGy ) ) * 4.0 ); }
   if ( fWin > 0.01 ) {
     vec3 iN = normalize( vGN ), rd = normalize( vGW - cameraPosition ); if ( dot( iN, rd ) > 0.0 ) iN = - iN;
     vec3 iT = normalize( vec3( - iN.z, 0.0, iN.x ) );
     vec3 d = vec3( fSx * dot( rd, iT ) / 3.3, rd.y / 3.6, max( - dot( rd, iN ), 0.03 ) / ( shop ? 6.0 : 4.5 ) );
-    vec3 rc = roomAt( fCell, d, vSeed, shop ? 1.0 : 0.0 );
+    vec3 rAvg = shop ? vec3( 0.3, 0.23, 0.16 ) : vec3( 0.24, 0.19, 0.14 ); // средний цвет комнаты - вдали вместо самой комнаты
+    vec3 rc = fFar > 0.99 ? rAvg : mix( roomAt( fCell, d, fSd, shop ? 1.0 : 0.0 ), rAvg, fFar );
     vec3 lamp = mix( vec3( 1.0 ), wc * vec3( 1.0, 1.25, 1.9 ), shop ? 0.3 : 0.6 );
     totalEmissiveRadiance *= fWin * rc * ( on > 0.5 ? lamp * ( 0.55 + 0.9 * k ) : vec3( 0.06 ) );
   } else totalEmissiveRadiance = vec3( 0.0 );
@@ -339,7 +348,7 @@ export function facadeTexture(m, set) {
   const u = MU.get(m); if (!u || !set || !set.a || !set.n) return false;
   u.uPA.value = set.a; u.uPN.value = set.n; u.uPT.value = 1; return true;
 }
-function facadeKey() { return 'fac7'; }
+function facadeKey() { return 'fac13'; }
 function facadeCompile(sh) {
   sh.uniforms.uGN = GU.uGN; sh.uniforms.uLit = GU.uLit; sh.uniforms.uTime = GU.uTime; sh.uniforms.uFD = FAC_U.uFD; sh.uniforms.uPL = FAC_U.uPL;
   Object.assign(sh.uniforms, MU.get(this) || { uPA: { value: T_WHITE }, uPN: { value: T_FLAT }, uPT: { value: 0 } });
@@ -359,8 +368,8 @@ function facadeCompile(sh) {
       { float fBid = floor( vMapUv.x / 1000.0 ); vMapUv.x -= fBid * 1000.0; vSeed = fract( fBid * 0.6180339 + 0.37 ) * 97.0; }
     #endif`);
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uGN; uniform float uLit; uniform float uTime; uniform sampler2D uPA; uniform sampler2D uPN; uniform float uPT; uniform sampler2D uFD; uniform sampler2D uPL;'
-      + ' varying vec3 vGW; varying float vSeed; float fWin = 0.0, fRow = 1.0, fBay = 0.0, fFl = 0.0; vec4 fDd = vec4( 0.0, 0.5, 1.0, 1.0 ), fPN = vec4( 0.5, 0.5, 0.6, 1.0 );'
-      + ' vec3 fTint = vec3( 1.0 ), fAlb = vec3( 1.0 ); vec2 fUV = vec2( 0.0 ), fCell = vec2( 0.0 ), fL = vec2( 0.0 ); float fBase = 0.0; varying vec3 vGN;\n' + HASH + ROOM_GLSL
+      + ' varying vec3 vGW; varying float vSeed; float fSd = 0.0; float fWin = 0.0, fRow = 1.0, fBay = 0.0, fFl = 0.0; vec4 fDd = vec4( 0.0, 0.5, 1.0, 1.0 ), fPN = vec4( 0.5, 0.5, 0.6, 1.0 );'
+      + ' vec3 fTint = vec3( 1.0 ), fAlb = vec3( 1.0 ); vec2 fUV = vec2( 0.0 ), fCell = vec2( 0.0 ), fL = vec2( 0.0 ); float fBase = 0.0; float fFar = 0.0; varying vec3 vGN;\n' + HASH + ROOM_GLSL
       + '\nbool fOpen( vec2 l, vec4 ob, bool arc ) { if ( l.x > ob.x && l.x < ob.z && l.y > ob.y && l.y < ob.w ) return true; if ( !arc || l.y <= ob.w ) return false; float r = ( ob.z - ob.x ) * 0.5; vec2 c = vec2( ob.x + r, ob.w ); return dot( l - c, l - c ) < r * r; }\n'
       + 'vec3 fBump( vec3 sp, vec3 sn, vec2 dH ) { vec3 sx = normalize( dFdx( sp ) ), sy = normalize( dFdy( sp ) ), r1 = cross( sy, sn ), r2 = cross( sn, sx ); float det = dot( sx, r1 );'
       + ' vec3 g = sign( det ) * ( dH.x * r1 + dH.y * r2 ); return normalize( abs( det ) * sn - g ); }\n')
@@ -527,12 +536,14 @@ export const INT_U = { shop: { uIR: { value: new THREE.Vector4(4.4, 6.2, 8, 0.4)
 // Комната за окном: q - координаты в комнатах (ширина, высота), d - луч в тех же единицах (z - доля глубины комнаты на метр луча),
 // sd - зерно фасада, shop - витрина (стеллажи с товаром). Возвращает цвет освещённой комнаты; горит ли она - решает вызывающий.
 export const ROOM_GLSL = `
+float rLod = 0.0; // 7.19: ячеек на пиксель (считается вне ветвлений) - мелкие узоры комнат (товар, жалюзи, неон, лампы) гаснут до среднего, иначе рябь
 float iH( vec3 p ) { p = fract( p * 0.1031 ); p += dot( p, p.yzx + 33.33 ); return fract( ( p.x + p.y ) * p.z ); }
 vec3 roomAt( vec2 q, vec3 d, float sd, float shop ) {
   vec2 cell = floor( q ), f = q - cell;
   float tx = ( d.x > 0.0 ? 1.0 - f.x : f.x ) / max( abs( d.x ), 1e-4 ), ty = ( d.y > 0.0 ? 1.0 - f.y : f.y ) / max( abs( d.y ), 1e-4 ), tz = 1.0 / max( d.z, 1e-4 );
   float t = min( min( tx, ty ), tz );
   vec3 h = vec3( f + d.xy * t, d.z * t );
+  float rL = max( rLod, max( length( fwidth( h.xy ) ), length( fwidth( vec2( h.z ) ) ) ) ); // LOD: шаг точки попадания в комнате на пиксель
   float s = iH( vec3( cell, sd ) ), s2 = fract( s * 57.3 ), s3 = fract( s * 113.7 );
   vec3 wall = shop > 0.5 ? mix( vec3( 0.17, 0.12, 0.085 ), vec3( 0.09, 0.1, 0.11 ), s2 ) : mix( vec3( 0.5, 0.42, 0.33 ), vec3( 0.36, 0.38, 0.36 ), s2 ), alb;
   if ( t == tz ) { alb = wall * mix( 1.0, 0.2, step( h.y, 0.26 + 0.14 * s2 ) * step( abs( h.x - 0.35 - 0.3 * s3 ), 0.24 ) ); } // задняя стена, силуэт мебели
@@ -544,18 +555,20 @@ vec3 roomAt( vec2 q, vec3 d, float sd, float shop ) {
   else { vec3 Lp = vec3( 0.5 + 0.3 * ( s3 - 0.5 ), 0.88, 0.5 ); vec3 dv = ( h - Lp ) * vec3( 1.0, 1.0, 1.5 ); li = 0.16 / ( 0.04 + dot( dv, dv ) ); }
   vec3 c = alb * ( 0.04 + li * vec3( 1.0, 0.7, 0.4 ) );
   if ( t == ty && d.y > 0.0 ) { float l = shop > 0.5 ? min( min( length( vec2( h.x - 0.18, h.z - 0.5 ) ), length( vec2( h.x - 0.5, h.z - 0.5 ) ) ), length( vec2( h.x - 0.82, h.z - 0.5 ) ) ) : length( vec2( h.x - 0.5 - 0.3 * ( s3 - 0.5 ), h.z - 0.5 ) );
-    c += vec3( 1.0, 0.78, 0.5 ) * smoothstep( 0.07, 0.0, l ) * 2.5; } // сами лампы
+    float lw = max( 0.07, rL * 2.0 ); c += vec3( 1.0, 0.78, 0.5 ) * smoothstep( lw, 0.0, l ) * 2.5 * ( 0.07 / lw ) * ( 0.07 / lw ); } // сами лампы (вдали - шире и тусклее, та же сумма света)
   if ( shop > 0.5 ) { // 7.17: зал магазина/кафе - тёмные стеллажи у стены, прилавок, подвесные лампы, неоновая вывеска в глубине
     if ( t == tz ) { float rk = step( 0.5, fract( h.x * 6.0 + s3 ) ) * step( 0.12, h.y ) * step( h.y, 0.52 ), sh = step( 0.82, fract( h.y * 9.0 ) );
-      vec2 gc = floor( vec2( h.x * 40.0, h.y * 9.0 ) ); float g1 = iH( vec3( gc, s * 7.0 ) ), gap = step( 0.2, fract( h.x * 40.0 ) ) * step( 0.25, g1 );
-      vec3 goods = mix( mix( vec3( 0.55, 0.18, 0.12 ), vec3( 0.75, 0.62, 0.35 ), g1 ), mix( vec3( 0.2, 0.35, 0.5 ), vec3( 0.85, 0.85, 0.8 ), fract( g1 * 9.1 ) ), step( 0.5, fract( g1 * 3.3 ) ) );
-      c = mix( c, ( sh > 0.5 ? vec3( 0.05, 0.04, 0.035 ) : goods * gap ) * ( 0.06 + li * vec3( 1.0, 0.75, 0.45 ) ), rk );
+      vec2 gc = floor( vec2( h.x * 22.0, h.y * 9.0 ) ); float g1 = iH( vec3( gc, s * 7.0 ) ), gap = step( 0.12, fract( h.x * 22.0 ) ) * step( 0.25, g1 );
+      vec3 goods = mix( vec3( 0.32, 0.25, 0.2 ), mix( mix( vec3( 0.55, 0.18, 0.12 ), vec3( 0.75, 0.62, 0.35 ), g1 ), mix( vec3( 0.2, 0.35, 0.5 ), vec3( 0.85, 0.85, 0.8 ), fract( g1 * 9.1 ) ), step( 0.5, fract( g1 * 3.3 ) ) ), 0.6 );
+      float gF = smoothstep( 0.012, 0.03, rL ), sF = smoothstep( 0.03, 0.06, rL );
+      vec3 shelf = mix( sh > 0.5 ? vec3( 0.05, 0.04, 0.035 ) : mix( goods * gap, vec3( 0.32, 0.25, 0.2 ), gF ), vec3( 0.28, 0.22, 0.18 ), sF );
+      c = mix( c, shelf * ( 0.06 + li * vec3( 1.0, 0.75, 0.45 ) ), rk );
       float nb = step( 0.57, h.y ) * step( h.y, 0.67 ) * step( 0.22, h.x ) * step( h.x, 0.78 ), lt = step( 0.45, iH( vec3( floor( h.x * 26.0 ), floor( h.y * 30.0 ), s ) ) );
-      c += nb * lt * mix( vec3( 1.0, 0.25, 0.55 ), vec3( 0.2, 0.85, 1.0 ), step( 0.5, s2 ) ) * 1.6 * step( 0.35, s3 ); }
+      c += nb * mix( lt, 0.55, smoothstep( 0.012, 0.03, rL ) ) * mix( vec3( 1.0, 0.25, 0.55 ), vec3( 0.2, 0.85, 1.0 ), step( 0.5, s2 ) ) * 1.6 * step( 0.35, s3 ); }
     float tc = 0.42 / max( d.z, 1e-4 ); vec2 pc = f + d.xy * tc;
     if ( tc < t && pc.y < 0.3 && pc.x > 0.12 && pc.x < 0.88 ) c = vec3( 0.02, 0.014, 0.01 ) * ( 1.0 + 2.5 * smoothstep( 0.26, 0.3, pc.y ) ) + vec3( 0.006, 0.004, 0.002 );
     if ( t == ty && d.y < 0.0 ) { vec2 fp = vec2( h.x, h.z ); float rf = 0.0; for ( int k = 0; k < 3; k++ ) { vec2 L2 = vec2( 0.2 + 0.3 * float( k ), 0.3 + 0.25 * fract( s * float( k + 2 ) ) ); rf += 0.002 / ( dot( fp - L2, fp - L2 ) * vec2( 1.0, 2.5 ).x + 0.002 ); }
-      c = c * ( 0.7 + 0.3 * step( 0.5, fract( ( floor( h.x * 8.0 ) + floor( h.z * 6.0 ) ) * 0.5 ) ) ) + vec3( 1.0, 0.72, 0.4 ) * rf * 0.06; } // пол: плитка, блики ламп
+      c = c * mix( 0.7 + 0.3 * step( 0.5, fract( ( floor( h.x * 8.0 ) + floor( h.z * 6.0 ) ) * 0.5 ) ), 0.85, smoothstep( 0.04, 0.08, rL ) ) + vec3( 1.0, 0.72, 0.4 ) * rf * 0.06; } // пол: плитка, блики ламп
     vec3 O = vec3( f, 0.0 ), D = vec3( d.xy, d.z );
     for ( int k = 0; k < 3; k++ ) { vec3 Lp = vec3( 0.2 + 0.3 * float( k ), 0.76, 0.3 + 0.25 * fract( s * float( k + 2 ) ) ); float tt = clamp( dot( Lp - O, D ) / dot( D, D ), 0.0, t ); vec3 dd = ( O + D * tt - Lp ) * vec3( 1.0, 1.0, 0.6 );
       c += vec3( 1.0, 0.72, 0.4 ) * 0.0005 / ( dot( dd, dd ) + 0.0003 ); }
@@ -563,7 +576,7 @@ vec3 roomAt( vec2 q, vec3 d, float sd, float shop ) {
     float v = floor( s3 * 4.0 ), wx = clamp( ( f.x - 0.32 ) / 0.36, 0.0, 1.0 );
     if ( v < 1.0 ) c = mix( c, vec3( 0.95, 0.88, 0.75 ) * ( 0.1 + 0.6 * dot( c, vec3( 0.33 ) ) ), 0.55 );
     else if ( v < 2.0 ) c = mix( c, vec3( 0.5, 0.22, 0.14 ) * ( 0.25 + 1.2 * dot( c, vec3( 0.33 ) ) ), clamp( smoothstep( 0.24, 0.16, wx ) + smoothstep( 0.76, 0.84, wx ), 0.0, 1.0 ) );
-    else if ( v < 3.0 ) c *= mix( 1.0, 0.3, step( 0.55, fract( f.y * 28.0 ) ) );
+    else if ( v < 3.0 ) c *= mix( mix( 1.0, 0.3, step( 0.55, fract( f.y * 28.0 ) ) ), 0.69, smoothstep( 0.008, 0.02, rL ) );
   }
   return c * mix( 0.8, 1.15, s2 );
 }`;
@@ -576,9 +589,11 @@ vec3 interiorCol() {
   if ( abs( iN.y ) > 0.5 ) return vec3( 0.0 );
   vec3 iT = normalize( vec3( - iN.z, 0.0, iN.x ) );
   vec3 d = vec3( dot( rd, iT ) / uIR.x, rd.y / uIR.y, max( - dot( rd, iN ), 0.02 ) / uIR.z );
-  vec2 q = vec2( dot( vGW, iT ) / uIR.x, ( vGW.y - uIR.w ) / uIR.y );
+  vec2 q = vec2( dot( vGW, iT ) / uIR.x, ( vGW.y - uIR.w ) / uIR.y ), bw = q + d.xy / d.z; // bw - точка на задней стене (для LOD)
   float sd = floor( dot( vGW, iN ) * 0.25 + 0.5 );
-  return roomAt( q, d, sd, uIR.z > 6.0 ? 1.0 : 0.0 ) * mix( 0.08, 1.0, step( iH( vec3( floor( q ), sd ) ), uILit ) );
+  float far = smoothstep( 0.035, 0.11, max( length( dFdx( q ) ), length( dFdy( q ) ) ) ); rLod = max( max( length( dFdx( bw ) ), length( dFdy( bw ) ) ), max( length( dFdx( q ) ), length( dFdy( q ) ) ) ); // 7.19: комната мельче ~25 px - средний цвет
+  vec3 avg = uIR.z > 6.0 ? vec3( 0.3, 0.23, 0.16 ) : vec3( 0.24, 0.19, 0.14 );
+  return ( far > 0.99 ? avg : mix( roomAt( q, d, sd, uIR.z > 6.0 ? 1.0 : 0.0 ), avg, far ) ) * mix( 0.08, 1.0, step( iH( vec3( floor( q ), sd ) ), uILit ) );
 }
 `;
 function interiorCompile(sh) {
@@ -588,7 +603,7 @@ function interiorCompile(sh) {
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + I_PARS)
     .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance = interiorCol() * emissive;');
 }
-function interiorKey() { return 'int4-' + this.userData.sk; }
+function interiorKey() { return 'int9-' + this.userData.sk; }
 /** Стекло с комнатами: kind 'shop' | 'flat', k - яркость комнат. Только PBR. */
 export function interiorMat(kind, k) {
   const m = new THREE.MeshStandardMaterial({ color: '#8c949e', roughness: 0.04, metalness: 1.0, emissive: '#ffffff', emissiveIntensity: k || 1 });

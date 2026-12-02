@@ -61,7 +61,7 @@ export function makeSkyline(U, seed) {
       varying vec2 vUV; varying vec4 vB; varying float vY;
       float h21( vec2 p ) { vec3 p3 = fract( vec3( p.xyx ) * 0.1031 ); p3 += dot( p3, p3.yzx + 33.33 ); return fract( ( p3.x + p3.y ) * p3.z ); }
       void main() {
-        float back = vB.y, kind = vB.z;
+        float back = vB.y, kind = vB.z, sB = floor( vB.x * 64.0 + 0.5 ) / 64.0; // 7.19: зерно ровное - иначе дрожь интерполяции в хеше, окна дали мерцают
         vec3 sil = uFog * ( back > 0.5 ? 0.62 : 0.5 );
         vec3 c = sil;
         if ( kind > 0.5 ) {
@@ -69,10 +69,13 @@ export function makeSkyline(U, seed) {
           c = mix( sil, ( kind > 1.5 ? green : gold ) * 0.55, 0.65 ); // купола подсвечены, как ночью в городе
         } else {
           vec2 q = vUV / ( back > 0.5 ? vec2( 1.5, 1.65 ) : vec2( 2.0, 2.2 ) ), cell = floor( q ), f = fract( q ); // окна мельче - дома дальше
-          float inW = step( 0.28, f.x ) * step( f.x, 0.74 ) * step( 0.25, f.y ) * step( f.y, 0.8 );
-          float hs = h21( cell + vB.x * 91.7 ), roof = vB.w - vUV.y;
-          float lit = step( 1.0 - uLit * ( back > 0.5 ? 0.7 : 1.0 ), hs ) * inW * step( 0.5, vUV.y ) * step( 1.4, roof );
-          vec3 wc = h21( cell * 1.7 + vB.x ) > 0.82 ? vec3( 0.62, 0.78, 1.0 ) * uWin.g : uWin;
+          // 7.19: края окон сглажены по размеру пикселя, а окна мельче ~3 px сливаются в средний свет этажа - иначе даль «рябит» при движении
+          vec2 fw = fwidth( q ); float fade = smoothstep( 0.22, 0.5, max( fw.x, fw.y ) );
+          vec2 a0 = smoothstep( vec2( 0.28, 0.25 ) - fw, vec2( 0.28, 0.25 ) + fw, f ), a1 = 1.0 - smoothstep( vec2( 0.74, 0.8 ) - fw, vec2( 0.74, 0.8 ) + fw, f );
+          float inW = mix( a0.x * a0.y * a1.x * a1.y, 0.253, fade );
+          float hs = h21( cell + sB * 91.7 ), roof = vB.w - vUV.y, lf = uLit * ( back > 0.5 ? 0.7 : 1.0 );
+          float lit = mix( step( 1.0 - lf, hs ), lf, fade ) * inW * step( 0.5, vUV.y ) * step( 1.4, roof );
+          vec3 wc = h21( cell * 1.7 + sB ) > 0.82 ? vec3( 0.62, 0.78, 1.0 ) * uWin.g : uWin;
           c += wc * lit * uK * ( 0.55 + 0.45 * h21( cell + 3.1 ) );
           c += uWin * 0.05 * smoothstep( 8.0, -6.0, vY ); // засветка улиц внизу
         }

@@ -69,7 +69,7 @@ export function mirrorFrag(wet) {
     float mR = clamp( material.roughness, 0.0, 1.0 ), mW = clamp( max( ${wet}, uMWa ), 0.0, 1.0 );
     float NoV = clamp( dot( normal, mV ), 0.0, 1.0 ), mF = 0.02 + 0.98 * pow( 1.0 - NoV, 5.0 );
     float edge = smoothstep( 0.0, 0.04, muv.x ) * smoothstep( 1.0, 0.96, muv.x ) * smoothstep( 0.0, 0.04, muv.y ) * smoothstep( 1.0, 0.96, muv.y );
-    vec3 mr = textureLod( uMR, muv, mR * 5.0 * ( 1.0 - 0.65 * mW ) ).rgb;
+    vec3 mr = textureLod( uMR, muv, 0.8 + mR * 5.0 * ( 1.0 - 0.65 * mW ) ).rgb; // 7.19: не резче 0,8 мипа - мелкие яркие окна в отражении не искрят
     outgoingLight += mr * ( 0.2 + 0.8 * mF ) * edge * uMK * mix( 0.1, 0.9, mW ) * ( 1.0 - 0.7 * mR );
   }`;
 }

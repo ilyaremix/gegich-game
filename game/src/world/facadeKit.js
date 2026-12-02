@@ -17,7 +17,8 @@ export function gH12(x, y) {
   return fr(F(F(a + b) * c));
 }
 /** Зерно, стиль и ряд клетки - как в шейдере фасада. */
-export function facSeed(bid) { return F(fr(F(F(bid) * F(0.6180339) + F(0.37))) * F(97)); }
+// 7.19: как в шейдере - зерно округлено до 1/8 (fSd = floor(vSeed * 8 + 0.5) * 0.125)
+export function facSeed(bid) { const v = F(fr(F(F(bid) * F(0.6180339) + F(0.37))) * F(97)); return F(Math.floor(F(v * 8) + 0.5) * 0.125); }
 export function facStyle(seed) { const h = gH12(F(seed * F(0.731)), 3.7); return h < 0.3 ? 0 : (h < 0.58 ? 1 : (h < 0.86 ? 2 : 3)); }
 export function facRow(seed, bay, fl) {
   const h = gH12(F(F(bay * F(1.13)) + F(seed * F(0.37))), F(F(fl * F(1.7)) + F(5.1)));

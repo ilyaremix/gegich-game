@@ -58,8 +58,8 @@ export function makeNeon(list, A, U) {
         vUv = vec2( aUV.x + ( position.x + 0.5 ) * aUV.z, aUV.y + ( position.y + 0.5 ) * aUV.w );
         vec4 mv = viewMatrix * vec4( p, 1.0 ); vF = -mv.z;
         // барахлит каждая восьмая: иногда серия морганий
-        float s = aP.w, burst = step( 0.86, s ) * step( 0.82, hh( floor( uT * 0.6 + s * 37.0 ) + s ) );
-        vFl = 1.0 - burst * step( 0.45, hh( floor( uT * 14.0 ) + s * 91.0 ) ) * 0.92;
+        float s = aP.w, burst = step( 0.95, s ) * step( 0.9, hh( floor( uT * 0.4 + s * 37.0 ) + s ) ); /* 7.19: барахлит каждая двадцатая и реже */
+        vFl = 1.0 - burst * step( 0.45, hh( floor( uT * 8.0 ) + s * 91.0 ) ) * 0.6;
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: `uniform sampler2D uMap; uniform float uK; uniform float fogNear; uniform float fogFar; varying vec2 vUv; varying float vF; varying float vFl;
