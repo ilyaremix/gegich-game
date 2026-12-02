@@ -964,6 +964,13 @@ CLIPS = {
     'hit': ('UAL1', 'Hit_Chest', 30, 0), 'cheer': ('UAL1', 'Celebration', 20, 0), 'flip': ('UAL1', 'BackFlip', 30, 0),
     'no': ('UAL2', 'Idle_No_Loop', 20, 1), 'scared': ('UAL2', 'Surprise', 20, 0),
     'dance': ('UAL1', 'Dance_Loop', 30, 1), 'throw': ('UAL2', 'OverhandThrow', 30, 0),
+    # песочница (этап 8): ближний бой, прыжок, укрытие, перезарядка винтовки
+    'jab': ('UAL1', 'Punch_Jab', 30, 0), 'cross': ('UAL1', 'Punch_Cross', 30, 0), 'hook': ('UAL2', 'Melee_Hook', 30, 0),
+    'kick': ('UAL1', 'Kick', 30, 0), 'upper': ('UAL2', 'Melee_Uppercut', 30, 0),
+    'slashA': ('UAL2', 'Sword_Regular_A', 30, 0), 'slashB': ('UAL2', 'Sword_Regular_B', 30, 0), 'slashH': ('UAL1', 'Sword_Attack', 30, 0),
+    'jumpS': ('UAL1', 'Jump_Start', 30, 0), 'jumpL': ('UAL1', 'Jump_Loop', 20, 1), 'land': ('UAL1', 'Jump_Land', 30, 0),
+    'roll': ('UAL1', 'Roll', 30, 0), 'crouch': ('UAL1', 'Crouch_Idle_Loop', 15, 1), 'hithead': ('UAL1', 'Hit_Head', 30, 0),
+    'death2': ('UAL1', 'Death02', 30, 0),
 }
 
 

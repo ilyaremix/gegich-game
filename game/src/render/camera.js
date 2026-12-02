@@ -139,22 +139,28 @@ export class ChaseRig {
 }
 
 /* ================= камера из-за плеча пешком ================= */
+/** настройки стрелы пешком: по умолчанию - как раньше; песочница (этап 8) - камера за правым плечом, ближе при прицеле */
+export const FOOT0 = { back: 4.3, backAim: 3.5, side: 0.7, sideAim: 0.85, up: 2.0, upAim: 2.0, fov: 72, fovAim: 62, pitK: 1.5 };
+export const FOOT_SBX = { back: 3.3, backAim: 1.6, side: 0.62, sideAim: 0.7, up: 1.78, upAim: 1.5, look: 0.035, lookAim: 0.012, fov: 70, fovAim: 54, pitK: 1.25, pivot: 0.35, aimT: 0.09, fovT: 0.09, yT: 0.05 };
 export class FootRig {
   constructor(W) { this.W = W; this.ok = false; this.len = { x: 1, v: 0 }; this.y = { x: 0, v: 0 }; this.fovS = { x: 72, v: 0 }; this.out = { pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 72, roll: 0 }; }
   reset() { this.ok = false; }
   /** p - персонаж (x, y, z), yaw/pit - взгляд, aim - целится (камера ближе и уже) */
-  update(p, yaw, pit, aim, dt) {
-    const W = this.W, first = !this.ok;
-    if (first) { this.y.x = p.y; this.y.v = 0; this.len.x = 1; this.len.v = 0; this.fovS.x = aim ? 62 : 72; this.fovS.v = 0; }
-    damp1(this.y, p.y, 0.07, dt);
-    const bx = -Math.sin(yaw), bz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw), back = aim ? 3.5 : 4.3, side = aim ? 0.85 : 0.7;
-    const px = p.x, py = this.y.x + 1.6, pz = p.z, tx = p.x - bx * back + rx * side, ty = this.y.x + 2.0 - pit * 1.5, tz = p.z - bz * back + rz * side;
+  update(p, yaw, pit, aim, dt, cfg) {
+    const W = this.W, first = !this.ok, C = cfg || FOOT0;
+    if (!this.aimK) this.aimK = { x: aim ? 1 : 0, v: 0 };
+    if (first) { this.y.x = p.y; this.y.v = 0; this.len.x = 1; this.len.v = 0; this.fovS.x = aim ? C.fovAim : C.fov; this.fovS.v = 0; this.aimK.x = aim ? 1 : 0; }
+    damp1(this.y, p.y, C.yT || 0.07, dt); damp1(this.aimK, aim ? 1 : 0, C.aimT || 0.001, dt);
+    const ak = Math.max(0, Math.min(1, this.aimK.x));
+    // этап 8: плечо при прицеливании приближается плавно (пружина), а не скачком
+    const bx = -Math.sin(yaw), bz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw), back = C.back + (C.backAim - C.back) * ak, side = C.side + (C.sideAim - C.side) * ak, up = C.up + (C.upAim - C.up) * ak;
+    const pv = C.pivot || 0, px = p.x + rx * side * pv, py = this.y.x + 1.6, pz = p.z + rz * side * pv, tx = p.x - bx * back + rx * side, ty = this.y.x + up - pit * (C.pitK || 1.5), tz = p.z - bz * back + rz * side;
     const L = Math.hypot(tx - px, ty - py, tz - pz), f = probe(W, px, py, pz, tx, ty, tz, 0.35), want = f >= 1 ? 1 : clamp((f * L - 0.3) / L, 0.12, 1);
     if (first || want < this.len.x) { this.len.x = want; this.len.v = 0; } else damp1(this.len, want, 0.35, dt);
     const k = this.len.x, o = this.out;
     o.pos.set(px + (tx - px) * k, py + (ty - py) * k, pz + (tz - pz) * k);
-    const cp = Math.cos(pit); o.look.set(o.pos.x + bx * cp * 20, o.pos.y + Math.sin(pit) * 20, o.pos.z + bz * cp * 20);
-    damp1(this.fovS, aim ? 62 : 72, 0.18, dt); o.fov = this.fovS.x; o.roll = 0;
+    const pl = pit - ((C.look || 0) + ((C.lookAim || 0) - (C.look || 0)) * ak), cp = Math.cos(pl); o.look.set(o.pos.x + bx * cp * 20, o.pos.y + Math.sin(pl) * 20, o.pos.z + bz * cp * 20); // этап 8: прицел чуть ниже горизонта - по груди на 12-15 м
+    damp1(this.fovS, aim ? C.fovAim : C.fov, C.fovT || 0.18, dt); o.fov = this.fovS.x; o.roll = 0;
     this.ok = true;
     return o;
   }

@@ -315,8 +315,12 @@ export function radar(R) {
   }
   const dirs = ['С', 'В', 'Ю', 'З'], ang = [0, -Math.PI / 2, Math.PI, Math.PI / 2];
   for (let i = 0; i < 4; i++) { let b = ang[i] - cy; while (b > Math.PI) b -= Math.PI * 2; while (b < -Math.PI) b += Math.PI * 2; if (Math.abs(b) < Math.PI / 2) html += '<i style="left:' + ((0.5 - b / Math.PI) * W).toFixed(0) + 'px">' + dirs[i] + '</i>'; }
-  const s0 = R.pkSpot(); add(s0[0], s0[1], 'pk', Math.round(Math.hypot(s0[0] - me.x, s0[1] - me.z)) + 'м', R.role !== 'guard');
-  if (R.role !== 'guard') (R.extra || []).forEach(function (e) { const sp = R.spotOf(e.ptr); add(sp[0], sp[1], 'pk2', Math.round(Math.hypot(sp[0] - me.x, sp[1] - me.z)) + 'м'); });
+  if (R.sbx) { // этап 8: песочница - враги в бою, своя тачка, игроки-боты
+    let nf = 0; (R.foes || []).forEach(function (f) { if (f.st === 'dead' || !f.hostile || nf > 5) return; const d = Math.hypot(f.x - me.x, f.z - me.z); if (d > 90) return; nf++; add(f.x, f.z, f.T.law ? 'cp' : 'nk', f.T.name + ' ' + Math.round(d) + 'м'); });
+    const own = (R.parked || []).filter(function (P) { return P.own; })[0]; if (own && me.foot) add(own.x, own.z, 'pk2', 'ТАЧКА ' + Math.round(Math.hypot(own.x - me.x, own.z - me.z)) + 'м');
+    (R.sbBots || []).forEach(function (b) { if (!b.dead) add(b.x, b.z, 'fr', esc(b.nick.slice(0, 10)) + ' ' + Math.round(Math.hypot(b.x - me.x, b.z - me.z)) + 'м'); });
+  } else { const s0 = R.pkSpot(); add(s0[0], s0[1], 'pk', Math.round(Math.hypot(s0[0] - me.x, s0[1] - me.z)) + 'м', R.role !== 'guard'); }
+  if (R.role !== 'guard' && !R.sbx) (R.extra || []).forEach(function (e) { const sp = R.spotOf(e.ptr); add(sp[0], sp[1], 'pk2', Math.round(Math.hypot(sp[0] - me.x, sp[1] - me.z)) + 'м'); });
   if (R.drop && R.drop.on) add(R.drop.x, R.drop.z, 'dr', 'ДРОП');
   (R.nukes || []).forEach(function (N) { if (!N.boom) add(N.x, N.z, 'nk', 'БОМБА', true); });
   if (R.vasya && R.vasya.on && Math.hypot(R.vasya.x - me.x, R.vasya.z - me.z) < 160) add(R.vasya.x, R.vasya.z, 'vs', 'ВАСЯ');

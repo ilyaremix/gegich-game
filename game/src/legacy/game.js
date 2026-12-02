@@ -3,7 +3,7 @@ import { Peer } from 'peerjs';
 import trackUrl from '../assets/track.mp3?url';
 import * as QL from '../core/quality.js';
 import { setupPost, renderFrame, resizePost, punch as postPunch, bloomTune, precompile, POST, slowLook } from '../render/post.js';
-import { ChaseRig, FootRig, Shaker, Cine, smooth01 } from '../render/camera.js';
+import { ChaseRig, FootRig, Shaker, Cine, smooth01, FOOT_SBX as SBX_RIG } from '../render/camera.js';
 import { GpuFx } from '../render/particles.js';
 import { NukeFx } from '../render/nuke.js';
 import { bakeEnv } from '../render/env.js';
@@ -37,6 +37,12 @@ import { BQ, GRANNY, line as bqLine, bqNextIn, grannySpots, pickGranny, sisterOr
 import { shortStreet } from '../play/orders.js';
 import { RACERS, SR, srNextIn, pickRacer, pickFinish, remain as srRemain, lead as srLead, lossOf, band as srBand, pathTo as srPath } from '../play/street.js';
 import { policeDrive, unitState } from '../play/police.js';
+import { Arsenal, WEAPONS, WIDX, rayPerson, meleeTargets, hitDamage, dmgAt } from '../play/arsenal.js';
+import { FOE_TYPES, makeFoe, foeTick, foeDamage, foeHear, foeKnock, foeClip } from '../play/foes.js';
+import { CombatHud } from '../ui/combat.js';
+import { GunAudio } from '../audio/guns.js';
+import { ViewModel } from '../chars/weapons.js';
+import { makeRifle } from '../chars/rifle.js';
 import { SHOP_BY, carSpec, cosOf, modelOpts, modelKey, lookPack, lookUnpack, cosItem, NO_RACK } from '../play/garage.js';
 import { buildGarage } from '../render/garage.js';
 import { findSpans, spansTick, spanGround, spanAt, spanLocal, spanEdges, JUMPA } from '../world/bridges.js';
@@ -1620,7 +1626,7 @@ function netMyBot(id) { var c = RACE.active && RACE.byId[id]; return !!(c && c.b
 /* этап 6.5: ботов можно, только если все в комнате - версии с ботами (NV >= 4): старые не поймут чужих отправителей-ботов */
 function netBotsOk() { var now = performance.now(); return NET.roster.every(function (x) { if (x.id === NET.id) return true; var C = NET.caps[x.id]; return !!C && C.nv >= 4 && now - C.at < 8000; }); }
 /* этап 7.20: «Город вместе» - только если все в комнате версии 6+ (старые не знают режима и не поймут 'rcg'/'rcev') */
-function netCoopOk() { var now = performance.now(); return NET.roster.every(function (x) { if (x.id === NET.id) return true; var C = NET.caps[x.id]; return !!C && C.nv >= 6 && now - C.at < 8000; }); }
+function netCoopOk() { var now = performance.now(); return NET.roster.every(function (x) { if (x.id === NET.id) return true; var C = NET.caps[x.id]; return !!C && C.nv >= 7 && now - C.at < 8000; }); } // этап 8: песочница - NV 7
 function netCoopOn() { return !!NET.coop && NET.mode === 'race' && netCoopOk(); }
 function netBotsFree() { var r = NET.roster, cops = r.filter(function (x) { return x.role !== 'gegich'; }).length; return Math.max(0, Math.min(4 - cops, netMax() - r.length)); }
 function netReset() {
@@ -1638,7 +1644,7 @@ function netReset() {
   NET.K = null; NET.mac = null; NET.ekp = null; NET.ekOf = {}; NET.kw = {}; NET.kwBusy = {}; NET.unwr = 0; NET.bad = 0; NET.authN = 0; NET.stB = 0; NET.hkh = false; // этап 6.3
   NET.rjT = 0; // этап 6.4
   NET.roomBots = 0; NET.raceBots = []; NET.botBy = {}; NET.bseq = {}; // этап 6.5
-  NET.coop = false; // этап 7.20: «Город вместе»
+  NET.coop = true; // этап 8: в комнате только открытый город (песочница; раньше - погоня или «Город вместе»)
   NET.id = Math.random().toString(36).slice(2, 12);
 }
 /* хост: кто-то стучится в комнату */
@@ -1763,7 +1769,7 @@ function rotateRoles() {
 }
 function roleLabel(role) { return NET.mode === 'race' ? (role === 'gegich' ? '🚗 ЖИГА' : '🚓 ПОЛИЦИЯ') : (role === 'gegich' ? '🏃 ГЕГИЧ' : '💂 ОХРАНА'); }
 function renderPlayers() {
-  var coop = NET.host ? netCoopOn() : (!!NET.coop && NET.mode === 'race'); // этап 7.20: «Город вместе» - все курьеры, Жигу не выбирают (у хоста - если все в комнате поймут)
+  var coop = NET.mode === 'race'; // этап 8: в комнате только открытый город - все игроки, ролей нет
   var r = NET.roster, max = netMax(), html = '', pick = NET.host && NET.mode === 'race' && r.length > 1 && !coop;
   $('rosterCap').textContent = 'СОСТАВ · ' + r.length + ' ИЗ ' + max;
   $('rosterHint').textContent = pick ? 'нажми на игрока - он будет Жигой' : '';
@@ -1771,7 +1777,7 @@ function renderPlayers() {
   var nbots = NET.mode === 'race' && !coop ? NET.roomBots : 0; // этап 6.5: боты-полицейские хоста
   for (var i = 0; i < max && (r.length || NET.host); i++) {
     var p = r[i];
-    if (p) html += '<div class="prow' + (pick ? ' pick' : '') + '" data-id="' + escH(p.id) + '"><span class="role ' + (coop || p.role === 'gegich' ? 'g' : 'c') + '">' + (coop ? 'КУРЬЕР' : roleName(p.role)) + '</span><span class="nm">' + (p.id === NET.id ? 'Ты' : escH(p.nick)) + (i === 0 ? ' (хост)' : '') + '</span><span class="ok">в комнате ✓</span></div>';
+    if (p) html += '<div class="prow' + (pick ? ' pick' : '') + '" data-id="' + escH(p.id) + '"><span class="role ' + (coop || p.role === 'gegich' ? 'g' : 'c') + '">' + (coop ? 'ИГРОК' : roleName(p.role)) + '</span><span class="nm">' + (p.id === NET.id ? 'Ты' : escH(p.nick)) + (i === 0 ? ' (хост)' : '') + '</span><span class="ok">в комнате ✓</span></div>';
     else if (nbots > 0) { nbots--; html += '<div class="prow bot"><span class="role c">' + roleName('guard') + '</span><span class="nm">Бот ДПС</span><span class="wt">бот</span></div>'; }
     else html += '<div class="prow free"><span>-</span><span class="nm">свободно</span><span class="wt">ждём…</span></div>';
   }
@@ -1783,8 +1789,9 @@ function renderPlayers() {
   var bb = $('vsBots'); if (bb) { var bok = netBotsOk(), bfree = netBotsFree(); bb.classList.toggle('hidden', !(NET.host && NET.connected && NET.mode === 'race') || coop);
     bb.disabled = !bok || !bfree; bb.textContent = !bok ? 'боты: у кого-то старая версия' : !bfree ? 'ботам нет места' : (Math.min(NET.bots, bfree) ? '+ бот ДПС ×' + Math.min(NET.bots, bfree) : '+ бот ДПС: нет'); } // этап 6.5
   roomModeShow(coop);
-  if (NET.connected && !NET.host) lobbyStatus('Ты в комнате (' + r.length + '/' + max + ')' + (coop ? ', режим «Город вместе»' : '') + '. Ждём, пока хост нажмёт СТАРТ', '#9be564');
-  if (NET.connected && NET.host && coop) lobbyStatus('Город вместе: игроков ' + r.length + '/' + max + '. У каждого своя машина из гаража, свои заказы и своя полиция. Жми СТАРТ!', '#9be564');
+  if (NET.connected && !NET.host) lobbyStatus('Ты в комнате (' + r.length + '/' + max + ')' + (coop ? ', открытый город' : '') + '. Ждём, пока хост нажмёт СТАРТ', '#9be564');
+  if (NET.connected && NET.host && coop && !netCoopOk()) lobbyStatus('Игроков: ' + r.length + '/' + max + '. У кого-то старая версия игры - пусть закроет и откроет игру заново', '#ff5a5f');
+  else if (NET.connected && NET.host && coop) lobbyStatus('Открытый город: игроков ' + r.length + '/' + max + '. Пешком, со стволами и на тачках - у каждого свой розыск. Жми СТАРТ!', '#9be564');
   else if (NET.connected && NET.host) lobbyStatus(NET.mode === 'race' ? 'Игроков: ' + r.length + '/' + max + '. Нажми на игрока, чтобы сделать его Жигой. Жми СТАРТ!' : 'Друг в комнате! Жми СТАРТ', '#9be564');
 }
 /* этап 7.20: выбор режима комнаты - ПОГОНЯ или ГОРОД ВМЕСТЕ (меняет только хост, остальные видят) */
@@ -1794,7 +1801,7 @@ function roomModeShow(coop) {
     var c = el.getAttribute('data-cm') === '1'; el.classList.toggle('on', c === coop); el.classList.toggle('pick', !!NET.host && NET.mode === 'race');
     if (c) el.classList.toggle('soon', !ok);
   });
-  var n = $('roomModeNote'); if (n) n.textContent = !ok ? 'город вместе: у кого-то старая версия - пусть обновит игру' : (coop ? 'свободный город: заказы, звёзды, гонщики, бабушка, заначки - каждый на своей машине из гаража' : 'одна Жига, остальные - полиция');
+  var n = $('roomModeNote'); if (n) n.textContent = !ok ? 'у кого-то старая версия - пусть обновит игру' : 'ночной город: пешком, со стволами и на угнанных тачках' || (coop ? 'свободный город: заказы, звёзды, гонщики, бабушка, заначки - каждый на своей машине из гаража' : 'одна Жига, остальные - полиция');
 }
 Array.prototype.forEach.call(document.querySelectorAll('#roomMode .ck[data-cm]'), function (el) {
   el.addEventListener('click', function () {
@@ -1935,7 +1942,8 @@ function vsHostStart(swap) {
   if (!NET.host || !NET.connected) return;
   if (swap) rotateRoles();
   var seed = Math.floor(Math.random() * 1e9);
-  var coop = netCoopOn(); NET.coop = coop; // этап 7.20: «Город вместе» - без ботов
+  if (!netCoopOk()) { lobbyStatus('У кого-то в комнате старая версия игры - пусть обновит (закроет и откроет игру)', '#ff5a5f'); return; } // этап 8: погони больше нет, только открытый город
+  NET.coop = true; var coop = netCoopOn(); // этап 7.20: «Город вместе» - без ботов
   var nb = NET.mode === 'race' && !coop && netBotsOk() ? Math.min(NET.bots, netBotsFree()) : 0; // этап 6.5: боты-полицейские хоста
   NET.raceBots = []; for (var bi = 0; bi < nb; bi++) NET.raceBots.push({ id: 'q' + bi + Math.random().toString(36).slice(2, 9), role: 'guard', nick: 'Бот ДПС', bot: 1, by: NET.id });
   var sm = { t: 'start', seed: seed, mode: NET.mode, roster: NET.roster }; if (nb) sm.bots = NET.raceBots; if (coop) sm.cm = 1;
@@ -3124,7 +3132,7 @@ function flyCoin(it) {
 function updCar() { carBtn.innerHTML = '<b>ГЕГИЧ-МОБИЛЬ</b> ×' + Game.cars + '<span>двойной тап / E</span>'; carBtn.classList.toggle('empty', Game.cars <= 0); }
 
 /* ================= УПРАВЛЕНИЕ ================= */
-$('startBtn').addEventListener('click', function () { raceCity(); }); // этап 5.2: главный одиночный режим - «Свободный город»
+$('startBtn').addEventListener('click', function () { raceSandbox(); }); // этап 8: песочница - единый открытый город пешком // этап 5.2: главный одиночный режим - «Свободный город»
 $('chaseBtn').addEventListener('click', function () { raceSolo('gegich'); });
 $('againBtn').addEventListener('click', function () { goFullscreen(); Game.startGame(); });
 $('fsBtn').addEventListener('pointerdown', function (e) { e.stopPropagation(); });
@@ -5210,7 +5218,7 @@ var RACE = {
     try {
       var nPed = QL.Q.p.peds || 30;
       this.npcCap = nPed;
-      this.crowd = pplCrowd(sc, nPed + (this.sh ? this.sh.length : 0), !!QL.Q.p.shadows, QL.Q.id === 'low' ? 16 : 26);
+      this.crowd = pplCrowd(sc, nPed + (this.sh ? this.sh.length : 0) + 36 /* этап 8: враги песочницы и враги друзей */, !!QL.Q.p.shadows, QL.Q.id === 'low' ? 16 : 26);
       // прохожие старого вида больше не рисуются
       [this.npcT, this.npcH, this.npcL].forEach(function (m) { if (m) sc.remove(m); });
       // бандиты: тело рисует толпа, остаются держатель (позиция, поворот) и вспышка
@@ -5245,7 +5253,8 @@ var RACE = {
     if (typeof roster === 'string') roster = [{ id: 'me', role: roster, nick: 'Ты' }, { id: 'bot', role: otherRole(roster), nick: 'Бот' }];
     if (this.city) cityStop(this); this.city = null; if (this.sr) streetStop(this); if (this.bq) bqStop(this);
     this.mode = (solo || this.nextCoop) && this.nextMode ? this.nextMode : 'chase'; this.nextMode = null; // этап 5.2: 'city' - «Свободный город»
-    this.coop = !solo && this.mode === 'city'; this.nextCoop = false; // этап 7.20: «Город вместе» - свободный город онлайн, все курьеры
+    this.coop = !solo && this.mode === 'city'; this.nextCoop = false;
+    if (this.sbx) sbxStop(this); this.sbx = this.mode === 'city' && !this.noSbx; // этап 8: песочница - единый открытый мир пешком (RACE.noSbx - старый «Свободный город» для старых тестов) // этап 7.20: «Город вместе» - свободный город онлайн, все курьеры
     if (this.coop) roster = roster.filter(function (x) { return !x.bot; }).map(function (x) { return { id: x.id, role: 'gegich', nick: x.nick }; });
     else if (this.mode === 'city' || this.mode === 'rally') roster = [{ id: 'me', role: 'gegich', nick: 'Ты' }];
     coopReset(this);
@@ -5282,7 +5291,7 @@ var RACE = {
     for (var i = idx.length - 1; i > 0; i--) { var j = Math.floor(rr() * (i + 1)), tmp = idx[i]; idx[i] = idx[j]; idx[j] = tmp; }
     this.extra = []; this.pkSeq = idx; this.pkPtr = this.nextPk(0, this.geg); this.pkMax = RACE_PK; playStart(this); // этап 5.1: заказы и стиль
     playSlots(this); // этап 5.3: Газель и ПАЗик берут несколько заказов
-    if (this.sr) streetStop(this); if (this.stz) stashStop(this); if (this.bq) bqStop(this); if (this.mode === 'city') { this.pkMax = Infinity; cityStart(this); streetStart(this); stashStart(this); bqStart(this); } this.arK = 1;
+    if (this.sr) streetStop(this); if (this.stz) stashStop(this); if (this.bq) bqStop(this); if (this.mode === 'city') { this.pkMax = Infinity; cityStart(this); if (!this.sbx) { streetStart(this); stashStart(this); bqStart(this); } } this.arK = 1;
     if (this.mode === 'rally') { this.pkMax = Infinity; rallyStart(this); } // этап 5.4
     this.nitro = RW.nitroSpots.map(function () { return 0; });
     this.resetProps();
@@ -5298,7 +5307,7 @@ var RACE = {
     if (this.expSave === undefined) this.expSave = renderer.toneMappingExposure; renderer.toneMappingExposure = LOOK.raceExp;
     bloomTune(QL.Q.p.bloomK || 1, 0.92); GU.uLit.value = LOOK.raceLit;
     raceWeather(this); // этап 5.4: ночь, белые ночи или дождь
-    if (!this.coop) onbStart(this); else { this.onb = null; this.hintT = 0; $('onbCall').classList.add('hidden'); } // этап 5.4: первая смена - звонок Васи (в «Городе вместе» - нет)
+    if (this.sbx) { this.onb = null; this.hintT = 0; $('onbCall').classList.add('hidden'); sbxStart(this); } else if (!this.coop) onbStart(this); else { this.onb = null; this.hintT = 0; $('onbCall').classList.add('hidden'); } // этап 5.4: первая смена - звонок Васи (в «Городе вместе» - нет)
     this.placeModels(0);
   },
   updOt: function () {
@@ -5334,6 +5343,7 @@ var RACE = {
     document.body.classList.remove('results');
     if (!this.active) return; this.active = false; this.paused = false; RA.stop(); raceExtrasStop(this); Notify.clear();
     if (this.city) { cityStop(this); this.city = null; } if (this.sr) streetStop(this); if (this.stz) stashStop(this); if (this.bq) bqStop(this);
+    if (this.sbx) { sbxStop(this); this.sbx = false; } document.body.classList.remove('sbx');
     coopReset(this); // этап 7.20: машины друзей и призраки
     if (this.expSave !== undefined) { renderer.toneMappingExposure = this.expSave; this.expSave = undefined; }
     bloomTune(0.85, 1.0); GU.uLit.value = LOOK.menuLit;
@@ -5547,7 +5557,7 @@ var RACE = {
     if ((car.role === 'guard' || car.racer) && this.me.role === 'gegich' && car.lastRamBy === this.me.id && this.t - (car.lastRamT || -9) < 2.5) playEvent(this, 'takedown');
     if (car.local) this.toast(pick(['ТАЧКА В ХЛАМ!', 'ВСЁ, ПРИЕХАЛИ...', 'ГДЕ МОИ ЗАПЧАСТИ?!']), '#D9261C', 'b');
     else if (!car.racer) this.toast(car.role === 'gegich' ? 'ЖИГУ РАЗНЕСЛО!' : 'ПАТРУЛЬКУ РАЗНЕСЛО!', '#12A150', 'b'); /* этап 7.2: про гонщика скажет streetTick */
-    if (car.role === 'gegich' && car === this.geg && (this.solo || this.role === 'gegich')) { if (this.cops.some(function (c) { return c.wreck <= 0 && !c.calm && Math.hypot(c.x - car.x, c.z - car.z) < 45; })) { if (this.coop) coopBust(this, 'wreck'); else this.end('guard', 'wreck', true); } } // 7.20: в «Городе вместе» - отсидка, смена дальше
+    if (car.role === 'gegich' && car === this.geg && (this.solo || this.role === 'gegich')) { if (this.cops.some(function (c) { return c.wreck <= 0 && !c.calm && Math.hypot(c.x - car.x, c.z - car.z) < 45; })) { if (this.coop || this.sbx) coopBust(this, 'wreck'); else this.end('guard', 'wreck', true); } } // 7.20: в «Городе вместе» - отсидка, смена дальше
     if (this.city && car.role === 'guard' && car.lastRamBy === this.me.id && car.lastRamAgg && this.t - (car.lastRamT || -9) < 2.5) cityOffense(this, 'takedown'); // полиция разбилась о Жигу сама - не в розыск
   },
   sink: function (car) {
@@ -5599,7 +5609,7 @@ var RACE = {
     var steer = clamp(((k.right || t.right) ? 1 : 0) - ((k.left || t.left) ? 1 : 0) + jx * 1.15 + tilt, -1, 1), hb = !!k.hb;
     // на телефоне ручника нет: тормоз + руль на скорости = занос (тормозит слабо, срывает зад)
     if (IS_TOUCH && brk && Math.abs(steer) > 0.5 && this.me && !this.me.foot && Math.abs(this.me.vF || 0) > 11) { hb = true; brk = 0.3; }
-    return { gas: gas, brake: brk, steer: steer, hb: hb, nitro: !!(k.nitro || t.nitro), mx: clamp((k.right ? 1 : 0) - (k.left ? 1 : 0) + jx, -1, 1), mz: clamp((k.gas ? 1 : 0) - (k.brake ? 1 : 0) - jy, -1, 1) };
+    return { jump: !!(k.hb || t.jump), gas: gas, brake: brk, steer: steer, hb: hb, nitro: !!(k.nitro || t.nitro), mx: clamp((k.right ? 1 : 0) - (k.left ? 1 : 0) + jx, -1, 1), mz: clamp((k.gas ? 1 : 0) - (k.brake ? 1 : 0) - jy, -1, 1) };
   },
   nearNode: function (x, z) { return rwNearV(x, z, function (v) { return !rwInWater(v.x, v.z); }); },
   nodePos: function (n) { var v = RW.gv[n]; return [v.x, v.z]; },
@@ -5748,7 +5758,7 @@ var RACE = {
   netKey: function () {
     var m = this.me;
     return (m.nOn ? 'n' : '') + (m.brake ? 'b' : '') + (m.spin > 0 ? 's' : '') + (m.flat > 0 ? 'f' : '') + (m.sunk ? 'k' : '') + (m.wreck > 0 ? 'w' : '') + (m.fly > 0 ? 'y' : '') + (m.ghost > 0 ? 'g' : '') + (m.boost > 0 ? 'o' : '') + (m.armor > 0 ? 'a' : '') + (m.foot ? 'F' : '') + (this.firing ? 'S' : '') +
-      '|' + Math.round(m.hp) + '|' + (this.tasksDone || 0) + '|' + (m.vm || 'own') + '|' + this.pk + '|' + this.pkPtr + '|' + (m.pv ? m.pv.join(',') : '');
+      '|' + Math.round(m.hp) + '|' + (this.tasksDone || 0) + '|' + (m.vm || 'own') + '|' + this.pk + '|' + this.pkPtr + '|' + (m.pv ? m.pv.join(',') : '') + (this.sbx ? '|' + sbxNetKey(this) : '');
   },
   /* этап 6.2: слать ли состояние сейчас. Друг досчитывает машину от последнего снимка по дуге (NetTrack); пока досчёт
      сходится с настоящей машиной (пороги DR в net/room.js: место 0,2 м, скорость 1,5 м/с, курс 3°, высота, руль) и
@@ -5769,6 +5779,7 @@ var RACE = {
     if (m.ghost > 0) p.gh = 1; if (m.boost > 0) p.bo = 1; if (m.armor > 0) p.ar2 = 1; if (this.tasksDone) p.tk = this.tasksDone; if (m.foot) p.ft = 1; if (m.vm && m.vm !== 'own') p.vm = m.vm; if (this.firing) p.sht = 1;
     if (m.foot && m.pv) p.pv = m.pv;
     if (m.lkS && this.t - (this.lkT == null ? -9 : this.lkT) > 2) { p.lk = m.lkS; this.lkT = this.t; if (this.coop) p.ci = m.carId || 'zhiga'; } // этап 5.3 (7.20: и какая машина)
+    if (this.sbx) sbxNetFields(this, p); // этап 8: оружие, прицел, броня
     if (this.coop) coopCp(this, p); // этап 7.20: звёзды, погоня, выручка, заказы: внешний вид раз в 2 с (старые версии поле не читают)
     if (this.role === 'gegich') { p.ar = r2(this.ar); p.pk = this.pk; p.pp = this.pkPtr; }
     var gd = this.role === 'gegich' ? 99 : this.netGd(); if (gd < 30) p.gd = gd; /* этап 6.2: как полиция видит расстояние до Жиги - задержание по двум взглядам */
@@ -5820,14 +5831,15 @@ var RACE = {
     if (!this.active) return;
     if (this.coop) { // этап 7.20: в «Городе вместе» у каждого свой город - из погони принимаем только машины, гудок, трассеры, нитро
       if (m.t === 'rcg' || m.t === 'rcev') { coopNet(this, m, this.byId[m._f]); return; }
-      if (m.t !== 'rs' && m.t !== 'rhorn' && m.t !== 'rtr' && m.t !== 'rnit') return;
+      if (this.sbx && sbxNet(this, m)) return; // этап 8: действия, враги друзей, попадания
+      if (m.t !== 'rs' && m.t !== 'rhorn' && m.t !== 'rtr' && m.t !== 'rnit' && !(this.sbx && (m.t === 'rshot' || m.t === 'rsteal'))) return;
     }
     if (m.to && m.to !== NET.id) { var tb = this.byId[m.to]; if (tb && tb.bot && tb.nbot) raceBotHit(this, tb, m); return; } // этап 6.5: друг попал в моего бота
     if (m.t === 'rdec') this.list.forEach(function (c) { if (c.bot && c.nbot && RACE.geg) c.ai.last = [RACE.geg.x + rnd(-120, 120), RACE.geg.z + rnd(-120, 120)]; }); // двойник Жиги сбивает и ботов
     var o = this.byId[m._f];
     if (m.t === 'rs') {
       if (!o || o.local) return;
-      var nowR = performance.now(); o.heard = nowR; o.net = m; o.netAt = nowR;
+      var nowR = performance.now(); o.heard = nowR; o.net = m; o.netAt = nowR; if (this.sbx) sbxNetIn(this, o, m);
       (o.trk || (o.trk = new NetTrack())).push(netTs(m), nowR, m); /* этап 6.1: буфер состояний по часам отправителя */
       if (o.role === 'guard' && this.role === 'gegich') { o.gd = typeof m.gd === 'number' ? Math.max(0, m.gd) : undefined; o.gdAt = nowR; }
       if (o.role === 'gegich' && this.role === 'guard' && m.ar !== undefined) { this.ar = m.ar; this.pk = m.pk; this.pkPtr = m.pp; if (Math.abs(m.tm - this.t) > 1.5) this.t += (m.tm - this.t) * 0.2; }
@@ -5866,7 +5878,7 @@ var RACE = {
   rules: function (dt) {
     var g = this.geg, auth = this.solo || this.role === 'gegich', self = this;
     var s = srOn(this) ? RW.spots[this.pkSeq[this.pkPtr % this.pkSeq.length]] : this.pkSpot(); // этап 7.2: маяк ведёт на финиш, заказ - на месте
-    if (auth && g && !this.rally && !g.air && g.wreck <= 0 && Math.hypot(g.x - s[0], g.z - s[1]) < 4.2 && Math.abs(g.y - (s[2] || 0)) < 2) {
+    if (auth && g && !this.rally && !this.sbx && !g.air && g.wreck <= 0 && Math.hypot(g.x - s[0], g.z - s[1]) < 4.2 && Math.abs(g.y - (s[2] || 0)) < 2) {
       playDeliver(this, g); // этап 5.1: оплата заказа (чаевые, условие, множитель стиля) - до pk++, пока заказ текущий
       this.pk++; Snd.steal(); Snd.coin(); this.fx.emit('spark', s[0], (s[2] || 0) + 2, s[1], '#ffd23f', 40, 7, 0.9, 5);
       if (!g.local) this.toast('ЖИГА ДОСТАВИЛА ЗАКАЗ ' + this.pk + '/' + RACE_PK, '#FF8A1F', 'b');
@@ -5907,7 +5919,7 @@ var RACE = {
     if (near && !g.air && !g.sunk && g.fly <= 0) this.ar += dt * (gs < 7 ? 0.55 : (gs < 14 ? 0.2 : 0.05)) * (1 + 0.5 * (near - 1)) * (this.arK || 1) * (racePerk(g).arrestK || 1);
     else this.ar -= dt * 0.2;
     this.ar = clamp(this.ar, 0, 1);
-    if (this.ar >= 1) { if (this.coop) { coopBust(this, 'arrest'); return; } this.end('guard', 'arrest', true); return; }
+    if (this.ar >= 1) { if (this.coop || this.sbx) { coopBust(this, 'arrest'); return; } this.end('guard', 'arrest', true); return; }
     if (this.t >= RACE_LIMIT && this.mode !== 'city' && this.mode !== 'rally') this.end('gegich', 'time', true);
   },
   carContact: function () {
@@ -5999,6 +6011,7 @@ var RACE = {
     var pay = PROFILE.applyRace(res); this.lastRes = res;
     if (silent) return;
     var lines = [['время смены', fmt(this.t)], ['заказы', this.pk + ' · ' + PROFILE.rub(res.orderPay || 0)]];
+    if (this.sbx) { var K0 = this.sbKills || {}, kg = (K0.thug || 0) + (K0.bandit || 0) + (K0.gunner || 0), kl = (K0.cop || 0) + (K0.swat || 0); lines = [['время в городе', fmt(this.t)], ['вырубил бандитов', kg + ' · ' + PROFILE.rub(res.cityEarn || 0)], ['полиция', kl ? 'выбыло ' + kl : 'не трогал'], ['меткость', this.sbShots ? Math.round(this.sbHits / this.sbShots * 100) + '% из ' + this.sbShots : 'не стрелял'], ['потрачено', String(this.sbDeaths || 0)]]; } // этап 8: итог песочницы
     if (res.car && res.car !== 'zhiga') lines.splice(1, 0, ['машина', (VSPEC[res.car] || VSPEC.zhiga).name + (res.payAdd ? ' · шашечки +' + PROFILE.rub(res.payAdd) : '')]);
     if (res.pursuits > 0) lines.push(['ушёл от погони', res.evaded + ' из ' + res.pursuits + (res.evadeMoney ? ' · ' + PROFILE.rub(res.evadeMoney) : '')]);
     lines.push(['макс. розыск', res.maxStars ? starsTxt(res.maxStars) : 'не искали']);
@@ -6062,7 +6075,7 @@ var RACE = {
     if (this.coop) { coopPhanContact(this); coopUnitContact(this); coopPhanTick(this, dt); coopSendPhan(this, dt); } // этап 7.20: полиция друзей
     this.updHaz(dt);
     if (!this.frozen && !this.ended) this.rules(dt);
-    playTick(this, dt); // этап 5.1: таймер заказа и шкала стиля
+    if (!this.sbx) playTick(this, dt); // этап 5.1: таймер заказа и шкала стиля (в песочнице заказов нет)
     if (this.city) cityTick(this, dt); // этап 5.2: розыск и полиция
     if (this.city) streetTick(this, dt); // этап 7.2: уличные гонщики
     if (this.stz) stashTick(this, dt); // этап 7.4: заначки (R.st - статистика гонки, не путать)
@@ -6082,6 +6095,7 @@ var RACE = {
     RA.update(this);
     this.camera(dt, rdt);
     if (this.crowd) racePeopleDraw(this);
+    if (this.sbx) sbxDraw(this, rdt); // этап 8: полоски жизни, цифры урона, прицел, здоровье
     if (this.carBatch) this.carBatch.update(this.cam);
     if (this.glowB) this.glowB.update(this.scene.fog);
     if (this.sky) this.sky.position.copy(this.cam.position);
@@ -6254,7 +6268,7 @@ var RACE = {
     if (!lit) this.siren.intensity = 0;
     if (this.boomL > 0) { var bp = this.boomP; this.siren.position.set(bp[0], bp[1], bp[2]); this.siren.color.set('#ff9a40'); this.siren.intensity = this.boomL * this.boomL * 26 * POINT_K; this.siren.distance = 55; this.boomL -= dt * 2.6; }
     else if (this.siren.distance !== 18) this.siren.distance = 18;
-    var s0 = this.pkSpot(); this.beacon.position.set(s0[0], s0[2] || 0, s0[1]); this.beacon.visible = !this.ended;
+    var s0 = this.pkSpot(); this.beacon.position.set(s0[0], s0[2] || 0, s0[1]); this.beacon.visible = !this.ended && !this.sbx;
     var bFin = srOn(this), bU = this.beacon.userData; if (bU.fin !== bFin) { bU.fin = bFin; bU.bag.visible = !bFin; this.beacon.traverse(function (o) { if (o.isMesh && o.material && o.material.blending === THREE.AdditiveBlending) o.material.color.set(bFin ? '#8cff3a' : '#ffffff'); }); bU.ring.material.color.set(bFin ? '#8cff3a' : '#ffd23f'); } // этап 7.2: финиш уличной гонки
     for (var bxi = 0; bxi < this.beaconX.length; bxi++) { var bX = this.beaconX[bxi], eX = this.extra && this.extra[bxi]; bX.visible = !!eX && !this.ended; if (eX) { var sX = this.spotOf(eX.ptr); bX.position.set(sX[0], sX[2] || 0, sX[1]); bX.userData.bag.rotation.y = -t * 2; bX.userData.bag.position.y = 2 + Math.sin(t * 3 + bxi) * 0.3; } }
     var bu = this.beacon.userData; bu.bag.rotation.y = t * 2; bu.bag.position.y = 2 + Math.sin(t * 3) * 0.3; bu.ring.scale.setScalar(1 + Math.sin(t * 4) * 0.08);
@@ -6744,8 +6758,9 @@ function raceExtrasTick(R, dt) {
   ['boost', 'halu', 'nonitro'].forEach(function (k) { R.list.forEach(function (c) { if (c[k] > 0) c[k] -= dt; }); });
   if (me.boost <= 0 && raceTrack.playing) raceTrack.stop();
   raceTrack.tick();
-  raceShooters(R, dt);
+  if (!R.sbx) raceShooters(R, dt); else (R.sh || []).forEach(function (s) { s.M.root.visible = false; });
   raceBullets(R, dt);
+  if (R.sbx) { raceCams(R, dt); raceGates(R, dt); R.dropM.visible = false; R.drop.on = false; if (R.crM) R.crM.visible = false; R.crates.forEach(function (c) { c.alive = false; c.resp = 1e9; }); if (R.vasya && R.vasya.h) R.vasya.h.root.visible = false; return; } // этап 8: в песочнице нет ящиков, дропов, Васи с бустом и дискотек
   raceCollect(R, dt);
   raceVasya(R, dt);
   raceCams(R, dt);
@@ -7086,7 +7101,12 @@ function raceMinimap(R) {
   }
   var SRp = srOn(R) ? R.sr.path : null; // этап 7.2: маршрут уличной гонки
   if (SRp && SRp.length > 3) { x.save(); x.strokeStyle = 'rgba(216,255,58,0.9)'; x.lineWidth = 3; x.lineJoin = 'round'; x.beginPath(); x.moveTo(X(SRp[0]), Y(SRp[1])); for (var pi = 2; pi < SRp.length; pi += 2) x.lineTo(X(SRp[pi]), Y(SRp[pi + 1])); x.stroke(); x.restore(); }
-  var s0 = R.pkSpot(); edge(s0[0], s0[1], SRp ? '#d8ff3a' : '#ffd23f', 6 + Math.sin(t * 6) * 2);
+  if (!R.sbx) { var s0 = R.pkSpot(); edge(s0[0], s0[1], SRp ? '#d8ff3a' : '#ffd23f', 6 + Math.sin(t * 6) * 2); }
+  else { // этап 8: песочница - враги точками (полиция синяя, бандиты красные; в бою мигают), боты-игроки, своя тачка
+    (R.foes || []).forEach(function (f) { if (f.st === 'dead' || Math.hypot(f.x - me.x, f.z - me.z) > 110) return; x.fillStyle = f.T.law ? (f.hostile && Math.floor(t * 5) % 2 ? '#ffffff' : '#3b6bff') : (f.hostile ? '#ff3b3b' : '#b8616a'); x.beginPath(); x.arc(X(f.x), Y(f.z), f.hostile ? 3.5 : 2.5, 0, 7); x.fill(); });
+    (R.sbBots || []).forEach(function (b) { if (b.dead) return; x.fillStyle = '#7bdff2'; x.beginPath(); x.arc(X(b.x), Y(b.z), 3.5, 0, 7); x.fill(); });
+    (R.parked || []).forEach(function (P) { if (P.own) edge(P.x, P.z, '#ffd23f', 5); });
+  }
   function car(c, col, isMe, a) {
     var ex = X(c.x), ey = Y(c.z);
     if (ex < 6 || ex > S - 6 || ey < 6 || ey > S - 6) { edge(c.x, c.z, col, 5); return; }
@@ -7270,6 +7290,7 @@ function race3Start(R) {
 /* ---------- ввод ---------- */
 function race3Key(c) {
   var R = RACE;
+  if (R.sbx && sbxKey(R, c)) return true; // этап 8
   if (c === 'KeyG') { raceDoor(R); return true; }
   if (c === 'KeyV' || c === 'KeyC') { R.camMode = (R.camMode + 1) % 3; R.camPos = null; return true; }
   if (c === 'KeyX') { R.ability(R.me, 2); return true; }
@@ -7351,7 +7372,9 @@ function raceFootStep(R, p, inp, dt) {
   var mx = inp.mx || 0, mz = inp.mz || 0, l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; }
   if (p.down > 0) { p.down -= dt; mx = mz = 0; }
   if (p.door > 0) mx = mz = 0;
-  var sp = 7, tvx = (fx * mz + rx * mx) * sp, tvz = (fz * mz + rz * mx) * sp, k = Math.min(1, dt * 10);
+  var sp = 7;
+  if (R.sbx && p.local) { var aimS = R.aimHeld || (R.firing && R.ars && R.ars.w.kind !== 'melee'), spr = !!inp.nitro || (IS_TOUCH && l > 0.97 && !aimS); sp = aimS ? 3.1 : spr ? 7.3 : 4.6; if (R.ars && R.ars.mel) sp *= R.ars.mel.heavy ? 0.15 : 0.45; p.sprint = spr && !aimS; if (inp.jump) sbxJump(R, p); } // этап 8: шаг, бег, рывок, прыжок
+  var tvx = (fx * mz + rx * mx) * sp, tvz = (fz * mz + rz * mx) * sp, k = Math.min(1, dt * 10);
   p.vx += (tvx - p.vx) * k; p.vz += (tvz - p.vz) * k;
   var nx = p.x + p.vx * dt, nz = p.z + p.vz * dt, r = 0.45;
   if (rwInWater(nx, nz)) { nx = p.x; nz = p.z; p.vx = p.vz = 0; }
@@ -7365,12 +7388,14 @@ function raceFootStep(R, p, inp, dt) {
   var h = rwGroundH(nx, nz, p.y);
   if (h - p.y > 0.7) { nx = p.x; nz = p.z; h = rwGroundH(nx, nz, p.y); }
   p.x = nx; p.z = nz;
-  if (h < p.y - 0.05) { p.vy = (p.vy || 0) - 22 * dt; p.y = Math.max(h, p.y + p.vy * dt); } else { p.y = h; p.vy = 0; }
+  if (h < p.y - 0.05 || (p.jmp && p.vy > 0)) { p.vy = (p.vy || 0) - 22 * dt; var ny = p.y + p.vy * dt; if (ny <= h) { var lv = p.vy; p.y = h; p.vy = 0; if (p.jmp && R.sbx) sbxLand(R, p, lv); } else p.y = ny; } else { if (p.jmp && R.sbx) sbxLand(R, p, p.vy || 0); p.y = h; p.vy = 0; }
   if (p.y < -0.6 && rwInWater(p.x, p.z)) { p.y = 0; }
   var s = Math.hypot(p.vx, p.vz); p.vF = s; p.walk = (p.walk || 0) + s * dt * 1.7;
-  if (p.local) { if (R.firing || R.camMode === 2) p.a = yaw; else if (s > 0.5) { var wa = Math.atan2(-p.vx, -p.vz), da = wa - p.a; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2; p.a += da * Math.min(1, dt * 12); } }
+  if (p.local && R.sbx) { var comb = R.aimHeld || R.sbCombatT > 0; if (R.camMode === 2) p.a = yaw; else if (comb) { var dA = yaw - p.a; while (dA > Math.PI) dA -= Math.PI * 2; while (dA < -Math.PI) dA += Math.PI * 2; p.a += dA * Math.min(1, dt * 11); } else if (s > 0.5) { var wa2 = Math.atan2(-p.vx, -p.vz), da2 = wa2 - p.a; while (da2 > Math.PI) da2 -= Math.PI * 2; while (da2 < -Math.PI) da2 += Math.PI * 2; p.a += da2 * Math.min(1, dt * 10); } }
+  else if (p.local) { if (R.firing || R.camMode === 2) p.a = yaw; else if (s > 0.5) { var wa = Math.atan2(-p.vx, -p.vz), da = wa - p.a; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2; p.a += da * Math.min(1, dt * 12); } }
 }
 function raceFootHurt(R, p, amt, why) {
+  if (R.sbx) { sbxHurt(R, p, amt, why); return; } // этап 8: броня, больница
   if (!p.local || p.wasted) return;
   p.hp -= amt; p.lastDmg = R.t; $('rDmg').classList.add('on'); setTimeout(function () { $('rDmg').classList.remove('on'); }, 180);
   if (p.hp <= 0) {
@@ -7539,6 +7564,7 @@ function racePeopleDraw(R) {
     pplNpcState(n);
     C.add({ x: n.x, y: n.y, z: n.z, yaw: n.yaw || 0, look: n.look, clip: n.clip, t: n.at, clip2: n.clip2, t2: n.t2, w2: n.w2 });
   }
+  if (R.sbx) sbxFoesDraw(R, C); // этап 8
   (R.sh || []).forEach(function (s) {
     var r = s.M.root; if (!r.visible || !s.look) return;
     C.add({ x: r.position.x, y: r.position.y - 0.14, z: r.position.z, yaw: (s.yaw || 0) + Math.PI, look: s.look, clip: s.clip || 'look', t: s.at || 0, clip2: s.clip2, t2: s.t2, w2: s.w2 });
@@ -7555,6 +7581,7 @@ function peopleShadows(R) {
   var put = function (x, y, z, k) { if (n >= 96 || (x - cx) * (x - cx) + (z - cz) * (z - cz) > 2025) return; PSH_M.makeScale(PSH_S.x * k, 1, PSH_S.z * k); PSH_M.setPosition(x, y + 0.03, z); S.setMatrixAt(n++, PSH_M); };
   for (var i = 0; i < R.npcs.length; i++) { var q = R.npcs[i]; if (q.st === 'off' || !q.look || q.st === 'fly') continue; put(q.x, q.y, q.z, 1); }
   (R.sh || []).forEach(function (s) { var r = s.M.root; if (r.visible && s.look && !s.fly) put(r.position.x, r.position.y - 0.14, r.position.z, 1); });
+  (R.foes || []).forEach(function (f) { if (!f.knock || !f.knock.air) put(f.x, f.y, f.z, 1); }); for (var pk in (R.pfoes || {})) { var pq = R.pfoes[pk]; put(pq.x, pq.y, pq.z, 1); } (R.sbBots || []).forEach(function (b) { put(b.x, b.y, b.z, 1.05); });
   for (var id in R.person) { var P = R.person[id]; if (P && P.root.visible && P.rider.mode !== 'car') put(P.root.position.x, P.root.position.y, P.root.position.z, 1.05); }
   if (R.vasya && R.vasya.h && R.vasya.h.root.visible) { var vr = R.vasya.h.root.position; put(vr.x, vr.y, vr.z, 1.1); }
   S.count = n; S.instanceMatrix.needsUpdate = true;
@@ -7575,7 +7602,8 @@ function racePersonTick(R, c, dt) {
     P.foot = c.foot;
   }
   var aim = c === me ? ((R.firing || R.camMode === 2 || R.gunT > 0) ? 1 : 0) : (c.shooting ? 1 : 0);
-  var busy = P.rider.update(dt, { x: c.x, y: c.y, z: c.z, a: c.a, vx: c.vx, vz: c.vz, aim: aim, pitch: c === me ? clamp((R.footPitch || 0) / 0.8, -1, 1) : 0, down: c.down, dead: c.wasted, gun: true }, function (x, z) { return rwGroundH(x, z, c.y); });
+  var sbT = 0, sbP = 0; if (R.sbx) { aim = c.sbAim ? 1 : 0; sbxPersonEv(R, c, P.hero); var ly = c.sbYaw === undefined ? c.a : c.sbYaw; sbT = ly - c.a; while (sbT > Math.PI) sbT -= Math.PI * 2; while (sbT < -Math.PI) sbT += Math.PI * 2; sbP = c.sbPit || 0; } // этап 8: оружие, поворот торса и головы к прицелу
+  var busy = P.rider.update(dt, { x: c.x, y: c.y, z: c.z, a: c.a, vx: c.vx, vz: c.vz, aim: aim, pitch: R.sbx ? clamp(sbP / 0.8, -1, 1) : (c === me ? clamp((R.footPitch || 0) / 0.8, -1, 1) : 0), down: c.down, dead: c.wasted, gun: true, wid: R.sbx ? (c.sbW || 'ak') : null, twY: sbT, twP: sbP, tw: R.sbx && c.foot ? 1 : 0 }, function (x, z) { return rwGroundH(x, z, c.y); });
   P.root.visible = (c.foot || busy) && !(c === me && R.camMode === 2) && P.rider.mode !== 'car';
   if (c.foot) P.last = { x: c.x, y: c.y, z: c.z, a: c.a };
   if (c.remote && c.M && c.pv && c.foot) { c.M.root.visible = true; c.M.root.position.set(c.pv[0], rwGroundH(c.pv[0], c.pv[1], 0), c.pv[1]); c.M.root.rotation.y = c.pv[2]; }
@@ -7786,7 +7814,7 @@ function raceBotHit(R, b, m) {
 function race3Net(R, m) {
   var me = R.me;
   if (m.t === 'rshot') { if (me.foot) raceFootHurt(R, me, m.d, 'shot'); else if (!m.f) R.damage(me, m.d, 'bullet'); RA.ping(); $('rDmg').classList.add('on'); setTimeout(function () { $('rDmg').classList.remove('on'); }, 120); return true; }
-  if (m.t === 'rtr') { (m.s || []).forEach(function (s) { raceTracer(R, s[0], s[1], s[2], s[3], s[4], s[5]); }); var s0 = m.s && m.s[0]; if (s0) RA.shot(0.5 * clamp(1 - Math.hypot(s0[0] - me.x, s0[2] - me.z) / 120, 0, 1)); return true; }
+  if (m.t === 'rtr') { (m.s || []).forEach(function (s) { raceTracer(R, s[0], s[1], s[2], s[3], s[4], s[5]); }); var s0 = m.s && m.s[0]; if (s0) { var rv = clamp(1 - Math.hypot(s0[0] - me.x, s0[2] - me.z) / 140, 0, 1), rw = R.sbx && WEAPONS[m.w | 0], ga = rw && sbxAudio(); if (ga) { ga.shot(rw.sfx, rv * 0.9, 0); R.fx.gpu.one('flash', s0[0], s0[1], s0[2], 0, 0, 0, 0.05, '#ffcf80', 0.6); var fo = R.byId[m._f]; if (fo && R.person[fo.id] && R.person[fo.id].hero) R.person[fo.id].hero.shot(); if (fo) { fo.sbAim = true; fo.sbAimT = 1; } } else RA.shot(0.5 * rv); } return true; }
   if (m.t === 'rnuke') { raceNuke(R, m.x, m.z, false); return true; }
   if (m.t === 'rsteal') { if (m.ti !== undefined && R.traffic[m.ti]) { R.traffic[m.ti].stolen = true; R.traffic[m.ti].m.visible = false; } if (m.pi !== undefined && R.parkedCars[m.pi]) { var P = R.parkedCars[m.pi]; P.taken = true; P.m.visible = false; P.box.h = 0.01; } return true; }
   if (m.t === 'rdrop') { R.drop.taken[m.k] = 1; if (R.drop.k === m.k) { R.drop.on = false; R.toast('ДРОП ЗАБРАЛ СОПЕРНИК', '#aab0bc'); } return true; }
@@ -7811,7 +7839,7 @@ function race3Tick(R, dt) {
       if (d < 2 && rs > 5 && (c.y || 0) < me.y + 1.5 && !(me.down > 0)) { me.down = 1.6; me.vx = c.vx * 0.7 + dx * 2; me.vz = c.vz * 0.7 + dz * 2; Snd.hit(); raceFootHurt(R, me, 6 + rs * 1.1, 'car'); }
     });
   }
-  raceFire(R, dt);
+  if (R.sbx) { sbxTick(R, dt); if (!me.foot) { R.gun.res = 999; if (R.gun.mag <= 0 && R.gun.rel <= 0) R.gun.rel = 0.8; raceFire(R, dt); } } else raceFire(R, dt);
   R.trT += dt; if (R.trT > 0.25) { R.trT = 0; if (R.trBuf.length && !R.solo) netSend({ t: 'rtr', s: R.trBuf.slice(-4) }); R.trBuf = []; }
   R.trc.forEach(function (T) { if (T.t > 0) { T.t -= dt; if (T.t <= 0) { T.l.material.opacity = 0; T.l.visible = false; } } });
   R.muz.material.opacity = Math.max(0, R.muz.material.opacity - dt * 18);
@@ -7835,7 +7863,7 @@ function race3Visual(R, dt) {
     } else if (P) P.root.visible = false;
   });
   if (!me.foot && me.M && R.camMode === 2) me.M.root.visible = false;
-  R.fpGun.visible = me.foot && R.camMode === 2 && !me.wasted;
+  R.fpGun.visible = me.foot && R.camMode === 2 && !me.wasted && !R.sbx;
   if (R.fpGun.visible) { R.fpGun.position.z += (-0.55 - R.fpGun.position.z) * Math.min(1, dt * 12); R.fpGun.rotation.x = R.gun.rel > 0 ? 0.6 : 0; }
   document.body.classList.toggle('aiming', me.foot || R.camMode === 2);
 }
@@ -7846,8 +7874,9 @@ function race3Camera(R, dt, rdt) {
   if (me.foot) {
     yaw = R.footYaw; pit = R.footPitch;
     // из-за плеча: пружинная стрела (у стены - ближе), при прицеливании - ближе и уже
-    if (R.camMode !== 2) { if (!R.camPos) R.frig.reset(); var f = R.frig.update(me, yaw, pit, !!(R.firing || R.gunT > 0), rdt); R.camPos = f.pos; return f; }
+    if (R.camMode !== 2) { if (!R.camPos) R.frig.reset(); var f = R.frig.update(me, yaw, pit, R.sbx ? !!(R.aimHeld || (R.firing && R.ars && R.ars.w.kind !== 'melee')) : !!(R.firing || R.gunT > 0), rdt, R.sbx ? SBX_RIG : null); R.camPos = f.pos; if (SBX.vm) SBX.vm.root.visible = false; return f; }
     px = me.x; py = me.y + 1.62; pz = me.z;
+    if (R.sbx) { var sbs = Math.hypot(me.vx, me.vz), sbb = (R._bob = (R._bob || 0) + rdt * (me.sprint ? 13 : 9.5) * Math.min(1, sbs / 4)); if (!me.jmp && sbs > 0.4) { py += Math.abs(Math.sin(sbb)) * 0.045 * Math.min(1, sbs / 5) - 0.02; px += Math.cos(yaw) * Math.sin(sbb) * 0.02; pz -= Math.sin(yaw) * Math.sin(sbb) * 0.02; } if (me.down > 0 || me.wasted) py -= 1.1; var vm = sbxViewModel(R); if (vm) { vm.root.visible = !me.wasted && !(me.door > 0); vm.update(rdt, { speed: sbs, aim: R.aimHeld, reload: R.ars ? R.ars.relK : 0, sprint: me.sprint && sbs > 5.5, air: me.jmp }); } } // этап 8: покачивание головы и оружие в руках
   } else {
     yaw = me.a + R.camYaw; pit = (R.fpPitch || 0) + (me.air ? clamp(-me.vy * 0.02, -0.2, 0.2) : 0);
     var fx = -Math.sin(me.a), fz = -Math.cos(me.a), rx2 = Math.cos(me.a), rz2 = -Math.sin(me.a);
@@ -7856,7 +7885,7 @@ function race3Camera(R, dt, rdt) {
     R.camIdle += rdt; if (R.camIdle > 1.2) { R.camYaw *= Math.exp(-rdt * 2.5); R.fpPitch = (R.fpPitch || 0) * Math.exp(-rdt * 2.5); }
   }
   o.pos.set(px, py, pz); var cp = Math.cos(pit); o.look.set(px - Math.sin(yaw) * cp * 20, py + Math.sin(pit) * 20, pz - Math.cos(yaw) * cp * 20);
-  var fov = me.foot ? 72 : 78 + clamp(Math.abs(me.vF || 0) / 40, 0, 1) * 10; o.fov += (fov - o.fov) * Math.min(1, rdt * 4); o.roll = 0;
+  var fov = me.foot ? (R.sbx && R.aimHeld ? (R.ars && R.ars.w.id === 'deagle' ? 54 : 58) : 72) : 78 + clamp(Math.abs(me.vF || 0) / 40, 0, 1) * 10; o.fov += (fov - o.fov) * Math.min(1, rdt * (R.sbx ? 9 : 4)); o.roll = 0;
   R.camPos = o.pos;
   return o;
 }
@@ -8039,7 +8068,7 @@ function coopPalDrop(R, c) {
 }
 /* событие - друзьям лентой */
 function coopEv(R, e, v) { if (!R || !R.coop || !R.active) return; var m = { t: 'rcev', e: e }; if (v !== undefined) m.v = Math.round(v); netSend(m); }
-var COOP_EV = { bust: ['ЗАДЕРЖАЛИ', '#ff8c42'], evade: ['УШЁЛ ОТ ПОГОНИ', '#9be564'], star: ['РОЗЫСК', '#ff5a5f'], chase: ['ЗА НИМ ПОГОНЯ', '#ff5a5f'], sr: ['ВЫИГРАЛ УЛИЧНУЮ ГОНКУ', '#d8ff3a'], stash: ['НАШЁЛ ЗАНАЧКУ', '#ffe14a'], bq: ['ДОВЁЗ КОРЮШКУ', '#4fd2ff'] };
+var COOP_EV = { dead: ['ПОТРАЧЕНО', '#ff5a5f'], bust: ['ЗАДЕРЖАЛИ', '#ff8c42'], evade: ['УШЁЛ ОТ ПОГОНИ', '#9be564'], star: ['РОЗЫСК', '#ff5a5f'], chase: ['ЗА НИМ ПОГОНЯ', '#ff5a5f'], sr: ['ВЫИГРАЛ УЛИЧНУЮ ГОНКУ', '#d8ff3a'], stash: ['НАШЁЛ ЗАНАЧКУ', '#ffe14a'], bq: ['ДОВЁЗ КОРЮШКУ', '#4fd2ff'] };
 function coopNet(R, m, o) {
   if (m.t === 'rcg') { if (o && Array.isArray(m.u)) R.phSrc[o.id] = { at: performance.now(), u: m.u.slice(0, 6).filter(function (q) { return Array.isArray(q) && q.length >= 8 && typeof q[0] === 'string' && q.slice(2, 7).every(function (v) { return typeof v === 'number' && isFinite(v); }); }) }; return; }
   if (m.t !== 'rcev' || !o || typeof m.e !== 'string') return;
@@ -8136,6 +8165,7 @@ function coopBust(R, why) {
 }
 function coopFree(R) {
   var me = R.me, fine = cityBust(R), idx = 0; R.jail = 0;
+  if (R.sbx) { R.toast('ОТПУСТИЛИ' + (fine ? ' · ШТРАФ ' + PROFILE.rub(fine) : ''), '#2453FF', 'b'); (R.foes || []).forEach(function (f) { if (f.T.law) { f.hostile = false; f.angry = null; f.tgtId = undefined; } }); if (!me.foot) { R.parked.push({ M: me.M, spec: me.spec, key: me.vm, hp: me.hp, x: me.x, z: me.z, a: me.a, own: me.vm === 'own' }); me.foot = true; me.M = null; me.hp = me.hpFoot || 100; document.body.classList.add('onfoot'); var ex = me.x - Math.cos(me.a) * 2.2, ez = me.z + Math.sin(me.a) * 2.2; if (!rwInBuilding(ex, ez, 0.5) && !rwInWater(ex, ez)) { me.x = ex; me.z = ez; } } me.vx = me.vz = 0; me.y = rwGroundH(me.x, me.z, 2); coopEv(R, 'bust', fine); return; } // этап 8: песочница - отпустили там же, пешком
   (R.netRoster || []).forEach(function (x, i) { if (x.id === me.id) idx = i; });
   if (me.foot) {
     var own = (R.parked || []).filter(function (P) { return P.own; })[0];
@@ -8641,7 +8671,7 @@ function settingsOpen(ctx) {
   var s = $('settings'); s.setAttribute('data-ctx', ctx);
   $('setTitle').textContent = ctx === 'pause' ? 'ПАУЗА' : 'НАСТРОЙКИ';
   $('setNote').textContent = ctx === 'pause' ? (RACE.coop ? 'город не ждёт: друзья катаются дальше. Сдать смену - деньги в карман' : RACE.mode === 'city' ? 'город стоит, пока ты здесь. Сдать смену - деньги в карман' : (RACE.solo ? 'гонка стоит, пока ты здесь' : 'в онлайне игра не стоит - полиция едет дальше')) : 'графика, звук, управление и подсказки';
-  $('pQuit').textContent = ctx === 'pause' && RACE.mode === 'city' ? 'СДАТЬ СМЕНУ' : (ctx === 'pause' && RACE.mode === 'rally' ? 'СОЙТИ С ДИСТАНЦИИ' : 'ВЫЙТИ В МЕНЮ');
+  $('pQuit').textContent = ctx === 'pause' && RACE.sbx ? 'ЗАКОНЧИТЬ И ЗАБРАТЬ ₽' : ctx === 'pause' && RACE.mode === 'city' ? 'СДАТЬ СМЕНУ' : (ctx === 'pause' && RACE.mode === 'rally' ? 'СОЙТИ С ДИСТАНЦИИ' : 'ВЫЙТИ В МЕНЮ');
   s.classList.remove('hidden'); renderSettings(); settingsRender();
 }
 var PAUSE = { on: false };
@@ -8928,7 +8958,7 @@ function onbStart(R) {
 function onbTick(R, dt) {
   var me = R.me, O = R.onb;
   if (!O) { // уже обучен: подсказка, только если долго без заказа и без погони
-    if (R.mode !== 'city' || R.frozen || R.ended) return;
+    if (R.mode !== 'city' || R.frozen || R.ended || R.sbx) return;
     R.hintT += dt; if (R.lastPk !== R.pk) { R.lastPk = R.pk; R.hintT = 0; }
     if (R.hintT > 75 && R.city && R.city.W.state === 'calm') { R.hintT = 0; R.toast('пакет ждут у жёлтого столба света - стрелка на рулетке сверху', '#ffe9b0'); }
     return;
@@ -9074,8 +9104,741 @@ loadMissions();
 Game.init();
 renderMissions();
 // отладочный доступ для тестового стенда: открыть игру с #debug в адресе
-if (/debug/.test(location.hash)) window.__G = { MIR: MIR,  rwInWater: rwInWater, rwInBuilding: rwInBuilding, bqCands: bqCands, bqDrive: function (car) { // этап 7.5: «идеальный» водитель к Вале (тот же, что у полиции и гонщиков) - проверить срок свежести
+if (/debug/.test(location.hash)) window.__G = { MIR: MIR, raceSandbox: raceSandbox, get SBX() { return SBX; }, WEAPONS: WEAPONS, sbxSelect: sbxSelect, sbxFoeSpawn: sbxFoeSpawn, sbxSpot: sbxSpot, sbxExplode: sbxExplode, sbxHurt: sbxHurt, rwLOS: rwLOS, rwGroundH: rwGroundH,  rwInWater: rwInWater, rwInBuilding: rwInBuilding, bqCands: bqCands, bqDrive: function (car) { // этап 7.5: «идеальный» водитель к Вале (тот же, что у полиции и гонщиков) - проверить срок свежести
   var S = RACE.bq; if (!S || !S.s) return { gas: 0, brake: 1, steer: 0 }; if (!car.srU) car.srU = unitState(); var f = S.s, d = Math.hypot(f.x - car.x, f.z - car.z);
   var inp = policeDrive(car, car.srU, 'chase', { net: cityNet(), fChase: S.Ff, fIcpt: null, iD: 0, fZone: null, P: { x: f.x, z: f.z, vx: 0, vz: 0, a: 0 }, zone: { x: f.x, z: f.z, r: 10 }, t: RACE.t, dt: 1 / 30, clear: rwClear, vK: 1 });
   inp.nitro = d > 70 && Math.abs(inp.steer || 0) < 0.25 && Math.hypot(car.vx, car.vz) > 12; inp.ram = false; return inp; }, srDrive: function (car, vK) { if (!car.srU) car.srU = unitState(); car.srVK = vK || 1; var sv = RACE.sr.car; RACE.sr.car = car; var inp = streetAI(RACE, car, 1 / 30); RACE.sr.car = sv; return inp; }, CLOUD: CLOUD, cloudTick: cloudTick, netKeyId: function () { return NET.K ? keyId(NET.K) : null; }, THREE: THREE, playEvent: playEvent, playOrder: playOrder, playTick: playTick, raceCity: raceCity, cityHud: cityHud, cityOffense: cityOffense, carRepaint: carRepaint, renderer: renderer, RACE: RACE, RW: RW, MAP: function () { return MAPID; }, spbRoofH: spbRoofH, NET: NET, Game: Game, raceSolo: raceSolo, raceCountdown: raceCountdown, QL: QL, BENCH: BENCH, applyQualityRuntime: applyQualityRuntime, Notify: Notify, HUD: HUD, PROFILE: PROFILE, PREF: PREF, UI: UI, pauseOpen: pauseOpen, menuRefresh: menuRefresh, POST: POST, LOOK: LOOK, FMAT: FMAT, BATCH_MATS: BATCH_MATS, raceDoor: raceDoor, VSPEC: VSPEC, GAR3D: GAR3D, carImpact: carImpact, carRepair: carRepair, rwGroundH: rwGroundH, carGround: carGround, Snd: Snd, RA: RA, CAMW: CAMW, raceNuke: raceNuke, rwLOS: rwLOS, garModel: garModel, carPrep: carPrep, raceRally: raceRally, rallyRecs: rallyRecs, voiceList: voiceList, voiceFiles: voiceFiles, voiceLast: voiceLast, voiceState: voiceState, voiceBuf: voiceBuf, voiceChain: voiceChain, rSay: rSay };
+/* ================= ЭТАП 8: ПЕСОЧНИЦА - открытый город пешком (уровня GTA) =================
+   Единый режим вместо раздельных (доставка, погоня, ралли): игрок появляется пешком на улице ночного Петербурга,
+   в руках - весь арсенал (play/arsenal.js: кулаки, нож, Desert Eagle, АК, дробовик, РПГ; патроны бесконечны),
+   по городу - гопники, бандиты, пешие ППС и ОМОН (play/foes.js) с полосками жизни и цифрами урона (ui/combat.js),
+   звук - синтез (audio/guns.js), вид от первого лица с оружием в руках (chars/weapons.js ViewModel).
+   Машины по-прежнему угоняются (G - сесть, F/G - выйти), розыск и полиция на машинах - из «Свободного города» (city.js).
+   Онлайн - тот же «Город вместе» (NV 7): друзья пешком с их оружием, выстрелы, взрывы, враги друга видны и бьются.
+   Если играешь один - по городу ходят боты-игроки с никами (как будто онлайн). R.sbx - флаг режима; RACE.noSbx - старый
+   «Свободный город» для старых тестов. */
+var SBX = { hud: null, ga: null, vm: null, foeMax: 14, botNicks: ['Вася_SPB', 'ЖЕКА_2104', 'Гоша228', 'Lera_neva', 'Тёма_Девятка', 'Mazhor_Ars', 'dimon_pyshki', 'Кетчуп_Гегич'] };
+var SBX_LOOT = { thug: [60, 140], bandit: [150, 320], gunner: [220, 420], cop: [0, 0], swat: [0, 0] };
+var SBX_KILL = { thug: ['ГОПНИК ОТДЫХАЕТ', 'МИНУС ГОПНИК', 'РАЙОН ЧИЩЕ'], bandit: ['БАНДИТ ВЫБЫЛ', 'В ЯБЛОЧКО', 'МИНУС СТВОЛ'], gunner: ['ПУЛЕМЁТЧИК ВСЁ', 'КАЛАШ ЗАМОЛЧАЛ'], cop: ['ППС ВЫБЫЛ - РОЗЫСК РАСТЁТ'], swat: ['ОМОН ВЫБЫЛ - РОЗЫСК РАСТЁТ'] };
+function raceSandbox() { RACE.nextMode = 'city'; raceSolo('gegich'); }
+function sbxNorm(a) { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; }
+
+/* ---------- подготовка (один раз на сцену): звук, вид от первого лица, ракеты, HUD ---------- */
+function sbxPrepare(R) {
+  if (!SBX.hud) SBX.hud = new CombatHud(document.querySelector('#rHud .sc'), WEAPONS, function (i) { if (RACE.active && RACE.sbx) sbxSelect(RACE, i); });
+  if (!R.sbRk) {
+    R.sbRk = [];
+    var rg = new THREE.CylinderGeometry(0.05, 0.05, 0.55, 8); rg.rotateX(Math.PI / 2);
+    var rm = new THREE.MeshBasicMaterial({ color: '#4a5a32' }), fm = new THREE.MeshBasicMaterial({ color: '#ffd27a', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+    for (var i = 0; i < 4; i++) { var g = new THREE.Group(), b = new THREE.Mesh(rg, rm), f = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), fm); f.position.z = 0.32; g.add(b, f); g.visible = false; g.userData.dyn = true; R.scene.add(g); R.sbRk.push({ g: g, on: false }); }
+  }
+}
+function sbxAudio() { if (!SBX.ga && Snd.ctx && Snd.sfx && Snd.noise) SBX.ga = new GunAudio(Snd.ctx, Snd.sfx, Snd.noise); return Snd.ok() ? SBX.ga : null; }
+function sbxViewModel(R) {
+  if (!SBX.vm && CM && CM.body) { SBX.vm = new ViewModel(CM.body, rifleMeshGeo()); SBX.vm.root.visible = false; }
+  if (SBX.vm && SBX.vm.root.parent !== R.cam) R.cam.add(SBX.vm.root);
+  return SBX.vm;
+}
+function rifleMeshGeo() { try { var h = makeRifle(CM.body), m = h.children[0]; return m ? m.geometry : null; } catch (e) { return null; } }
+
+/* ---------- старт смены в песочнице: пешком у своей машины ---------- */
+function sbxStart(R) {
+  sbxPrepare(R);
+  var me = R.me;
+  R.ars = new Arsenal(); R.foes = []; R.foeId = 0; R.pfoes = {}; R.sbD = { gangT: 2.5, lawT: 1, tick: 0, sendT: 0, phT: 0 }; R.sbCombatT = 0; R.rmb = false; R.aimHeld = false;
+  R.sbKills = { thug: 0, bandit: 0, gunner: 0, cop: 0, swat: 0 }; R.sbDeaths = 0; R.sbShots = 0; R.sbHits = 0;
+  me.hpFoot = 100; me.armorF = 50; me.sbW = WEAPONS[R.ars.cur].id; me.sbEv = [];
+  // выходим из машины: она остаётся рядом, на ней можно уехать
+  R.parked.push({ M: me.M, spec: me.spec, key: me.vm, hp: me.hp, x: me.x, z: me.z, a: me.a, own: true });
+  me.pv = [Math.round(me.x * 10) / 10, Math.round(me.z * 10) / 10, Math.round(me.a * 100) / 100];
+  var rx = Math.cos(me.a), rz = -Math.sin(me.a), ex = me.x - rx * 2.4, ez = me.z - rz * 2.4;
+  if (rwInWater(ex, ez) || rwInBuilding(ex, ez, 0.5)) { ex = me.x + rx * 2.4; ez = me.z + rz * 2.4; }
+  me.foot = true; me.M = null; me.x = ex; me.z = ez; me.vx = me.vz = 0; me.vF = 0; me.hpCar = me.hp; me.hp = 100; me.down = 0; me.y = rwGroundH(ex, ez, 0);
+  R.footYaw = me.a; R.footPitch = -0.05; R.camPos = null; R.camMode = 0; document.body.classList.add('onfoot', 'sbx'); SBX.hud.show(true); SBX.hud.clear();
+  R.sbBots = []; if (R.solo) sbxBotsStart(R);
+  if (R.sbBots.length) R.toast('В ГОРОДЕ ИГРОКИ: ' + R.sbBots.map(function (b) { return b.nick; }).join(', '), '#7bdff2');
+  R.toast(IS_TOUCH ? 'ОТКРЫТЫЙ ГОРОД: стволы сверху, ОГОНЬ, ЦЕЛЬ, ПРЫЖОК' : 'ОТКРЫТЫЙ ГОРОД: 1-6 оружие · ЛКМ огонь · ПКМ прицел · C камера · G машина', '#ffd23f', 'b');
+}
+function sbxStop(R) {
+  (R.foes || []).length = 0; R.pfoes = {};
+  (R.sbBots || []).forEach(function (b) { if (b.h) R.scene.remove(b.h.root); }); R.sbBots = [];
+  (R.sbRk || []).forEach(function (k) { k.on = false; k.g.visible = false; });
+  if (SBX.hud) { SBX.hud.show(false); SBX.hud.clear(); }
+  if (SBX.vm) SBX.vm.root.visible = false;
+  if (R.crM) R.crM.visible = true;
+  document.body.classList.remove('sbx', 'melee');
+}
+
+/* ---------- ввод ---------- */
+function sbxKey(R, c) {
+  if (/^Digit[1-6]$/.test(c)) { sbxSelect(R, +c.slice(5) - 1); return true; }
+  if (c === 'KeyR') { if (R.me.foot && R.ars && R.ars.reload()) sbxOnEvents(R, [{ e: 'reload', w: R.ars.w, t: R.ars.w.reload }]); return true; }
+  if (c === 'KeyF') { if (!R.me.foot) raceDoor(R); return true; }
+  if (c === 'KeyC' || c === 'KeyV') { if (R.me.foot) { R.camMode = R.camMode === 2 ? 0 : 2; R.camPos = null; R.frig.reset(); } else { R.camMode = (R.camMode + 1) % 3; R.camPos = null; } return true; }
+  if (c === 'KeyE' || c === 'KeyQ' || c === 'KeyX' || c === 'KeyU') return true; // способности погони в песочнице не нужны
+  return false;
+}
+function sbxSelect(R, i) {
+  if (!R.ars || !R.me.foot) return;
+  if (R.ars.select(i)) { R.me.sbW = R.ars.w.id; R.me.sbEv.push({ k: 'draw' }); var ga = sbxAudio(); if (ga) ga.draw(R.ars.w.id); if (SBX.vm) SBX.vm.setWeapon(R.ars.w.id); hap('light'); if (!R.solo) netSend({ t: 'rsx', k: 'w', w: R.ars.cur }); }
+}
+(function () {
+  var gl = $('gl');
+  gl.addEventListener('pointerdown', function (e) { if (RACE.active && RACE.sbx && e.pointerType === 'mouse' && e.button === 2) { RACE.rmb = true; e.preventDefault(); } });
+  window.addEventListener('pointerup', function (e) { if (e.pointerType === 'mouse' && e.button === 2) RACE.rmb = false; });
+  gl.addEventListener('contextmenu', function (e) { if (RACE.active) e.preventDefault(); });
+  gl.addEventListener('wheel', function (e) { if (!RACE.active || !RACE.sbx || !RACE.me.foot || !RACE.ars) return; e.preventDefault(); var t = performance.now(); if (t - (RACE.wheelT || 0) < 110) return; RACE.wheelT = t; sbxSelect(RACE, RACE.ars.cur + (e.deltaY > 0 ? 1 : -1)); }, { passive: false });
+})();
+
+/* ---------- кадр (из race3Tick) ---------- */
+function sbxTick(R, dt) {
+  var me = R.me, A = R.ars; if (!A) return;
+  if (R.city) R.city.footSeen = Math.max(0, (R.city.footSeen || 0) - dt);
+  R.sbCombatT = Math.max(0, R.sbCombatT - dt);
+  if (R.sbRec > 0) { var rr = R.sbRec * Math.min(1, dt * (R.firing ? 2.2 : 7)); R.footPitch -= rr; R.sbRec -= rr; } // отдача: ствол возвращается к прицелу
+  if (R.sbWastedT > 0) { R.sbWastedT -= dt; if (R.sbWastedT <= 0) sbxRespawn(R); }
+  var melee = A.w.kind === 'melee'; document.body.classList.toggle('melee', melee);
+  R.aimHeld = !!(R.rmb || R.tc.aim) && !melee && me.foot;
+  var heavy = melee && !!(R.rmb || R.tc.heavy || R.keys.heavyK);
+  if (R.tc.reload && !R.tcRel0) sbxKey(R, 'KeyR'); R.tcRel0 = !!R.tc.reload;
+  var trig = !!(R.keys.fire || R.tc.fire || R.mouseFire) && me.foot && !me.wasted && !(me.down > 0) && !R.frozen && !R.ended && !(R.jail > 0) && !(me.door > 0);
+  var moving = Math.hypot(me.vx, me.vz) > 1.2 || me.jmp;
+  if (me.foot) { var ev = A.update(dt, trig, heavy, moving, R.aimHeld || R.camMode === 2); sbxOnEvents(R, ev); }
+  R.firing = trig && !melee;
+  // что видят друзья и аниматор героя
+  me.sbW = A.w.id; me.sbAim = me.foot && !melee && (R.aimHeld || R.sbCombatT > 0 || R.camMode === 2); me.sbYaw = R.footYaw; me.sbPit = R.footPitch;
+  // здоровье: само восстанавливается до 50, если 6 с без урона
+  if (me.foot && !me.wasted && me.hp < 50 && R.t - (me.lastDmg || -99) > 6) me.hp = Math.min(50, me.hp + dt * 4);
+  sbxRockets(R, dt);
+  sbxFoes(R, dt);
+  if (R.sbBots && R.sbBots.length) sbxBots(R, dt);
+  sbxPhantoms(R, dt);
+  if (!R.solo) sbxSendFoes(R, dt);
+}
+
+/* события арсенала -> мир */
+function sbxOnEvents(R, ev) {
+  var me = R.me, ga = sbxAudio(), vm = SBX.vm;
+  for (var i = 0; i < ev.length; i++) {
+    var e = ev[i], w = e.w;
+    if (e.e === 'fire') { R.sbCombatT = 1.6; if (w.kind === 'rocket') sbxRocketFire(R, e); else sbxShoot(R, e); }
+    else if (e.e === 'swing') {
+      R.sbCombatT = 1.2; sbxMeleeAssist(R, e.s);
+      var spd = Math.hypot(me.vx, me.vz), up = !e.heavy && spd > 1.2;
+      me.sbEv.push({ k: 'sw', clip: e.s.clip, sp: e.s.speed, up: up });
+      if (vm) vm.swing(e.heavy, e.step < 0 ? 0 : e.step);
+      if (!R.solo) netSend({ t: 'rsx', k: 'm', c: e.s.clip, u: up ? 1 : 0 });
+      R.sbSwingHit = false;
+    } else if (e.e === 'hit') { var hit = sbxMeleeHit(R, e); if (ga) ga.swing(e.s.sfx, hit, 1); }
+    else if (e.e === 'reload') { me.sbEv.push({ k: 'rel', t: e.t }); if (ga) ga.reload(w.id, e.t); if (!R.solo) netSend({ t: 'rsx', k: 'r', d: Math.round(e.t * 10) }); }
+    else if (e.e === 'pump') { if (ga) ga.pump(1); }
+    else if (e.e === 'draw') { if (vm) vm.setWeapon(w.id); }
+  }
+}
+/* ближний бой: доводка корпуса на ближайшего врага впереди */
+function sbxMeleeAssist(R, s) {
+  var me = R.me, best = null, bd = s.range + 1.4;
+  (R.foes || []).forEach(function (f) { if (f.st === 'dead') return; var d = Math.hypot(f.x - me.x, f.z - me.z); if (d < bd) { var a = Math.atan2(-(f.x - me.x), -(f.z - me.z)); if (Math.abs(sbxNorm(a - R.footYaw)) < 1.4) { bd = d; best = a; } } });
+  if (best !== null) { me.a = best; if (R.camMode !== 2) R.footYaw += sbxNorm(best - R.footYaw) * 0.35; }
+}
+function sbxMeleeHit(R, e) {
+  var me = R.me, s = e.s, T = [], any = false, ga = sbxAudio();
+  (R.foes || []).forEach(function (f) { if (f.st !== 'dead' && Math.abs(f.y - me.y) < 1.6) T.push({ x: f.x, z: f.z, r: 0.35, k: 'foe', o: f }); });
+  for (var id in R.pfoes) { var q = R.pfoes[id]; if (!q.dead && Math.abs(q.y - me.y) < 1.6) T.push({ x: q.x, z: q.z, r: 0.35, k: 'pf', o: q }); }
+  (R.sbBots || []).forEach(function (b) { if (!b.dead) T.push({ x: b.x, z: b.z, r: 0.35, k: 'bot', o: b }); });
+  R.list.forEach(function (c) { if (c.remote && c.foot && !c.wasted) T.push({ x: c.x, z: c.z, r: 0.35, k: 'pl', o: c }); });
+  R.npcs.forEach(function (n) { if (n.st === 'walk' || n.st === 'stand' || n.st === 'flee') T.push({ x: n.x, z: n.z, r: 0.35, k: 'npc', o: n }); });
+  var hits = meleeTargets({ x: me.x, z: me.z, a: me.a }, s, T), fx = -Math.sin(me.a), fz = -Math.cos(me.a), w = e.w, src = { id: me.id };
+  for (var i = 0; i < hits.length && i < (e.heavy ? 3 : 1); i++) {
+    var t = T[hits[i].i], o = t.o; any = true;
+    if (t.k === 'foe') {
+      var armor = o.armor > 0 ? Math.min(o.armor, s.dmg * 0.3) : 0, r = foeDamage(o, s.dmg - armor, armor, src);
+      sbxNum(R, o.x, o.y + 1.95, o.z, Math.round(r.dmg), false);
+      o.vx += fx * s.push; o.vz += fz * s.push;
+      if (e.heavy || r.dead) foeKnock(o, fx * s.push * 0.8, e.heavy ? 4.5 : 2.5, fz * s.push * 0.8); else { o.hitHead = e.step === 2; }
+      R.fx.emit('spark', o.x, o.y + 1.3, o.z, s.bleed ? '#8a0f12' : '#e8d6c0', s.bleed ? 10 : 5, 3, 0.35, 1.5);
+      sbxAfterHit(R, o, r, w);
+    } else if (t.k === 'pf') sbxHitPhantom(R, o, s.dmg, false, fx, fz, s.push);
+    else if (t.k === 'bot') sbxBotHurt(R, o, s.dmg, me, fx * s.push, fz * s.push);
+    else if (t.k === 'pl') { netSend({ t: 'rshot', to: o.id, d: Math.round(s.dmg), f: 1 }); sbxNum(R, o.x, o.y + 1.95, o.z, Math.round(s.dmg), false); }
+    else if (t.k === 'npc') raceNpcHit(R, o, fx * s.push * 1.2, fz * s.push * 1.2, true);
+  }
+  if (any) { R.shk.kick(fx, 0, fz, e.heavy ? 0.05 : 0.025, { f: 9, d: 14, rp: e.heavy ? 0.012 : 0.006, dur: 0.25 }); if (SBX.hud) SBX.hud.hit(false); hap(e.heavy ? 'medium' : 'light'); foeHear(R.foes || [], me.x, me.z, 14, { law: sbxLaw(R) }); }
+  return any;
+}
+
+/* ---------- стрельба: луч от камеры (прицел в центре экрана), трассер - от дула ---------- */
+var SBX_V = new THREE.Vector3(), SBX_V2 = new THREE.Vector3(), SBX_V3 = new THREE.Vector3();
+function sbxShoot(R, e) {
+  var me = R.me, w = e.w, cam = R.cam, ga = sbxAudio();
+  var dir = cam.getWorldDirection(SBX_V).clone(), cp = cam.position.clone();
+  // дуло: у героя (3-е лицо) или справа внизу у камеры (1-е лицо)
+  var mz, P = R.person[me.id];
+  if (R.camMode === 2 || !P || !P.hero) { var rgt = SBX_V2.crossVectors(dir, new THREE.Vector3(0, 1, 0)).normalize(); mz = cp.clone().addScaledVector(dir, 0.55).addScaledVector(rgt, 0.12).add(new THREE.Vector3(0, -0.12, 0)); }
+  else { mz = P.hero.muzzle.getWorldPosition(new THREE.Vector3()); P.hero.shot(); }
+  // луч начинается у героя (не цепляем то, что между камерой и героем)
+  var t0 = R.camMode === 2 ? 0.3 : Math.max(0.5, Math.hypot(cp.x - me.x, cp.z - me.z) + 0.4);
+  sbxAssist(R, dir, cp, w.range, t0);
+  var yaw = Math.atan2(-dir.x, -dir.z), up = new THREE.Vector3(0, 1, 0), right = new THREE.Vector3().crossVectors(dir, up).normalize(), upv = new THREE.Vector3().crossVectors(right, dir).normalize();
+  var hitAny = false, kills = 0;
+  for (var i = 0; i < e.dirs.length; i++) {
+    var d = e.dirs[i], pd = dir.clone().addScaledVector(right, Math.tan(d[0])).addScaledVector(upv, Math.tan(d[1])).normalize();
+    var h = sbxTrace(R, cp.x, cp.y, cp.z, pd.x, pd.y, pd.z, t0, w.range);
+    var ex = cp.x + pd.x * h.t, ey = cp.y + pd.y * h.t, ez = cp.z + pd.z * h.t, dist = h.t - t0 + 0.5;
+    if (h.k !== 'none') { var r = sbxApply(R, h, w, pd, dmgAt(w, dist), ex, ey, ez); if (r) { hitAny = true; if (r.dead) kills++; } }
+    if (w.tracer >= 1 || Math.random() < (w.tracer || 0) || e.dirs.length > 1) raceTracer(R, mz.x, mz.y, mz.z, ex, ey, ez);
+    if (i < 3) R.trBuf.push([mz.x, mz.y, mz.z, ex, ey, ez].map(function (v) { return Math.round(v * 10) / 10; }));
+  }
+  R.sbShots++; if (hitAny) { R.sbHits++; if (SBX.hud) SBX.hud.hit(kills > 0); }
+  // вспышка, гильза, звук, отдача, тряска
+  R.fx.gpu.one('flash', mz.x + dir.x * 0.2, mz.y + dir.y * 0.2, mz.z + dir.z * 0.2, 0, 0, 0, 0.05 + 0.02 * w.flash, '#ffcf80', 0.6 * w.flash);
+  R.muz.position.set(mz.x + dir.x * 0.3, mz.y + dir.y * 0.3, mz.z + dir.z * 0.3); R.muz.material.opacity = Math.min(1, 0.6 + 0.3 * w.flash); R.muz.scale.setScalar(0.6 + 0.4 * w.flash);
+  if (w.casing) { var hl = Math.hypot(dir.x, dir.z) || 1; R.fx.gpu.casing(mz.x - dir.x * 0.25, mz.y, mz.z - dir.z * 0.25, -dir.z / hl, dir.x / hl, me.vx, me.vz); if (ga) ga.casing(); }
+  if (ga) ga.shot(w.sfx, 1, 0); else RA.shot(0.55);
+  var rk = R.aimHeld || R.camMode === 2 ? 0.7 : 1;
+  var rp = w.recoil.p * rk; R.footPitch = clamp(R.footPitch + rp, -0.9, 0.8); R.sbRec = (R.sbRec || 0) + rp; R.footYaw += (Math.random() - 0.5) * 2 * w.recoil.y * rk;
+  R.shk.kick(-dir.x, 0, -dir.z, 0.012 * w.shake, { rp: 0.006 + 0.01 * w.shake, ry: (Math.random() - 0.5) * 0.006, f: 7, d: 14, dur: 0.3 });
+  if (SBX.vm) SBX.vm.kick(w.recoil.kick);
+  if (R.city) cityOffense(R, 'shoot');
+  foeHear(R.foes || [], me.x, me.z, w.id === 'deagle' || w.id === 'shotgun' ? 75 : 60, { law: sbxLaw(R), id: me.id });
+  sbxPanic(R, me.x, me.z, 45);
+  if (!R.solo && R.trBuf.length) { netSend({ t: 'rtr', s: R.trBuf.slice(-4), w: WIDX[w.id] }); R.trBuf = []; }
+}
+/** мягкая доводка прицела: враг рядом с центром экрана (ПК - 3,5°, телефон - 9°, в прицеле уже) - луч к его груди (голове, если целился в неё) */
+function sbxAssist(R, dir, cp, range, t0) {
+  var cone = (IS_TOUCH ? 0.988 : 0.9981) + (R.aimHeld ? 0.0012 : 0), best = null, bc = cone, me = R.me;
+  var cand = function (x, y, z, crouch) {
+    var hy = y + (crouch ? 1.12 : 1.62), cy = y + (crouch ? 0.85 : 1.2), dx = x - cp.x, dz = z - cp.z, d = Math.hypot(dx, cy - cp.y, dz); if (d > range || d < t0) return;
+    var c1 = (dx * dir.x + (cy - cp.y) * dir.y + dz * dir.z) / d, dh = Math.hypot(dx, hy - cp.y, dz), c2 = (dx * dir.x + (hy - cp.y) * dir.y + dz * dir.z) / dh;
+    var c = Math.max(c1, c2); if (c <= bc) return;
+    if (!rwLOS(cp.x, cp.y, cp.z, x, cy, z)) return;
+    bc = c; best = c2 > c1 && c2 > 0.9993 ? [x, hy, z] : [x, cy, z];
+  };
+  (R.foes || []).forEach(function (f) { if (f.st !== 'dead') cand(f.x, f.y, f.z, f.crouch); });
+  for (var id in R.pfoes) { var q = R.pfoes[id]; if (!q.dead) cand(q.x, q.y, q.z, q.cr); }
+  if (best && Math.hypot(best[0] - me.x, best[2] - me.z) > 0.8) dir.set(best[0] - cp.x, best[1] - cp.y, best[2] - cp.z).normalize();
+}
+/** трассировка: ближайшее из стен/земли, врагов, призраков врагов друзей, ботов, друзей, прохожих, машин */
+function sbxTrace(R, ox, oy, oz, dx, dy, dz, t0, range, skip) {
+  var best = { t: range, k: 'none', o: null, head: false };
+  // стены и земля: шаг 0,7 м, потом уточнение
+  var prev = t0;
+  for (var s = t0; s < range; s += 0.7) {
+    var px = ox + dx * s, py = oy + dy * s, pz = oz + dz * s;
+    if (py < rwGroundH(px, pz, py) - 0.04 || rwInBuilding(px, pz, py) || (py < -0.3 && rwInWater(px, pz))) {
+      var a = prev, b = s; for (var k = 0; k < 5; k++) { var m = (a + b) / 2, mx = ox + dx * m, my = oy + dy * m, mzz = oz + dz * m; if (my < rwGroundH(mx, mzz, my) - 0.04 || rwInBuilding(mx, mzz, my)) b = m; else a = m; }
+      best = { t: b, k: 'wall', o: null }; break;
+    }
+    prev = s;
+  }
+  var tryP = function (x, y, z, crouch, k, o) { if (o === skip) return; var dd = (x - ox) * dx + (z - oz) * dz; if (dd < t0 - 1 || dd > best.t + 1) return; var h = rayPerson(ox, oy, oz, dx, dy, dz, x, y, z, crouch); if (h && h.t < best.t && h.t > t0 * 0.5) best = { t: h.t, k: k, o: o, head: h.head }; };
+  (R.foes || []).forEach(function (f) { if (f.st !== 'dead') tryP(f.x, f.y, f.z, f.crouch && Math.hypot(f.vx, f.vz) < 0.6, 'foe', f); });
+  for (var id in R.pfoes) { var q = R.pfoes[id]; if (!q.dead) tryP(q.x, q.y, q.z, q.cr, 'pf', q); }
+  (R.sbBots || []).forEach(function (b) { if (!b.dead) tryP(b.x, b.y, b.z, false, 'bot', b); });
+  R.list.forEach(function (c) { if (c.remote && c.foot && !c.wasted) tryP(c.x, c.y, c.z, false, 'pl', c); });
+  R.npcs.forEach(function (n) { if (n.st === 'walk' || n.st === 'flee' || n.st === 'stand') tryP(n.x, n.y, n.z, false, 'npc', n); });
+  var trySph = function (x, y, z, r, k, o) { var lx = x - ox, ly = y - oy, lz = z - oz, tc = lx * dx + ly * dy + lz * dz; if (tc < t0 || tc > best.t) return; var d2 = lx * lx + ly * ly + lz * lz - tc * tc; if (d2 < r * r) best = { t: tc - Math.sqrt(r * r - d2) * 0.7, k: k, o: o }; };
+  R.traffic.forEach(function (T) { if (!T.stolen && T.wreck <= 0) trySph(T.x, (T.y || 0) + 0.8, T.z, 1.5, 'traf', T); });
+  R.list.forEach(function (c) { if (c !== R.me && !c.foot && c.wreck <= 0 && c.M) trySph(c.x, c.y + 0.8, c.z, 1.6, 'car', c); });
+  R.parkedCars.forEach(function (P) { if (!P.taken) trySph(P.x, 0.8 + (P.y || 0), P.z, 1.5, 'pc', P); });
+  return best;
+}
+/** попадание: урон, цифры, эффекты. Вернёт {dead} или null */
+function sbxApply(R, h, w, d, base, x, y, z) {
+  var me = R.me, src = { id: me.id }, ga = sbxAudio();
+  if (h.k === 'wall') { R.fx.impact(x - d.x * 0.15, y - d.y * 0.15, z - d.z * 0.15); if (ga && Math.random() < 0.12) ga.ric(0.6); return null; }
+  if (h.k === 'foe') {
+    var f = h.o, r0 = hitDamage(w, base, h.head, f.armor), r = foeDamage(f, r0.dmg, r0.armorDmg, src);
+    sbxNum(R, x, y + 0.35, z, Math.round(r0.dmg + r0.armorDmg), h.head);
+    f.vx += d.x * w.push; f.vz += d.z * w.push; f.hitHead = h.head;
+    R.fx.emit('spark', x, y, z, '#7a0b10', h.head ? 14 : 8, 3.5, 0.45, 1.6); if (ga) ga.flesh(0.8);
+    var imp = w.push * (w.pellets || 1);
+    if (r.dead && (imp > 6 || w.id === 'deagle')) foeKnock(f, d.x * Math.min(14, imp * 0.9), 2.5 + Math.min(4, imp * 0.2), d.z * Math.min(14, imp * 0.9));
+    else if (!r.dead && w.id === 'shotgun' && Math.hypot(f.x - me.x, f.z - me.z) < 7 && Math.random() < 0.5) foeKnock(f, d.x * 8, 3, d.z * 8);
+    sbxAfterHit(R, f, r, w);
+    return r;
+  }
+  if (h.k === 'pf') { sbxHitPhantom(R, h.o, Math.round(hitDamage(w, base, h.head, 0).dmg), h.head, d.x, d.z, w.push); return { dead: false }; }
+  if (h.k === 'bot') { sbxBotHurt(R, h.o, hitDamage(w, base, h.head, h.o.armor).dmg, me, d.x * w.push, d.z * w.push, h.head); return { dead: h.o.dead }; }
+  if (h.k === 'pl') { var dm = Math.round(hitDamage(w, base, h.head, 0).dmg); netSend({ t: 'rshot', to: h.o.id, d: dm, f: 1 }); sbxNum(R, x, y + 0.35, z, dm, h.head); return { dead: false }; }
+  if (h.k === 'npc') { raceNpcHit(R, h.o, d.x * 7, d.z * 7, true); R.fx.emit('spark', x, y, z, '#7a0b10', 8, 3, 0.4, 1.6); if (R.city) cityOffense(R, 'kill'); return { dead: true }; }
+  if (h.k === 'traf') { R.trafficHit(h.o, base * 0.22); R.fx.emit('spark', x, y, z, '#ffd27a', 5, 4, 0.3, 2); if (ga && Math.random() < 0.3) ga.ric(0.5); return null; }
+  if (h.k === 'car') { if (h.o.bot || h.o.unit) R.damage(h.o, base * 0.12, 'bullet'); R.fx.emit('spark', x, y, z, '#ffd27a', 5, 4, 0.3, 2); return null; }
+  if (h.k === 'pc') { R.fx.emit('spark', x, y, z, '#ffd27a', 5, 4, 0.3, 2); return null; }
+  return null;
+}
+function sbxNum(R, x, y, z, v, crit) { if (SBX.hud && v > 0) SBX.hud.num(x, y, z, (crit ? 'КРИТ -' : '-') + v, crit); }
+function sbxLaw(R) { return !!(R.city && R.city.W.stars > 0); }
+/* после попадания во врага: розыск за полицию, награда за убитого, крики */
+function sbxAfterHit(R, f, r, w) {
+  if (f.T.law && R.city) cityOffense(R, r.dead ? 'copkill' : 'copshot');
+  if (!r.dead) return;
+  f.deathClip = Math.random() < 0.5 ? 'death' : 'death2';
+  R.sbKills[f.type] = (R.sbKills[f.type] || 0) + 1; R.stat('knock', 1); R.addPts(1);
+  var L = SBX_LOOT[f.type] || [0, 0], m = Math.round((L[0] + Math.random() * (L[1] - L[0])) / 10) * 10;
+  if (m > 0) { R.earn += m; R.toast(pick(SBX_KILL[f.type]) + ' · +' + PROFILE.rub(m), '#9be564'); } else R.toast(pick(SBX_KILL[f.type]), '#ff8c42');
+  if (!f.T.law && R.city && R.city.footSeen > 0) cityOffense(R, 'kill');
+}
+function sbxHitPhantom(R, q, dmg, head, dx, dz, push) {
+  netSend({ t: 'rfh', o: q.own, f: q.fid, d: Math.round(dmg), h: head ? 1 : 0, x: Math.round(dx * 10) / 10, z: Math.round(dz * 10) / 10, p: Math.round(push || 0) });
+  sbxNum(R, q.x, q.y + 1.95, q.z, Math.round(dmg), head); if (SBX.hud) SBX.hud.hit(false);
+}
+
+/* ---------- РПГ: ракета летит, дымит, взрывается о стену, землю, человека или машину ---------- */
+function sbxRocketFire(R, e, from) {
+  var me = R.me, cam = R.cam, dir = cam.getWorldDirection(new THREE.Vector3()), P = R.person[me.id], o;
+  if (from) { o = new THREE.Vector3(from.x, from.y, from.z); dir.set(from.dx, from.dy, from.dz); }
+  else if (R.camMode !== 2 && P && P.hero) o = P.hero.muzzle.getWorldPosition(new THREE.Vector3());
+  else o = cam.position.clone().addScaledVector(dir, 0.8).add(new THREE.Vector3(0, -0.1, 0));
+  if (!from) {
+    // прицел камеры: ракета летит в точку, куда смотрит центр экрана
+    var t0 = R.camMode === 2 ? 0.3 : Math.max(0.5, Math.hypot(cam.position.x - me.x, cam.position.z - me.z) + 0.4), cp = cam.position;
+    var h = sbxTrace(R, cp.x, cp.y, cp.z, dir.x, dir.y, dir.z, t0, 220), tx = cp.x + dir.x * h.t, ty = cp.y + dir.y * h.t, tz = cp.z + dir.z * h.t;
+    dir.set(tx - o.x, ty - o.y, tz - o.z).normalize();
+    var d = e.dirs[0]; dir.x += d[0] * 0.5; dir.z += d[1] * 0.5; dir.normalize();
+    if (!R.solo) netSend({ t: 'rsx', k: 'k', p: [o.x, o.y, o.z, dir.x, dir.y, dir.z].map(function (v) { return Math.round(v * 100) / 100; }) });
+    var ga = sbxAudio(); if (ga) ga.rocket(1);
+    R.shk.kick(-dir.x, 0.2, -dir.z, 0.06, { rp: 0.03, f: 5, d: 9, dur: 0.5 }); if (SBX.vm) SBX.vm.kick(1.5);
+    R.footPitch = clamp(R.footPitch + 0.06, -0.9, 0.8); R.sbRec = (R.sbRec || 0) + 0.06;
+    R.fx.emit('smoke', o.x - dir.x * 1.2, o.y, o.z - dir.z * 1.2, '#bbb', 10, 2, 1.2, 1.5); // выхлоп назад
+    if (R.city) cityOffense(R, 'shoot'); foeHear(R.foes || [], me.x, me.z, 90, { law: sbxLaw(R), id: me.id }); sbxPanic(R, me.x, me.z, 60);
+  }
+  var k = R.sbRk.filter(function (q) { return !q.on; })[0] || R.sbRk[0];
+  k.on = true; k.own = !from; k.x = o.x; k.y = o.y; k.z = o.z; k.vx = dir.x * 54; k.vy = dir.y * 54; k.vz = dir.z * 54; k.t = 0; k.g.visible = true;
+  k.g.position.copy(o); k.g.lookAt(o.x + dir.x, o.y + dir.y, o.z + dir.z);
+}
+function sbxRockets(R, dt) {
+  (R.sbRk || []).forEach(function (k) {
+    if (!k.on) return;
+    k.t += dt; k.vy -= 1.2 * dt; var steps = 3, sd = dt / steps;
+    for (var s = 0; s < steps && k.on; s++) {
+      k.x += k.vx * sd; k.y += k.vy * sd; k.z += k.vz * sd;
+      var hit = k.t > 4 || k.y < rwGroundH(k.x, k.z, k.y) || rwInBuilding(k.x, k.z, k.y) || (k.y < -0.2 && rwInWater(k.x, k.z));
+      if (!hit && k.t > 0.06) {
+        (R.foes || []).forEach(function (f) { if (f.st !== 'dead' && Math.hypot(f.x - k.x, f.z - k.z) < 0.7 && k.y > f.y && k.y < f.y + 1.9) hit = true; });
+        for (var id in R.pfoes) { var q = R.pfoes[id]; if (!q.dead && Math.hypot(q.x - k.x, q.z - k.z) < 0.7 && k.y > q.y && k.y < q.y + 1.9) hit = true; }
+        R.traffic.forEach(function (T) { if (!T.stolen && T.wreck <= 0 && Math.hypot(T.x - k.x, T.z - k.z) < 1.8 && k.y < 2.2) hit = true; });
+        R.list.forEach(function (c) { if (c !== R.me && !c.foot && c.wreck <= 0 && Math.hypot(c.x - k.x, c.z - k.z) < 1.9 && k.y < c.y + 2.2) hit = true; });
+        R.parkedCars.forEach(function (P) { if (!P.taken && Math.hypot(P.x - k.x, P.z - k.z) < 1.7 && k.y < 2) hit = true; });
+      }
+      if (hit) { k.on = false; k.g.visible = false; sbxExplode(R, k.x - k.vx * sd * 0.5, k.y - k.vy * sd * 0.5, k.z - k.vz * sd * 0.5, k.own); }
+    }
+    if (!k.on) return;
+    k.g.position.set(k.x, k.y, k.z); k.g.lookAt(k.x + k.vx, k.y + k.vy, k.z + k.vz);
+    R.fx.emit('smoke', k.x, k.y, k.z, '#c8c4bc', 2, 0.6, 1.4, 0.9); if (Math.random() < 0.7) R.fx.emit('fire', k.x, k.y, k.z, '#ffb050', 1, 0.5, 0.18, 0.5);
+  });
+}
+function sbxExplode(R, x, y, z, own) {
+  var me = R.me, W = WEAPONS[WIDX.rpg], rad = W.radius, ga = sbxAudio(), dcam = Math.hypot(R.cam.position.x - x, R.cam.position.z - z);
+  R.boom(x, Math.max(y, rwGroundH(x, z, y) + 0.3), z, 1.4);
+  if (ga) ga.boom(clamp(1.2 - dcam / 160, 0.15, 1.2), 0);
+  R.shk.rumble(clamp(0.5 - dcam / 120, 0, 0.5), 0.9, { f: 9, rot: 0.02 });
+  sbxPanic(R, x, z, 70); foeHear(R.foes || [], x, z, 90, { law: own && sbxLaw(R), id: own ? me.id : null });
+  if (!own) return; // взрыв друга: урон считает его игра (его враги), у меня - картинка и звук
+  if (!R.solo) netSend({ t: 'rsx', k: 'x', p: [Math.round(x * 10) / 10, Math.round(y * 10) / 10, Math.round(z * 10) / 10] });
+  var src = { id: me.id }, kills = 0;
+  (R.foes || []).forEach(function (f) {
+    if (f.st === 'dead') return; var dx = f.x - x, dz = f.z - z, dd = Math.hypot(dx, dz, f.y + 1 - y); if (dd > rad) return;
+    var k = 1 - dd / rad, dmg = W.dmg * (0.25 + 0.75 * k), ab = Math.min(f.armor, dmg * 0.3), r = foeDamage(f, dmg - ab, ab, src);
+    sbxNum(R, f.x, f.y + 1.95, f.z, Math.round(dmg), k > 0.7); var nx = dx / (Math.hypot(dx, dz) || 1), nz = dz / (Math.hypot(dx, dz) || 1);
+    foeKnock(f, nx * W.push * k, 5 + 7 * k, nz * W.push * k); sbxAfterHit(R, f, r, W); if (r.dead) kills++;
+  });
+  for (var id in R.pfoes) { var q = R.pfoes[id]; if (q.dead) continue; var dq = Math.hypot(q.x - x, q.z - z); if (dq < rad) sbxHitPhantom(R, q, W.dmg * (0.25 + 0.75 * (1 - dq / rad)), false, (q.x - x) / (dq || 1), (q.z - z) / (dq || 1), W.push); }
+  (R.sbBots || []).forEach(function (b) { var db = Math.hypot(b.x - x, b.z - z); if (!b.dead && db < rad) sbxBotHurt(R, b, W.dmg * 0.6 * (1 - db / rad), me, (b.x - x) * 2, (b.z - z) * 2); });
+  R.list.forEach(function (c) { if (c.remote && Math.hypot(c.x - x, c.z - z) < rad) netSend({ t: 'rshot', to: c.id, d: Math.round(W.dmg * 0.5 * (1 - Math.hypot(c.x - x, c.z - z) / rad)), f: c.foot ? 1 : 0 }); });
+  R.npcs.forEach(function (n) { var dn = Math.hypot(n.x - x, n.z - z); if ((n.st === 'walk' || n.st === 'flee' || n.st === 'stand') && dn < rad * 1.3) { raceNpcHit(R, n, (n.x - x) / (dn || 1) * 14, (n.z - z) / (dn || 1) * 14, false); n.vy = 8; } });
+  R.traffic.forEach(function (T) { if (!T.stolen && Math.hypot(T.x - x, T.z - z) < rad + 1.5) R.trafficHit(T, 999); });
+  R.list.forEach(function (c) { if ((c.bot || c.unit) && !c.foot && Math.hypot(c.x - x, c.z - z) < rad + 1.5) { R.damage(c, 70, 'nuke'); c.vx += (c.x - x) * 2; c.vz += (c.z - z) * 2; } });
+  if (R.city && R.city.units) R.city.units.forEach(function (u) { var du = Math.hypot(u.x - x, u.z - z); if (du < rad + 1.5) { R.damage(u, 80, 'nuke'); u.vx += (u.x - x) / (du || 1) * 12; u.vz += (u.z - z) / (du || 1) * 12; } });
+  R.props.forEach(function (P) { if (P.st) return; var dx = P.x - x, dz = P.z - z, dd = Math.hypot(dx, dz); if (dd > rad * 1.6) return; R.knock(P, R.propK[P.k].D, { x: x, z: z, vx: dx / (dd || 1) * 20, vz: dz / (dd || 1) * 20 }, 20, false); });
+  var dm = Math.hypot(me.x - x, me.z - z, me.y + 1 - y);
+  if (dm < rad) { if (me.foot) { sbxHurt(R, me, W.dmg * 0.55 * (1 - dm / rad), 'boom'); me.down = 1.3; me.vx += (me.x - x) / (dm || 1) * 9; me.vz += (me.z - z) / (dm || 1) * 9; } else R.damage(me, 40 * (1 - dm / rad), 'nuke'); }
+  if (R.city) cityOffense(R, 'smash', 3);
+  if (kills > 1) R.toast('МУЛЬТИКИЛЛ ×' + kills, '#FFD400', 'b');
+}
+
+/* ---------- прохожие разбегаются от стрельбы ---------- */
+function sbxPanic(R, x, z, r) {
+  R.npcs.forEach(function (n) {
+    if (n.st !== 'walk' && n.st !== 'stand') return; var dx = n.x - x, dz = n.z - z, d = Math.hypot(dx, dz); if (d > r) return;
+    n.st = 'flee'; n.t = 3 + Math.random() * 2; var l = d || 1, a = Math.atan2(dx, dz) + (Math.random() - 0.5) * 0.8; n.vx = Math.sin(a) * 5.6; n.vz = Math.cos(a) * 5.6; void l;
+    if (Math.random() < 0.15) raceNpcSay(R, n, pick(['Стреляют!', 'Мама!', 'Полиция!', 'Ложись!', 'Ну нафиг', 'Это Гегич опять!']), true);
+  });
+}
+
+/* ---------- урон игроку: броня берёт 60%, смерть - больница ---------- */
+function sbxHurt(R, p, amt, why, src) {
+  if (!p.local || p.wasted || R.jail > 0) return;
+  var a = p.armorF || 0, ab = Math.min(a, amt * 0.6); p.armorF = a - ab; amt -= ab;
+  p.hp -= amt; p.lastDmg = R.t; $('rDmg').classList.add('on'); setTimeout(function () { $('rDmg').classList.remove('on'); }, 160);
+  if (SBX.hud) SBX.hud.hurt(amt + ab); R.shk.kick(Math.random() - 0.5, 0, Math.random() - 0.5, 0.02, { rp: 0.01, f: 8, d: 12, dur: 0.25 }); hap('light');
+  var P = R.person[p.id]; if (P && P.hero && amt > 6) P.hero.hit();
+  if (p.hp > 0) return;
+  p.wasted = true; p.hp = 0; R.sbDeaths++; $('rWasted').classList.add('on'); Snd.die();
+  R.toast(why === 'car' ? 'ТЕБЯ СБИЛИ!' : why === 'boom' ? 'ПОДОРВАЛСЯ!' : why === 'melee' ? 'ЗАБИЛИ НАСМЕРТЬ' : 'ТЕБЯ ПОДСТРЕЛИЛИ!', '#D9261C', 'b');
+  if (!R.solo) coopEv(R, 'dead');
+  R.sbWastedT = 3.2; // больница - по времени игры (пауза не торопит)
+}
+function sbxRespawn(R) {
+  var me = R.me; $('rWasted').classList.remove('on');
+  var bill = Math.min(Math.round((R.earn || 0) * 0.1 / 10) * 10, 2000); R.earn = Math.max(0, (R.earn || 0) - bill);
+  if (R.city) { var C = R.city, W = C.W, ev = W.evaded, bo = W.bounty, mx = W.maxStars; C.units.slice().forEach(function (c) { cityUnitDrop(R, c); }); C.units.length = 0; W.reset(); W.evaded = ev; W.bounty = bo; W.maxStars = mx; C.heli.on = false; C.seen = false; C.footSeen = 0; C.spawnT = 8; C.offT = {}; R.ar = 0; }
+  (R.foes || []).forEach(function (f) { if (f.T.law) f.deadT = 99, f.st = 'dead'; else { f.hostile = false; f.tgt = null; f.tgtId = undefined; f.alertT = 0; } });
+  // больница: ближайшая к месту улица в 60-120 м
+  var s = sbxSpot(R, 40, 110, false) || [me.x, me.z]; me.x = s[0]; me.z = s[1]; me.y = rwGroundH(me.x, me.z, 2); me.vx = me.vz = 0;
+  me.wasted = false; me.hp = 100; me.armorF = 30; me.down = 0; me.foot = true; R.camPos = null; R.frig.reset();
+  R.toast('ВЫПИСАЛИ ИЗ БОЛЬНИЦЫ' + (bill ? ' · СЧЁТ ' + PROFILE.rub(bill) : ''), '#7bdff2', 'b'); R.toast('розыск снят, бандиты тебя забыли', '#aab0bc');
+}
+
+/* ---------- точки на тротуаре в кольце вокруг игрока (лучше - за спиной у камеры) ---------- */
+function sbxSpot(R, dmin, dmax, hidden) {
+  var me = R.me, V = RW.gv, near = RW.vgrid ? rwVertsNear(me.x, me.z, dmax) : null; if (!near || !near.length) return null;
+  var cf = R.cam.getWorldDirection(SBX_V3), best = null;
+  for (var tr = 0; tr < 30; tr++) {
+    var v = V[near[Math.floor(Math.random() * near.length)]]; if (!v || v.round || v.k === 'pier' || !v.n || !v.n.length) continue;
+    var u = V[v.n[Math.floor(Math.random() * v.n.length)]], side = Math.random() < 0.5 ? -1 : 1, dx = u.x - v.x, dz = u.z - v.z, l = Math.hypot(dx, dz) || 1, off = Math.min(v.w, u.w) / 2 + 2.2, f = Math.random();
+    var x = v.x + dx * f - dz / l * off * side, z = v.z + dz * f + dx / l * off * side, d = Math.hypot(x - me.x, z - me.z);
+    if (d < dmin || d > dmax || rwInWater(x, z) || rwInBuilding(x, z, rwBaseY(x, z) + 0.6)) continue;
+    var dot = ((x - me.x) * cf.x + (z - me.z) * cf.z) / d;
+    if (hidden && dot > 0.35 && rwLOS(R.cam.position.x, R.cam.position.y, R.cam.position.z, x, rwBaseY(x, z) + 1.5, z) && tr < 24) { best = best || [x, z]; continue; }
+    return [x, z];
+  }
+  return best;
+}
+
+/* ---------- враги: режиссёр (сколько и кого), ИИ, действия, отрисовка ---------- */
+function sbxFoeSpawn(R, type, x, z, home) {
+  var f = makeFoe(type, x, rwGroundH(x, z, rwBaseY(x, z) + 1), z, Math.random, ++R.foeId);
+  if (home) f.home = home;
+  var L = type === 'thug' ? { sx: 'm', top: pick([0x23262e, 0x1d3a6e, 0x7a1f2b, 0x2a6f6f, 0x3c4a3a]), bot: pick([0x1d1f26, 0x2b3448]), shoe: 0xe8e8e8, hair: 0x16100c, skin: Math.random() * 0.12, style: 2, flags: Math.random() < 0.5 ? PFLAG.hat : 0 }
+    : type === 'bandit' ? { sx: 'm', top: 0x16171c, bot: 0x16171c, shoe: 0xe8e8e8, hair: 0x111111, skin: Math.random() * 0.1, style: 2, flags: PFLAG.gun | (Math.random() < 0.6 ? PFLAG.mask : 0) }
+    : type === 'gunner' ? banditLook(0)
+    : type === 'cop' ? { sx: Math.random() < 0.2 ? 'f' : 'm', top: 0x2b3448, bot: 0x22283a, shoe: 0x111111, hair: 0x2a1a10, skin: Math.random() * 0.12, style: 2, flags: PFLAG.gun | PFLAG.hat }
+    : { sx: 'm', top: 0x1e2226, bot: 0x1e2226, shoe: 0x111111, hair: 0x111111, skin: 0, style: 2, flags: PFLAG.gun | PFLAG.mask | PFLAG.hat };
+  f.look = L; f.clip = 'look'; f.at = Math.random() * 2;
+  R.foes.push(f); return f;
+}
+function sbxFoeW(R) {
+  var me = R.me, W = R.sbW || (R.sbW = { rng: Math.random, los: rwLOS, ground: function (x, z, y) { return rwGroundH(x, z, y); }, targets: [], coverCalls: 2,
+    free: function (x, z) { return !rwInWater(x, z) && !rwInBuilding(x, z, rwBaseY(x, z) + 0.6); }, move: sbxMove });
+  W.t = R.t; W.coverCalls = 2; var T = W.targets; T.length = 0;
+  var law = sbxLaw(R);
+  if (!me.wasted && !(R.jail > 0)) T.push({ id: me.id, x: me.x, y: me.y, z: me.z, vx: me.vx, vz: me.vz, alive: true, law: law, me: true, car: !me.foot });
+  (R.sbBots || []).forEach(function (b) { if (!b.dead) T.push({ id: b.id, x: b.x, y: b.y, z: b.z, vx: b.vx, vz: b.vz, alive: true, law: !!b.wanted, bot: b }); });
+  return W;
+}
+/** движение пешехода с упором в дома и столбы (как raceFootStep); вернёт true, если упёрся */
+function sbxMove(p, vx, vz, dt) {
+  var nx = p.x + vx * dt, nz = p.z + vz * dt, r = 0.4, ox = nx, oz = nz;
+  if (rwInWater(nx, nz)) { nx = p.x; nz = p.z; }
+  var L = rwQuery(nx, nz, r + 1);
+  for (var i = 0; i < L.length; i++) {
+    var c = L[i]; if (p.y > (c.h || 99) - 0.4 || p.y + 1.7 < (c.y0 || 0) || c.plat && p.y >= c.h - 0.8) continue;
+    if (c.box) { var qx = clamp(nx, c.x0, c.x1), qz = clamp(nz, c.z0, c.z1), dx = nx - qx, dz = nz - qz, d = Math.hypot(dx, dz); if (d < r) { if (d < 1e-4) { nx = p.x; nz = p.z; } else { nx = qx + dx / d * r; nz = qz + dz / d * r; } } }
+    else if (c.seg) { var sh = rwSegHit(c, nx, nz, r); if (sh) { nx += sh.nx * sh.pen; nz += sh.nz * sh.pen; } }
+    else { var ex = nx - c.x, ez = nz - c.z, e = Math.hypot(ex, ez); if (e < c.r + r) { if (e < 1e-4) { ex = 1; e = 1; } nx = c.x + ex / e * (c.r + r); nz = c.z + ez / e * (c.r + r); } }
+  }
+  var h = rwGroundH(nx, nz, p.y);
+  if (h - p.y > 0.7) { nx = p.x; nz = p.z; h = rwGroundH(nx, nz, p.y); }
+  var moved = Math.hypot(nx - p.x, nz - p.z), want = Math.hypot(vx, vz) * dt;
+  p.x = nx; p.z = nz;
+  if (!p.knock || !p.knock.air) { if (h < p.y - 0.05) { p.fy = (p.fy || 0) - 22 * dt; p.y = Math.max(h, p.y + p.fy * dt); } else { p.y = h; p.fy = 0; } }
+  void ox; void oz;
+  return want > 0.001 && moved < want * 0.5;
+}
+function sbxFoes(R, dt) {
+  var me = R.me, D = R.sbD, foes = R.foes, W = sbxFoeW(R), cap = QL.Q.id === 'low' ? 9 : QL.Q.id === 'medium' ? 12 : SBX.foeMax;
+  // режиссёр раз в секунду
+  D.tick -= dt;
+  if (D.tick <= 0 && !R.frozen) {
+    D.tick = 1;
+    for (var i = foes.length - 1; i >= 0; i--) { var f = foes[i], d = Math.hypot(f.x - me.x, f.z - me.z); if ((f.st === 'dead' && f.deadT > 22) || d > 175 || (f.T.law && !sbxLaw(R) && !f.angry && d > 70 && f.hostile)) foes.splice(i, 1); }
+    var alive = foes.filter(function (q) { return q.st !== 'dead'; }), gang = alive.filter(function (q) { return !q.T.law; }).length, law = alive.filter(function (q) { return q.T.law; }).length;
+    var stars = R.city ? R.city.W.stars : 0, mins = R.t / 60;
+    D.gangT -= 1;
+    var wantG = Math.min(10, 5 + Math.floor(mins / 2));
+    if (gang < wantG && D.gangT <= 0 && alive.length < cap) {
+      D.gangT = 7 + Math.random() * 7;
+      var s = sbxSpot(R, 45, 115, true);
+      if (s) { var n = 2 + Math.floor(Math.random() * (mins > 3 ? 3 : 2)), home = { x: s[0], z: s[1] };
+        for (var k = 0; k < n && alive.length + k < cap; k++) { var r = Math.random(), t = r < 0.5 - Math.min(0.2, mins * 0.03) ? 'thug' : r < 0.85 ? 'bandit' : 'gunner'; sbxFoeSpawn(R, t, s[0] + (Math.random() - 0.5) * 4, s[1] + (Math.random() - 0.5) * 4, home); } }
+    }
+    // пешая полиция: спокойный патруль без розыска, по звёздам - ППС и ОМОН
+    var wantL = [1, 2, 3, 4, 6, 7][stars] || 0;
+    D.lawT -= 1;
+    if (law < wantL && D.lawT <= 0 && alive.length < cap + 2) {
+      D.lawT = stars ? 4 : 20;
+      var s2 = sbxSpot(R, stars ? 35 : 60, stars ? 80 : 130, true);
+      if (s2) { var n2 = stars ? Math.min(wantL - law, stars >= 3 ? 3 : 2) : 1;
+        for (var k2 = 0; k2 < n2; k2++) { var lf = sbxFoeSpawn(R, stars >= 3 && Math.random() < 0.65 ? 'swat' : 'cop', s2[0] + (Math.random() - 0.5) * 3, s2[1] + (Math.random() - 0.5) * 3, { x: s2[0], z: s2[1] }); if (stars) { lf.hostile = true; lf.alertT = 30; lf.lastSeen = { x: me.x, z: me.z }; lf.st = 'alert'; } } }
+    }
+  }
+  // ИИ и действия
+  var ga = sbxAudio(), cpos = R.cam.position;
+  for (var j = 0; j < foes.length; j++) {
+    var f2 = foes[j];
+    if (Math.hypot(f2.x - me.x, f2.z - me.z) > 150 && f2.st !== 'dead') { f2.vx = f2.vz = 0; continue; }
+    foeTick(f2, dt, W);
+    if (f2.T.law && f2.st !== 'dead' && f2.los && f2.tgt && f2.tgt.me && R.city) R.city.footSeen = 0.6;
+    for (var a = 0; a < f2.act.length; a++) sbxFoeAct(R, f2, f2.act[a], ga, cpos);
+    pplNpcClip(f2, foeClip(f2)); pplNpcAnim(f2, dt, Math.hypot(f2.vx, f2.vz));
+  }
+}
+function sbxFoeAct(R, f, A, ga, cpos) {
+  var me = R.me, dc = Math.hypot(f.x - cpos.x, f.z - cpos.z), vol = clamp(1 - dc / 140, 0, 1), pan = clamp(((f.x - cpos.x) * Math.cos(R.footYaw) - (f.z - cpos.z) * Math.sin(R.footYaw)) / (dc || 1), -1, 1);
+  if (A.a === 'shoot') {
+    var t = A.tgt, yw = f.yaw, mx = f.x + Math.sin(yw) * 0.55, my = f.y + (f.crouch ? 1.05 : 1.42), mz = f.z + Math.cos(yw) * 0.55;
+    var tx = t.x, ty = t.y + (t.car ? 0.9 : 1.2), tz = t.z;
+    if (!A.hit) { var ang = Math.random() * 6.28, off = 0.8 + Math.random() * 2.2; tx += Math.cos(ang) * off; tz += Math.sin(ang) * off; ty += (Math.random() - 0.3) * 1.2; }
+    // пуля летит дальше цели, если промах - до стены
+    var dx = tx - mx, dy = ty - my, dz = tz - mz, l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l;
+    var ex = tx, ey = ty, ez = tz;
+    if (!A.hit) { var h = sbxTrace(R, mx, my, mz, dx, dy, dz, 0.5, l + 25, f); ex = mx + dx * h.t; ey = my + dy * h.t; ez = mz + dz * h.t; if (h.k === 'wall') R.fx.impact(ex, ey, ez); if (h.k === 'foe' && h.o !== f) { var rf = foeDamage(h.o, A.dmg * 0.7, 0, { id: 'ff' }); void rf; } }
+    raceTracer(R, mx, my, mz, ex, ey, ez);
+    R.fx.gpu.one('flash', mx, my, mz, 0, 0, 0, 0.05, '#ffcf80', 0.6); f.shooting = 0.2;
+    if (ga) ga.shot(A.kind === 'rifle' ? 'rifle' : 'pistol', vol * 0.85, pan);
+    if (A.hit) {
+      if (t.me) { if (me.foot) sbxHurt(R, me, A.dmg, 'shot', f); else { R.damage(me, A.dmg * 0.35, 'bullet'); RA.ping(); } }
+      else if (t.bot) sbxBotHurt(R, t.bot, A.dmg, f, 0, 0);
+    } else if (t.me && ga) {
+      // пролёт пули рядом: «вжик»
+      var px = me.x - mx, pz = me.z - mz, tp = px * dx + pz * dz, qx = px - dx * tp, qz = pz - dz * tp; if (tp > 0 && Math.hypot(qx, qz) < 3) ga.whiz(0.8);
+    }
+  } else if (A.a === 'melee') {
+    var t2 = A.tgt;
+    if (t2.me && me.foot) { sbxHurt(R, me, A.dmg, 'melee', f); var nx = me.x - f.x, nz = me.z - f.z, nl = Math.hypot(nx, nz) || 1; me.vx += nx / nl * A.push; me.vz += nz / nl * A.push; if (A.clip === 'kick') me.down = 0.9; if (ga) ga.swing(A.clip === 'kick' ? 'kick' : 'punch', true, vol); }
+    else if (t2.bot) sbxBotHurt(R, t2.bot, A.dmg, f, 0, 0);
+  } else if (A.a === 'say') { if (dc < 45) raceNpcSay(R, f, A.text, true); }
+  else if (A.a === 'die') { f.deathClip = f.deathClip || (Math.random() < 0.5 ? 'death' : 'death2'); if (ga) ga.flesh(vol); }
+  else if (A.a === 'land') { R.fx.emit('dust', f.x, f.y + 0.2, f.z, '#857b70', 4, 1.5, 0.6, 1); }
+}
+/* в толпу: враги (свои и призраки друзей) */
+function sbxFoesDraw(R, C) {
+  (R.foes || []).forEach(function (f) {
+    if (Math.hypot(f.x - R.me.x, f.z - R.me.z) > 160) return;
+    if (f.st === 'dead' && f.deadT > 20) return;
+    C.add({ x: f.x, y: f.y, z: f.z, yaw: f.yaw + Math.PI, look: f.look, clip: f.clip || 'look', t: f.at || 0, clip2: f.clip2, t2: f.t2, w2: f.w2 });
+  });
+  for (var id in R.pfoes) { var q = R.pfoes[id]; C.add({ x: q.x, y: q.y, z: q.z, yaw: q.yaw + Math.PI, look: q.look, clip: q.clip, t: q.at || 0, clip2: q.clip2, t2: q.t2, w2: q.w2 }); }
+}
+
+/* ---------- боты-игроки (если играешь один): гуляют, дерутся с бандитами, прыгают, меняют стволы ---------- */
+function sbxBotsStart(R) {
+  if (!PPL.ready) return;
+  var n = QL.Q.id === 'low' ? 1 : QL.Q.id === 'medium' ? 2 : 3, nicks = SBX.botNicks.slice().sort(function () { return Math.random() - 0.5; });
+  for (var i = 0; i < n; i++) {
+    var s = sbxSpot(R, 25, 70, false); if (!s) continue;
+    var h = pplHero(i % 3 === 1 ? 'vasya' : 'gegich'); if (i % 3 !== 1) heroLook(h, pick(['courier', 'sport', 'leather', 'night', 'major', 'classic']));
+    h.root.visible = true; R.scene.add(h.root);
+    var b = { id: 'bot' + i, nick: nicks[i], x: s[0], z: s[1], y: rwGroundH(s[0], s[1], 2), a: Math.random() * 6.28, vx: 0, vz: 0, hp: 100, armor: 50, h: h, rider: new Rider(h), wid: pick(['ak', 'deagle', 'shotgun', 'ak']), ars: new Arsenal(), aimP: 0, tgt: null, wp: null, t: 0, dead: false, deadT: 0, jumpT: 3 + Math.random() * 6, angry: 0, losT: 0, los: false };
+    b.ars.select(WIDX[b.wid]); b.rider.mode = 'foot';
+    R.sbBots.push(b);
+  }
+}
+function sbxBotHurt(R, b, dmg, by, pvx, pvz, head) {
+  if (b.dead) return;
+  var ab = Math.min(b.armor, dmg * 0.6); b.armor -= ab; dmg -= ab; b.hp -= dmg; b.showBar = 4; b.vx += pvx || 0; b.vz += pvz || 0;
+  if (by === R.me) { b.angry = 15; sbxNum(R, b.x, b.y + 1.95, b.z, Math.round(dmg + ab), !!head); }
+  b.h.hit();
+  if (b.hp <= 0) { b.dead = true; b.deadT = 0; b.hp = 0; R.toast(b.nick + (by === R.me ? ' ВЫБЫЛ ОТ ТЕБЯ' : ' ВЫБЫЛ'), by === R.me ? '#ff8c42' : '#aab0bc'); }
+}
+function sbxBots(R, dt) {
+  var me = R.me, ga = sbxAudio(), cpos = R.cam.position;
+  R.sbBots.forEach(function (b) {
+    b.t += dt; b.showBar = Math.max(0, (b.showBar || 0) - dt); if (b.angry > 0) b.angry -= dt;
+    if (b.dead) {
+      b.deadT += dt; b.rider.update(dt, { x: b.x, y: b.y, z: b.z, a: b.a, vx: 0, vz: 0, aim: 0, dead: true, wid: b.wid }, function (x, z) { return rwGroundH(x, z, b.y); });
+      if (b.deadT > 9) { var s0 = sbxSpot(R, 40, 90, true); if (s0) { b.x = s0[0]; b.z = s0[1]; b.y = rwGroundH(b.x, b.z, 2); } b.dead = false; b.hp = 100; b.armor = 50; b.h.release(0.2); b.rider.st = 'ok'; R.toast(b.nick + ' СНОВА В ИГРЕ', '#7bdff2'); }
+      return;
+    }
+    // далеко убежал от игрока - переносим поближе (за кадр)
+    if (Math.hypot(b.x - me.x, b.z - me.z) > 160) { var s1 = sbxSpot(R, 40, 90, true); if (s1) { b.x = s1[0]; b.z = s1[1]; b.y = rwGroundH(b.x, b.z, 2); } }
+    // цель: ближайший враждебный враг или игрок, если он обидел бота
+    b.losT -= dt;
+    if (b.losT <= 0) {
+      b.losT = 0.35; b.tgt = null; var bd = 45;
+      (R.foes || []).forEach(function (f) { if (f.st === 'dead' || (f.T.law && !b.wanted)) return; if (!f.hostile && f.T.law) return; var d = Math.hypot(f.x - b.x, f.z - b.z); if (d < bd) { bd = d; b.tgt = f; } });
+      if (b.angry > 0 && !me.wasted) { var dm = Math.hypot(me.x - b.x, me.z - b.z); if (dm < 50) { b.tgt = me; bd = dm; } }
+      b.los = !!b.tgt && rwLOS(b.x, b.y + 1.5, b.z, b.tgt.x, b.tgt.y + 1.3, b.tgt.z);
+    }
+    var mx = 0, mz = 0, sp = 0, A = b.ars, ev = [], t = b.tgt;
+    if (t && b.los) {
+      var d = Math.hypot(t.x - b.x, t.z - b.z), ux = (t.x - b.x) / (d || 1), uz = (t.z - b.z) / (d || 1), want = A.w.id === 'shotgun' ? 9 : 18;
+      var fw = d > want + 5 ? 1 : d < want - 6 ? -0.7 : 0, side = Math.sin(b.t * 0.9) > 0 ? 1 : -1;
+      mx = ux * fw + uz * side * 0.6; mz = uz * fw - ux * side * 0.6; sp = 3.2;
+      b.a += sbxNorm(Math.atan2(-ux, -uz) - b.a) * Math.min(1, dt * 8);
+      b.aimP = Math.atan2(t.y + 1.2 - (b.y + 1.45), d);
+      ev = A.update(dt, Math.cos(sbxNorm(Math.atan2(-ux, -uz) - b.a)) > 0.95, false, true, true);
+    } else {
+      ev = A.update(dt, false, false, false, false);
+      if (!b.wp || b.t > b.wpT || Math.hypot(b.wp.x - b.x, b.wp.z - b.z) < 2) { var s = sbxSpot(R, 15, 60, false); b.wp = s ? { x: s[0], z: s[1] } : null; b.wpT = b.t + 15; if (Math.random() < 0.15) { b.ars.select(pick([2, 3, 3, 4, 4, 2, 5])); b.wid = b.ars.w.id; } }
+      if (b.wp) { var ww = Math.hypot(b.wp.x - b.x, b.wp.z - b.z) || 1; mx = (b.wp.x - b.x) / ww; mz = (b.wp.z - b.z) / ww; sp = Math.random() < 0.001 ? 0 : (b.run ? 6.2 : 4.3); }
+      if (Math.random() < dt * 0.08) b.run = !b.run;
+      if (Math.hypot(mx, mz) > 0.1) b.a += sbxNorm(Math.atan2(-mx, -mz) - b.a) * Math.min(1, dt * 7);
+      b.aimP *= 0.9;
+    }
+    b.wid = A.w.id;
+    // огонь бота: луч с разбросом в цель
+    ev.forEach(function (e) {
+      if (e.e === 'fire' && t) {
+        var ox = b.x - Math.sin(b.a) * 0.5, oy = b.y + 1.42, oz = b.z - Math.cos(b.a) * 0.5, tx = t.x - ox, ty = t.y + 1.2 - oy, tz = t.z - oz, l = Math.hypot(tx, ty, tz) || 1;
+        e.dirs.forEach(function (dd, k) {
+          var dx = tx / l + dd[0] * 2 + (Math.random() - 0.5) * 0.06, dy = ty / l + dd[1] * 2 + (Math.random() - 0.5) * 0.04, dz = tz / l + (Math.random() - 0.5) * 0.06, n = Math.hypot(dx, dy, dz); dx /= n; dy /= n; dz /= n;
+          if (e.w.kind === 'rocket') { sbxRocketFire(R, e, { x: ox, y: oy, z: oz, dx: dx, dy: dy, dz: dz }); return; }
+          var h = sbxTrace(R, ox, oy, oz, dx, dy, dz, 0.4, e.w.range, b), ex = ox + dx * h.t, ey = oy + dy * h.t, ez = oz + dz * h.t;
+          if (h.k === 'foe') { var r = foeDamage(h.o, hitDamage(e.w, dmgAt(e.w, h.t), h.head, h.o.armor).dmg * 0.6, 0, { id: b.id }); if (r.dead) { h.o.deathClip = 'death2'; foeKnock(h.o, dx * 4, 2, dz * 4); } }
+          else if (h.k === 'wall') R.fx.impact(ex, ey, ez);
+          else if (h.k === 'pl' || (t === me && h.t >= l - 1.5 && Math.random() < 0.35)) { if (me.foot) sbxHurt(R, me, e.w.dmg * 0.4, 'shot'); }
+          if (k < 3) raceTracer(R, ox, oy, oz, ex, ey, ez);
+        });
+        b.h.shot(); R.fx.gpu.one('flash', ox, oy, oz, 0, 0, 0, 0.05, '#ffcf80', 0.6);
+        var dc = Math.hypot(b.x - cpos.x, b.z - cpos.z); if (ga) ga.shot(e.w.sfx, clamp(1 - dc / 140, 0, 1) * 0.85, 0);
+        foeHear(R.foes || [], b.x, b.z, 50, { law: !!b.wanted, id: b.id });
+      } else if (e.e === 'reload') b.h.playUpper('reload', { speed: 1.7 / e.t });
+    });
+    // прыжки иногда (как живые игроки)
+    b.jumpT -= dt; if (b.jumpT <= 0 && !b.jy) { b.jumpT = 4 + Math.random() * 9; b.jy = 6; b.h.play('jumpS', { fade: 0.08, speed: 2.2, then: function (h) { h.play('jumpL', { fade: 0.1 }); } }); }
+    if (b.jy !== undefined && b.jy !== false) { b.jy -= 22 * dt; b.y += b.jy * dt; var g = rwGroundH(b.x, b.z, b.y); if (b.y <= g && b.jy < 0) { b.y = g; b.jy = false; b.h.play('land', { fade: 0.06, speed: 1.6 }); } }
+    var acc = Math.min(1, dt * 8); b.vx += (mx * sp - b.vx) * acc; b.vz += (mz * sp - b.vz) * acc;
+    if (sbxMove(b, b.vx, b.vz, dt) && !t) b.wp = null;
+    if (b.jy === false || b.jy === undefined) { /* земля - в sbxMove */ }
+    var aimOn = !!t && b.los && A.w.kind !== 'melee';
+    b.rider.update(dt, { x: b.x, y: b.y, z: b.z, a: b.a, vx: b.vx, vz: b.vz, aim: aimOn ? 1 : 0, pitch: clamp(b.aimP / 0.8, -1, 1), wid: b.wid, twY: 0, twP: b.aimP, tw: aimOn ? 1 : 0.6, dead: false }, function (x, z) { return rwGroundH(x, z, b.y); });
+  });
+}
+
+/* ---------- HUD песочницы: здоровье, оружие, прицел, полоски врагов, цифры урона (после камеры) ---------- */
+var SBX_P = new THREE.Vector3();
+function sbxDraw(R, rdt) {
+  var H = SBX.hud; if (!H) return;
+  var me = R.me, A = R.ars, cam = R.cam, W2 = window.innerWidth / 2, H2 = window.innerHeight / 2;
+  H.vitals(me.foot ? me.hp : Math.max(0, me.hp), me.foot ? (me.armorF || 0) : 0, rdt);
+  if (A) { var w = A.w; H.weapon(A.cur, w.kind === 'melee' ? null : A.mag[A.cur], w.mag || 1, A.relK); }
+  var proj = function (x, y, z) { SBX_P.set(x, y, z).project(cam); return [(SBX_P.x + 1) * W2, (1 - SBX_P.y) * H2, SBX_P.z < 1 && SBX_P.z > -1]; };
+  // прицел: раскрытие по разбросу, красный - если враг в центре
+  if (me.foot && A) {
+    var sp = A.spreadNow(Math.hypot(me.vx, me.vz) > 1.2, R.aimHeld || R.camMode === 2), px = Math.tan(sp) / Math.tan(cam.fov * Math.PI / 360) * H2;
+    var onFoe = false; if (A.w.kind !== 'melee') { var d = cam.getWorldDirection(SBX_V2); var h = sbxAimCache(R, d); onFoe = h === 'foe'; }
+    H.crosshair(4 + px, A.w.kind === 'melee' ? 'melee' : (onFoe ? 'gun foe' : 'gun'));
+  }
+  // полоски жизни: враги в бою или раненые, друзья и боты - всегда (ближе 70 м)
+  H.begin();
+  var cp = cam.position, n = 0, Q = [], placed = [];
+  var bar = function (x, y, z, hp, ar, name, type, col, force) { var d = Math.hypot(x - cp.x, z - cp.z); if (d <= 70) Q.push([d, x, y, z, hp, ar, name, type, col, force]); };
+  (R.foes || []).forEach(function (f) {
+    if (f.st === 'dead') return;
+    var show = f.hostile || f.showBar > 0 || f.hp < f.hp0; if (!show) return;
+    if (Math.hypot(f.x - cp.x, f.z - cp.z) > 15 && !rwLOS(cp.x, cp.y, cp.z, f.x, f.y + 1.9, f.z)) return;
+    bar(f.x, f.y + (f.crouch ? 1.5 : 2.05), f.z, f.hp / f.hp0, f.armor0 ? f.armor / f.armor0 : 0, f.name, f.T.name, f.T.color);
+  });
+  for (var id in R.pfoes) { var q = R.pfoes[id]; if (!q.dead && q.hb) bar(q.x, q.y + 2.05, q.z, q.hp, 0, q.nm || '', q.tn || '', q.col || '#ff5a5f'); }
+  (R.sbBots || []).forEach(function (b) { if (!b.dead) bar(b.x, b.y + 2.1, b.z, b.hp / 100, b.armor / 100, b.nick, 'ИГРОК', '#7bdff2', true); });
+  R.list.forEach(function (c) { if (c.remote && !c.gone) { var y = c.foot ? c.y + 2.1 : c.y + 2.3; bar(c.x, y, c.z, clamp((c.hp || 0) / 100, 0, 1), 0, c.nick || 'Игрок', c.stars ? starsTxt(c.stars).replace(/☆/g, '') : 'ДРУГ', '#ffd23f', true); } });
+  // ближние - первыми; полоска, которая налезла бы на уже стоящую, не рисуется (толпа не превращается в кашу)
+  Q.sort(function (a, b) { return a[0] - b[0]; });
+  for (var qi = 0; qi < Q.length && n < 12; qi++) {
+    var q = Q[qi], p = proj(q[1], q[2], q[3]); if (!p[2]) continue;
+    var sc = clamp(1.15 - q[0] / 90, 0.55, 1.1), w2 = 46 * sc, h2 = 22 * sc, hit = false;
+    for (var pi = 0; pi < placed.length && !hit; pi++) { var o = placed[pi]; if (Math.abs(o[0] - p[0]) < (o[2] + w2) * 0.9 && Math.abs(o[1] - p[1]) < (o[3] + h2) * 0.5) hit = true; }
+    if (hit) continue;
+    placed.push([p[0], p[1], w2, h2]); H.bar(p[0], p[1], q[4], q[5], q[6], q[7], q[8], q[9] ? 1 : clamp(1.4 - q[0] / 60, 0.3, 1), sc); n++;
+  }
+  H.end();
+  H.numsTick(rdt, proj);
+}
+function sbxAimCache(R, d) {
+  var t = performance.now(); if (R._aimC && t - R._aimC.t < 90) return R._aimC.k;
+  var me = R.me, cp = R.cam.position, t0 = R.camMode === 2 ? 0.3 : Math.max(0.5, Math.hypot(cp.x - me.x, cp.z - me.z) + 0.4);
+  var h = sbxTrace(R, cp.x, cp.y, cp.z, d.x, d.y, d.z, t0, R.ars.w.range || 100);
+  R._aimC = { t: t, k: h.k === 'foe' || h.k === 'pf' ? 'foe' : h.k }; return R._aimC.k;
+}
+
+/* ---------- сеть: оружие и прицел в 'rs', действия 'rsx', враги друзей 'rfo' (4 раза в секунду), попадания 'rfh' ---------- */
+function sbxNetKey(R) { var me = R.me; return me.foot && R.ars ? R.ars.cur + (me.sbAim ? 'A' : '') + Math.round((R.footPitch || 0) * 8) + '|' + Math.round(sbxNorm(R.footYaw - me.a) * 6) + (me.wasted ? 'W' : '') : ''; }
+function sbxNetFields(R, p) { var me = R.me; if (!me.foot || !R.ars) return; p.sw = [R.ars.cur, me.sbAim ? 1 : 0, Math.round((R.footPitch || 0) * 100), Math.round((R.footYaw || 0) * 100)]; if (me.wasted) p.dd = 1; if (me.armorF) p.af = Math.round(me.armorF); }
+function sbxNetIn(R, o, m) { // из 'rs' друга
+  if (!m.sw || !Array.isArray(m.sw)) { o.sbW = 'ak'; return; }
+  var w = WEAPONS[m.sw[0] | 0]; o.sbW = w ? w.id : 'ak'; o.sbAim = !!m.sw[1]; o.sbPit = (m.sw[2] || 0) / 100; o.sbYaw = (m.sw[3] || 0) / 100; o.wasted = !!m.dd;
+}
+function sbxNet(R, m) {
+  var o = R.byId[m._f];
+  if (m.t === 'rsx') {
+    if (!o) return true; o.sbEv = o.sbEv || [];
+    var ga = sbxAudio(), dc = Math.hypot(o.x - R.cam.position.x, o.z - R.cam.position.z), vol = clamp(1 - dc / 140, 0, 1);
+    if (m.k === 'w') { var w = WEAPONS[m.w | 0]; if (w) o.sbW = w.id; o.sbEv.push({ k: 'draw' }); }
+    else if (m.k === 'm') { o.sbEv.push({ k: 'sw', clip: String(m.c || 'jab'), sp: 1.35, up: !!m.u }); if (ga && dc < 30) ga.swing('punch', false, vol); }
+    else if (m.k === 'r') o.sbEv.push({ k: 'rel', t: (m.d || 15) / 10 });
+    else if (m.k === 'j') o.sbEv.push({ k: 'jump' });
+    else if (m.k === 'l') o.sbEv.push({ k: 'land' });
+    else if (m.k === 'k' && Array.isArray(m.p)) sbxRocketFire(R, { dirs: [[0, 0]] }, { x: m.p[0], y: m.p[1], z: m.p[2], dx: m.p[3], dy: m.p[4], dz: m.p[5] });
+    else if (m.k === 'x' && Array.isArray(m.p)) sbxExplode(R, m.p[0], m.p[1], m.p[2], false);
+    return true;
+  }
+  if (m.t === 'rfo') { sbxPhantomIn(R, m); return true; }
+  if (m.t === 'rfh') { // друг попал в моего врага
+    if (m.o !== NET.id) return true;
+    var f = (R.foes || []).filter(function (q) { return q.id === m.f; })[0]; if (!f || f.st === 'dead') return true;
+    var dmg = clamp(+m.d || 0, 0, 400), r = foeDamage(f, dmg, 0, { id: m._f }); f.vx += (+m.x || 0) * (+m.p || 0) * 0.5; f.vz += (+m.z || 0) * (+m.p || 0) * 0.5;
+    if (r.dead) { f.deathClip = 'death2'; if ((+m.p || 0) > 6) foeKnock(f, (+m.x || 0) * 6, 3, (+m.z || 0) * 6); }
+    return true;
+  }
+  return false;
+}
+/* мои враги - друзьям: [id, x, z, y, yaw, клип, hp, тип, флаги, ник] раз в 0,25 с, ближние к игроку, до 12 */
+var SBX_CLIPS = ['look', 'idle', 'walk', 'jog', 'sprint', 'aim', 'shoot', 'crouch', 'jab', 'cross', 'kick', 'knock', 'hithead', 'airfall', 'impact', 'getup', 'death', 'death2'];
+var SBX_TYPES = ['thug', 'bandit', 'gunner', 'cop', 'swat'];
+function sbxSendFoes(R, dt) {
+  var D = R.sbD; D.sendT -= dt; if (D.sendT > 0) return; D.sendT = 0.25;
+  var me = R.me, L = (R.foes || []).filter(function (f) { return Math.hypot(f.x - me.x, f.z - me.z) < 140 && !(f.st === 'dead' && f.deadT > 15); }).slice(0, 12);
+  netSend({ t: 'rfo', f: L.map(function (f) { var ci = SBX_CLIPS.indexOf(f.clip); return [f.id, Math.round(f.x * 10) / 10, Math.round(f.z * 10) / 10, Math.round(f.y * 10) / 10, Math.round(f.yaw * 100) / 100, ci < 0 ? 0 : ci, Math.round(f.hp / f.hp0 * 100), SBX_TYPES.indexOf(f.type), (f.hostile ? 1 : 0) | (f.crouch ? 2 : 0) | (f.st === 'dead' ? 4 : 0), f.name]; }) });
+}
+function sbxPhantomIn(R, m) {
+  var own = m._f; if (!own || own === NET.id || !Array.isArray(m.f)) return;
+  var seen = {};
+  m.f.slice(0, 16).forEach(function (a) {
+    if (!Array.isArray(a) || a.length < 9) return; var key = own + ':' + a[0]; seen[key] = 1;
+    var q = R.pfoes[key], ty = SBX_TYPES[a[7] | 0] || 'bandit', T = FOE_TYPES[ty];
+    if (!q) q = R.pfoes[key] = { own: own, fid: a[0], x: +a[1], z: +a[2], y: +a[3], yaw: +a[4], look: null, clip: 'look', at: 0 };
+    q.tx = +a[1]; q.tz = +a[2]; q.ty = +a[3]; q.tyaw = +a[4]; q.hp = clamp((+a[6] || 0) / 100, 0, 1); q.dead = !!((a[8] | 0) & 4); q.cr = !!((a[8] | 0) & 2); q.hb = !!((a[8] | 0) & 1) || q.hp < 1;
+    q.nm = String(a[9] || '').slice(0, 24); q.tn = T.name; q.col = T.color; q.at0 = R.t;
+    if (!q.look) q.look = sbxLookFor(ty);
+    var cl = SBX_CLIPS[a[5] | 0] || 'look'; if (q.clip !== cl) pplNpcClip(q, cl);
+  });
+  for (var k in R.pfoes) if (R.pfoes[k].own === own && !seen[k]) delete R.pfoes[k];
+}
+function sbxLookFor(ty) {
+  return ty === 'thug' ? { sx: 'm', top: 0x1d3a6e, bot: 0x1d1f26, shoe: 0xe8e8e8, hair: 0x16100c, skin: 0.05, style: 2, flags: 0 } : ty === 'cop' ? { sx: 'm', top: 0x2b3448, bot: 0x22283a, shoe: 0x111111, hair: 0x2a1a10, skin: 0.05, style: 2, flags: PFLAG.gun | PFLAG.hat }
+    : ty === 'swat' ? { sx: 'm', top: 0x1e2226, bot: 0x1e2226, shoe: 0x111111, hair: 0x111111, skin: 0, style: 2, flags: PFLAG.gun | PFLAG.mask | PFLAG.hat } : banditLook(0);
+}
+function sbxPhantoms(R, dt) {
+  for (var k in R.pfoes) {
+    var q = R.pfoes[k];
+    if (R.t - q.at0 > 2.5) { delete R.pfoes[k]; continue; }
+    var kk = Math.min(1, dt * 8); q.x += (q.tx - q.x) * kk; q.z += (q.tz - q.z) * kk; q.y += (q.ty - q.y) * kk; q.yaw += sbxNorm(q.tyaw - q.yaw) * kk;
+    pplNpcAnim(q, dt, 2);
+  }
+}
+/* оружие, прицел и разовые клипы героя (свой, друзья): вызывается из racePersonTick до rider.update */
+function sbxPersonEv(R, c, h) {
+  if (c.sbW) h.setWeapon(c.sbW);
+  var E = c.sbEv; if (!E || !E.length) return;
+  for (var i = 0; i < E.length; i++) {
+    var e = E[i];
+    if (e.k === 'sw') { if (e.up) h.playUpper(e.clip, { speed: e.sp || 1.3 }); else h.play(e.clip, { fade: 0.06, speed: e.sp || 1.3 }); }
+    else if (e.k === 'rel') { var cl = h.clips.reload; h.playUpper('reload', { speed: cl ? cl.duration / Math.max(0.5, e.t) : 1.2 }); }
+    else if (e.k === 'jump') h.play('jumpS', { fade: 0.08, speed: 2.2, then: function (hh) { hh.play('jumpL', { fade: 0.12 }); } });
+    else if (e.k === 'land') h.play('land', { fade: 0.06, speed: 1.7 });
+  }
+  E.length = 0;
+}
+function sbxJump(R, p) {
+  if (p.jmp || p.down > 0 || p.wasted || R.jail > 0) return;
+  p.jmp = true; p.vy = 6.3; p.y += 0.02; p.sbEv.push({ k: 'jump' }); if (!R.solo) netSend({ t: 'rsx', k: 'j' });
+}
+function sbxLand(R, p, vy) {
+  p.jmp = false; p.sbEv.push({ k: 'land' }); if (!R.solo) netSend({ t: 'rsx', k: 'l' });
+  if (vy < -14) sbxHurt(R, p, (-vy - 14) * 4, 'fall');
+  R.shk.kick(0, -1, 0, clamp(-vy / 200, 0.01, 0.06), { f: 6, d: 10, dur: 0.35 });
+}
+
 })();

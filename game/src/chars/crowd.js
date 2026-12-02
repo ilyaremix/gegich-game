@@ -7,7 +7,8 @@ import * as THREE from 'three';
 
 const BONES = ['root', 'pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head', 'clavicle_l', 'upperarm_l', 'lowerarm_l', 'hand_l',
   'clavicle_r', 'upperarm_r', 'lowerarm_r', 'hand_r', 'thigh_l', 'calf_l', 'foot_l', 'ball_l', 'thigh_r', 'calf_r', 'foot_r', 'ball_r'];
-export const CROWD_CLIPS = ['walk', 'jog', 'sprint', 'idle', 'phone', 'talk', 'look', 'airfall', 'impact', 'death', 'getup', 'scared', 'dance', 'aim', 'shoot', 'knock', 'no', 'cheer'];
+export const CROWD_CLIPS = ['walk', 'jog', 'sprint', 'idle', 'phone', 'talk', 'look', 'airfall', 'impact', 'death', 'getup', 'scared', 'dance', 'aim', 'shoot', 'knock', 'no', 'cheer',
+  'jab', 'cross', 'kick', 'crouch', 'hithead', 'death2']; // этап 8: ближний бой, укрытие, попадание в голову, вторая смерть
 export const FLAG = { gun: 1, hat: 2, mask: 4 };
 
 function compactIndex(S) {

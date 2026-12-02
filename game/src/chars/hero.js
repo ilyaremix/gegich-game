@@ -4,6 +4,7 @@
 // Модель смотрит в +z, а в игре «вперёд» - это -z: внутренний узел повёрнут на 180°.
 import * as THREE from 'three';
 import { makeRifle } from './rifle.js';
+import { makeHandWeapon } from './weapons.js';
 import { makeBones, makeSkeleton } from './kit.js';
 import { cloneHeroMat } from './mats.js';
 
@@ -12,6 +13,12 @@ const LOWER = new Set(['root', 'pelvis', 'thigh_l', 'calf_l', 'foot_l', 'ball_l'
 export const LOCO = { idle: 0, walk: 1.45, jog: 3.7, sprint: 6.2 };
 const SPLIT = ['idle', 'walk', 'jog', 'sprint', 'jogb', 'jogl', 'jogr'];
 const AIM = ['aimn', 'aimu', 'aimd'];
+const UPPER1 = ['jab', 'cross', 'hook', 'upper', 'slashA', 'slashB', 'reload', 'throw', 'shoot'];
+// дуло оружия в кисти hand_r (точка ствола через GUN_LOCAL build.py: (x, y, z) -> (-x - 0.02, z + 0.02, y + 0.042))
+const MUZ = { deagle: [-0.02, 0.2, 0.09], shotgun: [-0.02, 0.61, 0.068], rpg: [-0.02, 0.97, 0.072] };
+const _pq = new THREE.Quaternion(), _q = new THREE.Quaternion(), _t = new THREE.Quaternion(), _ax = new THREE.Vector3(), UPY = new THREE.Vector3(0, 1, 0);
+/** повернуть кость вокруг оси в мире (ось и угол - в мировых координатах) */
+function rotWorld(b, ax, ang) { if (!b || !ang) return; b.parent.getWorldQuaternion(_pq); _q.setFromAxisAngle(ax, ang); _t.copy(_pq).invert().multiply(_q).multiply(_pq); b.quaternion.premultiply(_t); b.updateMatrixWorld(true); }
 
 const splitCache = new WeakMap();
 function splitClips(clips) {
@@ -28,6 +35,11 @@ function splitClips(clips) {
   for (const k of AIM) {
     const cl = clips[k]; if (!cl) continue;
     c[k] = new THREE.AnimationClip(k, cl.duration, cl.tracks.filter((t) => !LOWER.has(t.name.split('.')[0])));
+  }
+  // этап 8: разовые клипы только на верх тела (удары и перезарядка на бегу)
+  for (const k of UPPER1) {
+    const cl = clips[k]; if (!cl) continue;
+    c[k + '_u1'] = new THREE.AnimationClip(k + '_u1', cl.duration, cl.tracks.filter((t) => !LOWER.has(t.name.split('.')[0]) && t.name.split('.')[0] !== 'pelvis'));
   }
   splitCache.set(clips, c);
   return c;
@@ -58,6 +70,7 @@ export class Hero {
     this.muzzle = new THREE.Object3D(); this.bones.hand_r.add(this.muzzle);
     const mz = kit.muzzle || [0, 0.1, 0.25]; this.muzzle.position.fromArray(mz);
     if (Hero.rifleMat) { this.rifle = makeRifle(Hero.rifleMat); this.rifle.visible = false; this._gun = false; this.bones.hand_r.add(this.rifle); }
+    this.muz0 = this.muzzle.position.clone(); this.hw = {}; this.wid = 'ak'; this.twY = 0; this.twP = 0; this.twW = 0; this.up1 = null; this.up1W = 0;
     this.idleKind = 'idle';
     // этап 5.3: высоты колен, шеи и голени в позе покоя - границы перекраски образа (см. mats.js)
     this.root.updateMatrixWorld(true);
@@ -73,6 +86,25 @@ export class Hero {
   // 7.17: если задан материал (Hero.rifleMat - кузовной материал машин), в руке настоящий автомат (rifle.js), брусок из атласа скрыт
   set gun(v) { if (this.rifle) { this._gun = !!v; this.rifle.visible = this._gun; } else this.mat.userData.uGun.value = v ? 1 : 0; }
   get gun() { return this.rifle ? !!this._gun : this.mat.userData.uGun.value > 0.5; }
+  /** этап 8: оружие в руке - fist|knife|deagle|ak|shotgun|rpg (автомат - rifle.js, остальное - weapons.js) */
+  setWeapon(id) {
+    if (this.wid === id && this._wset) return; this.wid = id; this._wset = true;
+    if (id !== 'ak' && id !== 'fist' && !this.hw[id] && Hero.rifleMat) { this.hw[id] = makeHandWeapon(id, Hero.rifleMat); this.bones.hand_r.add(this.hw[id]); }
+    for (const k in this.hw) this.hw[k].visible = k === id;
+    this.gun = id === 'ak';
+    if (MUZ[id]) this.muzzle.position.fromArray(MUZ[id]); else this.muzzle.position.copy(this.muz0);
+  }
+  /** этап 8: разовый клип только на верх тела (ноги продолжают идти). o: {speed, fade} */
+  playUpper(name, o) {
+    o = o || {}; const clip = this.sub[name + '_u1']; if (!clip) return null;
+    const a = this.mixer.clipAction(clip);
+    if (this.up1 && this.up1 !== a) { this.up1.setEffectiveWeight(0); this.up1.stop(); }
+    a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.timeScale = o.speed || 1; a.enabled = true; a.setEffectiveWeight(this.up1W); a.play();
+    this.up1 = a; this.up1Fade = o.fade === undefined ? 0.08 : o.fade; this.up1Out = false;
+    return a;
+  }
+  /** этап 8: поворот торса и головы вслед за прицелом. yaw - взгляд минус курс тела (рад, + влево), pitch - вверх, w 0..1 */
+  aimTwist(yaw, pitch, w) { this.twY = yaw; this.twP = pitch; this.twT = w; }
 
   /** Движение: speed - м/с, dir - направление движения относительно взгляда (0 - вперёд, +pi/2 - влево), aim 0..1, pitch -1..1 */
   move(speed, dir, aim, pitch) { this.speed = speed; this.dir = dir || 0; this.aimT = aim || 0; this.aimP = pitch || 0; }
@@ -147,7 +179,34 @@ export class Hero {
     const p = Math.max(-1, Math.min(1, this.aimP)), aw = this.aimW * rest;
     this.act.aimn.setEffectiveWeight(aw * (1 - Math.abs(p)));
     this.act.aimu.setEffectiveWeight(aw * Math.max(0, p)); this.act.aimd.setEffectiveWeight(aw * Math.max(0, -p));
+    // верх тела разовым клипом (удар, перезарядка): поверх ходьбы и прицела
+    let u1 = 0;
+    if (this.up1) {
+      const a = this.up1, d = a.getClip().duration;
+      if (!this.up1Out) { this.up1W = Math.min(1, this.up1W + dt / Math.max(0.01, this.up1Fade)); if (a.time >= d - 1e-3) this.up1Out = true; }
+      else { this.up1W = Math.max(0, this.up1W - dt / 0.15); if (this.up1W <= 0) { a.setEffectiveWeight(0); a.stop(); this.up1 = null; } }
+      if (this.up1) { u1 = this.up1W * rest; a.setEffectiveWeight(u1); }
+    }
+    if (u1 > 0) {
+      for (const k of SPLIT) { const up = this.act[k + '_up']; if (up) up.setEffectiveWeight(up.getEffectiveWeight() * (1 - u1)); }
+      for (const k of AIM) this.act[k].setEffectiveWeight(this.act[k].getEffectiveWeight() * (1 - u1));
+    }
     this.mixer.update(dt);
+    // ---- поворот торса и головы к прицелу (мировые оси: вверх и вправо от тела)
+    this.twW += ((this.twT || 0) - this.twW) * Math.min(1, dt * 10);
+    const twk = this.twW * rest;
+    if (twk > 0.01 && (Math.abs(this.twY) > 0.005 || Math.abs(this.twP) > 0.005)) {
+      this.root.updateMatrixWorld(true);
+      const yw = Math.max(-1.2, Math.min(1.2, this.twY)) * twk, pt = Math.max(-0.95, Math.min(0.95, this.twP)) * twk, ay = this.root.rotation.y;
+      _ax.set(Math.cos(ay), 0, -Math.sin(ay)); // вправо от тела - ось наклона
+      const B = this.bones, aimK = this.aimW;
+      // рыскание: по позвоночнику, остаток - шея и голова; наклон: при прицеле позы уже наклоняют руки, торс - добавка, голова - всегда
+      rotWorld(B.spine_01, UPY, yw * 0.22); rotWorld(B.spine_02, UPY, yw * 0.26); rotWorld(B.spine_03, UPY, yw * 0.26);
+      rotWorld(B.neck_01, UPY, yw * 0.12); rotWorld(B.Head, UPY, yw * 0.14);
+      const sp = pt * (0.12 + 0.18 * (1 - aimK));
+      rotWorld(B.spine_02, _ax, sp); rotWorld(B.spine_03, _ax, sp);
+      rotWorld(B.neck_01, _ax, pt * 0.18); rotWorld(B.Head, _ax, pt * 0.26 * (1 - 0.4 * aimK));
+    }
     // ---- процедурная отдача и вздрагивание от попадания
     if (this.recoil > 0.001 || this.hitK > 0.001) {
       const r = this.recoil, h = this.hitK;

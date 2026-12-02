@@ -55,11 +55,11 @@
     <div class="haz mn-edge"></div>
     <div class="mn-col">
       <div class="mn-logo"><span class="pp hd l1">ГЕГИЧ:</span><span class="hd l2">ПАКЕТНЫЙ РЕЖИМ</span></div>
-      <button class="hd b b-yel b-main" id="startBtn" type="button">ИГРАТЬ<span class="hw">свободный город</span></button>
+      <button class="hd b b-yel b-main" id="startBtn" type="button">ИГРАТЬ<span class="hw">открытый город · пешком и на тачках</span></button>
       <button class="hd b b-paper b-on" id="onlineBtn" type="button">ОНЛАЙН С ДРУЗЬЯМИ<span class="hw blue">до 5 человек</span></button>
-      <div class="mn-grid g4">
-        <button class="hd b b-dark" id="chaseBtn" type="button">ПОГОНЯ</button>
-        <button class="hd b b-dark" id="rallyBtn" type="button">РАЛЛИ</button>
+      <div class="mn-grid g4 g2">
+        <button class="hd b b-dark hidden" id="chaseBtn" type="button">ПОГОНЯ</button>
+        <button class="hd b b-dark hidden" id="rallyBtn" type="button">РАЛЛИ</button>
         <button class="hd b b-dark" id="garageBtn" type="button">ГАРАЖ</button>
         <button class="hd b b-dark" id="tasksBtn" type="button">ЗАДАНИЯ <span id="tasksCnt">0/3</span></button>
       </div>
@@ -74,7 +74,7 @@
     </div>
     <div class="mn-note" id="mnDaily" role="button" tabindex="0"></div>
     <div class="pp mn-season" id="mnSeason" role="button" tabindex="0"></div>
-    <div class="mn-ctrl mono" id="raceCtrl">WASD - езда · пробел - ручник · Shift - нитро · E Q X - способности · R - предмет · F - ульта · G - выйти · ЛКМ - огонь · C - камера · Esc - пауза</div>
+    <div class="mn-ctrl mono" id="raceCtrl">WASD - бег · Shift - рывок · пробел - прыжок · 1-6 и колесо - оружие · ЛКМ - огонь/удар · ПКМ - прицел/сильный удар · R - перезарядка · C - 1-е/3-е лицо · G - сесть в тачку · F - выйти · Esc - пауза</div>
   </div>
 </div>
 
@@ -90,24 +90,24 @@
         <span class="tp" style="left:44%"></span>
         <span class="hd cap" id="lobbyKick">ОНЛАЙН С ДРУЗЬЯМИ</span>
         <label class="fld"><span class="mono">твоё имя</span><input id="nickIn" maxlength="14" placeholder="Гегич-младший" autocomplete="off" spellcheck="false"></label>
-        <div class="fld"><span class="mono">в комнате я</span>
+        <div class="fld hidden"><span class="mono">в комнате я</span>
           <div class="chips"><button class="ck rsel on" data-role="gegich" type="button">ЖИГА</button><button class="ck rsel" data-role="guard" type="button">ПОЛИЦИЯ</button></div>
         </div>
         <button class="hd b b-yel" id="createBtn" type="button">СОЗДАТЬ КОМНАТУ</button>
-        <span class="hw note">1 Жига и до 4 полицейских. Код комнаты отправишь друзьям</span>
+        <span class="hw note">до 5 игроков в одном городе. Код комнаты отправишь друзьям</span>
         <div class="hidden"><button class="msel on" data-mode="race" type="button">ГОНКА</button></div>
       </div>
       <div class="pp card lb-r">
         <span class="hd cap">ВОЙТИ ПО КОДУ</span>
         <div class="joinrow"><input id="codeIn" class="hd" maxlength="5" placeholder="КОД" autocomplete="off" spellcheck="false"><button class="hd b b-dark" id="joinBtn" type="button">ВОЙТИ</button></div>
         <span class="hw note">код из 5 символов - спроси у того, кто создал комнату</span>
-        <div class="rules"><b>ПРАВИЛА ПОГОНИ</b>
-          <span><span class="g">Жига</span>: доставь 8 заказов, продержись 3:00 или сделай 5 заданий</span>
-          <span><span class="c">Полиция</span>: прижми Жигу, разнеси её или сделай 5 заданий</span>
-          <span>По ходу: ящики «?», ульты за молнии, Вася с бустом, бандиты с пулемётами</span>
-          <span><span class="g">Город вместе</span>: свободный город на всех - у каждого своя машина из гаража, свои заказы и звёзды</span>
+        <div class="rules"><b>ОТКРЫТЫЙ ГОРОД ОНЛАЙН</b>
+          <span><span class="g">Все вместе</span>: ночной Петербург, пешком и на угнанных тачках</span>
+          <span>Весь арсенал сразу: кулаки, нож, Desert Eagle, АК, дробовик, РПГ - патроны бесконечные</span>
+          <span><span class="c">Гопники, бандиты, ППС и ОМОН</span> - у каждого свои звёзды розыска</span>
+          <span>Друзей видно с оружием, выстрелы и взрывы - у всех</span>
         </div>
-        <button class="b b-paper mono solo" id="soloRaceBtn" type="button">или погонять одному против бота</button>
+        <button class="b b-paper mono solo hidden" id="soloRaceBtn" type="button">или погонять одному против бота</button>
         <span class="mono small-rec" id="lobbyRec"></span>
       </div>
     </div>
@@ -118,7 +118,7 @@
         <div class="coderow"><span class="hd code" id="roomCode">-----</span><button class="pp sq" id="copyBtn" type="button" aria-label="Скопировать код"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12"/><path d="M5 15V3h12"/></svg></button></div>
         <button class="hd b b-blue" id="inviteBtn" type="button">ПОЗВАТЬ В TELEGRAM</button>
         <span class="hd cap">РЕЖИМ</span>
-        <div class="chips" id="roomMode"><span class="ck on" data-cm="0">ПОГОНЯ</span><span class="ck" data-cm="1">ГОРОД ВМЕСТЕ</span><span class="ck soon">ралли · скоро</span></div>
+        <div class="chips" id="roomMode"><span class="ck on" data-cm="1">ОТКРЫТЫЙ ГОРОД</span></div>
         <span class="hw note" id="roomModeNote"></span>
         <span class="mono chan" id="chanInfo"></span>
       </div>
@@ -308,6 +308,10 @@
       <div class="pad pedal hd" id="pGas" data-k="gas">ГАЗ</div>
       <div class="pad fire hd" id="pFire" data-k="fire">ОГОНЬ</div>
       <div class="pad door mono" id="pDoor">ВЫЙТИ</div>
+      <div class="pad sbp hd" id="pAim" data-k="aim">ЦЕЛЬ</div>
+      <div class="pad sbp hd" id="pHeavy" data-k="heavy">СИЛЬНЫЙ</div>
+      <div class="pad sbp hd" id="pJump" data-k="jump">ПРЫЖОК</div>
+      <div class="pad sbp mono" id="pRel" data-k="reload">R</div>
     </div>
   </div>
 </div>

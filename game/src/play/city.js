@@ -50,11 +50,11 @@ export function cityStart(R) {
 export function cityStop(R) { if (!R.city) return; R.city.units.slice().forEach(function (c) { K.unitDrop(R, c); }); R.city.units.length = 0; }
 
 /* ---------- нарушение (зовут хуки игры) ---------- */
-const OFF_CD = { smash: 0.5, crash: 0.7, ped: 0.8, shoot: 1, wreck: 0.3, ram: 0.8, steal: 2, order: 0.5 };
+const OFF_CD = { copshot: 0.6, kill: 0.5, copkill: 0.2, smash: 0.5, crash: 0.7, ped: 0.8, shoot: 1, wreck: 0.3, ram: 0.8, steal: 2, order: 0.5 };
 export function cityOffense(R, kind, k) {
   const C = R.city; if (!C || R.frozen || R.ended) return;
   const ot = C.offT || (C.offT = {}); if ((ot[kind] || -9) > R.t) return; ot[kind] = R.t + (OFF_CD[kind] || 0);
-  const me = R.me, seen = C.seen || kind === 'camera' || kind === 'nuke';
+  const me = R.me, seen = C.seen || C.footSeen > 0 || kind === 'camera' || kind === 'nuke' || kind === 'copshot' || kind === 'copkill';
   const add = C.W.offense(kind, seen, me.x, me.z, k);
   if (add > 0) { const o = C.offN || (C.offN = {}); o[kind] = Math.round(((o[kind] || 0) + add) * 100) / 100; } // сколько жара от чего (для баланса)
 }
@@ -84,6 +84,7 @@ export function cityTick(R, dt) {
       if (door && d > 7) continue; // в парадной видно, только если подошли вплотную
       if (d < rng && (d < 8 || K.los(u.x, u.y + 1.3, u.z, me.x, cy, me.z))) { C.seen = true; C.seenBy = u; break; }
     }
+    if (C.footSeen > 0 && !C.seen) { C.seen = true; C.seenBy = null; } // этап 8: пеший патруль ППС/ОМОН видит игрока
     const H = C.heli; H.seen = false;
     if (H.on && Math.hypot(H.x - me.x, H.z - me.z) < 120 && !canopy(me.x, me.z)) { H.seen = true; C.seen = true; }
     // укрытие: под деревьями, во дворе (дальше 10 м от проезжей части), стоишь тихо

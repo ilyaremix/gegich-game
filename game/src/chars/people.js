@@ -96,7 +96,8 @@ export class Rider {
       return true;
     }
     R.position.set(st.x, st.y, st.z); R.rotation.set(0, st.a, 0);
-    h.gun = st.gun !== false;
+    if (st.wid) h.setWeapon(st.wid); else h.gun = st.gun !== false; // этап 8: оружие песочницы
+    h.aimTwist(st.twY || 0, st.twP || 0, st.tw || 0);
     // падение: сбили - удар о землю и подъём; убит - лежит
     if (st.dead) { if (this.st !== 'dead') { this.st = 'dead'; h.play('death', { fade: 0.08, hold: true }); } }
     else if (st.down > 0) { if (this.st !== 'down') { this.st = 'down'; h.play('knock', { fade: 0.06, speed: 1.3, hold: true }); } else if (st.down < 0.95 && h.fullName !== 'getup') h.play('getup', { fade: 0.15, speed: 1.7 }); }

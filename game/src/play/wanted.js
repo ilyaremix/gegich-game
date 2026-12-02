@@ -13,6 +13,7 @@ export const WANT = {
 export const OFFENSE = {
   speed: [0.06, 0], crash: [0.12, 0], wreck: [0.35, 0.05], ram: [0.3, 0], takedown: [0.75, 0.2], smash: [0.03, 0], ped: [0.4, 0.1],
   shoot: [0.12, 0.03], camera: [1, 1], order: [0.3, 0.1], nuke: [2.5, 2.5], steal: [0.35, 0.05], spotted: [1, 0],
+  kill: [0.45, 0.12], copshot: [0.55, 0.55], copkill: [1.1, 1.1], // этап 8: песочница - убийство на глазах, выстрел и убийство полицейского
 };
 
 export class Wanted {
