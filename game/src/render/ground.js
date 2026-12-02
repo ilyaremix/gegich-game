@@ -445,7 +445,7 @@ vec3 roomAt( vec2 q, vec3 d, float sd, float shop ) {
     c = mix( c, vec3( 0.32, 0.2, 0.11 ), step( abs( h.x - 0.65 + 0.3 * s2 ), 0.09 ) * step( abs( h.y - 0.62 ), 0.08 ) );
     if ( shop > 0.5 ) {
       float ry = h.y * 4.0, row = floor( ry ), fy = fract( ry ), gx = floor( h.x * 14.0 ), g = iH( vec3( gx, row, s * 91.0 ) );
-      vec3 gc = 0.5 + 0.5 * cos( 6.2832 * ( g + vec3( 0.0, 0.33, 0.67 ) ) );
+      vec3 gc = mix( vec3( 0.55, 0.5, 0.45 ), 0.5 + 0.5 * cos( 6.2832 * ( g + vec3( 0.0, 0.33, 0.67 ) ) ), 0.4 );
       if ( row >= 1.0 && row <= 2.0 ) { c = mix( c, vec3( 0.25, 0.16, 0.09 ), step( fy, 0.08 ) ); c = mix( c, gc * 0.8, step( 0.12, fy ) * step( fy, 0.55 + 0.35 * g ) * step( 0.2, fract( h.x * 14.0 ) ) ); }
     }
   } else if ( t == ty ) {
@@ -484,3 +484,18 @@ export function interiorMat(kind, k) {
   const m = new THREE.MeshStandardMaterial({ color: '#2a3440', roughness: 0.05, metalness: 0.9, emissive: '#ffffff', emissiveIntensity: k || 1 });
   m.userData.sk = 'i' + kind; m.userData.keepPatch = true; m.onBeforeCompile = interiorCompile; m.customProgramCacheKey = interiorKey; return m;
 }
+
+/* ---------- этап 7.14: подсветка снизу для материалов со своими картами (Пассаж: камень-текстура, лепнина) ----------
+   Тот же свет, что у stoneMat (STONE_FL), но поверх обычного MeshStandardMaterial с map/normalMap/roughnessMap. */
+function floodCompile(sh) {
+  sh.uniforms.uFL = STONE_FL;
+  shaderVertWorld(sh, '');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGW; uniform float uFL;')
+    .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  { vec3 nW = normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz ); vec2 hv = normalize( cameraPosition.xz - vGW.xz + 1e-4 );
+    float fl = ( 0.25 + 0.75 * max( dot( nW.xz, hv ), 0.0 ) + 0.6 * max( - nW.y, 0.0 ) ) * mix( 0.28, 1.0, smoothstep( 30.0, 4.0, vGW.y ) );
+    totalEmissiveRadiance += diffuseColor.rgb * uFL * fl * vec3( 1.0, 0.86, 0.66 ); }`);
+}
+function floodKey() { return 'flood1'; }
+/** Подключить подсветку снизу к MeshStandardMaterial (карты остаются). */
+export function floodPatch(m) { m.onBeforeCompile = floodCompile; m.customProgramCacheKey = floodKey; return m; }
