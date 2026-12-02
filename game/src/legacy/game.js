@@ -7,7 +7,7 @@ import { ChaseRig, FootRig, Shaker, Cine, smooth01 } from '../render/camera.js';
 import { GpuFx } from '../render/particles.js';
 import { NukeFx } from '../render/nuke.js';
 import { bakeEnv } from '../render/env.js';
-import { GU, noiseTex, groundMat, copyPatch, facadePatch, waterMat, makeStreaks, SKY_STARS, groundTexture, facadeTexture, FAC_U } from '../render/ground.js';
+import { GU, noiseTex, groundMat, copyPatch, facadePatch, waterMat, makeStreaks, SKY_STARS, groundTexture, facadeTexture, FAC_U, stoneMat, stoneTexture, interiorMat, STONE_FL } from '../render/ground.js';
 import { loadTextures, TEX } from '../render/textures.js';
 import { loadSpb, spbLayout, spbBuild, spbInWater, spbRoofH, spbOnRoad, spbBase, SW as SPB_SW, spbSpawns, spbFindPlace, spbWetMask, spbMinimap } from '../world/spb.js';
 import { P as PREF } from '../core/prefs.js';
@@ -252,6 +252,7 @@ function applyTextures() {
     facs.forEach(function (m) { m.map = TEX.facade.a; var c = BATCH_MATS.get(m); if (c) c.map = TEX.facade.a; });
   }
   facs.forEach(function (m) { facadeTexture(m, TEX.plaster); });
+  stoneTexture(TEX.plaster, TEX.granite); // этап 7.12: камень знаковых зданий
   applyTreeTex();
   if (!RW.gm) return;
   for (var k in TEXSET) { var m = RW.gm[k], d = TEXSET[k]; if (!m) continue; groundTexture(m, TEX[d[0]], d[1]); var c = BATCH_MATS.get(m); if (c) c.color.copy(m.color); }
@@ -3183,8 +3184,8 @@ function plainClass(m) {
   if (!(m.isMeshStandardMaterial || m.isMeshLambertMaterial) || m.isMeshPhysicalMaterial) return null;
   if (m.map || m.emissiveMap || m.normalMap || m.roughnessMap || m.metalnessMap || m.alphaMap || m.aoMap || m.lightMap || m.envMap) return null;
   if (m.transparent || m.vertexColors || m.alphaTest > 0 || m.userData.paint || m.userData.gk) return null;
-  if (m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) return null;
-  return [m.type, m.roughness, m.metalness, m.emissive ? m.emissive.getHexString() : '', m.emissiveIntensity, m.side, m.flatShading, m.envMapIntensity, m.fog, m.opacity].join('|');
+  if (m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile && !m.userData.keepPatch) return null; // 7.12: камень с текстурой - сливается по своему классу
+  return [m.userData.keepPatch ? 'stone' + m.userData.sk : '', m.type, m.roughness, m.metalness, m.emissive ? m.emissive.getHexString() : '', m.emissiveIntensity, m.side, m.flatShading, m.envMapIntensity, m.fog, m.opacity].join('|');
 }
 var BATCH_WHITE = {};
 Batch.prototype.flush = function (parent) {
@@ -3204,7 +3205,7 @@ Batch.prototype.flush = function (parent) {
     if (C.keys.length === 1) { put(batchBuild(this.list[C.keys[0]], batchMat(this.mats[C.keys[0]])), C.cast); continue; }
     var items = [];
     C.keys.forEach(function (kk) { var col = self.mats[kk].color; self.list[kk].forEach(function (it) { it.col = col; items.push(it); }); });
-    var wm = BATCH_WHITE[c]; if (!wm) { wm = BATCH_WHITE[c] = this.mats[C.keys[0]].clone(); wm.color.set(1, 1, 1); }
+    var wm = BATCH_WHITE[c]; if (!wm) { var m0 = this.mats[C.keys[0]]; wm = BATCH_WHITE[c] = m0.clone(); if (m0.userData.keepPatch) copyPatch(m0, wm); wm.color.set(1, 1, 1); } /* 7.12: камень с текстурой не теряет шейдер */
     put(batchBuild(items, wm, true), C.cast);
   }
   this.list = {}; this.mats = {};
@@ -3709,12 +3710,15 @@ function matC(c, rough, metal) { c = normCol(c); var k = c + '|' + rough + '|' +
 /* подсвеченный фасад (вечерняя архитектурная подсветка): общий тёплый оттенок свечения - материалы сливаются в один батч */
 function matE(c, rough, metal, k, ec) { c = normCol(c); ec = ec || '#ffcf96'; if (!PBR && k < 0.2) k = 0.07; // на «Низко» (Ламберт) слабое свечение одно - материалы сливаются в один батч
  var key = 'E' + c + '|' + rough + '|' + metal + '|' + k + '|' + ec; return MATC[key] || (MATC[key] = mat(c, { roughness: rough === undefined ? 0.8 : rough, metalness: metal || 0, emissive: ec, emissiveIntensity: k || 0 })); }
+/* этап 7.12: камень знаковых зданий с фото-текстурой (PBR); на «Низко» - прежний matE */
+function stoneM(c, rough, metal, kind, ec, k) { c = normCol(c); if (!PBR) return matE(c, rough, metal, k || 0, ec); var key = 'S' + c + '|' + rough + '|' + metal + '|' + kind + '|' + (ec || '') + '|' + (k || 0); return MATC[key] || (MATC[key] = stoneMat(c, rough, metal, kind, ec, k)); }
+function intM(kind, k) { if (!PBR) return kind === 'shop' ? matE('#3a2a1a', 0.22, 0.25, 0.62, '#ffad5c') : matE('#2a2420', 0.2, 0.3, 0.3, '#ffb36b'); var key = 'I' + kind + '|' + (k || 1); return MATC[key] || (MATC[key] = interiorMat(kind, k)); }
 function colOf(c) { c = normCol(c); return COLC[c] || (COLC[c] = new THREE.Color(c)); }
 function rwBuildSpb(sc, bt, whiteM) {
   var D = SPB.data, gm = RW.gm, t0 = performance.now();
   gm.road = PBR ? groundMat('#3e414b', 1, 0.62) : mat('#3b3e48'); // асфальт: и вся проезжая часть, и мосты, и проезды во дворах
   gm.path = PBR ? groundMat('#9a6f5a', 7, 0.95) : mat('#9a6f5a'); // дорожки садов - гранитная крошка
-  var K = { RW: RW, bt: bt, textTex: textTex, rr: RW.rr, rwRoad: rwRoad, rwSeg: rwSeg, rwCircle: rwCircle, rwRoadDist: rwRoadDist, rwFreeRect: rwFreeRect, facCol: facCol, colOf: colOf, matC: matC, matE: matE, mat: mat, lod: Math.min(2, QL.Q.p.post || 0),
+  var K = { RW: RW, bt: bt, textTex: textTex, stoneM: stoneM, intM: intM, rr: RW.rr, rwRoad: rwRoad, rwSeg: rwSeg, rwCircle: rwCircle, rwRoadDist: rwRoadDist, rwFreeRect: rwFreeRect, facCol: facCol, colOf: colOf, matC: matC, matE: matE, mat: mat, lod: Math.min(2, QL.Q.p.post || 0),
     geoMerge: geoMerge, facadeGeo: facadeGeo, boxG: boxG, unitBox: boxG(1, 1, 1),
     mats: { water: PBR ? waterMat((2 * D.R + 1200) / 16) : new THREE.MeshPhongMaterial({ color: '#2b5f86', emissive: '#0d2236', shininess: 90, specular: '#9fd0ff', transparent: true, opacity: 0.92 }),
       land: gm.walk, grass: gm.grass, cobble: gm.cobble, granite: gm.granite, road: gm.road, path: gm.path, curb: gm.granite, bridge: mat('#55585f'), rail: mat('#2b2d35'), facade: FAC_RACE, fmat: FMAT, roofs: ROOF_M,
@@ -8321,9 +8325,9 @@ function carWrecked(id) { var n = (VSPEC[id] || VSPEC.zhiga).n, g = { uazC: 'Й'
    Дождь: косые струи вокруг камеры (одна линия на каплю, движение - в шейдере), туман ближе, отражения огней ярче;
    в одиночной игре на мокром асфальте шины держат на 10% хуже. */
 var SKYL = { // этап 7.3: дальние кварталы (окна, дымка), неон, дымка у фонарей - по погоде
-  night: { winK: 0.75, haze: 0.42, neon: 1.7, lampHaze: 0.13 },
-  white: { winK: 0.28, haze: 0.58, neon: 0.9, lampHaze: 0.03 },
-  rain: { winK: 0.7, haze: 0.6, neon: 1.9, lampHaze: 0.22 },
+  night: { winK: 0.75, haze: 0.42, neon: 1.7, lampHaze: 0.13, flood: 0.55 },
+  white: { winK: 0.28, haze: 0.58, neon: 0.9, lampHaze: 0.03, flood: 0.12 },
+  rain: { winK: 0.7, haze: 0.6, neon: 1.9, lampHaze: 0.22, flood: 0.6 },
 };
 var WEATHER = {
   night: { sky: null, fog: null, near: 80, far: 430, exp: 1, hemi: 1, moon: 1, lit: 1, streak: 1 },
@@ -8343,6 +8347,7 @@ function raceWeather(R) {
   if (!R.rain) { R.rain = rainMesh(); R.scene.add(R.rain); }
   R.rain.visible = !!W.rain; R.wetK = W.rain && R.solo ? 0.9 : 1;
   var SL = R.skyL = SKYL[k] || SKYL.night; // этап 7.3
+  STONE_FL.value = SL.flood; // 7.12: подсветка знаковых зданий
   if (R.neon) R.neon.material.uniforms.uK.value = POST.composer && POST.hdr ? SL.neon : Math.min(1.25, SL.neon); /* без HDR-буфера ярче 1 - белая клякса */
   if (R.neonStreak) R.neonStreak.material.uniforms.uK.value = LOOK.streak[1] * 0.75 * W.streak;
   if (R.lampHaze) R.lampHaze.material.uniforms.uK.value = SL.lampHaze;

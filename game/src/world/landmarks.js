@@ -173,7 +173,17 @@ function eagleP() { // двуглавый орёл
 /** Колонна ордера: база, ствол с утонением, капитель; r - радиус, h - высота. */
 function colP(r, h, n) { return [bx(r * 2.5, 0.35, r * 2.5, 0, 0.175, 0), { geo: new THREE.CylinderGeometry(r * 0.86, r, h - 0.8, n || 10, 1, true), m: M(0, 0.35 + (h - 0.8) / 2, 0) }, seg([0, h - 0.45, 0], [0, h - 0.25, 0], r * 0.9, r * 1.25, n || 10), bx(r * 2.6, 0.25, r * 2.6, 0, h - 0.125, 0)]; }
 /** Лёгкая колонна (их сотни - склеиваются кусками карты): база, ствол без торцов, капитель. */
-function colLite(r, h) { return [bx(r * 2.5, 0.35, r * 2.5, 0, 0.175, 0), { geo: new THREE.CylinderGeometry(r * 0.86, r, h - 0.7, 8, 1, true), m: M(0, 0.35 + (h - 0.7) / 2, 0) }, bx(r * 2.6, 0.35, r * 2.6, 0, h - 0.175, 0)]; }
+let COLQ = 0; // 7.12: качество колонн (от пресета): 0 - восьмигранник, 1+ - каннелюры, база с валиком, капитель с эхином
+function flutedShaft(r0, r1, h) { const n = 28, g = new THREE.CylinderGeometry(r0, r1, h, n, 1, true), P = g.attributes.position;
+  for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), a = Math.atan2(z, x), k = 1 - 0.05 * Math.max(0, Math.cos(a * 14)); P.setX(i, x * k); P.setZ(i, z * k); }
+  g.computeVertexNormals(); return g; }
+function colLite(r, h) {
+  if (!COLQ) return [bx(r * 2.5, 0.35, r * 2.5, 0, 0.175, 0), { geo: new THREE.CylinderGeometry(r * 0.86, r, h - 0.7, 8, 1, true), m: M(0, 0.35 + (h - 0.7) / 2, 0) }, bx(r * 2.6, 0.35, r * 2.6, 0, h - 0.175, 0)];
+  const H = h - 1.05;
+  return [bx(r * 2.5, 0.28, r * 2.5, 0, 0.14, 0), seg([0, 0.28, 0], [0, 0.46, 0], r * 1.22, r * 1.12, 12), seg([0, 0.46, 0], [0, 0.6, 0], r * 1.08, r, 12),
+    { geo: flutedShaft(r * 0.86, r, H), m: M(0, 0.6 + H / 2, 0) },
+    seg([0, h - 0.45, 0], [0, h - 0.3, 0], r * 0.86, r * 1.0, 12), seg([0, h - 0.3, 0], [0, h - 0.22, 0], r * 1.0, r * 1.28, 12), bx(r * 2.7, 0.22, r * 2.7, 0, h - 0.11, 0)];
+}
 let SPH6 = null; function sph6() { return SPH6 || (SPH6 = new THREE.SphereGeometry(1, 6, 4)); }
 /** Нос корабля (ростра): от ствола (x = 0) вперёд по +x, сужается к носу. */
 function prowGeo() {
@@ -197,7 +207,7 @@ function ribDome(R, H, ribs) {
  * Возвращает { done: здания, нарисованные здесь целиком, win(E, y0, y1): арочные окна храма, cross(x, y, z, s, latin): крест }.
  */
 export function buildLandmarks(X) {
-  const K = X.K, RW = X.RW, S = X.S, bt = X.bt, CH = X.CH, done = new Set(), lod = K.lod || 0, SW = X.SW || 0;
+  const K = X.K, RW = X.RW, S = X.S, bt = X.bt, CH = X.CH, done = new Set(), lod = K.lod || 0, SW = X.SW || 0; COLQ = lod >= 2 ? 1 : 0;
   const byName = {}; S.b.forEach(function (o) { if (o.n && !byName[o.n]) byName[o.n] = o; });
   const partBy = {}; S.parts.forEach(function (o) { if (o.n && !partBy[o.n]) partBy[o.n] = o; });
   const monBy = {}; (S.mon || []).forEach(function (o) { monBy[o.n] = o; });
@@ -206,8 +216,11 @@ export function buildLandmarks(X) {
   // материалы: бронза, золото, гранит; «подсвеченные» (вечерняя подсветка фасадов) - со слабым тёплым свечением
   // четыре класса материалов на все детали (каждый класс - один вызов отрисовки на весь город): камень, полированный
   // гранит и майолика, бронза и медь, окна со светом; цвет хранится у экземпляра
-  const ST = function (c) { return matE(c, 0.62, 0.03, 0.08); }, PO = ST; // камень, штукатурка, гранит, майолика - один класс
-  const BZ = function (c) { return matE(c, 0.45, 0.6, 0.05); }, GL = function (c) { return matE(c, 0.25, 0.3, 0.42, '#ff9f45'); }; // окна - янтарный свет изнутри
+  const ST = function (c) { return K.stoneM ? K.stoneM(c, 0.62, 0.03, 'p', '#ffcf96', 0.08) : matE(c, 0.62, 0.03, 0.08); }, PO = ST; // камень, штукатурка, гранит, майолика - один класс (7.12: с фото-текстурой)
+  const GR = function (c) { return K.stoneM ? K.stoneM(c, 0.5, 0.04, 'g', '#ffcf96', 0.05) : matE(c, 0.5, 0.04, 0.05); }; // гранит
+  const GLIT = K.intM ? K.intM('flat', 0.8) : matE('#3a2a1a', 0.22, 0.25, 0.62, '#ffad5c'), GDARK = GLIT, GSHOP = K.intM ? K.intM('shop', 0.7) : GLIT; // 7.12: стекло - горит изнутри или тёмное с отражением
+  const WOOD = matE('#6e4c2e', 0.7, 0.0, 0.03);
+  const BZ = function (c) { return matE(c, 0.45, 0.6, 0.05); }, GL = function (c) { return K.intM ? GLIT : matE(c, 0.25, 0.3, 0.42, '#ff9f45'); }; // окна: 7.12 - стекло с комнатами (Низко - янтарный свет)
   const GOLD = K.matC('#d6a838', 0.3, 0.85), BRONZE = BZ('#3b3a33'), BRONZE2 = BZ('#6f6650'), GRANITE = PO('#8a5f58');
   const WHITE = ST('#f1ede2'), DARK = K.matC('#2a231d', 0.82), GLASSD = GL('#26303d');
   // ключ батча - с uuid материала: у одного ключа всегда один материал (батчи с похожими материалами сольются при сборке)
@@ -492,7 +505,7 @@ export function buildLandmarks(X) {
          Фасады - на Невский и на Малую Садовую (рёбра, смотрящие на юг и на запад); перед стеной на 0,25 м, машине - стена по фасаду. --- */
   const el = byName['Дом торгового товарищества «Братья Елисеевы»'];
   if (el && el.rings) {
-    const GRAN = ST('#34303a'), BRZ = BZ('#6a5a3e'), GLW = GL('#8a6434'), H = el.h || 18, OF = 0.25, T1 = 11.0;
+    const GRAN = GR('#3a3540'), BRZ = BZ('#6a5a3e'), GLW = GL('#8a6434'), H = el.h || 18, OF = 0.25, T1 = 11.0;
     const sit = F('elsit', seatedP), rst = F('roofst', roofStatP);
     let faces = 0;
     X.outEdges([el.rings[0]]).forEach(function (e) {
@@ -511,11 +524,11 @@ export function buildLandmarks(X) {
       }
       const W0 = new THREE.Matrix4().makeBasis(new THREE.Vector3(ux, 0, uz), new THREE.Vector3(0, 1, 0), new THREE.Vector3(e.nx, 0, e.nz)); W0.setPosition(e.ax + e.nx * OF, by, e.az + e.nz * OF);
       const mx = (e.ax + e.bx) / 2 + e.nx * OF, mz = (e.az + e.bz) / 2 + e.nz * OF;
-      chA('elgr', GRAN, new THREE.ShapeGeometry(sh), mx, mz, W0);
+      chA('elgr', GRAN, new THREE.ExtrudeGeometry(sh, { depth: 0.32, bevelEnabled: false, curveSegments: 4 }), mx, mz, W0); // 7.12: в глубину - откосы проёмов
       // стёкла (тёплый свет изнутри) - чуть глубже обшивки; бронзовые переплёты
       glass.forEach(function (g) {
         const gx = g[0] + g[2] / 2, gy = g[1] + g[3] / 2, px = e.ax + ux * gx + e.nx * (OF - 0.12), pz = e.az + uz * gx + e.nz * (OF - 0.12);
-        chA('elgl', GLW, K.unitBox, px, pz, X.boxM(px, by + gy + (g[3] > 5 ? 0.6 : 0), pz, ang, g[2], g[3] + (g[3] > 5 ? 1.4 : 0), 0.05));
+        const lit = g[3] > 5 || ((Math.sin(gx * 12.9 + g[1]) * 43758.5) % 1 + 1) % 1 < 0.5; chA(g[3] > 5 ? 'paglS' : 'paglL', g[3] > 5 ? GSHOP : GLIT, K.unitBox, px, pz, X.boxM(px, by + gy + (g[3] > 5 ? 0.6 : 0), pz, ang, g[2], g[3] + (g[3] > 5 ? 1.4 : 0), 0.05));
         if (g[3] > 5) { // большое окно: две стойки, две поперечины
           for (let j = 1; j <= 2; j++) { const qx = e.ax + ux * (g[0] + g[2] * j / 3) + e.nx * (OF - 0.02), qz = e.az + uz * (g[0] + g[2] * j / 3) + e.nz * (OF - 0.02); chA('elbr', BRZ, K.unitBox, qx, qz, X.boxM(qx, by + g[1] + g[3] / 2, qz, ang, 0.16, g[3], 0.12)); }
           [4.6, 8.0].forEach(function (yy) { const qx = e.ax + ux * gx + e.nx * (OF - 0.02), qz = e.az + uz * gx + e.nz * (OF - 0.02); chA('elbr', BRZ, K.unitBox, qx, qz, X.boxM(qx, by + yy, qz, ang, g[2], 0.18, 0.12)); });
@@ -535,60 +548,86 @@ export function buildLandmarks(X) {
         chA('elgr', GRAN, K.unitBox, cx, cz, X.boxM(cx, by + H + 1.6, cz, ang, Math.min(14, L * 0.35), 3.2, 1.2));
         [-0.32, 0, 0.32].forEach(function (f) { const px = cx + ux * f * Math.min(14, L * 0.35) + e.nx * 0.2, pz = cz + uz * f * Math.min(14, L * 0.35) + e.nz * 0.2; chA('elbr', BRZ, rst, px, pz, M(px, by + H + 3.2, pz, 0, Math.atan2(e.nx, e.nz), 0, f ? 1.5 : 1.9)); });
       }
-      if (K.rwSeg) K.rwSeg(e.ax + e.nx * OF, e.az + e.nz * OF, e.bx + e.nx * OF, e.bz + e.nz * OF, 0, 'building', H, e.nx, e.nz);
+      if (K.rwSeg) K.rwSeg(e.ax + e.nx * (OF + 0.32), e.az + e.nz * (OF + 0.32), e.bx + e.nx * (OF + 0.32), e.bz + e.nz * (OF + 0.32), 0, 'building', H, e.nx, e.nz);
     });
     el.c = '#34303a'; RW.eliseev = faces;
   }
 
-  /* --- этап 7.11: Пассаж (Невский, 48) - светлый камень, в середине портал в два этажа с остеклением и бронзовыми переплётами,
-         по бокам витрины первого этажа и окна этажей, белые пилястры и карнизы, аттик с золотой надписью «ПАССАЖ». Фасад - ребро на Невский. --- */
+  /* --- этап 7.11-7.12: Пассаж (Невский, 48) по фото: 9 пролётов, стена 0,4 м с проёмами в глубину (Extrude), рустованный первый этаж с
+         арочными витринами, портал с колоннами в середине, арочные окна второго этажа с замковыми камнями, окна третьего этажа с сандриками,
+         пилястры с капителями через два этажа, фриз и карниз с выносом, аттик с тумбами и вазами, центральный фронтон с надписью «ПАССАЖЪ».
+         Камень - фото-текстура, стёкла - тёмные с отражением или с тёплым светом изнутри, рамы - дерево. --- */
   const pa = byName['Пассаж'];
   if (pa && pa.rings) {
-    const SK = ST('#d6cdb9'), BRZ2 = BZ('#6a5a3e'), GLP = GL('#8a6434'), H = pa.h || 14.6, OF = 0.25;
+    const SKA = ST('#cdc5b5'), SKB = ST('#b8af9e'), TOP = 17.2, ATT = 19.3;
+    pa.h = TOP; pa.c = '#cdc5b5';
     let built = 0;
     X.outEdges([pa.rings[0]]).forEach(function (e) {
       if (!(e.nz > 0.8) || e.L < 20) return; built++;
-      const ux = (e.bx - e.ax) / e.L, uz = (e.bz - e.az) / e.L, L = e.L, ang = -Math.atan2(uz, ux), by = X.base((e.ax + e.bx) / 2, (e.az + e.bz) / 2);
-      const PW = 8, pr = PW / 2, py = 6.2, side = (L - PW - 1.2) / 2, nb = 3, bw = side / nb;
-      const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(L, 0); sh.lineTo(L, H); sh.lineTo(0, H); sh.closePath();
-      const glass = [], hole = function (x0, y0, w, h, arch) {
-        const hp = new THREE.Path(); hp.moveTo(x0, y0); hp.lineTo(x0 + w, y0); hp.lineTo(x0 + w, y0 + h);
-        if (arch) for (let j = 1; j < 14; j++) { const a = Math.PI * j / 14; hp.lineTo(x0 + w / 2 + Math.cos(a) * w / 2, y0 + h + Math.sin(a) * w / 2); }
-        hp.lineTo(x0, y0 + h); hp.closePath(); sh.holes.push(hp); glass.push([x0, y0, w, h + (arch ? w / 2 : 0)]);
+      const ux = (e.bx - e.ax) / e.L, uz = (e.bz - e.az) / e.L, L = e.L, by = X.base((e.ax + e.bx) / 2, (e.az + e.bz) / 2), D0 = 0.06, DW = 0.42;
+      const NB = 9, B = L / NB, rnd = function (i) { const v = Math.sin(i * 91.7 + 13.1) * 43758.5; return v - Math.floor(v); };
+      // местные оси: s - вдоль фасада от e.a, y - вверх, d - наружу от стены дома
+      const W0 = new THREE.Matrix4().makeBasis(new THREE.Vector3(ux, 0, uz), new THREE.Vector3(0, 1, 0), new THREE.Vector3(e.nx, 0, e.nz)); W0.setPosition(e.ax + e.nx * D0, by, e.az + e.nz * D0);
+      const at = function (sx, y, d, sw, h, dd, key, m, geo, rot) { // коробка/фигура в местных осях -> chA
+        const px = e.ax + ux * sx + e.nx * (D0 + d), pz = e.az + uz * sx + e.nz * (D0 + d);
+        chA(key, m, geo || K.unitBox, px, pz, geo ? M(px, by + y, pz, 0, Math.atan2(e.nx, e.nz) + (rot || 0), 0, sw) : X.boxM(px, by + y, pz, -Math.atan2(uz, ux), sw, h, dd));
       };
-      const c0 = (L - PW) / 2; hole(c0, 0.3, PW, py, true); // портал: стекло в два этажа с полукруглым верхом
-      for (let side2 = 0; side2 < 2; side2++) for (let k = 0; k < nb; k++) {
-        const x0 = (side2 ? c0 + PW + 0.6 : 0.6) + k * bw;
-        hole(x0 + bw * 0.12, 0.8, bw * 0.76, 3.6, false); // витрина
-        [5.8, 8.9, 11.9].forEach(function (y) { hole(x0 + bw * 0.24, y, bw * 0.52, y > 11 ? 1.7 : 2.2, false); });
+      const arch = function (P, x0, y0, w, ys) { P.moveTo(x0, y0); P.lineTo(x0 + w, y0); P.lineTo(x0 + w, ys); for (let j = 1; j < 12; j++) { const a = Math.PI * j / 12; P.lineTo(x0 + w / 2 + Math.cos(a) * w / 2, ys + Math.sin(a) * w / 2); } P.lineTo(x0, ys); P.closePath(); return P; };
+      const rect = function (P, x0, y0, w, h) { P.moveTo(x0, y0); P.lineTo(x0 + w, y0); P.lineTo(x0 + w, y0 + h); P.lineTo(x0, y0 + h); P.closePath(); return P; };
+      const wall = function (y0, y1, holes, m) { const sh = rect(new THREE.Shape(), 0, y0, L, y1 - y0); holes.forEach(function (h) { sh.holes.push(h); }); const g = new THREE.ExtrudeGeometry(sh, { depth: DW, bevelEnabled: false, curveSegments: 4 }); chA('pawall', m, g, (e.ax + e.bx) / 2, (e.az + e.bz) / 2, W0); };
+      const glassIn = function (P, idx) { const g = new THREE.ShapeGeometry(P); const m = new THREE.Matrix4().makeTranslation(0, 0, 0.05).premultiply(W0); chA(idx < 30 ? 'paglS' : 'paglL', idx < 30 ? GSHOP : GLIT, g, (e.ax + e.bx) / 2, (e.az + e.bz) / 2, m); };
+      // 1-й этаж: рустованный, арочные витрины; в середине - портал
+      const h1 = [], h2 = [], h3 = [];
+      for (let k = 0; k < NB; k++) {
+        const c = k * B + B / 2, mid = k === 4, w = mid ? B * 0.74 : B * 0.6, ys = mid ? 4.0 : 3.5;
+        const P = arch(new THREE.Path(), c - w / 2, mid ? 0.08 : 0.55, w, ys); h1.push(P); glassIn(arch(new THREE.Shape(), c - w / 2, mid ? 0.08 : 0.55, w, ys), k);
+        at(c, ys, DW - 0.06, 0.09, 0.1, 0.08, 'pawood', WOOD); at(c, ys, DW - 0.04, w, 0.12, 0.1, 'pawood', WOOD); // поперечина
+        at(c, (ys + (mid ? 0.08 : 0.55)) / 2, DW - 0.05, 0.1, ys - (mid ? 0.08 : 0.55), 0.1, 'pawood', WOOD); // стойка
+        at(c, ys + w / 2 + 0.25, DW + 0.08, 0.42, 0.62, 0.22, 'pawall', SKB); // замковый камень
+        const w2 = B * 0.42, y2 = 6.9, s2 = 9.3; h2.push(arch(new THREE.Path(), c - w2 / 2, y2, w2, s2)); glassIn(arch(new THREE.Shape(), c - w2 / 2, y2, w2, s2), 30 + k);
+        at(c, s2, DW - 0.05, w2, 0.1, 0.08, 'pawood', WOOD); at(c, (y2 + s2) / 2, DW - 0.05, 0.08, s2 - y2, 0.08, 'pawood', WOOD);
+        at(c, s2 + w2 / 2 + 0.2, DW + 0.06, 0.34, 0.5, 0.2, 'pawall', SKA); at(c, y2 - 0.12, DW + 0.1, w2 + 0.5, 0.18, 0.3, 'pawall', SKA); // замок, подоконник
+        const w3 = B * 0.38, y3 = 11.5, t3 = 2.3; h3.push(rect(new THREE.Path(), c - w3 / 2, y3, w3, t3)); glassIn(rect(new THREE.Shape(), c - w3 / 2, y3, w3, t3), 60 + k);
+        at(c, y3 + t3 * 0.62, DW - 0.05, w3, 0.08, 0.08, 'pawood', WOOD); at(c, y3 + t3 / 2, DW - 0.05, 0.08, t3, 0.08, 'pawood', WOOD);
+        at(c, y3 - 0.12, DW + 0.1, w3 + 0.5, 0.18, 0.3, 'pawall', SKA); // подоконник
+        // наличник и сандрик (треугольный фронтончик) над окном 3-го этажа
+        at(c - w3 / 2 - 0.12, y3 + t3 / 2, DW + 0.05, 0.2, t3 + 0.3, 0.14, 'pawall', SKA); at(c + w3 / 2 + 0.12, y3 + t3 / 2, DW + 0.05, 0.2, t3 + 0.3, 0.14, 'pawall', SKA);
+        at(c, y3 + t3 + 0.25, DW + 0.12, w3 + 0.7, 0.2, 0.34, 'pawall', SKA);
+        at(c, y3 + t3 + 0.62, DW + 0.12, 1, 1, 1, 'pawall', SKA, F('papedi', function () { const t = new THREE.Shape(); t.moveTo(-0.5, 0); t.lineTo(0.5, 0); t.lineTo(0, 0.28); t.closePath(); return [{ geo: new THREE.ExtrudeGeometry(t, { depth: 0.3, bevelEnabled: false }), m: M(0, 0, -0.15) }]; }), 0);
       }
-      [11.9].forEach(function (y) { for (let j = 0; j < 3; j++) hole(c0 + PW * (0.12 + 0.28 * j), y, PW * 0.2, 1.7, false); }); // над порталом
-      const W0 = new THREE.Matrix4().makeBasis(new THREE.Vector3(ux, 0, uz), new THREE.Vector3(0, 1, 0), new THREE.Vector3(e.nx, 0, e.nz)); W0.setPosition(e.ax + e.nx * OF, by, e.az + e.nz * OF);
-      const mx = (e.ax + e.bx) / 2 + e.nx * OF, mz = (e.az + e.bz) / 2 + e.nz * OF;
-      chA('pasf', SK, new THREE.ShapeGeometry(sh), mx, mz, W0);
-      glass.forEach(function (g) {
-        const gx = g[0] + g[2] / 2, gy = g[1] + g[3] / 2, px = e.ax + ux * gx + e.nx * (OF - 0.12), pz = e.az + uz * gx + e.nz * (OF - 0.12);
-        chA('elgl', GLP, K.unitBox, px, pz, X.boxM(px, by + gy, pz, ang, g[2], g[3], 0.05));
+      const pedK = (B * 0.38 + 0.9); // ширина сандрика
+      wall(0, 5.6, h1, SKB); wall(5.6, 10.6, h2, SKA); wall(10.6, ATT, h3, SKA);
+      // руст первого этажа: горизонтальные швы-выступы
+      for (let k = 0; k <= NB; k++) { // руст только на простенках между витринами
+        const wl = k === 5 ? B * 0.74 : B * 0.6, wr = k === 4 ? B * 0.74 : B * 0.6, s0 = k === 0 ? 0 : (k - 1) * B + B / 2 + wl / 2, s1 = k === NB ? L : k * B + B / 2 - wr / 2;
+        if (s1 - s0 > 0.1) for (let y = 0.9; y < 5.4; y += 0.62) at((s0 + s1) / 2, y, DW + 0.03, s1 - s0, 0.07, 0.07, 'pawall', SKA);
+      }
+      // пояс над первым этажом, пилястры с базами и капителями через 2-й и 3-й этажи, фриз, карниз
+      at(L / 2, 5.75, DW + 0.28, L + 0.3, 0.32, 0.6, 'pawall', SKA); at(L / 2, 6.05, DW + 0.16, L + 0.1, 0.3, 0.36, 'pawall', SKA);
+      for (let k = 0; k <= NB; k++) {
+        const s0 = Math.min(L - 0.35, Math.max(0.35, k * B));
+        at(s0, 10.6, DW + 0.13, 0.62, 8.8, 0.26, 'pawall', SKA); at(s0, 6.35, DW + 0.2, 0.86, 0.3, 0.4, 'pawall', SKA); // ствол, база
+        at(s0, 14.85, DW + 0.24, 0.92, 0.35, 0.48, 'pawall', SKA); at(s0, 15.12, DW + 0.28, 1.02, 0.2, 0.56, 'pawall', SKA); // капитель
+        at(s0, 18.2, DW + 0.14, 0.7, 2.0, 0.42, 'pawall', SKA); at(s0, 19.3, DW + 0.14, 0.86, 0.2, 0.52, 'pawall', SKA); // тумба аттика
+        at(s0, 19.45, DW + 0.14, 0.8, 1, 1, 'pawall', SKA, F('vase', vaseP));
+      }
+      at(L / 2, 10.45, DW + 0.18, L + 0.2, 0.26, 0.4, 'pawall', SKA); // междуэтажный пояс
+      at(L / 2, 15.7, DW + 0.05, L, 0.9, 0.1, 'pawall', SKB); // фриз (темнее - под карнизом в тени)
+      at(L / 2, 16.35, DW + 0.4, L + 0.8, 0.28, 0.9, 'pawall', SKA); at(L / 2, 16.75, DW + 0.6, L + 1.2, 0.36, 1.3, 'pawall', SKA); at(L / 2, 17.05, DW + 0.5, L + 1.0, 0.22, 1.1, 'pawall', SKA); // карниз
+      at(L / 2, ATT + 0.1, DW - 0.1, L, 0.2, 0.6, 'pawall', SKA);
+      // центральный фронтон над тремя средними пролётами
+      const fw = B * 3.1, fr = 1.9, fs = new THREE.Shape(); fs.moveTo(-fw / 2, 0); fs.lineTo(fw / 2, 0); for (let j = 1; j < 16; j++) { const a = j / 16; fs.lineTo(fw / 2 - fw * a, Math.sin(Math.PI * a) * fr); } fs.closePath();
+      at(L / 2, ATT + 0.2, DW - 0.2, 1, 1, 1, 'pawall', SKA, F('pafront', function () { return [{ geo: new THREE.ExtrudeGeometry(fs, { depth: 0.6, bevelEnabled: false }), m: M(0, 0, -0.3) }]; }), 0);
+      // портал: две колонны у входа
+      [-1, 1].forEach(function (sg) { at(4 * B + B / 2 + sg * (B * 0.37 + 0.35), 0, DW + 0.35, 1, 1, 1, 'pawall', SKA, F('pacol', function () { return colLite(0.26, 5.4); }), 0); });
+      if (K.textTex && X.sc) [[ATT + 0.9, 'ПАССАЖЪ', 4.6, 0.9], [5.25, 'ПАССАЖЪ', 2.6, 0.5]].forEach(function (q) { // надписи: на фронтоне и над входом
+        const sg = new THREE.Mesh(new THREE.PlaneGeometry(q[2], q[3]), new THREE.MeshBasicMaterial({ map: K.textTex([q[1]], null, '#d9b45e', 512, 96, 74), transparent: true }));
+        const px = e.ax + ux * L / 2 + e.nx * (D0 + DW + 0.33), pz = e.az + uz * L / 2 + e.nz * (D0 + DW + 0.33);
+        sg.position.set(px, by + q[0], pz); sg.rotation.y = Math.atan2(e.nx, e.nz); sg.name = 'passage-sign'; X.sc.add(sg);
       });
-      // переплёты портала: 3 стойки и 2 поперечины
-      for (let j = 1; j <= 3; j++) { const t = c0 + PW * j / 4, qx = e.ax + ux * t + e.nx * (OF - 0.02), qz = e.az + uz * t + e.nz * (OF - 0.02); chA('elbr', BRZ2, K.unitBox, qx, qz, X.boxM(qx, by + 0.3 + (py + pr * 0.9) / 2, qz, ang, 0.16, py + pr * 0.9, 0.12)); }
-      [2.6, py].forEach(function (y) { const t = c0 + PW / 2, qx = e.ax + ux * t + e.nx * (OF - 0.02), qz = e.az + uz * t + e.nz * (OF - 0.02); chA('elbr', BRZ2, K.unitBox, qx, qz, X.boxM(qx, by + y + 0.3, qz, ang, PW, 0.18, 0.12)); });
-      // пилястры по краям пролётов (белые), карнизы, аттик
-      for (let side2 = 0; side2 < 2; side2++) for (let k = 0; k <= nb; k++) {
-        const t = (side2 ? c0 + PW + 0.6 : 0.6) + k * bw, px = e.ax + ux * t + e.nx * (OF + 0.12), pz = e.az + uz * t + e.nz * (OF + 0.12);
-        chA('gdpil', WHITE, K.unitBox, px, pz, X.boxM(px, by + (5.2 + H) / 2, pz, ang, 0.5, H - 5.2, 0.22));
-      }
-      const cm = function (y, h, d, o) { chA('gdpil', WHITE, K.unitBox, mx, mz, X.boxM(mx + e.nx * o, by + y, mz + e.nz * o, ang, L + 0.4, h, d)); };
-      cm(5.1, 0.45, 0.6, 0.2); cm(H - 0.25, 0.6, 0.9, 0.3);
-      chA('pasf', SK, K.unitBox, mx, mz, X.boxM(mx - e.nx * 0.4, by + H + 1.4, mz - e.nz * 0.4, ang, L * 0.62, 2.8, 1.3)); // аттик
-      cm(H + 2.9, 0.3, 0.7, -0.15);
-      if (K.textTex && X.sc) { // золотая надпись на аттике (материал как у вывески мойки - шейдер уже собран)
-        const sg = new THREE.Mesh(new THREE.PlaneGeometry(10, 1.8), new THREE.MeshBasicMaterial({ map: K.textTex(['ПАССАЖ'], null, '#ffd27a', 512, 96, 80), transparent: true }));
-        sg.position.set(mx + e.nx * 0.32, by + H + 1.45, mz + e.nz * 0.32); sg.rotation.y = Math.atan2(e.nx, e.nz); sg.name = 'passage-sign'; X.sc.add(sg);
-      }
-      if (K.rwSeg) K.rwSeg(e.ax + e.nx * OF, e.az + e.nz * OF, e.bx + e.nx * OF, e.bz + e.nz * OF, 0, 'building', H, e.nx, e.nz);
+      if (K.rwSeg) K.rwSeg(e.ax + e.nx * (D0 + DW + 0.2), e.az + e.nz * (D0 + DW + 0.2), e.bx + e.nx * (D0 + DW + 0.2), e.bz + e.nz * (D0 + DW + 0.2), 0, 'building', TOP, e.nx, e.nz);
     });
-    pa.c = '#d6cdb9'; RW.passage = built;
+    RW.passage = built;
   }
 
   /* --- этап 7.7: проезд под аркой - простенки с полукруглым проёмом на обоих фасадах, свод и стены прохода, коллизия по простенкам.

@@ -8,6 +8,7 @@ from playwright.sync_api import sync_playwright
 
 SRC = Path(sys.argv[1]).resolve(); OUT = Path(sys.argv[2]).resolve(); OUT.mkdir(parents=True, exist_ok=True)
 Q = sys.argv[3] if len(sys.argv) > 3 else 'high'; SET = sys.argv[4] if len(sys.argv) > 4 else 'gostiny'; WK = 'webkit' in sys.argv[5:]
+WEA = next((a[4:] for a in sys.argv[5:] if a.startswith('wea=')), 'night')  # погода снимков: night | white | rain
 ROOT = SRC.parent
 while not (ROOT / 'tools').exists() and ROOT != ROOT.parent: ROOT = ROOT.parent
 VIEWS = {
@@ -17,7 +18,9 @@ VIEWS = {
                 '05_above': [-470, 95, 940, -540, 0, 1180, 55]},
     # Елисеевский магазин (этап 7.10): с Невского напротив, угол с Малой Садовой, вдоль Невского издали
     # Пассаж (этап 7.11): напротив через Невский, наискось
-    'passage': {'01_front': [-366, 2.8, 1066, -373, 8, 1034, 62], '02_oblique': [-320, 3.2, 1062, -372, 8, 1034, 60]},
+    'kazan': {'01_col': [-860, 2.2, 1020, -900, 9, 1050, 60], '02_mid': [-884, 2.8, 990, -906, 14, 1065, 62]},
+    'passage': {'01_front': [-366, 2.8, 1066, -373, 8, 1034, 62], '02_oblique': [-320, 3.2, 1062, -372, 8, 1034, 60],
+                '03_close_ground': [-368, 1.8, 1048, -374, 3.5, 1036, 60], '04_close_upper': [-366, 4.0, 1050, -372, 13, 1036, 58]},
     'eliseev': {'01_nevsky': [-150, 2.8, 1118, -160, 9, 1088, 64], '02_corner': [-205, 3.2, 1112, -170, 9, 1075, 62], '03_far': [-60, 3.5, 1130, -165, 9, 1086, 55]},
 }
 class S(http.server.SimpleHTTPRequestHandler):
@@ -32,7 +35,7 @@ with sync_playwright() as p:
     pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("console", lambda m: errs.append(m.text) if (m.type == "error" or 'NaN' in m.text) and "404" not in m.text and "telegram" not in m.text.lower() and "ERR_FAILED" not in m.text else None)
     pg.goto(f"http://127.0.0.1:{srv.server_address[1]}/{SRC.relative_to(ROOT)}#debug&q={Q}", wait_until="load", timeout=180000)
     pg.wait_for_function("document.getElementById('loading').classList.contains('hidden')", timeout=240000)
-    pg.evaluate("window.__G.RACE.weatherForce = 'night'"); pg.evaluate("document.getElementById('startBtn').click()")
+    pg.evaluate("window.__G.RACE.weatherForce = '" + WEA + "'"); pg.evaluate("document.getElementById('startBtn').click()")
     pg.wait_for_function("(() => { const R = window.__G.RACE; return R.active && !R.frozen && R.t > 0.3; })()", timeout=60000)
     pg.evaluate("(() => { const G = window.__G; G.Game.hold = true; G.PREF.cine = false; })()")
     for name, cam in VIEWS[SET].items():
