@@ -8,8 +8,9 @@ import { GpuFx } from '../render/particles.js';
 import { NukeFx } from '../render/nuke.js';
 import { bakeEnv } from '../render/env.js';
 import { makeFacadeKit } from '../world/facadeKit.js';
+import { makeCurbKit } from '../world/curbKit.js';
 import { streetIronTex } from '../render/ornament.js';
-import { GU, noiseTex, groundMat, copyPatch, facadePatch, waterMat, makeStreaks, SKY_STARS, groundTexture, facadeTexture, FAC_U, stoneMat, stoneTexture, interiorMat, STONE_FL } from '../render/ground.js';
+import { GU, noiseTex, groundMat, copyPatch, facadePatch, waterMat, makeStreaks, SKY_STARS, groundTexture, facadeTexture, FAC_U, stoneMat, stoneTexture, interiorMat, STONE_FL, grimeMat } from '../render/ground.js';
 import { loadTextures, TEX } from '../render/textures.js';
 import { loadSpb, spbLayout, spbBuild, spbInWater, spbRoofH, spbOnRoad, spbBase, SW as SPB_SW, spbSpawns, spbFindPlace, spbWetMask, spbMinimap } from '../world/spb.js';
 import { P as PREF } from '../core/prefs.js';
@@ -24,7 +25,7 @@ import { PART, PART_NAME, MB, mt as vmt, box as vbox, cyl as vcyl, sph as vsph, 
 import { VEH, vehType, vehCol } from '../vehicles/specs.js';
 import { driveGround, driveAir, bodyMotion, GEARS } from '../vehicles/drive.js';
 import { EngineVoice, SirenVoice, SquealVoice, NoiseVoice, spatial, starter, engineInput, engineProfile } from '../audio/cars.js';
-import { PPL, pplLoad, pplHero, pplCrowd, npcLook, banditLook, Rider, FLAG as PFLAG } from '../chars/people.js';
+import { PPL, pplLoad, pplHero, pplRifle, pplCrowd, npcLook, banditLook, Rider, FLAG as PFLAG } from '../chars/people.js';
 import { playInit, playStart, playOrder, playDeliver, playHit, playEvent, playTick, playResult, playSlots } from '../play/race.js';
 import { cityInit, cityStart, cityStop, cityTick, cityAI, cityOffense, cityWash, cityHud, cityResult, starsTxt, cityRoadCut, cityBridgeJump, cityNet } from '../play/city.js';
 import { makeSkyline, makeFarMarks, skylineUpdate } from '../render/skyline.js';
@@ -3723,7 +3724,7 @@ function rwBuildSpb(sc, bt, whiteM) {
   var K = { RW: RW, bt: bt, textTex: textTex, stoneM: stoneM, intM: intM, rr: RW.rr, rwRoad: rwRoad, rwSeg: rwSeg, rwCircle: rwCircle, rwRoadDist: rwRoadDist, rwFreeRect: rwFreeRect, facCol: facCol, colOf: colOf, matC: matC, matE: matE, mat: mat, lod: Math.min(2, QL.Q.p.post || 0),
     geoMerge: geoMerge, facadeGeo: facadeGeo, boxG: boxG, unitBox: boxG(1, 1, 1),
     mats: { water: PBR ? waterMat((2 * D.R + 1200) / 16) : new THREE.MeshPhongMaterial({ color: '#2b5f86', emissive: '#0d2236', shininess: 90, specular: '#9fd0ff', transparent: true, opacity: 0.92 }),
-      land: gm.walk, grass: gm.grass, cobble: gm.cobble, granite: gm.granite, road: gm.road, path: gm.path, curb: gm.curb || gm.granite, bridge: mat('#55585f'), rail: mat('#2b2d35'), facade: FAC_RACE, fmat: FMAT, roofs: ROOF_M,
+      land: gm.walk, grass: gm.grass, cobble: gm.cobble, granite: gm.granite, road: gm.road, path: gm.path, curb: gm.curb || gm.granite, grime: PBR ? grimeMat() : null, bridge: mat('#55585f'), rail: mat('#2b2d35'), facade: FAC_RACE, fmat: FMAT, roofs: ROOF_M,
       facadeV: FAC_SPB, roofV: ROOF_SPB, roofCols: ROOF_M.map(function (m) { return m.color; }) } };
   spbLayout(D, K); rwBuildGraph();
   RW.spans = findSpans(RW.spb.bridges, function (x, z) { return spbInWater(RW, x, z); }); // этап 5.4: разводные пролёты
@@ -3743,6 +3744,7 @@ function rwBuildSpb(sc, bt, whiteM) {
     var fq = QL.Q.p.post || 1, fkM = stoneMat('#ffffff', 0.8, 0, 'q', '#000000', 0); fkM.vertexColors = true;
     RW.fkit = makeFacadeKit(RW.facE, fkM, { r: fq >= 3 ? 125 : (fq >= 2 ? 95 : 60), max: fq >= 3 ? 14000 : (fq >= 2 ? 9000 : 3000), bal: fq >= 2 });
     sc.add(RW.fkit.mesh);
+    if (RW.curbE && RW.curbE.length) { RW.ckit = makeCurbKit(RW.curbE, stoneMat('#a7a29d', 0.72, 0, 'k'), { r: fq >= 3 ? 90 : (fq >= 2 ? 70 : 40), max: fq >= 3 ? 6000 : (fq >= 2 ? 4500 : 2000), sw: 0.12 }); sc.add(RW.ckit.mesh); } // 7.17
   }
   RW.spbBt = bt; rwRoadMeshes(sc, whiteM, RW.spb.minor); RW.spbBt = null;
   spbSpawns(K);
@@ -4563,7 +4565,7 @@ function hlConeTex() { // 7.16: мягкое пятно фар на асфаль
 var CM = null;
 function carM() {
   if (CM) return CM;
-  CM = carMats(PBR, CLEARCOAT, 1); CM.dec.map = decalAtlas();
+  CM = carMats(PBR, CLEARCOAT, 1); CM.dec.map = decalAtlas(); pplRifle(CM.body); // 7.17: автомат героев - кузовной материал
   CM.sh = new THREE.MeshBasicMaterial({ map: cachedTex('carsh', function () { return canvasTex(64, 128, function (c) { var gr = c.createRadialGradient(32, 64, 4, 32, 64, 60); gr.addColorStop(0, 'rgba(0,0,0,0.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(0, 0, 64, 128); }); }), transparent: true, depthWrite: false });
   return CM;
 }
@@ -5977,6 +5979,7 @@ var RACE = {
     if (this.skyline) skylineUpdate(this.skyline, this.farMarks, this.cam, this.scene.fog, this.skyL || SKYL.night); // этап 7.3
     if (this.pcull) propCull(this, this.cam);
     if (RW.fkit) RW.fkit.update(this.cam.position.x, this.cam.position.z, performance.now() / 1000); // 7.15
+    if (RW.ckit) RW.ckit.update(this.cam.position.x, this.cam.position.z);
     tlightTick(performance.now() / 1000); // 7.16
     if (!this.dbgNoDraw) renderFrame(renderer, this.scene, this.cam, rdt); // dbgNoDraw - тесты гоняют логику без кадров
     this.hud(rdt);
@@ -7427,6 +7430,20 @@ function racePeopleDraw(R) {
     C.add({ x: r.position.x, y: r.position.y - 0.14, z: r.position.z, yaw: (s.yaw || 0) + Math.PI, look: s.look, clip: s.clip || 'look', t: s.at || 0, clip2: s.clip2, t2: s.t2, w2: s.w2 });
   });
   C.end();
+  peopleShadows(R);
+}
+/** 7.17: мягкое пятно-тень под ногами прохожих, бандитов и пеших игроков (один вызов, ближе 45 м к камере) */
+var PSH_M = new THREE.Matrix4(), PSH_S = new THREE.Vector3(0.95, 1, 0.95);
+function peopleShadows(R) {
+  if (!CM || !CM.sh) return;
+  if (!R.pShd) { var g = new THREE.PlaneGeometry(1, 1); g.rotateX(-Math.PI / 2); R.pShd = new THREE.InstancedMesh(g, CM.sh, 96); R.pShd.frustumCulled = false; R.pShd.renderOrder = 1; R.pShd.userData.dyn = true; R.scene.add(R.pShd); }
+  var S = R.pShd, n = 0, cx = R.cam.position.x, cz = R.cam.position.z;
+  var put = function (x, y, z, k) { if (n >= 96 || (x - cx) * (x - cx) + (z - cz) * (z - cz) > 2025) return; PSH_M.makeScale(PSH_S.x * k, 1, PSH_S.z * k); PSH_M.setPosition(x, y + 0.03, z); S.setMatrixAt(n++, PSH_M); };
+  for (var i = 0; i < R.npcs.length; i++) { var q = R.npcs[i]; if (q.st === 'off' || !q.look || q.st === 'fly') continue; put(q.x, q.y, q.z, 1); }
+  (R.sh || []).forEach(function (s) { var r = s.M.root; if (r.visible && s.look && !s.fly) put(r.position.x, r.position.y - 0.14, r.position.z, 1); });
+  for (var id in R.person) { var P = R.person[id]; if (P && P.root.visible && P.rider.mode !== 'car') put(P.root.position.x, P.root.position.y, P.root.position.z, 1.05); }
+  if (R.vasya && R.vasya.h && R.vasya.h.root.visible) { var vr = R.vasya.h.root.position; put(vr.x, vr.y, vr.z, 1.1); }
+  S.count = n; S.instanceMatrix.needsUpdate = true;
 }
 /** игрок пешком: герой Quaternius (Гегич или ДПС), выход из машины и посадка - анимацией */
 function racePersonTick(R, c, dt) {
@@ -7812,6 +7829,7 @@ BENCH.tick = function (dt) {
   if (RACE.sun) { RACE.sun.position.set(x - 35, 70, z + 28); RACE.sun.target.position.set(x, 0, z); }
   if (RACE.pcull) propCull(RACE, cam);
   if (RW.fkit) RW.fkit.update(cam.position.x, cam.position.z, performance.now() / 1000);
+  if (RW.ckit) RW.ckit.update(cam.position.x, cam.position.z);
   renderFrame(renderer, RACE.scene, cam, dt);
   if (B.t > 1 && dt > 0 && dt < 1) { B.dts.push(dt); B.calls += renderer.info.render.calls; B.n++; }
   $('benchLeft').textContent = Math.max(0, Math.ceil(21 - B.t));

@@ -28,9 +28,9 @@ export function setupPost(renderer, p) {
 
   const bloom = new BloomEffect({
     mipmapBlur: true, intensity: p.bloomK || 1.1, radius: 0.72, levels: p.post >= 3 ? 8 : (p.post >= 2 ? 7 : 6),
-    luminanceThreshold: POST.hdr ? 0.92 : 0.72, luminanceSmoothing: 0.25, resolutionScale: p.bloomRes || 0.5,
+    luminanceThreshold: POST.hdr ? 1.0 : 0.72, luminanceSmoothing: 0.25, resolutionScale: p.bloomRes || 0.5,
   });
-  const vig = new VignetteEffect({ offset: 0.3, darkness: 0.5 });
+  const vig = new VignetteEffect({ offset: 0.32, darkness: 0.42 });
   const tm = new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC });
   const fx = [bloom, vig, tm];
   if (p.aaMode === 'smaa') fx.push(new SMAAEffect({ preset: p.post >= 3 ? SMAAPreset.HIGH : SMAAPreset.MEDIUM }));

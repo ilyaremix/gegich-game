@@ -33,6 +33,8 @@ export function pplLoad(renderer, preset, pbr) {
   })).catch((e) => { PPL.err = e; if (window.console) console.error('персонажи:', e); });
 }
 
+/** 7.17: материал настоящего автомата в руке героев (кузовной материал машин) */
+export function pplRifle(mat) { Hero.rifleMat = mat; }
 export function pplHero(id) { return new Hero(PPL.kit, id, PPL.mats[id]); }
 
 export function pplCrowd(scene, n, shadows, near) {

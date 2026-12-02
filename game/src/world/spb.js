@@ -128,6 +128,30 @@ function curbGeo(e) {
   return g;
 }
 
+/** 7.17: полосы грязи/сырости на земле (свои куски 256 м, обычные меши - у материала прозрачность и альфа в вершинах).
+ *  Куски 768 м (вызовов мало). Полоса вдоль ребра (ax,az)-(bx,bz): от ребра на w в сторону (dx, dz), альфа a0 у ребра -> 0. */
+function Strips() { this.m = new Map(); }
+Strips.prototype.add = function (kind, mat, ax, az, bx, bz, dx, dz, w, y, a0) { // kind: 0 - грязь, 1 - мокрый лоток (цвет вершины r)
+  const k = Math.floor((ax + bx) / 1536) + ',' + Math.floor((az + bz) / 1536);
+  let e = this.m.get(k); if (!e) { e = { mat: mat, p: [], c: [], i: [] }; this.m.set(k, e); }
+  const o = e.p.length / 3, c = (bx - ax) * dz - (bz - az) * dx;
+  e.p.push(ax, y, az, bx, y, bz, bx + dx * w, y, bz + dz * w, ax + dx * w, y, az + dz * w);
+  e.c.push(kind, 1, 1, a0, kind, 1, 1, a0, kind, 1, 1, 0, kind, 1, 1, 0);
+  if (c < 0) e.i.push(o, o + 1, o + 2, o, o + 2, o + 3); else e.i.push(o, o + 2, o + 1, o, o + 3, o + 2);
+};
+Strips.prototype.flush = function (sc) {
+  let n = 0;
+  this.m.forEach(function (e) {
+    const g = new THREE.BufferGeometry(), nv = e.p.length / 3, nor = new Float32Array(nv * 3);
+    for (let i = 0; i < nv; i++) nor[i * 3 + 1] = 1;
+    g.setAttribute('position', new THREE.Float32BufferAttribute(e.p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(e.c, 4)); g.setIndex(nv > 65535 ? new THREE.Uint32BufferAttribute(e.i, 1) : new THREE.Uint16BufferAttribute(e.i, 1));
+    g.computeBoundingSphere();
+    const m = new THREE.Mesh(g, e.mat); m.renderOrder = 2; m.matrixAutoUpdate = false; m.userData.dyn = true; sc.add(m); n++;
+  });
+  this.m.clear(); return n;
+};
+
 /** Купол (1), луковица (2), шатёр/конус (3) - вокруг (0, y, 0), полуоси rx, rz, высота hgt. */
 function capGeo(shape, rx, rz, y, hgt) {
   const prof = [];
@@ -284,12 +308,18 @@ export function spbBuild(sc, K) {
   const layer = function (L, key, m, y) { L.forEach(function (p) { if (Math.abs(ringArea(p[0])) < 1) return; const b = bbox(p[0]); CH.add(key, m, shapeGeo(p, y), (b[0] + b[2]) / 2, (b[1] + b[3]) / 2); }); };
   layer(S.walk, 'slabwalk', MT.land, SW); layer(S.grass, 'slabpark', MT.grass, SW + 0.01); layer(S.paths, 'slabpath', MT.path, SW + 0.013); layer(S.cob, 'slabsq', MT.cobble, SW + 0.013);
   // бордюры: вертикальная грань по краю тротуара там, где за ним проезжая часть (не вода и не край карты)
-  RW.grates = [];
+  RW.grates = []; const CURBE = [], GST = new Strips();
   S.walk.forEach(function (p) {
     outEdges(p).forEach(function (e) {
       const mx = (e.ax + e.bx) / 2, mz = (e.az + e.bz) / 2, ox = mx + e.nx * 0.6, oz = mz + e.nz * 0.6;
       if (Math.hypot(mx, mz) > R - 3 || spbInWater(RW, ox, oz)) return;
       CH.add('curb', MT.curb, curbGeo(e), mx, mz); // 7.16: поребрик - свой материал (блоки, стыки, грязь у основания)
+      // 7.17: поребрик блоками у камеры (curbKit), грязь на тротуаре у края и мокрый лоток на асфальте вдоль поребрика
+      { let ax = e.ax, az = e.az, bx = e.bx, bz = e.bz; if ((bx - ax) * e.nz - (bz - az) * e.nx < 0) { ax = e.bx; az = e.bz; bx = e.ax; bz = e.az; } CURBE.push(ax, az, bx, bz, e.nx, e.nz); }
+      if (MT.grime && e.L > 0.6) {
+        GST.add(0, MT.grime, e.ax - e.nx * 0.3, e.az - e.nz * 0.3, e.bx - e.nx * 0.3, e.bz - e.nz * 0.3, -e.nx, -e.nz, 0.7, SW + 0.004, 0.38);
+        GST.add(1, MT.grime, e.ax + e.nx * 0.005, e.az + e.nz * 0.005, e.bx + e.nx * 0.005, e.bz + e.nz * 0.005, e.nx, e.nz, 0.6, 0.026, 0.9);
+      }
       // 7.16: ливнёвки у поребрика (через ~25-40 м) и люки на проезжей части рядом
       const ux = (e.bx - e.ax) / e.L, uz = (e.bz - e.az) / e.L;
       for (let t = 6 + h2(mx, mz) * 20; t < e.L - 2; t += 25 + h2(t, mx) * 15) {
@@ -299,6 +329,7 @@ export function spbBuild(sc, K) {
       }
     });
   });
+  RW.curbE = new Float32Array(CURBE);
   // проезды во дворах - асфальт на уровне тротуара (без бордюров), обрезаны у проезжей части
   const runs = [], offR = function (x, z) { return spbOnRoad(RW, x, z) || spbInWater(RW, x, z); };
   S.minor.forEach(function (r) { // точки куска - вершины проезда и места, где он заходит на проезжую часть или сходит с неё
@@ -452,6 +483,12 @@ export function spbBuild(sc, K) {
     }
     RW.facE = new Float32Array(keep);
   }
+  // 7.17: грязь у цоколя - полоса на земле вдоль стен домов, стоящих на земле
+  if (MT.grime) for (let k = 0; k < FACE.length; k += 14) { if (FACE[k + 6] > 0.6) continue;
+    const ax = FACE[k], az = FACE[k + 1], bx = FACE[k + 2], bz = FACE[k + 3], nx = FACE[k + 4], nz = FACE[k + 5], mx = (ax + bx) / 2, mz = (az + bz) / 2;
+    if (spbInWater(RW, mx + nx * 0.6, mz + nz * 0.6)) continue;
+    GST.add(0, MT.grime, ax, az, bx, bz, nx, nz, 1.1, spbBase(RW, mx + nx * 0.6, mz + nz * 0.6) + 0.006, 0.6); }
+  if (MT.grime) RW.grimeN = GST.flush(sc);
   // 3D-части знаковых зданий: соборы, купола, башни (стены - с окнами, если это не храм)
   const topOf = new Map(); // самые высокие низы частей одного здания: крест ставим, только если над куполом ничего нет
   S.parts.forEach(function (o) { if (o.pn && !o.skip) (topOf.get(o.pn) || topOf.set(o.pn, []).get(o.pn)).push(o); });

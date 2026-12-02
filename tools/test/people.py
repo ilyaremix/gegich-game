@@ -46,6 +46,7 @@ with sync_playwright() as p:
     shot('walk', "run(0.9, { gas: 1 }); side(me, 3.6, 1.2, 2.6, 42);")
     shot('run_back', "R.dbgCam = null; run(0.4, { gas: 1 });")
     shot('shoot', "run(0.35, { fire: 1 }); side(me, 3.4, 1.4, -2.3, 42);")
+    shot('gun', "const H = R.person[me.id] ? R.person[me.id].hero : null; if (H) { run(0.1, { fire: 1 }); const hw = H.bones.hand_r.getWorldPosition(new G.THREE.Vector3()); const a = (me.a || 0) - 0.9; look(hw.x - Math.sin(a) * 0.75, hw.y + 0.18, hw.z - Math.cos(a) * 0.75, hw.x, hw.y, hw.z, 40); }")  # 7.17: автомат крупно
     shot('down', "me.down = 1.6; me.vx = 3; run(0.45, {}); side(me, 4, 1.4, 1.9, 42);")
     shot('getup', "run(0.75, {}); side(me, 4, 1.4, 1.9, 42);")
     shot('enter', "const P = R.parked[0]; me.x = P.x - Math.cos(P.a) * 1.8; me.z = P.z + Math.sin(P.a) * 1.8; me.y = G.rwGroundH(me.x, me.z, 0); me.down = 0; R.tick(dt); G.raceDoor(R); run(0.3, {}); side(me, 5, 1.6, 2.0, 40);")

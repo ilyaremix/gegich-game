@@ -3,6 +3,7 @@
 // разовые клипы на всё тело (посадка в машину, падение, вставание, танец...). Отдача при стрельбе - процедурно.
 // Модель смотрит в +z, а в игре «вперёд» - это -z: внутренний узел повёрнут на 180°.
 import * as THREE from 'three';
+import { makeRifle } from './rifle.js';
 import { makeBones, makeSkeleton } from './kit.js';
 import { cloneHeroMat } from './mats.js';
 
@@ -56,6 +57,7 @@ export class Hero {
     this.recoil = 0; this.hitK = 0; this.lean = 0;
     this.muzzle = new THREE.Object3D(); this.bones.hand_r.add(this.muzzle);
     const mz = kit.muzzle || [0, 0.1, 0.25]; this.muzzle.position.fromArray(mz);
+    if (Hero.rifleMat) { this.rifle = makeRifle(Hero.rifleMat); this.rifle.visible = false; this._gun = false; this.bones.hand_r.add(this.rifle); }
     this.idleKind = 'idle';
     // этап 5.3: высоты колен, шеи и голени в позе покоя - границы перекраски образа (см. mats.js)
     this.root.updateMatrixWorld(true);
@@ -68,8 +70,9 @@ export class Hero {
     const U = this.mat.userData, set = (u, hex) => { if (hex) { const c = new THREE.Color(hex); u.value.set(c.r, c.g, c.b, 1); } else u.value.w = 0; };
     set(U.uTop, top); set(U.uBot, bot); set(U.uShoe, shoe);
   }
-  set gun(v) { this.mat.userData.uGun.value = v ? 1 : 0; }
-  get gun() { return this.mat.userData.uGun.value > 0.5; }
+  // 7.17: если задан материал (Hero.rifleMat - кузовной материал машин), в руке настоящий автомат (rifle.js), брусок из атласа скрыт
+  set gun(v) { if (this.rifle) { this._gun = !!v; this.rifle.visible = this._gun; } else this.mat.userData.uGun.value = v ? 1 : 0; }
+  get gun() { return this.rifle ? !!this._gun : this.mat.userData.uGun.value > 0.5; }
 
   /** Движение: speed - м/с, dir - направление движения относительно взгляда (0 - вперёд, +pi/2 - влево), aim 0..1, pitch -1..1 */
   move(speed, dir, aim, pitch) { this.speed = speed; this.dir = dir || 0; this.aimT = aim || 0; this.aimP = pitch || 0; }

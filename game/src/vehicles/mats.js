@@ -4,8 +4,8 @@
 import * as THREE from 'three';
 
 function pbrVert(sh, tint) {
-  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 pbr;\nvarying vec3 vPbr;')
-    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPbr = pbr;');
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 pbr;\nvarying vec3 vPbr;\nvarying vec3 vObj;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPbr = pbr; vObj = position;');
   if (tint) {
     // цвет экземпляра батча красит только краску (pbr.z = 1), альфа - общее затемнение (обгоревшая машина).
     // В onBeforeCompile #include ещё не раскрыты - подменяем весь кусок.
@@ -13,9 +13,31 @@ function pbrVert(sh, tint) {
       'vec4 bcT = getBatchingColor( getIndirectIndex( gl_DrawID ) ); vColor.rgb *= mix( vec3( 1.0 ), bcT.rgb, step( 0.75, pbr.z ) ) * bcT.a;'));
   }
 }
+// 7.17: краски приглушённее (насыщенность x0,65), матовый брезент тентов (pbr.x 0,86-0,905, не металл) - складки между дугами,
+// волны ткани, грязь снизу, люверсы и верёвка по низу; резина шин (pbr.x > 0,905) - протектор: шашки по окружности, продольные канавки. Рельеф - по производным.
+const CAR_MAT = `
+  { float lum = dot( diffuseColor.rgb, vec3( 0.299, 0.587, 0.114 ) ); diffuseColor.rgb = mix( vec3( lum ), diffuseColor.rgb, 0.65 );
+    float fab = step( 0.86, vPbr.x ) * step( vPbr.x, 0.905 ) * step( vPbr.y, 0.05 ), rub = step( 0.905, vPbr.x ) * step( vPbr.y, 0.05 );
+    float rib = abs( sin( vObj.z * 4.8 ) ), wr = sin( vObj.z * 17.0 + sin( vObj.y * 9.0 ) * 1.5 ) * 0.3 + sin( vObj.y * 23.0 + vObj.z * 3.0 ) * 0.15;
+    float ang = atan( vObj.y, vObj.z ), blk = step( 0.35, fract( ang * 7.64 + step( 0.0, vObj.x ) * 0.5 ) ), grv = smoothstep( 0.012, 0.004, abs( abs( vObj.x ) - 0.05 ) );
+    cH = fab * ( sqrt( rib ) * 0.6 + wr * 0.25 ) + rub * ( blk * ( 1.0 - grv ) ) * 0.25;
+    float dirt = smoothstep( 1.45, 0.95, vObj.y ) * fab;
+    float gy = vObj.y - 1.355, gz = ( fract( vObj.z * 2.6 ) - 0.5 ) / 2.6, grm = fab * smoothstep( 0.02, 0.012, length( vec2( gy, gz ) ) ), rope = fab * smoothstep( 0.012, 0.004, abs( vObj.y - 1.315 ) );
+    cH += ( grm + rope ) * 0.4;
+    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.55, 0.52, 0.45 ), rope * 0.8 );
+    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.5, 0.5, 0.52 ), grm * smoothstep( 0.004, 0.01, length( vec2( gy, gz ) ) ) );
+    diffuseColor.rgb *= mix( 1.0, ( 0.82 + 0.18 * sqrt( rib ) ) * mix( 1.0, 0.55, dirt ), fab * ( 1.0 - grm ) * ( 1.0 - rope ) ) * mix( 1.0, 0.7 + 0.3 * blk * ( 1.0 - grv ), rub );
+    if ( vPbr.z > 0.1 && vPbr.z < 0.2 ) { // оружейная сталь (7.17): потёртые до блеска кромки и продольные царапины
+      float ew = smoothstep( 0.3, 1.0, length( fwidth( vNormal ) ) );
+      float sc = step( 0.965, fract( sin( dot( floor( vObj * vec3( 700.0, 700.0, 30.0 ) ), vec3( 12.9898, 78.233, 37.719 ) ) ) * 43758.5453 ) );
+      cW = max( ew, sc * 0.7 ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.6, 0.61, 0.63 ), cW ); } }`;
 function pbrFrag(sh) {
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPbr;')
-    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vPbr.x;')
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPbr;\nvarying vec3 vObj;\nfloat cH = 0.0; float cW = 0.0;')
+    .replace('#include <color_fragment>', '#include <color_fragment>' + CAR_MAT)
+    .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+  { vec3 sp = - vViewPosition, sx = dFdx( sp ), sy = dFdy( sp ), r1 = cross( sy, normal ), r2 = cross( normal, sx ); float det = dot( sx, r1 );
+    vec2 dH = vec2( dFdx( cH ), dFdy( cH ) ) * 0.5; vec3 g = sign( det ) * ( dH.x * r1 + dH.y * r2 ); normal = normalize( abs( det ) * normal - g ); }`)
+    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix( vPbr.x, 0.2, cW );')
     .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = vPbr.y;')
     .replace('#include <lights_physical_fragment>', THREE.ShaderChunk.lights_physical_fragment.replace('material.clearcoat = clearcoat;', 'material.clearcoat = clearcoat * step( 0.25, vPbr.z );'));
 }
@@ -26,7 +48,7 @@ export function carMats(pbr, clearcoat, envK) {
     const p = { color: '#ffffff', vertexColors: true, roughness: 1, metalness: 1, envMapIntensity: envK || 1 };
     out.body = clearcoat ? new THREE.MeshPhysicalMaterial(Object.assign({ clearcoat: 1, clearcoatRoughness: 0.03 }, p, { envMapIntensity: (envK || 1) * 1.3 })) : new THREE.MeshStandardMaterial(p);
     out.body.onBeforeCompile = function (sh) { pbrVert(sh, true); pbrFrag(sh); };
-    out.body.customProgramCacheKey = function () { return 'carvc' + (clearcoat ? 'cc' : ''); };
+    out.body.customProgramCacheKey = function () { return 'carvc2' + (clearcoat ? 'cc' : ''); };
     out.em = new THREE.MeshStandardMaterial({ color: '#000000', vertexColors: true, roughness: 0.25, metalness: 0, emissive: '#ffffff', emissiveIntensity: 2.6 });
   } else {
     out.body = new THREE.MeshLambertMaterial({ color: '#ffffff', vertexColors: true });
