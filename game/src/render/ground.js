@@ -217,7 +217,7 @@ const F_MAP = `
   vec2 fAuv = ( vec2( fStyle, fRow ) + clamp( fL, 0.006, 0.994 ) ) * 0.25, fGx = dFdx( fCell ) * 0.25, fGy = dFdy( fCell ) * 0.25;
   vec3 fA = textureGrad( map, fAuv, fGx, fGy ).rgb;
   fDd = textureGrad( uFD, fAuv, fGx, fGy );
-  fWin = fDd.r; fTint = diffuseColor.rgb; diffuseColor.rgb = vec3( 1.0 );
+  fWin = fDd.r; fTint = diffuseColor.rgb; diffuseColor.rgb = vec3( 1.0 ); fBase = vGW.y - fCell.y * 3.6;
   fAlb = fA;`;
 const F_COLOR = `
   {
@@ -225,9 +225,23 @@ const F_COLOR = `
     diffuseColor.rgb = mix( fAlb, fAlb * tint * 1.3, fDd.b );
     vec4 nS = texture2D( uGN, vec2( vGW.x + vGW.z, vGW.y * 1.6 ) * 0.035 );
     diffuseColor.rgb *= ( 0.9 + 0.16 * nS.g ) * mix( 0.62, 1.0, smoothstep( 0.0, 2.0, vGW.y ) ) * mix( 1.0, 0.82, smoothstep( 0.55, 0.85, nS.b ) * ( 1.0 - fWin ) );
-    if ( uPT > 0.5 ) { fUV = fCell * vec2( 1.65, 1.8 ); fPN = texture2D( uPN, fUV ); diffuseColor.rgb *= mix( 1.0, texture2D( uPA, fUV ).r * 2.0, 0.45 * fDd.b ); }
+    if ( uPT > 0.5 ) { fUV = fCell * vec2( 1.65, 1.8 ); fPN = texture2D( uPN, fUV ); diffuseColor.rgb *= mix( 1.0, texture2D( uPA, fUV ).r * 2.0, 0.7 * fDd.b ); }
+    // 7.13: старение - подтёки сверху вниз (полосы по горизонтали стены), грязь у цоколя, пятна; дом к дому - разный износ
+    float fWear = 0.5 + 0.5 * fract( vSeed * 3.71 );
+    float fSt = texture2D( uGN, vec2( ( vGW.x + vGW.z ) * 0.035 + vSeed, vGW.y * 0.004 ) ).r, fSt2 = texture2D( uGN, vec2( ( vGW.x - vGW.z ) * 0.31 + vSeed * 0.7, vGW.y * 0.02 ) ).g;
+    float fPatch = smoothstep( 0.35, 0.75, texture2D( uGN, vec2( ( vGW.x + vGW.z ) * 0.008 + vSeed * 0.1, vGW.y * 0.025 ) ).b );
+    float fDirt = smoothstep( 0.45, 0.85, fSt ) * 0.22 * fPatch + smoothstep( 0.5, 0.9, fSt2 ) * 0.14 * smoothstep( 0.62, 0.25, fL.y );
+    fDirt += smoothstep( 1.6, 0.1, vGW.y - fBase ) * 0.28;
+    diffuseColor.rgb *= 1.0 - fDirt * fWear * ( 0.35 + 0.65 * fDd.b ) * ( 1.0 - fWin );
+    // пятна краски (выгорела неровно) и отвалившаяся штукатурка с кирпичом под ней - чаще внизу
+    vec4 fMn = texture2D( uGN, vec2( vGW.x + vGW.z, vGW.y ) * 0.014 + vSeed * 0.13 );
+    diffuseColor.rgb *= mix( 1.0, 0.8 + 0.4 * fMn.g, fDd.b );
+    float fPeel = smoothstep( 0.86, 0.9, fMn.r + ( fSt2 - 0.5 ) * 0.12 ) * smoothstep( 7.0, 2.0, vGW.y - fBase ) * fDd.b * ( 1.0 - fWin ) * fWear;
+    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.5, 0.3, 0.22 ) * ( 0.75 + 0.5 * fSt2 ), fPeel * 0.85 );
+    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.025, 0.03, 0.035 ), fWin * 0.9 ); // стекло тёмное - свет даёт комната за ним
   }`;
 const F_EMIS = `
+float fSx; { vec3 iN0 = normalize( vGN ); vec3 iT0 = normalize( vec3( - iN0.z, 0.0, iN0.x ) ); fSx = dot( iT0, dFdx( vGW ) ) * dFdx( fCell.x ) + dot( iT0, dFdy( vGW ) ) * dFdy( fCell.x ) < 0.0 ? -1.0 : 1.0; }
 {
   float h1 = gH12( vec2( fBay, fFl ) + vec2( vSeed, vSeed * 1.37 ) ), h2 = gH12( vec2( fFl, fBay ) * 1.7 + vec2( vSeed * 0.61 + 7.3, 3.1 ) );
   bool shop = fRow < 0.5;
@@ -236,7 +250,15 @@ const F_EMIS = `
   float k = on * ( shop ? 0.55 + 0.25 * fract( h2 * 7.7 ) : 0.45 + 0.7 * fract( h1 * 17.31 ) );
   k *= ( !shop && h2 > 0.3 && h2 < 0.5 ) ? mix( 1.0, 0.3, smoothstep( 0.1, 0.18, abs( fL.x - 0.5 ) ) ) : 1.0;
   k *= ( !shop && h2 >= 0.76 && h2 < 0.9 ) ? 0.7 + 0.3 * sin( uTime * 9.0 + h1 * 50.0 ) * sin( uTime * 2.3 + h2 * 20.0 ) : 1.0;
-  totalEmissiveRadiance *= fWin * k * wc;
+  // 7.13: за стеклом комната (interior mapping по ячейкам фасада); горит - тёплым светом лампы, нет - почти тёмная
+  if ( fWin > 0.01 ) {
+    vec3 iN = normalize( vGN ), rd = normalize( vGW - cameraPosition ); if ( dot( iN, rd ) > 0.0 ) iN = - iN;
+    vec3 iT = normalize( vec3( - iN.z, 0.0, iN.x ) );
+    vec3 d = vec3( fSx * dot( rd, iT ) / 3.3, rd.y / 3.6, max( - dot( rd, iN ), 0.03 ) / ( shop ? 6.0 : 4.5 ) );
+    vec3 rc = roomAt( fCell, d, vSeed, shop ? 1.0 : 0.0 );
+    vec3 lamp = mix( vec3( 1.0 ), wc * vec3( 1.0, 1.25, 1.9 ), shop ? 0.3 : 0.75 );
+    totalEmissiveRadiance *= fWin * rc * ( on > 0.5 ? lamp * ( 0.3 + 0.55 * k ) : vec3( 0.03 ) );
+  } else totalEmissiveRadiance = vec3( 0.0 );
 }`;
 export function facadePatch(m) {
   m.defines = Object.assign({}, m.defines, { FAC: 1 });
@@ -250,11 +272,12 @@ export function facadeTexture(m, set) {
   const u = MU.get(m); if (!u || !set || !set.a || !set.n) return false;
   u.uPA.value = set.a; u.uPN.value = set.n; u.uPT.value = 1; return true;
 }
-function facadeKey() { return 'fac2'; }
+function facadeKey() { return 'fac3'; }
 function facadeCompile(sh) {
   sh.uniforms.uGN = GU.uGN; sh.uniforms.uLit = GU.uLit; sh.uniforms.uTime = GU.uTime; sh.uniforms.uFD = FAC_U.uFD;
   Object.assign(sh.uniforms, MU.get(this) || { uPA: { value: T_WHITE }, uPN: { value: T_FLAT }, uPT: { value: 0 } });
-  shaderVertWorld(sh, ' varying float vSeed;');
+  shaderVertWorld(sh, ' varying float vSeed; varying vec3 vGN;');
+  sh.vertexShader = sh.vertexShader.replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\n  vGN = ( vec4( transformedNormal, 0.0 ) * viewMatrix ).xyz;');
   // FAC_BID: дома, склеенные кусками карты (Петербург), - номер дома x 1000 лежит в UV.x, из него - зерно фасада
   sh.vertexShader = sh.vertexShader.replace('vGW = gW.xyz;', `vGW = gW.xyz;
     vec3 gO = modelMatrix[3].xyz;
@@ -270,19 +293,20 @@ function facadeCompile(sh) {
     #endif`);
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uGN; uniform float uLit; uniform float uTime; uniform sampler2D uPA; uniform sampler2D uPN; uniform float uPT; uniform sampler2D uFD;'
       + ' varying vec3 vGW; varying float vSeed; float fWin = 0.0, fRow = 1.0, fBay = 0.0, fFl = 0.0; vec4 fDd = vec4( 0.0, 0.5, 1.0, 1.0 ), fPN = vec4( 0.5, 0.5, 0.6, 1.0 );'
-      + ' vec3 fTint = vec3( 1.0 ), fAlb = vec3( 1.0 ); vec2 fUV = vec2( 0.0 ), fCell = vec2( 0.0 ), fL = vec2( 0.0 );\n' + HASH
+      + ' vec3 fTint = vec3( 1.0 ), fAlb = vec3( 1.0 ); vec2 fUV = vec2( 0.0 ), fCell = vec2( 0.0 ), fL = vec2( 0.0 ); float fBase = 0.0; varying vec3 vGN;\n' + HASH + ROOM_GLSL
       + 'vec3 fBump( vec3 sp, vec3 sn, vec2 dH ) { vec3 sx = normalize( dFdx( sp ) ), sy = normalize( dFdy( sp ) ), r1 = cross( sy, sn ), r2 = cross( sn, sx ); float det = dot( sx, r1 );'
       + ' vec3 g = sign( det ) * ( dH.x * r1 + dH.y * r2 ); return normalize( abs( det ) * sn - g ); }\n')
     .replace('#include <map_fragment>', '#ifdef USE_MAP\n' + F_MAP + '\n#endif')
     .replace('#include <color_fragment>', '#include <color_fragment>\n#ifdef USE_MAP\n' + F_COLOR + '\n#endif')
     .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-      roughnessFactor = mix( mix( 0.72, 0.92, fDd.b ), 0.22, fWin );
+      roughnessFactor = mix( mix( 0.72, 0.92, fDd.b ), 0.06, fWin );
       if ( uPT > 0.5 ) roughnessFactor = mix( roughnessFactor, fPN.b, 0.4 * fDd.b );`)
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       #ifdef USE_MAP
         normal = fBump( - vViewPosition, normal, vec2( dFdx( fDd.g ), dFdy( fDd.g ) ) * 2.2 );
         if ( uPT > 0.5 ) { vec2 nxy = ( fPN.xy * 2.0 - 1.0 ) * 0.7 * fDd.b; normal = normalize( gTBN( - vViewPosition, normal, fUV ) * vec3( nxy, sqrt( max( 0.0, 1.0 - dot( nxy, nxy ) ) ) ) ); }
       #endif`)
+    .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n  metalnessFactor = mix( metalnessFactor, 0.85, fWin );')
     .replace('#include <emissivemap_fragment>', '#ifdef USE_MAP\n' + F_EMIS + '\n#else\ntotalEmissiveRadiance *= 0.0;\n#endif');
 }
 
@@ -404,26 +428,22 @@ export function stoneTexture(plaster, granite) {
    шторы у части окон. Свет в комнате или нет - по зерну комнаты (доля uILit). Сверху - обычное отражение PBR-стекла.
    Рисуется как свечение (не зависит от освещения улицы). kind: 'shop' - высокие залы витрин, 'flat' - комнаты этажей. */
 export const INT_U = { shop: { uIR: { value: new THREE.Vector4(4.4, 6.2, 8, 0.4) }, uILit: { value: 0.92 } }, flat: { uIR: { value: new THREE.Vector4(3.3, 3.6, 5, 0) }, uILit: { value: 0.55 } } };
-const I_PARS = `
-varying vec3 vGW; varying vec3 vGN; uniform vec4 uIR; uniform float uILit;
+// Комната за окном: q - координаты в комнатах (ширина, высота), d - луч в тех же единицах (z - доля глубины комнаты на метр луча),
+// sd - зерно фасада, shop - витрина (стеллажи с товаром). Возвращает цвет освещённой комнаты; горит ли она - решает вызывающий.
+export const ROOM_GLSL = `
 float iH( vec3 p ) { p = fract( p * 0.1031 ); p += dot( p, p.yzx + 33.33 ); return fract( ( p.x + p.y ) * p.z ); }
-vec3 interiorCol() {
-  vec3 iN = normalize( vGN ), rd = normalize( vGW - cameraPosition );
-  if ( dot( iN, rd ) > 0.0 ) iN = - iN;
-  if ( abs( iN.y ) > 0.5 ) return vec3( 0.0 );
-  vec3 iT = normalize( vec3( - iN.z, 0.0, iN.x ) );
-  vec3 d = vec3( dot( rd, iT ) / uIR.x, rd.y / uIR.y, max( - dot( rd, iN ), 0.02 ) / uIR.z );
-  vec2 q = vec2( dot( vGW, iT ) / uIR.x, ( vGW.y - uIR.w ) / uIR.y ), cell = floor( q ), f = q - cell;
-  float tx = ( d.x > 0.0 ? 1.0 - f.x : f.x ) / max( abs( d.x ), 1e-4 ), ty = ( d.y > 0.0 ? 1.0 - f.y : f.y ) / max( abs( d.y ), 1e-4 ), tz = 1.0 / d.z;
+vec3 roomAt( vec2 q, vec3 d, float sd, float shop ) {
+  vec2 cell = floor( q ), f = q - cell;
+  float tx = ( d.x > 0.0 ? 1.0 - f.x : f.x ) / max( abs( d.x ), 1e-4 ), ty = ( d.y > 0.0 ? 1.0 - f.y : f.y ) / max( abs( d.y ), 1e-4 ), tz = 1.0 / max( d.z, 1e-4 );
   float t = min( min( tx, ty ), tz );
   vec3 h = vec3( f + d.xy * t, d.z * t );
-  float s = iH( vec3( cell, floor( dot( vGW, iN ) * 0.25 + 0.5 ) ) ), s2 = fract( s * 57.3 ), s3 = fract( s * 113.7 );
+  float s = iH( vec3( cell, sd ) ), s2 = fract( s * 57.3 ), s3 = fract( s * 113.7 );
   vec3 wall = mix( vec3( 0.95, 0.8, 0.6 ), vec3( 0.72, 0.82, 0.78 ), s2 * s2 ) * mix( 0.8, 1.05, s3 ), c;
   if ( t == tz ) {
     c = wall * ( 0.75 + 0.25 * h.y );
     c = mix( c, vec3( 0.16, 0.1, 0.07 ), 0.85 * step( h.y, 0.27 + 0.12 * s2 ) * step( abs( h.x - 0.3 - 0.4 * s3 ), 0.22 ) );
     c = mix( c, vec3( 0.32, 0.2, 0.11 ), step( abs( h.x - 0.65 + 0.3 * s2 ), 0.09 ) * step( abs( h.y - 0.62 ), 0.08 ) );
-    if ( uIR.z > 6.0 ) { // витрина: стеллажи с товаром
+    if ( shop > 0.5 ) {
       float ry = h.y * 4.0, row = floor( ry ), fy = fract( ry ), gx = floor( h.x * 14.0 ), g = iH( vec3( gx, row, s * 91.0 ) );
       vec3 gc = 0.5 + 0.5 * cos( 6.2832 * ( g + vec3( 0.0, 0.33, 0.67 ) ) );
       if ( row >= 1.0 && row <= 2.0 ) { c = mix( c, vec3( 0.25, 0.16, 0.09 ), step( fy, 0.08 ) ); c = mix( c, gc * 0.8, step( 0.12, fy ) * step( fy, 0.55 + 0.35 * g ) * step( 0.2, fract( h.x * 14.0 ) ) ); }
@@ -435,7 +455,20 @@ vec3 interiorCol() {
   c *= 1.0 - 0.5 * h.z;
   float cur = step( 0.5, s3 ) * clamp( smoothstep( 0.17, 0.09, f.x ) + smoothstep( 0.83, 0.91, f.x ), 0.0, 1.0 );
   c = mix( c, vec3( 0.55, 0.24, 0.17 ) * ( 0.7 + 0.3 * s2 ), cur * 0.9 );
-  return c * mix( 0.03, 0.62, step( s, uILit ) ) * mix( 0.75, 1.15, s2 );
+  return c * mix( 0.75, 1.15, s2 );
+}`;
+const I_PARS = `
+varying vec3 vGW; varying vec3 vGN; uniform vec4 uIR; uniform float uILit;
+` + ROOM_GLSL + `
+vec3 interiorCol() {
+  vec3 iN = normalize( vGN ), rd = normalize( vGW - cameraPosition );
+  if ( dot( iN, rd ) > 0.0 ) iN = - iN;
+  if ( abs( iN.y ) > 0.5 ) return vec3( 0.0 );
+  vec3 iT = normalize( vec3( - iN.z, 0.0, iN.x ) );
+  vec3 d = vec3( dot( rd, iT ) / uIR.x, rd.y / uIR.y, max( - dot( rd, iN ), 0.02 ) / uIR.z );
+  vec2 q = vec2( dot( vGW, iT ) / uIR.x, ( vGW.y - uIR.w ) / uIR.y );
+  float sd = floor( dot( vGW, iN ) * 0.25 + 0.5 );
+  return roomAt( q, d, sd, uIR.z > 6.0 ? 1.0 : 0.0 ) * mix( 0.03, 0.62, step( iH( vec3( floor( q ), sd ) ), uILit ) );
 }
 `;
 function interiorCompile(sh) {

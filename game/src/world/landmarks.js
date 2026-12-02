@@ -218,7 +218,7 @@ export function buildLandmarks(X) {
   // гранит и майолика, бронза и медь, окна со светом; цвет хранится у экземпляра
   const ST = function (c) { return K.stoneM ? K.stoneM(c, 0.62, 0.03, 'p', '#ffcf96', 0.08) : matE(c, 0.62, 0.03, 0.08); }, PO = ST; // камень, штукатурка, гранит, майолика - один класс (7.12: с фото-текстурой)
   const GR = function (c) { return K.stoneM ? K.stoneM(c, 0.5, 0.04, 'g', '#ffcf96', 0.05) : matE(c, 0.5, 0.04, 0.05); }; // гранит
-  const GLIT = K.intM ? K.intM('flat', 0.8) : matE('#3a2a1a', 0.22, 0.25, 0.62, '#ffad5c'), GDARK = GLIT, GSHOP = K.intM ? K.intM('shop', 0.7) : GLIT; // 7.12: стекло - горит изнутри или тёмное с отражением
+  const GLIT = K.intM ? K.intM('flat', 0.6) : matE('#3a2a1a', 0.22, 0.25, 0.62, '#ffad5c'), GDARK = GLIT, GSHOP = K.intM ? K.intM('shop', 0.5) : GLIT; // 7.12: стекло - горит изнутри или тёмное с отражением
   const WOOD = matE('#6e4c2e', 0.7, 0.0, 0.03);
   const BZ = function (c) { return matE(c, 0.45, 0.6, 0.05); }, GL = function (c) { return K.intM ? GLIT : matE(c, 0.25, 0.3, 0.42, '#ff9f45'); }; // окна: 7.12 - стекло с комнатами (Низко - янтарный свет)
   const GOLD = K.matC('#d6a838', 0.3, 0.85), BRONZE = BZ('#3b3a33'), BRONZE2 = BZ('#6f6650'), GRANITE = PO('#8a5f58');
