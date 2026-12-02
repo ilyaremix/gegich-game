@@ -501,6 +501,25 @@
     (у них - «призраки» `R.pfoes` в толпе, с полосками), 'rfh' - друг попал в моего врага, 'rshot' - в игрока. Тесты: `tools/test/sbx.py`
     (одиночная: бег, прыжок, 6 стволов, ближний бой, 1-е лицо, прицел и полоски, РПГ, ИИ, смерть, машина; кадры шагаются `R.tick(1/30)`),
     `tools/test/sbxnet.py` (два браузера: друг с оружием, выстрелы, призраки и 'rfh', PvP, взрыв; `old=index.html` - старая версия не стартует).
+  - Графика и модели (этап 9): люди - модели Mixamo из примеров three.js (Soldier.glb - Гегич, ДПС, ОМОН/спецназ, руки от 1-го лица;
+    Xbot.glb - бандиты и прохожие-мужчины; Michelle.glb - женщины), но на скелете игры: `tools/assets/chars/mixamo.py` переводит меш
+    в пространство игры, ставит кости Mixamo в позу покоя UE-скелета (FK по направлениям костей, поворот таза, Spine2 и кистей) и
+    перевешивает веса на кости с именами UE - поэтому играют все клипы UAL (прицел, удары, перезарядка, смерть), оружие - в `hand_r`.
+    `build.py` `MIXES` (rost, области материалов, LOD толпы), текстуры `sol/mi/xb_a|n` (нормаль RG с перевёрнутым G, B - шероховатость);
+    наборы Quaternius (тела, наряды) собираются только с `--quaternius`. Материал героя - `mixMat` (chars/mats.js: образ - лёгкий оттенок
+    верха/низа), толпа - `FRAG_MIX` в crowd.js (3 модели x 2 LOD; Xbot красится цветом одежды, Soldier - камуфляж с оттенком). Строк в
+    текстуре костей толпы ~3 100 (предел 4 096). Руки от 1-го лица - `src/chars/arms.js` `ArmsView`: тот же Hero (Soldier) на камере,
+    от меша оставлены только треугольники предплечий, кистей и пальцев (иначе плечи и шея режутся о камеру); с оружием - поза прицела
+    (позиции `POSE` по стволам), кулаки и нож - стойка `guard` (конец PunchKick_Enter), камера ставится в глаза модели и тело
+    доворачивается, чтобы кулаки были по центру (`anchor`); удары - клипы jab/cross/hook/upper/slash*, перезарядка - `playUpper`.
+    Оружие - `src/chars/guns3d.js`: выдавленные профили с фасками (`side`/`top`, вырезы скоб и окон) и тела вращения (`lathe`, `tube`,
+    полые `shell`), кузовной материал (потёртые кромки и царапины у стали). Деревья - `src/world/trees.js`: `makeTree` (ствол, 4-5
+    скелетных ветвей, побеги - трубы по изогнутым осям с корой; листва - карточки атласа «веточек» `twig_a`, нормали к центру кроны,
+    обе стороны освещены одинаково - `foliagePatch`), `makeBush` (кусты - `kind: 'bush'`, живой изгородью по краю газонов, spb.js),
+    `makeTuft` + `GrassField` (трава: точки газонов `RW.grassPts`, у камеры Низко 16 м ... Ультра 46 м, один вызов). Атлас -
+    `tools/assets/foliage2.py` (Leaf001: 3 веточки + пучок травы). Деревья отбрасывают тень с Высоко. Пост-обработка (post.js):
+    `SharpenEffect` (нерезкая маска по яркости в HDR до bloom, ±30%) и `GrainEffect` (зерно после ACES) - в том же проходе, что SMAA.
+    Снимки: `views.py ... trees` (дерево, снизу, куст, трава), `sbx.py ... fps` (+ `06_fps_guard`, `06_fps_knife`).
   - `src/core/prefs.js` - настройки игрока (подсказки, автогаз, наклон, вибрация, громкость, кино-камера, тряска).
   - `src/ui/` - интерфейс «Протокол» (этап 1, вариант B из макетов): `ui.css` - все экраны и HUD,
     `hud.js` - HUD гонки (читает объект RACE, пишет в DOM), `notify.js` - надписи во время игры,
@@ -567,7 +586,8 @@ python3 -I tools/test/coop.py next/index.html /tmp/coop low [webkit] [old=index.
 node tools/test/arsenal.mjs                                       # 8: арсенал и ИИ врагов без браузера
 python3 -I tools/test/sbx.py next/index.html /tmp/sbx high [webkit] [nobots] [move,weapons,melee,fps,aim,rpg,ai,death,car]  # 8: песочница в игре
 python3 -I tools/test/sbxnet.py next/index.html /tmp/sbxnet low [old=index.html] [webkit]  # 8: песочница онлайн в двух браузерах
-sh tools/assets/chars/fetch.sh /tmp/chars_src && python3 -I tools/assets/chars/build.py /tmp/chars_src game/src/assets/chars  # пересобрать персонажей
+sh tools/assets/chars/fetch.sh /tmp/chars_src && python3 -I tools/assets/chars/build.py /tmp/chars_src game/src/assets/chars  # пересобрать персонажей (Mixamo + клипы UAL)
+python3 -I tools/assets/foliage2.py <папка Leaf001_1K-PNG> game/src/assets/tex   # атлас веточек и травы (ambientCG Leaf001)
 ```
 Для тестов: `cd tools/test && npm ci` (локальный брокер aedes). Хром: `/usr/bin/google-chrome`. WebKit ставится
 `python3 -m playwright install webkit` (в песочнице без переменной PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD, качается с CDN Playwright).

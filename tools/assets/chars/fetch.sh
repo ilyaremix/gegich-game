@@ -1,5 +1,5 @@
 #!/bin/sh
-# Исходники персонажей (этап 4) - CC0-копии паков Quaternius на GitHub (сайт quaternius.com из песочницы недоступен).
+# Исходники персонажей (этап 4; этап 9 - плюс Mixamo из three.js) - CC0-копии паков Quaternius на GitHub (сайт quaternius.com из песочницы недоступен).
 #   sh tools/assets/chars/fetch.sh /tmp/chars_src && python3 -I tools/assets/chars/build.py /tmp/chars_src game/src/assets/chars
 # Universal Base Characters [Standard] и Universal Animation Library [Standard]:
 #   https://github.com/NafisRayan/Animate-Rigged-Humanoid-No-Blender (папки как в архивах Quaternius, License*.txt - CC0)
@@ -29,4 +29,7 @@ done
 # glTF тел ссылаются на копии карт с суффиксом _png
 cp "$D/ubc/T_Hair_1_Normal.png" "$D/ubc/T_Hair_1_Normal_png.png"; cp "$D/ubc/T_Eye_Normal.png" "$D/ubc/T_Eye_Normal_png.png"
 cp "$D"/ubc/T_Hair_*.png "$D/ubc/hair/"
+# этап 9: модели Mixamo из примеров three.js (Soldier - герои и руки от 1-го лица, Xbot - мужчины толпы, Michelle - женщины)
+mkdir -p "$D/mixamo"
+for f in Soldier.glb Xbot.glb Michelle.glb; do curl -fsS -o "$D/mixamo/$f" "$R/mrdoob/three.js/dev/examples/models/gltf/$f"; done
 echo "готово: $D"

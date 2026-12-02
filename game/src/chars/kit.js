@@ -1,5 +1,6 @@
 // Персонажи (этап 4): загрузка kit.bin (tools/assets/chars/build.py) - скелеты, сетки нарядов, прохожие, клипы.
-// Модели Quaternius Universal Base Characters, анимации Universal Animation Library 1 и 2 (CC0).
+// Этап 9: люди - модели Mixamo (Soldier, Xbot, Michelle из примеров three.js), пересаженные на скелет игры (tools/assets/chars/mixamo.py);
+// анимации Universal Animation Library 1 и 2 (CC0).
 // Буферы сжаты кодеком meshopt (декодер из three/examples - wasm, ~10 КБ).
 import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -13,7 +14,7 @@ export function texUrl(name) { return TEXURLS['../assets/chars/' + name + '.webp
 export async function loadKit(url) {
   const t0 = performance.now(), u = url || kitUrl;
   const [buf] = await Promise.all([fetch(u).then((r) => { if (!r.ok) { assetLog('модель', 'kit.bin (люди)', 'Quaternius Universal Base Characters + Animation Library, CC0', false, { url: u, note: 'HTTP ' + r.status }); throw new Error('kit ' + r.status); } return r.arrayBuffer(); }), MeshoptDecoder.ready]);
-  assetLog('модель', 'kit.bin (люди: скелеты 65 костей, сетки, клипы)', 'Quaternius Universal Base Characters + Universal Animation Library 1-2, CC0 (glTF, сжато meshopt)', true, { ms: performance.now() - t0, bytes: buf.byteLength, url: u });
+  assetLog('модель', 'kit.bin (люди: Soldier, Xbot, Michelle на скелете 65 костей, клипы)', 'Mixamo (Adobe) из примеров three.js + Universal Animation Library 1-2 (CC0), сжато meshopt', true, { ms: performance.now() - t0, bytes: buf.byteLength, url: u });
   const dv = new DataView(buf);
   if (dv.getUint32(0, true) !== 0x54494b47) throw new Error('kit: не тот файл'); // 'GKIT'
   const jl = dv.getUint32(8, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 12, jl))), base = 12 + jl, B = head.buffers;
@@ -79,7 +80,8 @@ export async function loadKit(url) {
     geo[id].userData.sex = m.sex; meta[id] = m;
   }
   // ---- клипы (повороты int16, таз - смещение от позы покоя UAL; у каждого пола - своя поза покоя таза)
-  const Q = new Int16Array(get(head.rotBuf).buffer), T = new Float32Array(get(head.pelBuf).buffer), clips = { m: {}, f: {} };
+  const Q = new Int16Array(get(head.rotBuf).buffer), T = new Float32Array(get(head.pelBuf).buffer), clips = {};
+  for (const sx in skel) clips[sx] = {}; // этап 9: у моделей Mixamo свои скелеты (sol, xb, mi) - клипы те же, поза покоя таза своя
   for (const c of head.clips) {
     const times = new Float32Array(c.n); for (let i = 0; i < c.n; i++) times[i] = i / c.fps;
     const dur = (c.n - 1) / c.fps;
@@ -100,7 +102,7 @@ export async function loadKit(url) {
       clips[sx][c.name] = clip;
     }
   }
-  return { skel, geo, meta, clips, rawClips: head.clips, muzzle: head.muzzle, info: { bytes: buf.byteLength } };
+  return { skel, geo, meta, clips, rawClips: head.clips, muzzle: head.muzzle, mix: head.mix || {}, info: { bytes: buf.byteLength } };
 }
 
 /** Кости по скелету набора: [корень, кости[]] - корень добавляется в объект персонажа */

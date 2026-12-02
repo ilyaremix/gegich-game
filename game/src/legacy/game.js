@@ -41,8 +41,8 @@ import { Arsenal, WEAPONS, WIDX, rayPerson, meleeTargets, hitDamage, dmgAt } fro
 import { FOE_TYPES, makeFoe, foeTick, foeDamage, foeHear, foeKnock, foeClip } from '../play/foes.js';
 import { CombatHud } from '../ui/combat.js';
 import { GunAudio } from '../audio/guns.js';
-import { ViewModel } from '../chars/weapons.js';
-import { makeRifle } from '../chars/rifle.js';
+import { ArmsView } from '../chars/arms.js';
+import { makeTree, makeBush, makeTuft, foliagePatch, GrassField } from '../world/trees.js';
 import { SHOP_BY, carSpec, cosOf, modelOpts, modelKey, lookPack, lookUnpack, cosItem, NO_RACK } from '../play/garage.js';
 import { buildGarage } from '../render/garage.js';
 import { findSpans, spansTick, spanGround, spanAt, spanLocal, spanEdges, JUMPA } from '../world/bridges.js';
@@ -89,6 +89,8 @@ var LOOK = {
   streak: ['#ffa858', 1.0], carStreak: 0.45, glowK: 0.75, hlSpot: ['#fff0d8', 160], hlPool: '#a89a86', menuLit: 0.34, raceLit: 0.5,
 };
 GU.uLit.value = LOOK.menuLit;
+var TREE_TEX = { bark: null, leaves: null }; // материалы деревьев, кустов, травы (этап 9: объявлены до меню - там тоже деревья)
+var GRASSF = { f: null }; // этап 9: трава у камеры (world/trees.js GrassField)
 /* ================= МУЗЫКА И ЗВУКИ (всё генерируется) ================= */
 var STEP = 60 / 132 / 4;
 function mf(m) { return 440 * Math.pow(2, (m - 69) / 12); }
@@ -315,7 +317,8 @@ POST.pre = function (sc, cam) {
 /* 7.18: HDRI-окружение (Poly Haven) - ночь и рассвет белых ночей; мир гонки ждёт ночное до 8 с, иначе процедурное (bakeEnv) */
 var HDRI = { night: null, dawn: null, pend: 0, t0: performance.now() };
 if (PBR) ['night', 'dawn'].forEach(function (k) { HDRI.pend++; loadHdri(renderer, k).then(function (t) { HDRI[k] = t; HDRI.pend--; if (k === 'dawn' && t && scene.environment && !HDRI.menu) { HDRI.menu = 1; scene.environment = t; scene.environmentIntensity = LOOK.hdriMenu; } }); });
-if (PBR) loadTextures(renderer, QL.Q.p.post >= 2 ? '1k' : '512', ['asphalt', 'cobble', 'grass', 'concrete', 'granite', 'plaster', 'facade', 'bark', 'leaves', 'slab', 'sandst', 'peel', 'denim', 'leather', 'grate', 'manhole'], function () { TEX_READY = true; applyTextures(); });
+if (!PBR) loadTextures(renderer, '512', ['twig', 'bark'], function () { applyTreeTex(); }); // этап 9: листва и кора нужны и на Низко
+if (PBR) loadTextures(renderer, QL.Q.p.post >= 2 ? '1k' : '512', ['asphalt', 'cobble', 'grass', 'concrete', 'granite', 'plaster', 'facade', 'bark', 'twig', 'slab', 'sandst', 'peel', 'denim', 'leather', 'grate', 'manhole'], function () { TEX_READY = true; applyTextures(); });
 renderer.shadowMap.enabled = QL.Q.p.shadows; renderer.shadowMap.type = THREE.PCFShadowMap;
 var scene = new THREE.Scene();
 var FOG = new THREE.Color('#8f6c88');
@@ -838,9 +841,8 @@ function buildVariant(vi) {
     if (dec > 0.62) {
       var tz = -SEG * 0.15, tx = s * (WALK - 1.0);
       mesh(CylG(0.45, 0.45, 0.35, 16), mat('#6c757d'), tx, 0.3, tz, g);
-      mesh(CylG(0.09, 0.12, 2.2, 10), mat('#5c4033'), tx, 1.4, tz, g);
-      var leaf = mat('#3f6b3a', { roughness: 0.9 });
-      mesh(new THREE.IcosahedronGeometry(0.9, 1), leaf, tx, 2.9, tz, g); mesh(new THREE.IcosahedronGeometry(0.65, 1), leaf, tx + 0.4, 3.4, tz + 0.2, g); mesh(new THREE.IcosahedronGeometry(0.6, 1), leaf, tx - 0.35, 3.3, tz - 0.3, g);
+      // этап 9: молодое дерево в кадке - тот же генератор с ветками, что в городе (world/trees.js), уменьшенное
+      menuTreeParts().forEach(function (pt) { var o = mesh(pt[0], pt[1], tx, 0.42, tz, g); o.scale.setScalar(0.52); o.rotation.y = hash(vi, s + 21) * 6.28; });
     } else if (dec > 0.4) {
       var bz = -SEG * 0.8, bx = s * (WALK - 0.8), wood = mat('#8b5a2b', { roughness: 0.8 });
       for (var sl = 0; sl < 3; sl++) rbox(0.12, 0.06, 1.5, 0.02, wood, bx + s * (sl * 0.14 - 0.14), 0.55, bz, g);
@@ -4331,55 +4333,45 @@ function rwMinimap() {
 }
 
 /* ---------- дерево (этап 2.4) ---------- */
-var TREE_TEX = { bark: null, leaves: null };
-function treeParts(G) {
-  if (!(PBR && QL.Q.p.post >= 2)) return [[G([{ geo: CylG(0.18, 0.26, 2.6, 8), y: 1.3 }]), mat('#5c4033')], [G([{ geo: new THREE.IcosahedronGeometry(1.6, 1), y: 3.4 }]), mat('#3f7a3a')], [G([{ geo: new THREE.IcosahedronGeometry(1.1, 1), x: 0.6, y: 4.3, z: -0.3 }]), mat('#5a9a45')]];
-  var rr = seededRand(0x7EE), parts = [{ geo: new THREE.CylinderGeometry(0.15, 0.3, 3.4, 10, 1), y: 1.7 }];
-  for (var b = 0; b < 5; b++) { var a = b / 5 * Math.PI * 2 + rr(); parts.push({ geo: new THREE.CylinderGeometry(0.05, 0.1, 1.9, 6, 1), x: Math.cos(a) * 0.45, y: 3.2 + rr() * 0.7, z: Math.sin(a) * 0.45, ry: -a, rz: 0, rx: 0, tilt: a }); }
-  // ветки: наклон наружу (поворот вокруг горизонтальной оси, перпендикулярной направлению ветки)
-  var trunk = geoMerge(parts.map(function (p) { if (p.tilt === undefined) return p; var g = p.geo.clone(), m = new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(-Math.sin(p.tilt), 0, Math.cos(p.tilt)), 0.75); g.applyMatrix4(m); return { geo: g, x: p.x, y: p.y, z: p.z }; }));
-  var barkPh = new THREE.DataTexture(new Uint8Array([92, 70, 54, 255]), 1, 1); barkPh.colorSpace = THREE.SRGBColorSpace; barkPh.needsUpdate = true;
-  var barkM = litMat({ map: barkPh, color: '#b8a898', roughness: 0.95 }); TREE_TEX.barkM = barkM;
-  // грозди листьев: карточки вокруг эллипсоида кроны, нормали - от центра кроны (мягкий объёмный свет);
-  // внутренний слой гуще и темнее - чтобы крона не просвечивала насквозь
-  function cardsGeo(n, r0, r1) {
-  var pos = [], nor = [], uv = [], idx = [], C = new THREE.Vector3(0, 4.7, 0), v = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Euler(), s3 = new THREE.Vector3();
-  for (var c = 0; c < n; c++) {
-    var th = rr() * Math.PI * 2, ph = Math.acos(rr() * 2 - 1), rad = r0 + rr() * (r1 - r0);
-    var cx = Math.sin(ph) * Math.cos(th) * 2.3 * rad, cy = Math.cos(ph) * 1.9 * rad, cz = Math.sin(ph) * Math.sin(th) * 2.3 * rad, sz = 1.7 + rr() * 1.1;
-    e.set(rr() * Math.PI, rr() * Math.PI, rr() * Math.PI); q.setFromEuler(e);
-    var base = pos.length / 3;
-    [[-0.5, -0.5, 0, 0], [0.5, -0.5, 1, 0], [0.5, 0.5, 1, 1], [-0.5, 0.5, 0, 1]].forEach(function (k) {
-      v.set(k[0] * sz, k[1] * sz, 0).applyQuaternion(q).add(s3.set(cx, cy, cz)).add(C);
-      pos.push(v.x, v.y, v.z); var n = v.clone().sub(C).normalize(); nor.push(n.x, n.y, n.z); uv.push(k[2], k[3]);
-    });
-    idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+/* этап 9: деревья с ветками (world/trees.js) на всех пресетах - ствол и ветки трубами по изогнутым осям с корой,
+   листва - карточки «веточек» с вырезом (атлас twig_a), а не шары; кусты - пучки тех же веточек. Атлас и кора на Низко
+   грузятся отдельно (без остальных фото-текстур). */
+function foliageMats() {
+  if (TREE_TEX.leafM) return TREE_TEX;
+  var q = QL.Q.p.post >= 2 && PBR ? 2 : PBR ? 1 : 0;
+  var ph = function (c) { var t = new THREE.DataTexture(new Uint8Array(c), 1, 1); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; };
+  TREE_TEX.q = q;
+  TREE_TEX.barkM = litMat({ map: ph([92, 70, 54, 255]), color: '#c4b4a4', roughness: 0.95 });
+  // до загрузки атласа - невидимо (альфа 0), потом - веточки с листьями
+  TREE_TEX.leafM = foliagePatch(litMat({ map: ph([60, 90, 40, 0]), color: '#c9dcb2', roughness: 0.78, alphaTest: 0.45, side: THREE.DoubleSide, vertexColors: true }), GU.uTime, 0.07, 'tree');
+  TREE_TEX.bushM = foliagePatch(litMat({ map: TREE_TEX.leafM.map, color: '#b9cfa0', roughness: 0.8, alphaTest: 0.45, side: THREE.DoubleSide, vertexColors: true }), GU.uTime, 0.04, 'bush');
+  applyTreeTex();
+  return TREE_TEX;
+}
+function treeParts() {
+  var F = foliageMats(), t = makeTree({ seed: 0x7EE, q: F.q, h: 7.2 });
+  return [[t.wood, F.barkM], [t.leaves, F.leafM]];
+}
+var MENU_TREE = null;
+function menuTreeParts() { return MENU_TREE || (MENU_TREE = treeParts()); }
+function bushParts() { var F = foliageMats(); return [[makeBush({ seed: 31, q: F.q }), F.bushM]]; }
+/* трава: радиус по пресету (Низко 16 м ... Ультра 50 м), материал - листвы (атлас twig_a, ячейка 3) */
+function grassTick(cam, sc) {
+  if (!RW.grassPts || !RW.grassPts.length || !sc) return;
+  if (GRASSF.f && GRASSF.f.mesh.parent !== sc) { if (GRASSF.f.mesh.parent) GRASSF.f.mesh.parent.remove(GRASSF.f.mesh); sc.add(GRASSF.f.mesh); }
+  if (!GRASSF.f || GRASSF.pts !== RW.grassPts) {
+    if (GRASSF.f && GRASSF.f.mesh.parent) GRASSF.f.mesh.parent.remove(GRASSF.f.mesh);
+    var F = foliageMats(), p = QL.Q.p, rad = !PBR ? 16 : p.post >= 3 ? 50 : p.post >= 2 ? 40 : 26;
+    if (!TREE_TEX.grassM) TREE_TEX.grassM = foliagePatch(litMat({ map: F.leafM.map, color: '#c8d4a8', roughness: 0.9, alphaTest: 0.4, side: THREE.DoubleSide, vertexColors: true }), GU.uTime, 0.05, 'grass');
+    GRASSF.f = new GrassField(RW.grassPts, makeTuft({ seed: 53, n: PBR ? 3 : 2 }), TREE_TEX.grassM, rad, rwBaseY); GRASSF.pts = RW.grassPts;
+    sc.add(GRASSF.f.mesh); applyTreeTex();
   }
-  var cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); cg.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); cg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); cg.setIndex(idx);
-  return cg;
-  }
-  var cards = cardsGeo(34, 0.6, 1.0), inner = cardsGeo(22, 0.15, 0.6);
-  var leafPh = new THREE.DataTexture(new Uint8Array([60, 90, 40, 0]), 1, 1); leafPh.colorSpace = THREE.SRGBColorSpace; leafPh.needsUpdate = true; // до загрузки - невидимо
-  var leafM = litMat({ map: leafPh, color: '#d4e6bc', roughness: 0.85, alphaTest: 0.42, side: THREE.DoubleSide });
-  // лёгкое покачивание листвы, у каждого дерева своя фаза
-  leafM.onBeforeCompile = function (sh) {
-    sh.uniforms.uTime = GU.uTime;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;').replace('#include <begin_vertex>', `#include <begin_vertex>
-      float ph = 0.0;
-      #ifdef USE_INSTANCING
-        ph = instanceMatrix[3].x * 0.37 + instanceMatrix[3].z * 0.23;
-      #endif
-      transformed += normal * sin( uTime * 1.4 + ph + position.y * 0.9 ) * 0.05 * smoothstep( 3.0, 6.0, position.y );`);
-  };
-  leafM.customProgramCacheKey = function () { return 'leafsway'; };
-  var leafIn = leafM.clone(); leafIn.color.set('#7f9668'); leafIn.onBeforeCompile = leafM.onBeforeCompile; leafIn.customProgramCacheKey = leafM.customProgramCacheKey;
-  TREE_TEX.leafM = leafM; TREE_TEX.leafIn = leafIn; applyTreeTex();
-  return [[trunk, barkM], [inner, leafIn], [cards, leafM]];
+  GRASSF.f.update(cam);
 }
 function applyTreeTex() {
-  if (!TEX_READY) return;
-  if (TREE_TEX.barkM && TEX.bark && TEX.bark.a) { TEX.bark.a.repeat.set(1, 2); TREE_TEX.barkM.map = TEX.bark.a; }
-  if (TREE_TEX.leafM && TEX.leaves && TEX.leaves.a) { TREE_TEX.leafM.map = TEX.leaves.a; TREE_TEX.leafIn.map = TEX.leaves.a; }
+  var tw = TEX.twig && TEX.twig.a, bk = TEX.bark && TEX.bark.a;
+  if (TREE_TEX.barkM && bk) { bk.repeat.set(1, 1); TREE_TEX.barkM.map = bk; TREE_TEX.barkM.needsUpdate = true; }
+  if (TREE_TEX.leafM && tw) { tw.wrapS = tw.wrapT = THREE.ClampToEdgeWrapping; tw.needsUpdate = true; [TREE_TEX.leafM, TREE_TEX.bushM, TREE_TEX.grassM].forEach(function (m) { if (m) { m.map = tw; m.needsUpdate = true; } }); if (GRASSF.f) GRASSF.f.setMap(tw); }
 }
 /* ---------- ломаемые мелочи: типы ---------- */
 var PROPKINDS = null;
@@ -4459,7 +4451,8 @@ function racePropKinds() {
       [G([{ geo: CylG(0.105, 0.105, 0.04, 16), y: 3.3, z: 0.18, rx: Math.PI / 2 }]), TLM.r], [G([{ geo: CylG(0.105, 0.105, 0.04, 16), y: 3.0, z: 0.18, rx: Math.PI / 2 }]), TLM.y], [G([{ geo: CylG(0.105, 0.105, 0.04, 16), y: 2.7, z: 0.18, rx: Math.PI / 2 }]), TLM.g]] },
     { id: 'ifence', r: 1.2, y: 0, slow: 0.95, parts: [[G((function () { var L = [{ geo: boxG(2.5, 0.05, 0.05), y: 0.95 }, { geo: boxG(2.5, 0.04, 0.04), y: 0.22 }, { geo: CylG(0.045, 0.06, 1.05, 8), x: -1.25, y: 0.52 }, { geo: SphG(0.07, 8, 6), x: -1.25, y: 1.08 }];
       for (var b = -0.96; b <= 0.97; b += 0.32) L.push({ geo: boxG(0.022, 0.7, 0.022), x: b, y: 0.58 }); L.push({ geo: tor(0.12), x: 0, y: 0.6 }); return L; })()), mat('#17191b', { roughness: 0.5, metalness: 0.55 })]] },
-    { id: 'tree', r: 0.6, top: 1, slow: 0.82, dmg: 3, lie: 1.42, spark: '#5a9a45', lines: ['ДЕРЕВО СРУБИЛ!', 'ЛЕСОРУБ НА ЖИГЕ!', 'МИНУС БЕРЁЗКА!'], parts: treeParts(G) }
+    { id: 'tree', r: 0.6, top: 1, slow: 0.82, dmg: 3, lie: 1.42, spark: '#5a9a45', lines: ['ДЕРЕВО СРУБИЛ!', 'ЛЕСОРУБ НА ЖИГЕ!', 'МИНУС БЕРЁЗКА!'], parts: treeParts(G) },
+    { id: 'bush', r: 0.55, slow: 0.93, dmg: 0, lie: 0.9, spark: '#4a7a35', lines: ['ПО КУСТАМ!', 'ОЗЕЛЕНЕНИЕ - ВСЁ', 'ГАЗОН НЕ ТРОГАЛ - КУСТ ТРОГАЛ'], parts: bushParts() }
   ];
   for (var s = 0; s < 6; s++) list.push({ id: 'sign' + s, r: 0.35, top: 1, slow: 0.96, lines: ['ЗНАК СНЕСЁН!', 'ПДД? НЕ СЛЫШАЛ!', 'ГАИ ЭТО ЗАПОМНИТ!'], parts: [[signPole, pole], [plate, litMat({ map: signTex(s), roughness: 0.45, metalness: 0.3, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide })]] });
   var idx = {}; list.forEach(function (d, i) { idx[d.id] = i; });
@@ -6101,6 +6094,7 @@ var RACE = {
     if (this.sky) this.sky.position.copy(this.cam.position);
     if (this.skyline) skylineUpdate(this.skyline, this.farMarks, this.cam, this.scene.fog, this.skyL || SKYL.night); // этап 7.3
     if (this.pcull) propCull(this, this.cam);
+    grassTick(this.cam, this.scene);
     if (RW.fkit) RW.fkit.update(this.cam.position.x, this.cam.position.z, performance.now() / 1000); // 7.15
     if (RW.ckit) RW.ckit.update(this.cam.position.x, this.cam.position.z);
     tlightTick(performance.now() / 1000); // 7.16
@@ -6116,7 +6110,7 @@ var RACE = {
     });
     this.propK = K.list.map(function (D, ki) {
       var n = Math.max(1, cnt[ki] || 0);
-      var parts = D.parts.map(function (pt) { var m = new THREE.InstancedMesh(pt[0], pt[1], n); m.count = cnt[ki] || 0; m.castShadow = D.shadow !== false && !!QL.Q.p.detailShadows; /* тени мелочи - только на Ультра */ m.receiveShadow = true; m.frustumCulled = false; sc.add(m); return m; });
+      var parts = D.parts.map(function (pt) { var m = new THREE.InstancedMesh(pt[0], pt[1], n); m.count = cnt[ki] || 0; m.castShadow = D.shadow !== false && (!!QL.Q.p.detailShadows || (D.id === 'tree' && QL.Q.p.post >= 2)); /* тени мелочи - только на Ультра; деревья (этап 9) - с Высоко */ m.receiveShadow = true; m.frustumCulled = false; sc.add(m); return m; });
       return { D: D, parts: parts, dirty: false };
     });
     var lamps = this.props.filter(function (p) { return K.list[p.k].id === 'lamp'; });
@@ -7876,7 +7870,7 @@ function race3Camera(R, dt, rdt) {
     // из-за плеча: пружинная стрела (у стены - ближе), при прицеливании - ближе и уже
     if (R.camMode !== 2) { if (!R.camPos) R.frig.reset(); var f = R.frig.update(me, yaw, pit, R.sbx ? !!(R.aimHeld || (R.firing && R.ars && R.ars.w.kind !== 'melee')) : !!(R.firing || R.gunT > 0), rdt, R.sbx ? SBX_RIG : null); R.camPos = f.pos; if (SBX.vm) SBX.vm.root.visible = false; return f; }
     px = me.x; py = me.y + 1.62; pz = me.z;
-    if (R.sbx) { var sbs = Math.hypot(me.vx, me.vz), sbb = (R._bob = (R._bob || 0) + rdt * (me.sprint ? 13 : 9.5) * Math.min(1, sbs / 4)); if (!me.jmp && sbs > 0.4) { py += Math.abs(Math.sin(sbb)) * 0.045 * Math.min(1, sbs / 5) - 0.02; px += Math.cos(yaw) * Math.sin(sbb) * 0.02; pz -= Math.sin(yaw) * Math.sin(sbb) * 0.02; } if (me.down > 0 || me.wasted) py -= 1.1; var vm = sbxViewModel(R); if (vm) { vm.root.visible = !me.wasted && !(me.door > 0); vm.update(rdt, { speed: sbs, aim: R.aimHeld, reload: R.ars ? R.ars.relK : 0, sprint: me.sprint && sbs > 5.5, air: me.jmp }); } } // этап 8: покачивание головы и оружие в руках
+    if (R.sbx) { var sbs = Math.hypot(me.vx, me.vz), sbb = (R._bob = (R._bob || 0) + rdt * (me.sprint ? 13 : 9.5) * Math.min(1, sbs / 4)); if (!me.jmp && sbs > 0.4) { py += Math.abs(Math.sin(sbb)) * 0.045 * Math.min(1, sbs / 5) - 0.02; px += Math.cos(yaw) * Math.sin(sbb) * 0.02; pz -= Math.sin(yaw) * Math.sin(sbb) * 0.02; } if (me.down > 0 || me.wasted) py -= 1.1; var vm = sbxViewModel(R); if (vm) { vm.root.visible = !me.wasted && !(me.door > 0); vm.update(rdt, { speed: sbs, aim: R.aimHeld, reload: R.ars ? R.ars.relK : 0, relT: R.ars ? R.ars.w.reload : 1.6, sprint: me.sprint && sbs > 5.5, air: me.jmp }); } } // этап 8: покачивание головы и оружие в руках
   } else {
     yaw = me.a + R.camYaw; pit = (R.fpPitch || 0) + (me.air ? clamp(-me.vy * 0.02, -0.2, 0.2) : 0);
     var fx = -Math.sin(me.a), fz = -Math.cos(me.a), rx2 = Math.cos(me.a), rz2 = -Math.sin(me.a);
@@ -7971,6 +7965,7 @@ BENCH.tick = function (dt) {
   if (RACE.skyline) skylineUpdate(RACE.skyline, RACE.farMarks, cam, RACE.scene.fog, RACE.skyL || SKYL.night);
   if (RACE.sun) sunAt(RACE.sun, x, 0, z);
   if (RACE.pcull) propCull(RACE, cam);
+  grassTick(cam, RACE.scene);
   if (RW.fkit) RW.fkit.update(cam.position.x, cam.position.z, performance.now() / 1000);
   if (RW.ckit) RW.ckit.update(cam.position.x, cam.position.z);
   renderFrame(renderer, RACE.scene, cam, dt);
@@ -9135,11 +9130,10 @@ function sbxPrepare(R) {
 }
 function sbxAudio() { if (!SBX.ga && Snd.ctx && Snd.sfx && Snd.noise) SBX.ga = new GunAudio(Snd.ctx, Snd.sfx, Snd.noise); return Snd.ok() ? SBX.ga : null; }
 function sbxViewModel(R) {
-  if (!SBX.vm && CM && CM.body) { SBX.vm = new ViewModel(CM.body, rifleMeshGeo()); SBX.vm.root.visible = false; }
+  if (!SBX.vm && PPL.ready) { SBX.vm = new ArmsView(pplHero('sol')); SBX.vm.root.visible = false; if (R.ars) SBX.vm.setWeapon(R.ars.w.id); } // этап 9: руки - настоящая скелетная модель
   if (SBX.vm && SBX.vm.root.parent !== R.cam) R.cam.add(SBX.vm.root);
   return SBX.vm;
 }
-function rifleMeshGeo() { try { var h = makeRifle(CM.body), m = h.children[0]; return m ? m.geometry : null; } catch (e) { return null; } }
 
 /* ---------- старт смены в песочнице: пешком у своей машины ---------- */
 function sbxStart(R) {
@@ -9510,11 +9504,11 @@ function sbxSpot(R, dmin, dmax, hidden) {
 function sbxFoeSpawn(R, type, x, z, home) {
   var f = makeFoe(type, x, rwGroundH(x, z, rwBaseY(x, z) + 1), z, Math.random, ++R.foeId);
   if (home) f.home = home;
-  var L = type === 'thug' ? { sx: 'm', top: pick([0x23262e, 0x1d3a6e, 0x7a1f2b, 0x2a6f6f, 0x3c4a3a]), bot: pick([0x1d1f26, 0x2b3448]), shoe: 0xe8e8e8, hair: 0x16100c, skin: Math.random() * 0.12, style: 2, flags: Math.random() < 0.5 ? PFLAG.hat : 0 }
-    : type === 'bandit' ? { sx: 'm', top: 0x16171c, bot: 0x16171c, shoe: 0xe8e8e8, hair: 0x111111, skin: Math.random() * 0.1, style: 2, flags: PFLAG.gun | (Math.random() < 0.6 ? PFLAG.mask : 0) }
+  var L = type === 'thug' ? { sx: 'm', mdl: 'xb', top: pick([0x23262e, 0x1d3a6e, 0x7a1f2b, 0x2a6f6f, 0x3c4a3a]), bot: pick([0x1d1f26, 0x2b3448]), shoe: 0xe8e8e8, hair: 0x16100c, skin: Math.random() * 0.12, style: 2, flags: Math.random() < 0.5 ? PFLAG.hat : 0 }
+    : type === 'bandit' ? { sx: 'm', mdl: 'xb', top: 0x16171c, bot: 0x16171c, shoe: 0xe8e8e8, hair: 0x111111, skin: Math.random() * 0.1, style: 2, flags: PFLAG.gun | (Math.random() < 0.6 ? PFLAG.mask : 0) }
     : type === 'gunner' ? banditLook(0)
-    : type === 'cop' ? { sx: Math.random() < 0.2 ? 'f' : 'm', top: 0x2b3448, bot: 0x22283a, shoe: 0x111111, hair: 0x2a1a10, skin: Math.random() * 0.12, style: 2, flags: PFLAG.gun | PFLAG.hat }
-    : { sx: 'm', top: 0x1e2226, bot: 0x1e2226, shoe: 0x111111, hair: 0x111111, skin: 0, style: 2, flags: PFLAG.gun | PFLAG.mask | PFLAG.hat };
+    : type === 'cop' ? { sx: 'm', mdl: 'sol', top: 0x2b3448, bot: 0x22283a, shoe: 0x111111, hair: 0x2a1a10, skin: Math.random() * 0.12, style: 2, flags: PFLAG.gun | PFLAG.hat }
+    : { sx: 'm', mdl: 'sol', top: 0x0e1012, bot: 0x14161a, shoe: 0x111111, hair: 0x111111, skin: 0, style: 2, flags: PFLAG.gun | PFLAG.mask | PFLAG.hat };
   f.look = L; f.clip = 'look'; f.at = Math.random() * 2;
   R.foes.push(f); return f;
 }
@@ -9807,8 +9801,8 @@ function sbxPhantomIn(R, m) {
   for (var k in R.pfoes) if (R.pfoes[k].own === own && !seen[k]) delete R.pfoes[k];
 }
 function sbxLookFor(ty) {
-  return ty === 'thug' ? { sx: 'm', top: 0x1d3a6e, bot: 0x1d1f26, shoe: 0xe8e8e8, hair: 0x16100c, skin: 0.05, style: 2, flags: 0 } : ty === 'cop' ? { sx: 'm', top: 0x2b3448, bot: 0x22283a, shoe: 0x111111, hair: 0x2a1a10, skin: 0.05, style: 2, flags: PFLAG.gun | PFLAG.hat }
-    : ty === 'swat' ? { sx: 'm', top: 0x1e2226, bot: 0x1e2226, shoe: 0x111111, hair: 0x111111, skin: 0, style: 2, flags: PFLAG.gun | PFLAG.mask | PFLAG.hat } : banditLook(0);
+  return ty === 'thug' ? { sx: 'm', mdl: 'xb', top: 0x1d3a6e, bot: 0x1d1f26, shoe: 0xe8e8e8, hair: 0x16100c, skin: 0.05, style: 2, flags: 0 } : ty === 'cop' ? { sx: 'm', mdl: 'sol', top: 0x2b3448, bot: 0x22283a, shoe: 0x111111, hair: 0x2a1a10, skin: 0.05, style: 2, flags: PFLAG.gun | PFLAG.hat }
+    : ty === 'swat' ? { sx: 'm', mdl: 'sol', top: 0x0e1012, bot: 0x1e2226, shoe: 0x111111, hair: 0x111111, skin: 0, style: 2, flags: PFLAG.gun | PFLAG.mask | PFLAG.hat } : banditLook(0);
 }
 function sbxPhantoms(R, dt) {
   for (var k in R.pfoes) {

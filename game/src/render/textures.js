@@ -6,7 +6,7 @@ import { assetLog, assetBytes } from '../core/assetlog.js';
 
 // откуда каждый набор (CREDITS.md) - для журнала загрузки в консоли
 export const TEX_SRC = { asphalt: 'Poly Haven asphalt_02', tiles: 'Poly Haven concrete_pavement_02', cobble: 'Poly Haven cobblestone_floor_08', grass: 'Poly Haven grass_ground',
-  concrete: 'Poly Haven concrete_floor_worn_001', granite: 'Poly Haven granite_tile', plaster: 'Poly Haven beige_wall_001', bark: 'Poly Haven bark_brown_02', leaves: 'ambientCG Leaf001',
+  concrete: 'Poly Haven concrete_floor_worn_001', granite: 'Poly Haven granite_tile', plaster: 'Poly Haven beige_wall_001', bark: 'Poly Haven bark_brown_02', leaves: 'ambientCG Leaf001', twig: 'ambientCG Leaf001 (веточки и трава, tools/assets/foliage2.py)',
   facade: 'атлас фасадов (tools/assets/facade_atlas.py)', slab: 'Poly Haven granite_tile_04', sandst: 'Poly Haven large_sandstone_blocks', peel: 'Poly Haven damaged_plaster',
   denim: 'Poly Haven denim_fabric', leather: 'Poly Haven leather_white', grate: 'ambientCG Grate001', manhole: 'ambientCG ManholeCover005' };
 

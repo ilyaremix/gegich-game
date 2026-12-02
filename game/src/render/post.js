@@ -1,8 +1,47 @@
 // Пост-обработка (этап 2): bloom по яркости (фары, неон, окна, фонари, мигалки - без отдельного
 // прохода выделения), сглаживание по пресету, виньетка, тонмаппинг ACES, «удар» на ульте.
 // Низко: без композера, тонмаппинг делает сам рендер - самый дешёвый путь.
-import { EffectComposer, RenderPass, EffectPass, BloomEffect, SMAAEffect, SMAAPreset, FXAAEffect, VignetteEffect, ToneMappingEffect, ToneMappingMode, ChromaticAberrationEffect } from 'postprocessing';
-import { HalfFloatType, UnsignedByteType, NoToneMapping, ACESFilmicToneMapping, Vector2, Scene, PerspectiveCamera } from 'three';
+import { Effect, BlendFunction, EffectComposer, RenderPass, EffectPass, BloomEffect, SMAAEffect, SMAAPreset, FXAAEffect, VignetteEffect, ToneMappingEffect, ToneMappingMode, ChromaticAberrationEffect } from 'postprocessing';
+import { HalfFloatType, UnsignedByteType, NoToneMapping, ACESFilmicToneMapping, Vector2, Scene, PerspectiveCamera, Uniform } from 'three';
+
+/*
+ * Этап 9: резкость и зерно - картинка без «мыльной игрушечности».
+ * Резкость - нерезкая маска в линейном HDR до bloom и тонмаппинга: яркость относительно среднего 4 соседей, цвет
+ * умножается (без цветной каймы), не больше ±30% (тени не «искрят», у фонарей нет ореолов). Соседей берём из входного буфера прохода - эффект не
+ * объявлен «свёрткой», поэтому живёт в одном проходе с SMAA. Зерно - после ACES: мелкий шум по пикселям экрана,
+ * сильнее в тенях, меняется каждый кадр (как плёнка/сенсор ночью). Цена - один и тот же проход, 4 выборки.
+ */
+const SHARP_FRAG = `
+uniform float uSharp;
+void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
+  vec2 t = 1.0 / resolution;
+  vec3 n = texture2D(inputBuffer, uv + vec2(t.x, 0.0)).rgb + texture2D(inputBuffer, uv - vec2(t.x, 0.0)).rgb
+         + texture2D(inputBuffer, uv + vec2(0.0, t.y)).rgb + texture2D(inputBuffer, uv - vec2(0.0, t.y)).rgb;
+  vec3 c = inputColor.rgb;
+  float lc = dot(c, vec3(0.2126, 0.7152, 0.0722)), ln = dot(n * 0.25, vec3(0.2126, 0.7152, 0.0722));
+  // относительная поправка яркости, не больше ±30% (тёмные места не «искрят», у ярких огней нет ореола)
+  float r = clamp((lc - ln) / max(ln + lc, 2e-3) * 2.0 * uSharp, -0.3, 0.3);
+  outputColor = vec4(c * (1.0 + r), inputColor.a);
+}`;
+const GRAIN_FRAG = `
+uniform float uGrain;
+uniform float uSeed;
+float gH(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
+  vec2 px = floor(uv * resolution);
+  float g = gH(px + uSeed * 37.0) + gH(px * 1.7 + uSeed * 91.0) - 1.0;
+  float l = dot(inputColor.rgb, vec3(0.299, 0.587, 0.114));
+  // зерно относительное (в линейном цвете): в тенях заметнее, в светах почти нет
+  float k = g * uGrain * (1.0 - 0.6 * smoothstep(0.1, 0.8, l));
+  outputColor = vec4(max(vec3(0.0), inputColor.rgb * (1.0 + k) + k * 0.002), inputColor.a);
+}`;
+export class SharpenEffect extends Effect {
+  constructor(k) { super('SharpenEffect', SHARP_FRAG, { blendFunction: BlendFunction.NORMAL, uniforms: new Map([['uSharp', new Uniform(k)]]) }); }
+}
+export class GrainEffect extends Effect {
+  constructor(k) { super('GrainEffect', GRAIN_FRAG, { blendFunction: BlendFunction.NORMAL, uniforms: new Map([['uGrain', new Uniform(k)], ['uSeed', new Uniform(0)]]) }); }
+  update() { this.uniforms.get('uSeed').value = (this.uniforms.get('uSeed').value + 1.618) % 97; }
+}
 
 export const POST = { composer: null, rp: null, ep: null, cp: null, ao: null, bloom: null, vig: null, ca: null, level: 0, punch: 0, slow: 0, vigS: -1, hdr: true, scene: null, camera: null, caOn: false };
 
@@ -32,7 +71,10 @@ export function setupPost(renderer, p) {
   });
   const vig = new VignetteEffect({ offset: 0.32, darkness: 0.42 });
   const tm = new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC });
-  const fx = [bloom, vig, tm];
+  // этап 9: резкость (до bloom, в HDR) и зерно (после ACES); на Средне - мягче
+  const sharp = new SharpenEffect(p.post >= 2 ? 0.5 : 0.35), grain = new GrainEffect(p.post >= 2 ? 0.07 : 0.05);
+  POST.sharp = sharp; POST.grain = grain;
+  const fx = [sharp, bloom, vig, tm, grain];
   if (p.aaMode === 'smaa') fx.push(new SMAAEffect({ preset: p.post >= 3 ? SMAAPreset.HIGH : SMAAPreset.MEDIUM }));
   else if (p.aaMode === 'fxaa') fx.push(new FXAAEffect());
   const ep = new EffectPass(null, ...fx);

@@ -967,6 +967,7 @@ CLIPS = {
     # песочница (этап 8): ближний бой, прыжок, укрытие, перезарядка винтовки
     'jab': ('UAL1', 'Punch_Jab', 30, 0), 'cross': ('UAL1', 'Punch_Cross', 30, 0), 'hook': ('UAL2', 'Melee_Hook', 30, 0),
     'kick': ('UAL1', 'Kick', 30, 0), 'upper': ('UAL2', 'Melee_Uppercut', 30, 0),
+    'guard': ('UAL1', 'PunchKick_Enter', 30, 0),  # этап 9: стойка от первого лица
     'slashA': ('UAL2', 'Sword_Regular_A', 30, 0), 'slashB': ('UAL2', 'Sword_Regular_B', 30, 0), 'slashH': ('UAL1', 'Sword_Attack', 30, 0),
     'jumpS': ('UAL1', 'Jump_Start', 30, 0), 'jumpL': ('UAL1', 'Jump_Loop', 20, 1), 'land': ('UAL1', 'Jump_Land', 30, 0),
     'roll': ('UAL1', 'Roll', 30, 0), 'crouch': ('UAL1', 'Crouch_Idle_Loop', 15, 1), 'hithead': ('UAL1', 'Hit_Head', 30, 0),
@@ -1100,6 +1101,62 @@ def save_webp(img, name, sizes=((1024, '1k'), (512, '512')), q=86):
         im.save(OUT / f'{name}{tag}.webp', 'WEBP', quality=q, method=6, exact=True)
 
 
+# ---------------------------------------------------------------- этап 9: модели Mixamo на нашем скелете (mixamo.py)
+# Soldier - игрок, боты-игроки, ППС и ОМОН; Xbot - гопники, бандиты, мужчины-прохожие; Michelle - женщины-прохожие.
+# Файлы - из примеров three.js (examples/models/gltf), персонажи Mixamo (Adobe): без лицензионных отчислений в проектах.
+MIXES = {
+    'sol': dict(file='Soldier.glb', body='m', h=1.80, regions={'Vanguard_VisorMat': 1}, hero=True, crowd=(0.4, 0.14), gun=True),
+    'xb': dict(file='Xbot.glb', body='m', h=1.78, regions={'Beta_Joints_MAT': 1}, colors={'Beta_Joints_MAT': (0.16, 0.16, 0.17)}, hero=False, crowd=(0.1, 0.04), gun=True),
+    'mi': dict(file='Michelle.glb', body='f', h=1.66, hero=True, crowd=(0.22, 0.07), gun=False),
+}
+
+
+def mix_textures(m, key):
+    """альбедо (sRGB) и карта «RG нормаль + B шероховатость» в формате игры; у Xbot текстур нет - белая и ровная"""
+    from mixamo import image
+    j, bn = m.j, m.bn; mats = j.get('materials', [])
+    mat = next((q for q in mats if 'baseColorTexture' in q.get('pbrMetallicRoughness', {})), None)
+    if mat is None:
+        A = Image.new('RGB', (64, 64), (255, 255, 255)); Nn = Image.new('RGB', (64, 64), (128, 128, 140))
+        A.save(OUT / f'{key}_a.webp', 'WEBP', quality=90); Nn.save(OUT / f'{key}_n.webp', 'WEBP', lossless=True); return
+    tex = j['textures']; src = lambda ti: tex[ti]['source']
+    A = image(j, bn, src(mat['pbrMetallicRoughness']['baseColorTexture']['index']))
+    sz = A.size[0]
+    nrm = np.asarray(image(j, bn, src(mat['normalTexture']['index'])).resize((sz, sz), Image.LANCZOS), np.float64)
+    if 'metallicRoughnessTexture' in mat['pbrMetallicRoughness']:
+        rough = np.asarray(image(j, bn, src(mat['pbrMetallicRoughness']['metallicRoughnessTexture']['index'])).resize((sz, sz), Image.LANCZOS), np.float64)[..., 1] / 255
+        print('  шероховатость', key, 'средняя %.2f' % rough.mean())
+    else:  # у Soldier карты нет: ткань и пластик - по яркости альбедо (тёмное - матовее), без бликов «пластика»
+        lum = np.asarray(A.convert('L'), np.float64) / 255; rough = np.clip(0.82 - lum * 0.28, 0.45, 0.9)
+    out = np.zeros((sz, sz, 3), np.uint8)
+    out[..., 0] = nrm[..., 0].astype(np.uint8); out[..., 1] = (255 - nrm[..., 1]).astype(np.uint8)  # derivative TBN в three: y наоборот (как GLTFLoader)
+    out[..., 2] = np.round(np.clip(rough, 0.05, 1) * 255).astype(np.uint8)
+    Nn = Image.fromarray(out)
+    for img, nm, q in ((A, 'a', 88), (Nn, 'n', 92)):
+        for s_, tag in ((1024, '1k'), (512, '512')):
+            im = img if img.size[0] == s_ else img.resize((s_, s_), Image.LANCZOS)
+            im.save(OUT / f'{key}_{nm}{tag}.webp', 'WEBP', quality=q, method=6, exact=True)
+
+
+def build_mixamo(pk, header, bodies):
+    import sys as _s; _s.path.insert(0, str(HERE)); from mixamo import Mix
+    for key, o in MIXES.items():
+        m = Mix(SRC / 'mixamo' / o['file'], bodies[o['body']], o['h'], o.get('regions'), o.get('colors'))
+        header['skel'][key] = dict(names=m.skel['names'], parent=m.skel['parent'], t=m.skel['t'], r=m.skel['r'],
+                                   ibm=pk.add(m.ibm.transpose(0, 2, 1).astype(np.float32).reshape(-1, 16), 'r'))
+        part = Part(m.P, m.N, np.clip(m.UV, 0, 1), m.J, m.W, m.I, m.C, m.REG, 0)
+        parts = [part]
+        gun = gun_part(m, var=15) if o['gun'] else None  # автомат в руке у вооружённых (в толпе)
+        if o['hero']: header['meshes'][key] = pack_mesh(pk, part, key); print('  герой', key, len(part.P), 'вершин', len(part.I), 'треугольников')
+        for lod, ratio in enumerate(o['crowd']):
+            L = [simplify(part, ratio, 0.01 if lod == 0 else 0.03)]
+            if gun is not None: L.append(gun if lod == 0 else simplify(gun, 0.5))
+            q = Part.cat(L); header['meshes'][f'{key}{lod}'] = pack_mesh(pk, q, key)
+            print('  толпа', key, 'LOD', lod, len(q.P), 'вершин', len(q.I), 'треугольников')
+        mix_textures(m, key)
+        header.setdefault('mix', {})[key] = dict(h=float(m.height))
+
+
 # ---------------------------------------------------------------- сборка
 def main():
     bodies = {'m': Body('m'), 'f': Body('f')}
@@ -1114,7 +1171,8 @@ def main():
     # Ствол (z автомата) - вдоль пальцев, верх (y) - к большому пальцу, рукоять - в ладони.
     GUN_LOCAL = np.array([[-1, 0, 0, -0.02], [0, 0, 1, 0.02], [0, 1, 0, 0.042], [0, 0, 0, 1]], float)
     header['muzzle'] = (GUN_LOCAL @ np.array([0, 0.012, 0.39, 1]))[:3].round(4).tolist()
-    for oid, o in OUTFITS.items():
+    build_mixamo(pk, header, bodies)  # этап 9: люди - модели Mixamo; наряды Quaternius ниже больше не собираются
+    for oid, o in (OUTFITS.items() if '--quaternius' in sys.argv else []):
         b = bodies[o['sex']]; part, reg, c, wid = dress(b, o)
         parts = [part]
         if o['kind'] != 'crowd':

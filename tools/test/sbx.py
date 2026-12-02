@@ -111,7 +111,7 @@ with sync_playwright() as p:
         pg.keyboard.press('Digit3'); step(18); shot('06_fps_deagle')
         pg.keyboard.press('Digit5'); step(18); shot('06_fps_shotgun')
         pg.keyboard.press('Digit6'); step(18); shot('06_fps_rpg')
-        pg.keyboard.press('Digit1'); step(15); ev("() => { __G.RACE.rmb = false; __G.RACE.mouseFire = true; }"); step(5); ev("() => { __G.RACE.mouseFire = false; }"); step(2); shot('06_fps_fist')
+        pg.keyboard.press('Digit1'); step(15); ev("() => { __G.RACE.rmb = false; }"); step(10); shot('06_fps_guard'); pg.keyboard.press('Digit2'); step(15); shot('06_fps_knife'); pg.keyboard.press('Digit1'); step(15); ev("() => { __G.RACE.rmb = false; __G.RACE.mouseFire = true; }"); step(5); ev("() => { __G.RACE.mouseFire = false; }"); step(2); shot('06_fps_fist')
         res['fps'] = ev("() => ({ cam: __G.RACE.camMode, vm: !!(__G.SBX.vm && __G.SBX.vm.root.visible) })")
         pg.keyboard.press('KeyC'); step(15)
     # прицел из-за плеча и полоски врагов, цифры урона

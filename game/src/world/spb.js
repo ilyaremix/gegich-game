@@ -545,6 +545,31 @@ export function spbBuild(sc, K) {
       addT(tx, tz); extra++;
     }
   });
+  // этап 9: кусты - живой изгородью вдоль края газонов (в 1,1 м внутрь), шаг ~2,6 м; трава - пучки по всему газону
+  // (точки x, z в RW.grassPts; рисует только ближние GrassField в game.js). Не на дорожках и не у домов.
+  const bush = [], gp = []; let nb = 0;
+  S.grass.forEach(function (p) {
+    const A = Math.abs(ringArea(p[0])); if (A < 60) return;
+    const ring = p[0], cw = ringArea(ring) > 0 ? 1 : -1;
+    for (let k = 0; k < ring.length && nb < 6000; k++) {
+      const a = ring[k], c = ring[(k + 1) % ring.length], ex = c[0] - a[0], ez = c[1] - a[1], L = Math.hypot(ex, ez); if (L < 3) continue;
+      const nx = -ez / L * cw, nz = ex / L * cw; // внутрь (знак по обходу кольца; проверяем точкой ниже)
+      for (let d = 1.3; d < L - 1.3; d += 2.4 + rr() * 0.6) {
+        let bx = a[0] + ex / L * d + nx * 1.1, bz = a[1] + ez / L * d + nz * 1.1;
+        if (!inPoly(bx, bz, p)) { bx -= nx * 2.2; bz -= nz * 2.2; if (!inPoly(bx, bz, p)) continue; }
+        if (onPath(bx, bz) || spbRoofH(RW, bx, bz) > 0 || spbInWater(RW, bx, bz) || K.rwRoadDist(bx, bz) < 1.6 || tg.has(tk(bx, bz)) && rr() < 0.7) continue;
+        RW.props.push({ x: bx, z: bz, kind: 'bush', s: 0.75 + rr() * 0.5, ry: rr() * 6 }); nb++;
+      }
+    }
+    const b = bbox(ring);
+    for (let x = b[0] + 0.8; x < b[2]; x += 1.6) for (let z = b[1] + 0.8; z < b[3]; z += 1.6) {
+      if (gp.length > 400000) return;
+      const gx = x + (rr() - 0.5) * 1.3, gz = z + (rr() - 0.5) * 1.3;
+      if (!inPoly(gx, gz, p) || onPath(gx, gz) || spbRoofH(RW, gx, gz) > 0) continue;
+      gp.push(gx, gz);
+    }
+  });
+  RW.grassPts = new Float32Array(gp); stat.bushes = nb; stat.tufts = gp.length / 2;
 
   // граница карты: гранитный парапет по кругу там, где суша, и стена-коллизия по всему кругу
   const segN = Math.ceil(2 * Math.PI * R / 8);

@@ -40,6 +40,17 @@ with sync_playwright() as p:
     pg.evaluate("window.__G.RACE.weatherForce = '" + WEA + "'"); pg.evaluate("document.getElementById('startBtn').click()")
     pg.wait_for_function("(() => { const R = window.__G.RACE; return R.active && !R.frozen && R.t > 0.3; })()", timeout=60000)
     pg.evaluate("(() => { const G = window.__G; G.Game.hold = true; G.PREF.cine = false; })()")
+    if SET == 'trees':  # этап 9: деревья, кусты, трава - точки ищем по карте (дерево рядом с кустами у спавна)
+        VIEWS['trees'] = pg.evaluate("""(() => { const RW = window.__G.RW, P = RW.props, sp = RW.spawnG || [0, 0];
+          const bs = P.filter((p) => p.kind === 'bush'), ts = P.filter((p) => p.kind === 'tree');
+          const d2 = (p) => (p.x - sp[0]) ** 2 + (p.z - sp[1]) ** 2; bs.sort((a, b) => d2(a) - d2(b));
+          let best = null; for (const b of bs.slice(0, 400)) { const t = ts.find((t) => Math.hypot(t.x - b.x, t.z - b.z) < 9); if (t) { best = [b, t]; break; } }
+          if (!best) best = [bs[0], ts[0]];
+          const [b, t] = best, dx = t.x - b.x, dz = t.z - b.z, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l;
+          return { '01_tree': [t.x - ux * 13 + uz * 4, 1.8, t.z - uz * 13 - ux * 4, t.x, 3.6, t.z, 60],
+                   '02_tree_up': [t.x - ux * 4, 1.6, t.z - uz * 4, t.x, 5.5, t.z, 70],
+                   '03_bush': [b.x - ux * 3.5 + uz * 1.5, 1.4, b.z - uz * 3.5 - ux * 1.5, b.x, 0.5, b.z, 60],
+                   '04_grass': [b.x + uz * 3, 1.0, b.z - ux * 3, b.x + uz * 9, 0.1, b.z - ux * 9, 62] }; })()""")
     for name, cam in VIEWS[SET].items():
         c = pg.evaluate("(c) => { const G = window.__G, R = G.RACE; R.dbgCam = c; const n = []; for (let i = 0; i < 4; i++) { R.tick(1 / 30); n.push(G.renderer.info.render.calls); } G.renderer.getContext().finish(); return Math.max(...n.slice(1)); }", cam)
         pg.screenshot(path=str(OUT / (name + '.png'))); res[name] = c; print(name, 'вызовов', c, flush=True)
