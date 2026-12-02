@@ -1171,8 +1171,8 @@ def main():
     # Ствол (z автомата) - вдоль пальцев, верх (y) - к большому пальцу, рукоять - в ладони.
     GUN_LOCAL = np.array([[-1, 0, 0, -0.02], [0, 0, 1, 0.02], [0, 1, 0, 0.042], [0, 0, 0, 1]], float)
     header['muzzle'] = (GUN_LOCAL @ np.array([0, 0.012, 0.39, 1]))[:3].round(4).tolist()
-    build_mixamo(pk, header, bodies)  # этап 9: люди - модели Mixamo; наряды Quaternius ниже больше не собираются
-    for oid, o in (OUTFITS.items() if '--quaternius' in sys.argv else []):
+    if '--mixamo' in sys.argv: build_mixamo(pk, header, bodies)  # этап 9 (откат 9.1): модели Mixamo - только по флагу, люди - наряды Quaternius
+    for oid, o in OUTFITS.items():
         b = bodies[o['sex']]; part, reg, c, wid = dress(b, o)
         parts = [part]
         if o['kind'] != 'crowd':

@@ -195,9 +195,11 @@ export class Hero {
     // ---- поворот торса и головы к прицелу (мировые оси: вверх и вправо от тела)
     this.twW += ((this.twT || 0) - this.twW) * Math.min(1, dt * 10);
     const twk = this.twW * rest;
-    if (twk > 0.01 && (Math.abs(this.twY) > 0.005 || Math.abs(this.twP) > 0.005)) {
+    // 9.1: сам угол тоже плавно (без рывков, когда тело доворачивается за камерой)
+    const tq = Math.min(1, dt * 12); this.twYs = (this.twYs || 0) + (this.twY - (this.twYs || 0)) * tq; this.twPs = (this.twPs || 0) + (this.twP - (this.twPs || 0)) * tq;
+    if (twk > 0.01 && (Math.abs(this.twYs) > 0.005 || Math.abs(this.twPs) > 0.005)) {
       this.root.updateMatrixWorld(true);
-      const yw = Math.max(-1.2, Math.min(1.2, this.twY)) * twk, pt = Math.max(-0.95, Math.min(0.95, this.twP)) * twk, ay = this.root.rotation.y;
+      const yw = Math.max(-0.9, Math.min(0.9, this.twYs)) * twk, pt = Math.max(-0.9, Math.min(0.9, this.twPs)) * twk, ay = this.root.rotation.y;
       _ax.set(Math.cos(ay), 0, -Math.sin(ay)); // вправо от тела - ось наклона
       const B = this.bones, aimK = this.aimW;
       // рыскание: по позвоночнику, остаток - шея и голова; наклон: при прицеле позы уже наклоняют руки, торс - добавка, голова - всегда

@@ -48,16 +48,14 @@ function crowdGeometry(geo, S) {
 }
 
 /** Текстура костей: строки - кадры клипов CROWD_CLIPS для мужчины и женщины подряд */
-export const MODELS = ['sol', 'xb', 'mi']; // этап 9: Soldier, Xbot, Michelle (у каждой свой скелет - своя часть текстуры костей)
 function bakeBones(kit) {
-  const rows = [], index = {};
+  const rows = [], index = { m: {}, f: {} };
   let total = 0;
-  for (const sx of MODELS) index[sx] = {};
-  for (const sx of MODELS) for (const c of CROWD_CLIPS) { const cl = kit.clips[sx][c]; if (!cl) continue; index[sx][c] = { row: total, n: cl.userData.n, fps: cl.userData.fps, loop: cl.userData.loop, dur: cl.duration }; total += cl.userData.n; }
+  for (const sx of ['m', 'f']) for (const c of CROWD_CLIPS) { const cl = kit.clips[sx][c]; if (!cl) continue; index[sx][c] = { row: total, n: cl.userData.n, fps: cl.userData.fps, loop: cl.userData.loop, dur: cl.duration }; total += cl.userData.n; }
   const W = BONES.length * 3, data = new Uint16Array(W * total * 4), toHalf = THREE.DataUtils.toHalfFloat;
   // без AnimationMixer: ключи клипов стоят ровно на кадрах (или один ключ на весь клип) - берём значения напрямую
   const q = new THREE.Quaternion(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), tmp = new THREE.Matrix4();
-  for (const sx of MODELS) {
+  for (const sx of ['m', 'f']) {
     const S = kit.skel[sx], bi = BONES.map((n) => S.idx[n]), par = BONES.map((n) => BONES.indexOf(S.names[S.parent[S.idx[n]]]));
     const inv = bi.map((i) => new THREE.Matrix4().fromArray(S.ibm, i * 16)), world = BONES.map(() => new THREE.Matrix4()), local = new THREE.Matrix4();
     for (const c of CROWD_CLIPS) {
@@ -130,22 +128,6 @@ varying vec4 vC1;
 varying vec4 vC2;
 varying vec4 vC3;
 `;
-// этап 9: Xbot - поверхность в цвет одежды (верх выше пояса, низ ниже), суставы тёмные; Soldier - камуфляж с оттенком
-// (ППС - синий, ОМОН - чёрный, бандит - тёмный); Michelle - своя текстура; область 2 (автомат) - цвет вершин без текстуры
-const FRAG_MIX = `
-{
-  vec3 cTop = pow( vC0.rgb, vec3( 2.2 ) ), cBot = pow( vC1.rgb, vec3( 2.2 ) );
-  float isUp = step( 0.98, vMY );
-  if ( vReg > 1.5 ) diffuseColor.rgb = vColor.rgb;
-  else if ( MIXK == 1 ) { // Xbot
-    vec3 cl = mix( cBot, cTop, isUp ) * 1.25 + 0.015;
-    diffuseColor.rgb = vReg < 0.5 ? cl * ( 0.85 + 0.15 * diffuseColor.r ) : vec3( 0.03, 0.03, 0.032 );
-  } else if ( MIXK == 0 ) { // Soldier
-    vec3 tc = mix( cBot, cTop, isUp ); float l = dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) );
-    diffuseColor.rgb = mix( diffuseColor.rgb, l * tc * 3.2 + tc * 0.25, 0.62 );
-  }
-}
-`;
 const FRAG_TINT = `
 {
   float cFl = floor( vC2.a * 255.0 + 0.5 ); bool mask = mod( floor( cFl / 4.0 ), 2.0 ) > 0.5;
@@ -170,23 +152,6 @@ const NRM = `
 #endif
 `;
 
-function mixCrowdMaterial(pbr, map, nmap, bones, kind) {
-  const p = { map, vertexColors: true };
-  const m = pbr ? new THREE.MeshStandardMaterial(Object.assign(p, { normalMap: nmap || null, roughness: 1, metalness: 0, envMapIntensity: 0.5 })) : new THREE.MeshLambertMaterial(p);
-  const K = kind === 'xb' ? 1 : kind === 'sol' ? 0 : 2;
-  m.onBeforeCompile = (sh) => {
-    sh.uniforms.uBones = { value: bones };
-    patchVertex(sh, 99);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vMY;').replace('vReg = mod( aRV, 16.0 );', 'vReg = mod( aRV, 16.0 ); vMY = position.y;')
-      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\ncrowdPrep();\nobjectNormal = normalize( mat3( crowdM ) * objectNormal );');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n#define MIXK ' + K + '\nvarying float vMY;\n' + FRAG)
-      .replace('#include <color_fragment>', '#include <color_fragment>\n' + FRAG_MIX)
-      .replace('#include <normal_fragment_maps>', NRM)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n#ifdef USE_NORMALMAP_TANGENTSPACE\nroughnessFactor = texture2D( normalMap, vNormalMapUv ).b;\n#endif\nif ( MIXK == 1 ) roughnessFactor = vReg < 0.5 ? 0.62 : 0.4;');
-  };
-  m.customProgramCacheKey = () => 'crowdMix' + K + (pbr ? 'p' : 'l') + (nmap ? 'n' : '');
-  return m;
-}
 function crowdMaterial(pbr, map, region, nmap, bones, hatVar) {
   const p = { map, vertexColors: true };
   const m = pbr ? new THREE.MeshStandardMaterial(Object.assign(p, { normalMap: nmap || null, roughness: 1, metalness: 0, envMapIntensity: 0.5 })) : new THREE.MeshLambertMaterial(p);
@@ -216,11 +181,11 @@ export class Crowd {
     this.bake = bakeBones(kit);
     this.meshes = {}; this.list = [];
     const shadows = !!opts.shadows;
-    for (const sx of MODELS) {
-      const hatVar = 99;
+    for (const sx of ['m', 'f']) {
+      const hatVar = kit.meta['crowd_' + sx + '0'].vars || 4;
       for (const lod of [0, 1]) {
-        const id = sx + lod, S = kit.skel[sx], geo = crowdGeometry(kit.geo[id], S), n = this.n;
-        const mat = mixCrowdMaterial(opts.pbr, opts.maps[sx].a, lod === 0 && opts.pbr ? opts.maps[sx].n : null, this.bake.tex, sx);
+        const id = 'crowd_' + sx + lod, S = kit.skel[sx], geo = crowdGeometry(kit.geo[id], S), n = this.n;
+        const mat = crowdMaterial(opts.pbr, opts.maps[sx].a, opts.maps[sx].r, lod === 0 && opts.pbr ? opts.nmaps[sx] : null, this.bake.tex, hatVar);
         const im = new THREE.InstancedMesh(geo, mat, n);
         im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
         const at = (name, arr, size, norm) => { const a = new THREE.InstancedBufferAttribute(arr, size, norm); a.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(name, a); return a; };
@@ -236,12 +201,12 @@ export class Crowd {
   }
   /** Строка кадра клипа во времени t (с) */
   row(sx, clip, t) {
-    const B = this.bake.index[sx] || this.bake.index[sx === 'f' ? 'mi' : 'xb'], ix = B[clip] || B.idle;
+    const ix = this.bake.index[sx][clip] || this.bake.index[sx].idle;
     let f = t * ix.fps;
     if (ix.loop) { const L = ix.n - 1; f = ((f % L) + L) % L; } else f = Math.min(Math.max(0, f), ix.n - 1);
     return ix.row + Math.floor(f);
   }
-  dur(sx, clip) { const B = this.bake.index[sx] || this.bake.index[sx === 'f' ? 'mi' : 'xb'], ix = B[clip]; return ix ? ix.dur : 1; }
+  dur(sx, clip) { const ix = this.bake.index[sx][clip]; return ix ? ix.dur : 1; }
   begin(cam) {
     for (const im of this.list) im.userData.k = 0;
     this._pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this._fr.setFromProjectionMatrix(this._pm); this.cam = cam.position;
@@ -252,13 +217,13 @@ export class Crowd {
     if (d2 > this.far * this.far) return false;
     this._sp.center.set(p.x, p.y + 0.9, p.z);
     if (!this._fr.intersectsSphere(this._sp)) return false;
-    const md = L.mdl || (L.sx === 'f' ? 'mi' : 'xb'), im = this.meshes[md + (d2 < this.near * this.near ? 0 : 1)], u = im.userData, k = u.k;
+    const im = this.meshes['crowd_' + L.sx + (d2 < this.near * this.near ? 0 : 1)], u = im.userData, k = u.k;
     if (k >= this.n) return false;
     u.k++;
     this._e.set(p.pitch || 0, (p.yaw || 0) + Math.PI, p.roll || 0); this._q.setFromEuler(this._e); this._v.set(p.x, p.y, p.z);
     this._m.compose(this._v, this._q, this._s); im.setMatrixAt(k, this._m);
     const a = u.anim.array, o = k * 4;
-    a[o] = this.row(md, p.clip, p.t); a[o + 1] = p.w2 > 0 ? this.row(md, p.clip2, p.t2) : a[o]; a[o + 2] = p.w2 > 0 ? p.w2 : 0; a[o + 3] = 0;
+    a[o] = this.row(L.sx, p.clip, p.t); a[o + 1] = p.w2 > 0 ? this.row(L.sx, p.clip2, p.t2) : a[o]; a[o + 2] = p.w2 > 0 ? p.w2 : 0; a[o + 3] = 0;
     const put = (arr, hex, al) => { arr[o] = (hex >> 16) & 255; arr[o + 1] = (hex >> 8) & 255; arr[o + 2] = hex & 255; arr[o + 3] = al; };
     put(u.c0.array, L.top, Math.round((L.skin || 0) * 255)); put(u.c1.array, L.bot, L.style || 1);
     put(u.c2.array, L.shoe, L.flags || 0); put(u.c3.array, L.hair, 0);

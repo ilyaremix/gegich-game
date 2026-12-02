@@ -71,7 +71,7 @@ export function heroMat(pbr, albedo, nmap) {
   return m;
 }
 export function cloneHeroMat(m) {
-  const c = m.clone(); c.userData = lookUniforms({ uGun: { value: 0 } }); c.userData.mix = !!m.userData.mix;
+  const c = m.clone(); c.userData = lookUniforms({ uGun: { value: 0 } });
   c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey;
   return c;
 }
@@ -84,27 +84,4 @@ export function prepTex(t, renderer, srgb) {
   t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true;
   return t;
-}
-
-/* ---------- этап 9: материал моделей Mixamo (Soldier, Michelle): их альбедо + карта «RG нормаль, B шероховатость» ----------
-   Без перекраски образов Гегича и складок ткани (у моделей свои нормали). uTop/uBot (образ) - лёгкий оттенок выше/ниже пояса. */
-function mixPatch(sh, u) {
-  sh.uniforms.uGun = u.uGun; sh.uniforms.uTop = u.uTop; sh.uniforms.uBot = u.uBot; sh.uniforms.uReg = u.uReg;
-  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aRV;\nuniform float uGun;\nvarying float vH;')
-    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvH = position.y;\nif ( floor( aRV / 16.0 + 0.01 ) > 14.5 && uGun < 0.5 ) transformed = vec3( 0.0 );');
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vH;\nuniform vec4 uTop, uBot;\nuniform vec3 uReg;')
-    .replace('#include <color_fragment>', `#include <color_fragment>
-{ float up = step( uReg.x + 0.35, vH ); vec4 tc = mix( uBot, uTop, up ); diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * tc.rgb * 1.7, tc.a * 0.55 ); }`)
-    .replace('#include <normal_fragment_maps>', `#ifdef USE_NORMALMAP_TANGENTSPACE
-	vec4 nrT = texture2D( normalMap, vNormalMapUv ); vec3 mapN = vec3( nrT.xy * 2.0 - 1.0, 0.0 ); mapN.z = sqrt( saturate( 1.0 - dot( mapN.xy, mapN.xy ) ) ); mapN.xy *= normalScale; normal = normalize( tbn * mapN );
-#endif`)
-    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n#ifdef USE_NORMALMAP_TANGENTSPACE\nroughnessFactor = texture2D( normalMap, vNormalMapUv ).b;\n#endif');
-}
-export function mixMat(pbr, albedo, nmap) {
-  const p = { map: albedo, vertexColors: true };
-  const m = pbr ? new THREE.MeshStandardMaterial(Object.assign(p, { normalMap: nmap || null, roughness: 1, metalness: 0, envMapIntensity: 0.6 })) : new THREE.MeshLambertMaterial(p);
-  m.userData.uGun = { value: 0 }; lookUniforms(m.userData); m.userData.mix = true;
-  m.onBeforeCompile = function (sh) { mixPatch(sh, this.userData); };
-  m.customProgramCacheKey = function () { return 'mix1' + (pbr ? 'p' : 'l') + (nmap ? 'n' : ''); };
-  return m;
 }

@@ -46,18 +46,15 @@
 | bark_brown_02 | Poly Haven | CC0 | кора деревьев (`bark_*`) |
 | Leaf001 | ambientCG | CC0 | лист, из которого собраны веточки листвы деревьев и кустов и пучки травы (`twig_*`, `tools/assets/foliage2.py`) |
 | Атлас петербургских фасадов | свой (рисуется скриптом `tools/assets/facade_atlas.py`) | - | окна, наличники, балконы, витрины, парадные (`facade_*`) |
-| Soldier, X Bot, Michelle (модели из примеров three.js, `examples/models/gltf/`) | Mixamo (Adobe) | бесплатно, в том числе для коммерции, внутри проекта (условия Mixamo; отдельно не распространяются) | этап 9: Гегич, ДПС, ОМОН/спецназ, руки от первого лица - Soldier; бандиты и прохожие-мужчины - X Bot; женщины - Michelle. Перевешены на скелет игры скриптом `tools/assets/chars/mixamo.py` (`build.py`) |
-| Universal Base Characters [Standard] (скелет, позы покоя мужчины и женщины) | Quaternius | CC0 | скелет и пропорции, под которые перевешены модели Mixamo (до этапа 9 - сами тела людей) |
+| Universal Base Characters [Standard] (тела Superhero Male/Female, причёски, брови, глаза) | Quaternius | CC0 | все люди: Гегич, ДПС, Вася, прохожие, бандиты (`game/src/assets/chars/`, собираются скриптом `tools/assets/chars/build.py`) |
 | Universal Animation Library | Quaternius | CC0 | анимации людей: стойка, ходьба, бег, прицел и стрельба, посадка в машину, падение и вставание, танец, сальто и др. |
 | Universal Animation Library 2 | Quaternius | CC0 | анимации: удар машиной, полёт и падение, вставание, разговор по телефону, бросок, испуг |
+| Одежда, кудри Гегича, фуражка ДПС, кепка Васи, шапки | свои (генерируются скриптом `tools/assets/chars/build.py` поверх тел Quaternius) | - | наряды персонажей |
 | Оружие (Desert Eagle, АК-74У, дробовик, РПГ-7 с выстрелом, нож) | своё (профили и тела вращения, `game/src/chars/guns3d.js`) | - | оружие в руках и от первого лица |
 | Деревья, кусты, трава | свои (генератор `game/src/world/trees.js` + атлас из Leaf001) | - | зелень города |
 
 Источники: https://polyhaven.com и https://ambientcg.com (все текстуры - CC0). Переведены в WebP 1024 и 512, нормаль и шероховатость
 упакованы в одну карту.
-
-Модели Mixamo (этап 9): https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf (Soldier.glb, Xbot.glb, Michelle.glb),
-скачиваются `tools/assets/chars/fetch.sh` в папку mixamo/.
 
 Персонажи Quaternius: https://quaternius.com/packs/universalbasecharacters.html, https://quaternius.com/packs/universalanimationlibrary.html,
 https://quaternius.com/packs/universalanimationlibrary2.html (лицензия CC0 1.0 в каждом архиве). Файлы взяты из CC0-копий на GitHub

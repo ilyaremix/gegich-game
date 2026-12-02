@@ -62,6 +62,12 @@ with sync_playwright() as p:
         pg.keyboard.up('ShiftLeft'); pg.keyboard.up('KeyW'); step(12)
         x1 = ev("() => [__G.RACE.me.x, __G.RACE.me.z]")
         res['move'] = dict(run=round(v1, 2), sprint=round(v2, 2), jump=jy, landed=landed, moved=round(((x1[0] - x0[0]) ** 2 + (x1[1] - x0[1]) ** 2) ** 0.5, 1))
+        # 9.1: бег на камеру и вбок без боя - торс не выкручивается (поворот spine_03 относительно таза < 0,5 рад)
+        tw = "() => { const h = __G.RACE.person[__G.RACE.me.id].hero, B = h.bones, q = new (B.pelvis.quaternion.constructor)(), a = new (B.pelvis.quaternion.constructor)(); B.pelvis.getWorldQuaternion(q); B.spine_03.getWorldQuaternion(a); return +(q.angleTo(a)).toFixed(2); }"
+        pg.keyboard.down('KeyW'); step(30); t0 = ev(tw); pg.keyboard.up('KeyW')  # тот же бег вперёд - отсчёт (у костей свои оси покоя)
+        pg.keyboard.down('KeyS'); step(40); shot('02b_run_back'); t1 = abs(ev(tw) - t0); pg.keyboard.up('KeyS')
+        pg.keyboard.down('KeyA'); step(30); shot('02c_run_side'); t2 = abs(ev(tw) - t0); pg.keyboard.up('KeyA'); step(10)
+        res['twist'] = dict(back=t1, side=t2, ok=t1 < 0.25 and t2 < 0.25)
     # оружие: по очереди 1-6, враг впереди, огонь
     if want('weapons'):
         out = {}

@@ -9,7 +9,7 @@ const SWING = { fist: [['jab', 1.5], ['cross', 1.45], ['hook', 1.3]], knife: [['
 const HEAVY = { fist: ['upper', 1.2], knife: ['slashH', 1.35] };
 // где глаза относительно корня героя (м) и небольшой сдвиг под оружие, чтобы ствол был виден справа снизу
 const EYE = { y: 1.62, z: 0.07 };
-const POSE = { fist: [0.0, -0.07, -0.14], knife: [0.02, -0.07, -0.14], deagle: [-0.04, 0.08, -0.1], ak: [-0.03, 0.065, -0.07], shotgun: [-0.03, 0.065, -0.07], rpg: [-0.02, 0.05, -0.04] };
+const POSE = { fist: [0.0, 0.03, -0.08], knife: [0.02, 0.03, -0.08], deagle: [-0.04, 0.08, -0.1], ak: [-0.03, 0.065, -0.07], shotgun: [-0.03, 0.065, -0.07], rpg: [-0.02, 0.05, -0.04] };
 
 const _M = new THREE.Matrix4(), _A = new THREE.Vector3(), _B = new THREE.Vector3(), _C = new THREE.Vector3();
 

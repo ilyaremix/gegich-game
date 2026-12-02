@@ -7597,7 +7597,11 @@ function racePersonTick(R, c, dt) {
   }
   var aim = c === me ? ((R.firing || R.camMode === 2 || R.gunT > 0) ? 1 : 0) : (c.shooting ? 1 : 0);
   var sbT = 0, sbP = 0; if (R.sbx) { aim = c.sbAim ? 1 : 0; sbxPersonEv(R, c, P.hero); var ly = c.sbYaw === undefined ? c.a : c.sbYaw; sbT = ly - c.a; while (sbT > Math.PI) sbT -= Math.PI * 2; while (sbT < -Math.PI) sbT += Math.PI * 2; sbP = c.sbPit || 0; } // этап 8: оружие, поворот торса и головы к прицелу
-  var busy = P.rider.update(dt, { x: c.x, y: c.y, z: c.z, a: c.a, vx: c.vx, vz: c.vz, aim: aim, pitch: R.sbx ? clamp(sbP / 0.8, -1, 1) : (c === me ? clamp((R.footPitch || 0) / 0.8, -1, 1) : 0), down: c.down, dead: c.wasted, gun: true, wid: R.sbx ? (c.sbW || 'ak') : null, twY: sbT, twP: sbP, tw: R.sbx && c.foot ? 1 : 0 }, function (x, z) { return rwGroundH(x, z, c.y); });
+  // 9.1: торс крутится к прицелу только в бою (тело и так смотрит туда же - поворот небольшой); без боя тело смотрит, куда идёт,
+  // и поворачивается лишь голова - и только если взгляд впереди (бежишь на камеру - голова прямо, без «выкручивания» назад)
+  var sbTw = 0, sbTk = 0;
+  if (R.sbx && c.foot) { if (c.sbAim) { sbTw = clamp(sbT, -0.8, 0.8); sbTk = 1; } else if (Math.abs(sbT) < 1.2) { sbTw = sbT * 0.45; sbP *= 0.5; sbTk = 0.6; } else sbP = 0; }
+  var busy = P.rider.update(dt, { x: c.x, y: c.y, z: c.z, a: c.a, vx: c.vx, vz: c.vz, aim: aim, pitch: R.sbx ? clamp(sbP / 0.8, -1, 1) : (c === me ? clamp((R.footPitch || 0) / 0.8, -1, 1) : 0), down: c.down, dead: c.wasted, gun: true, wid: R.sbx ? (c.sbW || 'ak') : null, twY: sbTw, twP: sbP, tw: sbTk }, function (x, z) { return rwGroundH(x, z, c.y); });
   P.root.visible = (c.foot || busy) && !(c === me && R.camMode === 2) && P.rider.mode !== 'car';
   if (c.foot) P.last = { x: c.x, y: c.y, z: c.z, a: c.a };
   if (c.remote && c.M && c.pv && c.foot) { c.M.root.visible = true; c.M.root.position.set(c.pv[0], rwGroundH(c.pv[0], c.pv[1], 0), c.pv[1]); c.M.root.rotation.y = c.pv[2]; }
@@ -9130,7 +9134,7 @@ function sbxPrepare(R) {
 }
 function sbxAudio() { if (!SBX.ga && Snd.ctx && Snd.sfx && Snd.noise) SBX.ga = new GunAudio(Snd.ctx, Snd.sfx, Snd.noise); return Snd.ok() ? SBX.ga : null; }
 function sbxViewModel(R) {
-  if (!SBX.vm && PPL.ready) { SBX.vm = new ArmsView(pplHero('sol')); SBX.vm.root.visible = false; if (R.ars) SBX.vm.setWeapon(R.ars.w.id); } // этап 9: руки - настоящая скелетная модель
+  if (!SBX.vm && PPL.ready) { SBX.vm = new ArmsView(pplHero('gegich')); SBX.vm.root.visible = false; if (R.ars) SBX.vm.setWeapon(R.ars.w.id); } // этап 9: руки - настоящая скелетная модель
   if (SBX.vm && SBX.vm.root.parent !== R.cam) R.cam.add(SBX.vm.root);
   return SBX.vm;
 }
@@ -9504,11 +9508,11 @@ function sbxSpot(R, dmin, dmax, hidden) {
 function sbxFoeSpawn(R, type, x, z, home) {
   var f = makeFoe(type, x, rwGroundH(x, z, rwBaseY(x, z) + 1), z, Math.random, ++R.foeId);
   if (home) f.home = home;
-  var L = type === 'thug' ? { sx: 'm', mdl: 'xb', top: pick([0x23262e, 0x1d3a6e, 0x7a1f2b, 0x2a6f6f, 0x3c4a3a]), bot: pick([0x1d1f26, 0x2b3448]), shoe: 0xe8e8e8, hair: 0x16100c, skin: Math.random() * 0.12, style: 2, flags: Math.random() < 0.5 ? PFLAG.hat : 0 }
-    : type === 'bandit' ? { sx: 'm', mdl: 'xb', top: 0x16171c, bot: 0x16171c, shoe: 0xe8e8e8, hair: 0x111111, skin: Math.random() * 0.1, style: 2, flags: PFLAG.gun | (Math.random() < 0.6 ? PFLAG.mask : 0) }
+  var L = type === 'thug' ? { sx: 'm', top: pick([0x23262e, 0x1d3a6e, 0x7a1f2b, 0x2a6f6f, 0x3c4a3a]), bot: pick([0x1d1f26, 0x2b3448]), shoe: 0xe8e8e8, hair: 0x16100c, skin: Math.random() * 0.12, style: 2, flags: Math.random() < 0.5 ? PFLAG.hat : 0 }
+    : type === 'bandit' ? { sx: 'm', top: 0x16171c, bot: 0x16171c, shoe: 0xe8e8e8, hair: 0x111111, skin: Math.random() * 0.1, style: 2, flags: PFLAG.gun | (Math.random() < 0.6 ? PFLAG.mask : 0) }
     : type === 'gunner' ? banditLook(0)
-    : type === 'cop' ? { sx: 'm', mdl: 'sol', top: 0x2b3448, bot: 0x22283a, shoe: 0x111111, hair: 0x2a1a10, skin: Math.random() * 0.12, style: 2, flags: PFLAG.gun | PFLAG.hat }
-    : { sx: 'm', mdl: 'sol', top: 0x0e1012, bot: 0x14161a, shoe: 0x111111, hair: 0x111111, skin: 0, style: 2, flags: PFLAG.gun | PFLAG.mask | PFLAG.hat };
+    : type === 'cop' ? { sx: 'm', top: 0x2b3448, bot: 0x22283a, shoe: 0x111111, hair: 0x2a1a10, skin: Math.random() * 0.12, style: 2, flags: PFLAG.gun | PFLAG.hat }
+    : { sx: 'm', top: 0x0e1012, bot: 0x14161a, shoe: 0x111111, hair: 0x111111, skin: 0, style: 2, flags: PFLAG.gun | PFLAG.mask | PFLAG.hat };
   f.look = L; f.clip = 'look'; f.at = Math.random() * 2;
   R.foes.push(f); return f;
 }
@@ -9801,8 +9805,8 @@ function sbxPhantomIn(R, m) {
   for (var k in R.pfoes) if (R.pfoes[k].own === own && !seen[k]) delete R.pfoes[k];
 }
 function sbxLookFor(ty) {
-  return ty === 'thug' ? { sx: 'm', mdl: 'xb', top: 0x1d3a6e, bot: 0x1d1f26, shoe: 0xe8e8e8, hair: 0x16100c, skin: 0.05, style: 2, flags: 0 } : ty === 'cop' ? { sx: 'm', mdl: 'sol', top: 0x2b3448, bot: 0x22283a, shoe: 0x111111, hair: 0x2a1a10, skin: 0.05, style: 2, flags: PFLAG.gun | PFLAG.hat }
-    : ty === 'swat' ? { sx: 'm', mdl: 'sol', top: 0x0e1012, bot: 0x1e2226, shoe: 0x111111, hair: 0x111111, skin: 0, style: 2, flags: PFLAG.gun | PFLAG.mask | PFLAG.hat } : banditLook(0);
+  return ty === 'thug' ? { sx: 'm', top: 0x1d3a6e, bot: 0x1d1f26, shoe: 0xe8e8e8, hair: 0x16100c, skin: 0.05, style: 2, flags: 0 } : ty === 'cop' ? { sx: 'm', top: 0x2b3448, bot: 0x22283a, shoe: 0x111111, hair: 0x2a1a10, skin: 0.05, style: 2, flags: PFLAG.gun | PFLAG.hat }
+    : ty === 'swat' ? { sx: 'm', top: 0x0e1012, bot: 0x1e2226, shoe: 0x111111, hair: 0x111111, skin: 0, style: 2, flags: PFLAG.gun | PFLAG.mask | PFLAG.hat } : banditLook(0);
 }
 function sbxPhantoms(R, dt) {
   for (var k in R.pfoes) {
