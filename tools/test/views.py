@@ -15,6 +15,8 @@ VIEWS = {
     'gostiny': {'01_nevsky': [-430, 2.6, 1052, -456, 6.5, 1083, 62], '02_corner': [-332, 3.4, 1078, -380, 7, 1112, 60],
                 '03_side_lomonosova': [-466, 3.0, 1268, -540, 7, 1214, 62], '03b_side_west': [-690, 3.0, 1176, -632, 7, 1110, 62], '04_arcade_close': [-500, 1.7, 1058, -506, 5.5, 1070, 70],
                 '05_above': [-470, 95, 940, -540, 0, 1180, 55]},
+    # Елисеевский магазин (этап 7.10): с Невского напротив, угол с Малой Садовой, вдоль Невского издали
+    'eliseev': {'01_nevsky': [-150, 2.8, 1118, -160, 9, 1088, 64], '02_corner': [-205, 3.2, 1112, -170, 9, 1075, 62], '03_far': [-60, 3.5, 1130, -165, 9, 1086, 55]},
 }
 class S(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -28,13 +30,13 @@ with sync_playwright() as p:
     pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("console", lambda m: errs.append(m.text) if (m.type == "error" or 'NaN' in m.text) and "404" not in m.text and "telegram" not in m.text.lower() and "ERR_FAILED" not in m.text else None)
     pg.goto(f"http://127.0.0.1:{srv.server_address[1]}/{SRC.relative_to(ROOT)}#debug&q={Q}", wait_until="load", timeout=180000)
     pg.wait_for_function("document.getElementById('loading').classList.contains('hidden')", timeout=240000)
-    pg.evaluate("document.getElementById('startBtn').click()")
+    pg.evaluate("window.__G.RACE.weatherForce = 'night'"); pg.evaluate("document.getElementById('startBtn').click()")
     pg.wait_for_function("(() => { const R = window.__G.RACE; return R.active && !R.frozen && R.t > 0.3; })()", timeout=60000)
-    pg.evaluate("(() => { const G = window.__G; G.Game.hold = true; G.PREF.cine = false; G.RACE.weatherForce = 'night'; })()")
+    pg.evaluate("(() => { const G = window.__G; G.Game.hold = true; G.PREF.cine = false; })()")
     for name, cam in VIEWS[SET].items():
         c = pg.evaluate("(c) => { const G = window.__G, R = G.RACE; R.dbgCam = c; const n = []; for (let i = 0; i < 4; i++) { R.tick(1 / 30); n.push(G.renderer.info.render.calls); } G.renderer.getContext().finish(); return Math.max(...n.slice(1)); }", cam)
         pg.screenshot(path=str(OUT / (name + '.png'))); res[name] = c; print(name, 'вызовов', c, flush=True)
-    res['extra'] = pg.evaluate("(() => { const RW = window.__G.RW; return { gostiny: RW.gostiny || null }; })()")
+    res['extra'] = pg.evaluate("(() => { const RW = window.__G.RW; return { gostiny: RW.gostiny || null, eliseev: RW.eliseev || null }; })()")
     b.close()
 res['errors'] = errs[:5]
 json.dump(res, open(OUT / 'views.json', 'w'), ensure_ascii=False, indent=1); print(json.dumps(res, ensure_ascii=False))
