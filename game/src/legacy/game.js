@@ -3714,7 +3714,7 @@ function rwBuildSpb(sc, bt, whiteM) {
   var D = SPB.data, gm = RW.gm, t0 = performance.now();
   gm.road = PBR ? groundMat('#3e414b', 1, 0.62) : mat('#3b3e48'); // асфальт: и вся проезжая часть, и мосты, и проезды во дворах
   gm.path = PBR ? groundMat('#9a6f5a', 7, 0.95) : mat('#9a6f5a'); // дорожки садов - гранитная крошка
-  var K = { RW: RW, bt: bt, rr: RW.rr, rwRoad: rwRoad, rwSeg: rwSeg, rwCircle: rwCircle, rwRoadDist: rwRoadDist, rwFreeRect: rwFreeRect, facCol: facCol, colOf: colOf, matC: matC, matE: matE, mat: mat, lod: Math.min(2, QL.Q.p.post || 0),
+  var K = { RW: RW, bt: bt, textTex: textTex, rr: RW.rr, rwRoad: rwRoad, rwSeg: rwSeg, rwCircle: rwCircle, rwRoadDist: rwRoadDist, rwFreeRect: rwFreeRect, facCol: facCol, colOf: colOf, matC: matC, matE: matE, mat: mat, lod: Math.min(2, QL.Q.p.post || 0),
     geoMerge: geoMerge, facadeGeo: facadeGeo, boxG: boxG, unitBox: boxG(1, 1, 1),
     mats: { water: PBR ? waterMat((2 * D.R + 1200) / 16) : new THREE.MeshPhongMaterial({ color: '#2b5f86', emissive: '#0d2236', shininess: 90, specular: '#9fd0ff', transparent: true, opacity: 0.92 }),
       land: gm.walk, grass: gm.grass, cobble: gm.cobble, granite: gm.granite, road: gm.road, path: gm.path, curb: gm.granite, bridge: mat('#55585f'), rail: mat('#2b2d35'), facade: FAC_RACE, fmat: FMAT, roofs: ROOF_M,

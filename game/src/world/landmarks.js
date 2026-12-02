@@ -540,6 +540,57 @@ export function buildLandmarks(X) {
     el.c = '#34303a'; RW.eliseev = faces;
   }
 
+  /* --- этап 7.11: Пассаж (Невский, 48) - светлый камень, в середине портал в два этажа с остеклением и бронзовыми переплётами,
+         по бокам витрины первого этажа и окна этажей, белые пилястры и карнизы, аттик с золотой надписью «ПАССАЖ». Фасад - ребро на Невский. --- */
+  const pa = byName['Пассаж'];
+  if (pa && pa.rings) {
+    const SK = ST('#d6cdb9'), BRZ2 = BZ('#6a5a3e'), GLP = GL('#8a6434'), H = pa.h || 14.6, OF = 0.25;
+    let built = 0;
+    X.outEdges([pa.rings[0]]).forEach(function (e) {
+      if (!(e.nz > 0.8) || e.L < 20) return; built++;
+      const ux = (e.bx - e.ax) / e.L, uz = (e.bz - e.az) / e.L, L = e.L, ang = -Math.atan2(uz, ux), by = X.base((e.ax + e.bx) / 2, (e.az + e.bz) / 2);
+      const PW = 8, pr = PW / 2, py = 6.2, side = (L - PW - 1.2) / 2, nb = 3, bw = side / nb;
+      const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(L, 0); sh.lineTo(L, H); sh.lineTo(0, H); sh.closePath();
+      const glass = [], hole = function (x0, y0, w, h, arch) {
+        const hp = new THREE.Path(); hp.moveTo(x0, y0); hp.lineTo(x0 + w, y0); hp.lineTo(x0 + w, y0 + h);
+        if (arch) for (let j = 1; j < 14; j++) { const a = Math.PI * j / 14; hp.lineTo(x0 + w / 2 + Math.cos(a) * w / 2, y0 + h + Math.sin(a) * w / 2); }
+        hp.lineTo(x0, y0 + h); hp.closePath(); sh.holes.push(hp); glass.push([x0, y0, w, h + (arch ? w / 2 : 0)]);
+      };
+      const c0 = (L - PW) / 2; hole(c0, 0.3, PW, py, true); // портал: стекло в два этажа с полукруглым верхом
+      for (let side2 = 0; side2 < 2; side2++) for (let k = 0; k < nb; k++) {
+        const x0 = (side2 ? c0 + PW + 0.6 : 0.6) + k * bw;
+        hole(x0 + bw * 0.12, 0.8, bw * 0.76, 3.6, false); // витрина
+        [5.8, 8.9, 11.9].forEach(function (y) { hole(x0 + bw * 0.24, y, bw * 0.52, y > 11 ? 1.7 : 2.2, false); });
+      }
+      [11.9].forEach(function (y) { for (let j = 0; j < 3; j++) hole(c0 + PW * (0.12 + 0.28 * j), y, PW * 0.2, 1.7, false); }); // над порталом
+      const W0 = new THREE.Matrix4().makeBasis(new THREE.Vector3(ux, 0, uz), new THREE.Vector3(0, 1, 0), new THREE.Vector3(e.nx, 0, e.nz)); W0.setPosition(e.ax + e.nx * OF, by, e.az + e.nz * OF);
+      const mx = (e.ax + e.bx) / 2 + e.nx * OF, mz = (e.az + e.bz) / 2 + e.nz * OF;
+      chA('pasf', SK, new THREE.ShapeGeometry(sh), mx, mz, W0);
+      glass.forEach(function (g) {
+        const gx = g[0] + g[2] / 2, gy = g[1] + g[3] / 2, px = e.ax + ux * gx + e.nx * (OF - 0.12), pz = e.az + uz * gx + e.nz * (OF - 0.12);
+        chA('elgl', GLP, K.unitBox, px, pz, X.boxM(px, by + gy, pz, ang, g[2], g[3], 0.05));
+      });
+      // переплёты портала: 3 стойки и 2 поперечины
+      for (let j = 1; j <= 3; j++) { const t = c0 + PW * j / 4, qx = e.ax + ux * t + e.nx * (OF - 0.02), qz = e.az + uz * t + e.nz * (OF - 0.02); chA('elbr', BRZ2, K.unitBox, qx, qz, X.boxM(qx, by + 0.3 + (py + pr * 0.9) / 2, qz, ang, 0.16, py + pr * 0.9, 0.12)); }
+      [2.6, py].forEach(function (y) { const t = c0 + PW / 2, qx = e.ax + ux * t + e.nx * (OF - 0.02), qz = e.az + uz * t + e.nz * (OF - 0.02); chA('elbr', BRZ2, K.unitBox, qx, qz, X.boxM(qx, by + y + 0.3, qz, ang, PW, 0.18, 0.12)); });
+      // пилястры по краям пролётов (белые), карнизы, аттик
+      for (let side2 = 0; side2 < 2; side2++) for (let k = 0; k <= nb; k++) {
+        const t = (side2 ? c0 + PW + 0.6 : 0.6) + k * bw, px = e.ax + ux * t + e.nx * (OF + 0.12), pz = e.az + uz * t + e.nz * (OF + 0.12);
+        chA('gdpil', WHITE, K.unitBox, px, pz, X.boxM(px, by + (5.2 + H) / 2, pz, ang, 0.5, H - 5.2, 0.22));
+      }
+      const cm = function (y, h, d, o) { chA('gdpil', WHITE, K.unitBox, mx, mz, X.boxM(mx + e.nx * o, by + y, mz + e.nz * o, ang, L + 0.4, h, d)); };
+      cm(5.1, 0.45, 0.6, 0.2); cm(H - 0.25, 0.6, 0.9, 0.3);
+      chA('pasf', SK, K.unitBox, mx, mz, X.boxM(mx - e.nx * 0.4, by + H + 1.4, mz - e.nz * 0.4, ang, L * 0.62, 2.8, 1.3)); // аттик
+      cm(H + 2.9, 0.3, 0.7, -0.15);
+      if (K.textTex && X.sc) { // золотая надпись на аттике (материал как у вывески мойки - шейдер уже собран)
+        const sg = new THREE.Mesh(new THREE.PlaneGeometry(10, 1.8), new THREE.MeshBasicMaterial({ map: K.textTex(['ПАССАЖ'], null, '#ffd27a', 512, 96, 80), transparent: true }));
+        sg.position.set(mx + e.nx * 0.32, by + H + 1.45, mz + e.nz * 0.32); sg.rotation.y = Math.atan2(e.nx, e.nz); sg.name = 'passage-sign'; X.sc.add(sg);
+      }
+      if (K.rwSeg) K.rwSeg(e.ax + e.nx * OF, e.az + e.nz * OF, e.bx + e.nx * OF, e.bz + e.nz * OF, 0, 'building', H, e.nx, e.nz);
+    });
+    pa.c = '#d6cdb9'; RW.passage = built;
+  }
+
   /* --- этап 7.7: проезд под аркой - простенки с полукруглым проёмом на обоих фасадах, свод и стены прохода, коллизия по простенкам.
          Блок арки в OSM поднят на 6,8 м (spb.js рисует его от этой высоты и не ставит ему стен для машины). --- */
   function archPassage(fe, be, by, top, mF, mIn) {

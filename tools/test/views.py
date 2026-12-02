@@ -16,6 +16,8 @@ VIEWS = {
                 '03_side_lomonosova': [-466, 3.0, 1268, -540, 7, 1214, 62], '03b_side_west': [-690, 3.0, 1176, -632, 7, 1110, 62], '04_arcade_close': [-500, 1.7, 1058, -506, 5.5, 1070, 70],
                 '05_above': [-470, 95, 940, -540, 0, 1180, 55]},
     # Елисеевский магазин (этап 7.10): с Невского напротив, угол с Малой Садовой, вдоль Невского издали
+    # Пассаж (этап 7.11): напротив через Невский, наискось
+    'passage': {'01_front': [-366, 2.8, 1066, -373, 8, 1034, 62], '02_oblique': [-320, 3.2, 1062, -372, 8, 1034, 60]},
     'eliseev': {'01_nevsky': [-150, 2.8, 1118, -160, 9, 1088, 64], '02_corner': [-205, 3.2, 1112, -170, 9, 1075, 62], '03_far': [-60, 3.5, 1130, -165, 9, 1086, 55]},
 }
 class S(http.server.SimpleHTTPRequestHandler):
@@ -36,7 +38,7 @@ with sync_playwright() as p:
     for name, cam in VIEWS[SET].items():
         c = pg.evaluate("(c) => { const G = window.__G, R = G.RACE; R.dbgCam = c; const n = []; for (let i = 0; i < 4; i++) { R.tick(1 / 30); n.push(G.renderer.info.render.calls); } G.renderer.getContext().finish(); return Math.max(...n.slice(1)); }", cam)
         pg.screenshot(path=str(OUT / (name + '.png'))); res[name] = c; print(name, 'вызовов', c, flush=True)
-    res['extra'] = pg.evaluate("(() => { const RW = window.__G.RW; return { gostiny: RW.gostiny || null, eliseev: RW.eliseev || null }; })()")
+    res['extra'] = pg.evaluate("(() => { const RW = window.__G.RW; return { gostiny: RW.gostiny || null, eliseev: RW.eliseev || null, passage: RW.passage || null }; })()")
     b.close()
 res['errors'] = errs[:5]
 json.dump(res, open(OUT / 'views.json', 'w'), ensure_ascii=False, indent=1); print(json.dumps(res, ensure_ascii=False))
