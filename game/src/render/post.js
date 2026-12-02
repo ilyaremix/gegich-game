@@ -53,7 +53,7 @@ export function setupPost(renderer, p) {
       if (POST.composer !== composer) return;
       const sz = renderer.getDrawingBufferSize(new Vector2()), ao = new mod.N8AOPostPass(new Scene(), new PerspectiveCamera(), sz.x, sz.y);
       ao.setQualityMode(p.post >= 3 ? 'Medium' : 'Performance');
-      Object.assign(ao.configuration, { halfRes: p.post < 3, aoRadius: 1.8, distanceFalloff: 0.9, intensity: 2.4 });
+      Object.assign(ao.configuration, { halfRes: p.post < 3, aoRadius: 1.5, distanceFalloff: 0.9, intensity: 3.0 }); /* 7.15: сильнее у карнизов и наличников */
       ao.renderToScreen = false; composer.addPass(ao, 1); POST.ao = ao; POST.scene = POST.camera = null;
     }).catch(function () { /* без затенения */ });
   }

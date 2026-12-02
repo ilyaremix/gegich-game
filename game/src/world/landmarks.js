@@ -452,7 +452,7 @@ export function buildLandmarks(X) {
   const gd = byName['Большой Гостиный Двор'];
   if (gd && gd.rings) {
     const YG = ST('#efd38f'), GD = 1.7, T1 = 7.0, T2 = 13.0, TOP = 14.4, PW = 0.6;
-    gd.h = TOP + 1.2; gd.c = '#efd38f'; // за аттиком - крыша дома чуть выше (как у настоящего)
+    gd.h = TOP + 1.2; gd.c = '#efd38f'; gd.nokit = 1; /* 7.15: без объёмных деталей обычных домов */ // за аттиком - крыша дома чуть выше (как у настоящего)
     const bayGeo = function (w) { // пролёт шириной w: в местных осях x - вдоль фасада от 0 до w, y - вверх, лицом в +z
       return F('gdbay' + Math.round(w * 10), function () {
         const o1 = w * 0.64, r1 = o1 / 2, y1 = T1 - 0.8 - r1, a1 = (w - o1) / 2, N = 10;
@@ -507,6 +507,7 @@ export function buildLandmarks(X) {
          Фасады - на Невский и на Малую Садовую (рёбра, смотрящие на юг и на запад); перед стеной на 0,25 м, машине - стена по фасаду. --- */
   const el = byName['Дом торгового товарищества «Братья Елисеевы»'];
   if (el && el.rings) {
+    el.nokit = 1;
     const GRAN = GR('#3a3540'), BRZ = BZ('#6a5a3e'), GLW = GL('#8a6434'), H = el.h || 18, OF = 0.25, T1 = 11.0;
     const sit = F('elsit', seatedP), rst = F('roofst', roofStatP);
     let faces = 0;
@@ -570,16 +571,18 @@ export function buildLandmarks(X) {
       const sz = lod >= 2 ? 1024 : 512;
       if (!PASS_TEX[sz]) PASS_TEX[sz] = { orn: ornamentAtlas(sz), ash: ashlarTex(sz) };
       const T = PASS_TEX[sz]; ['map', 'normalMap', 'roughnessMap'].forEach(function (k) { T.ash[k].repeat.set(0.25, 0.25); });
-      wallM = floodPatch(new THREE.MeshStandardMaterial({ color: STC, map: T.ash.map, normalMap: T.ash.normalMap, roughnessMap: T.ash.roughnessMap, normalScale: new THREE.Vector2(1.2, 1.2) }));
-      ornM = floodPatch(new THREE.MeshStandardMaterial({ color: STC, map: T.orn.map, normalMap: T.orn.normalMap, roughnessMap: T.orn.roughnessMap, normalScale: new THREE.Vector2(1.6, 1.6),
+      wallM = new THREE.MeshStandardMaterial({ color: STC, map: T.ash.map, normalMap: T.ash.normalMap, roughnessMap: T.ash.roughnessMap, normalScale: new THREE.Vector2(1.6, 1.6) }); // подтёки - по ребру ниже (floodPatch)
+      ornM = floodPatch(new THREE.MeshStandardMaterial({ color: STC, map: T.orn.map, normalMap: T.orn.normalMap, roughnessMap: T.orn.roughnessMap, normalScale: new THREE.Vector2(2.2, 2.2),
         polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     }
-    pa.h = TOP; pa.c = STC;
+    pa.h = TOP; pa.c = STC; pa.nokit = 1;
     let built = 0;
     X.outEdges([pa.rings[0]]).forEach(function (e) {
       if (!(e.nz > 0.8) || e.L < 20) return; built++;
       const ux = (e.bx - e.ax) / e.L, uz = (e.bz - e.az) / e.L, L = e.L, by = X.base((e.ax + e.bx) / 2, (e.az + e.bz) / 2), D0 = 0.06, DW = 0.42;
       const NB = 9, B = L / NB, mx = (e.ax + e.bx) / 2, mz = (e.az + e.bz) / 2;
+      if (wallM && !wallM.userData.str) floodPatch(wallM, { ox: e.ax + ux * 0 + e.nx * 0.06, oz: e.az + e.nz * 0.06, ux: ux, uz: uz, B: L / 9, by: by, win: 0.46,
+        sill: [[6.88, 1.5], [11.42, 1.6], [3.4, 0.9]], corn: [[16.2, 3.0], [10.32, 1.1], [5.58, 1.0], [17.2, 1.2]] }); // 7.15: подтёки под подоконниками и карнизами
       // местные оси: s - вдоль фасада от e.a, y - вверх, d - наружу от стены дома
       const W0 = new THREE.Matrix4().makeBasis(new THREE.Vector3(ux, 0, uz), new THREE.Vector3(0, 1, 0), new THREE.Vector3(e.nx, 0, e.nz)); W0.setPosition(e.ax + e.nx * D0, by, e.az + e.nz * D0);
       const LM = function (sx, y, d) { return new THREE.Matrix4().makeTranslation(sx, y, d).premultiply(W0); };

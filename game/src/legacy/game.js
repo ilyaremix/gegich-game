@@ -7,6 +7,7 @@ import { ChaseRig, FootRig, Shaker, Cine, smooth01 } from '../render/camera.js';
 import { GpuFx } from '../render/particles.js';
 import { NukeFx } from '../render/nuke.js';
 import { bakeEnv } from '../render/env.js';
+import { makeFacadeKit } from '../world/facadeKit.js';
 import { GU, noiseTex, groundMat, copyPatch, facadePatch, waterMat, makeStreaks, SKY_STARS, groundTexture, facadeTexture, FAC_U, stoneMat, stoneTexture, interiorMat, STONE_FL } from '../render/ground.js';
 import { loadTextures, TEX } from '../render/textures.js';
 import { loadSpb, spbLayout, spbBuild, spbInWater, spbRoofH, spbOnRoad, spbBase, SW as SPB_SW, spbSpawns, spbFindPlace, spbWetMask, spbMinimap } from '../world/spb.js';
@@ -60,7 +61,7 @@ var LOOK = {
   raceEnv: { top: '#0b0f2c', mid: '#352a5c', bot: '#15121c', glow: '#a04878', lights: 80, lightK: 4, city: { n: 40, lit: 0.42, k: 2.2 }, moon: [-160, 120, -340], moonK: 5, seed: 2104 },
   raceSky: ['#0b0f2c', '#3c2c66', '#d0607a'], raceFog: '#2b2342', raceExp: 1.05, raceEnvK: 0.85,
   hemi: ['#8a96ff', '#3a2a3a', 1.15], moon: ['#b8c6ff', 1.7], winK: 2.4, signK: 2.2,
-  streak: ['#ffbe6a', 1.0], carStreak: 0.45, glowK: 0.75, hlSpot: ['#fff0d8', 160], hlPool: '#a89a86', menuLit: 0.34, raceLit: 0.5,
+  streak: ['#ffa858', 1.0], carStreak: 0.45, glowK: 0.75, hlSpot: ['#fff0d8', 160], hlPool: '#a89a86', menuLit: 0.34, raceLit: 0.5,
 };
 GU.uLit.value = LOOK.menuLit;
 /* ================= МУЗЫКА И ЗВУКИ (всё генерируется) ================= */
@@ -3726,6 +3727,12 @@ function rwBuildSpb(sc, bt, whiteM) {
   spbLayout(D, K); rwBuildGraph();
   RW.spans = findSpans(RW.spb.bridges, function (x, z) { return spbInWater(RW, x, z); }); // этап 5.4: разводные пролёты
   RW.spb.stat = spbBuild(sc, K);
+  // этап 7.15: объёмные детали фасадов у камеры (наличники, балконы, карнизы, цоколь, трубы) - Средне и выше
+  if (PBR && RW.facE && RW.facE.length && (QL.Q.p.post || 0) >= 1) {
+    var fq = QL.Q.p.post || 1, fkM = stoneMat('#ffffff', 0.8, 0, 'q', '#000000', 0); fkM.vertexColors = true;
+    RW.fkit = makeFacadeKit(RW.facE, fkM, { r: fq >= 3 ? 125 : (fq >= 2 ? 95 : 60), max: fq >= 3 ? 14000 : (fq >= 2 ? 9000 : 3000), bal: fq >= 2 });
+    sc.add(RW.fkit.mesh);
+  }
   RW.spbBt = bt; rwRoadMeshes(sc, whiteM, RW.spb.minor); RW.spbBt = null;
   spbSpawns(K);
   // автомойки - у площади Восстания и у Финляндского вокзала, дискотека - на Дворцовой площади
@@ -4300,7 +4307,7 @@ function racePropKinds() {
     { id: 'fence', r: 1.3, y: 0.6, slow: 0.93, parts: [[G([{ geo: boxG(3, 0.08, 0.06), y: 0.25 }, { geo: boxG(3, 0.08, 0.06), y: -0.25 }, { geo: boxG(0.1, 1.2, 0.1), x: -1.45 }, { geo: boxG(0.1, 1.2, 0.1), x: 1.45 }, { geo: boxG(0.08, 1.1, 0.04), x: -0.75 }, { geo: boxG(0.08, 1.1, 0.04) }, { geo: boxG(0.08, 1.1, 0.04), x: 0.75 }]), mat('#e8e2d0')]] },
     { id: 'barrier', r: 1.1, y: 0.45, slow: 0.84, dmg: 3, parts: [[boxG(2.2, 0.9, 0.6), mat('#c9c3bb')], [G([{ geo: boxG(2.22, 0.16, 0.62), y: 0.18 }]), mat('#e63946')]] },
     { id: 'pump', r: 0.6, y: 0.8, slow: 0.86, dmg: 2, parts: [[RBox(0.8, 1.6, 0.6, 0.08), mat('#e63946')]] },
-    { id: 'lamp', r: 0.4, top: 1, slow: 0.88, dmg: 2, lines: ['МИНУС ФОНАРЬ!', 'СВЕТ ВЫРУБИЛ!', 'ЖКХ ЗАПЛАЧЕТ!'], parts: [[G([{ geo: CylG(0.08, 0.12, 5.2, 8), y: 2.6 }, { geo: boxG(0.08, 0.08, 1.05), y: 5.12, z: 0.5 }]), dark], [G([{ geo: SphG(0.22, 10, 8), y: 5.12, z: 1.0 }]), emis('#fff1c4', 2.6)]] },
+    { id: 'lamp', r: 0.4, top: 1, slow: 0.88, dmg: 2, lines: ['МИНУС ФОНАРЬ!', 'СВЕТ ВЫРУБИЛ!', 'ЖКХ ЗАПЛАЧЕТ!'], parts: [[G([{ geo: CylG(0.08, 0.12, 5.2, 8), y: 2.6 }, { geo: boxG(0.08, 0.08, 1.05), y: 5.12, z: 0.5 }]), dark], [G([{ geo: SphG(0.22, 10, 8), y: 5.12, z: 1.0 }]), emis('#ffc890', 2.6)]] },
     { id: 'tree', r: 0.6, top: 1, slow: 0.82, dmg: 3, lie: 1.42, spark: '#5a9a45', lines: ['ДЕРЕВО СРУБИЛ!', 'ЛЕСОРУБ НА ЖИГЕ!', 'МИНУС БЕРЁЗКА!'], parts: treeParts(G) }
   ];
   for (var s = 0; s < 4; s++) list.push({ id: 'sign' + s, r: 0.35, top: 1, slow: 0.96, lines: ['ЗНАК СНЕСЁН!', 'ПДД? НЕ СЛЫШАЛ!', 'ГАИ ЭТО ЗАПОМНИТ!'], parts: [[signPole, pole], [plate, litMat({ map: signTex(s), roughness: 0.45, metalness: 0.3, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide })]] });
@@ -5897,6 +5904,7 @@ var RACE = {
     if (this.sky) this.sky.position.copy(this.cam.position);
     if (this.skyline) skylineUpdate(this.skyline, this.farMarks, this.cam, this.scene.fog, this.skyL || SKYL.night); // этап 7.3
     if (this.pcull) propCull(this, this.cam);
+    if (RW.fkit) RW.fkit.update(this.cam.position.x, this.cam.position.z, performance.now() / 1000); // 7.15
     if (!this.dbgNoDraw) renderFrame(renderer, this.scene, this.cam, rdt); // dbgNoDraw - тесты гоняют логику без кадров
     this.hud(rdt);
   },
@@ -5915,10 +5923,10 @@ var RACE = {
     var lamps = this.props.filter(function (p) { return K.list[p.k].id === 'lamp'; });
     lamps.forEach(function (p, n) { p.li = n; });
     var lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(Math.max(1, lamps.length) * 3), 3));
-    this.lampHaze = makeHaze(lg.attributes.position.array, GLOW, '#ffcf7a', [4.2, 0.55]); sc.add(this.lampHaze); // этап 7.3: пятно лампы и дымка - один вызов (точки фонарей больше не рисуются)
+    this.lampHaze = makeHaze(lg.attributes.position.array, GLOW, '#ffad5e', [4.2, 0.55]); sc.add(this.lampHaze); // этап 7.3: пятно лампы и дымка - один вызов (точки фонарей больше не рисуются)
     this.lampPts = new THREE.Points(lg, new THREE.PointsMaterial({ size: 4.2, map: GLOW, color: '#ffcf7a', transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending })); this.lampPts.frustumCulled = false; this.lampPts.visible = false; sc.add(this.lampPts);
-    var poolTex = cachedTex('rwpool', function () { return canvasTex(128, 128, function (c) { var g = c.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,210,140,0.55)'); g.addColorStop(1, 'rgba(255,210,140,0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); }); });
-    this.lampPool = new THREE.InstancedMesh(new THREE.PlaneGeometry(7, 7), new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), Math.max(1, lamps.length)); this.lampPool.frustumCulled = false; sc.add(this.lampPool);
+    var poolTex = cachedTex('rwpool2', function () { return canvasTex(128, 128, function (c) { var g = c.createRadialGradient(64, 64, 0, 64, 64, 64); for (var q = 0; q <= 10; q++) { var r = q / 10, a = 0.34 / (1 + 22 * r * r) * (1 - r * r); g.addColorStop(r, 'rgba(255,168,86,' + a.toFixed(3) + ')'); } c.fillStyle = g; c.fillRect(0, 0, 128, 128); }); }); /* 7.15: натриевый свет 2700K, спад ~1/d² */
+    this.lampPool = new THREE.InstancedMesh(new THREE.PlaneGeometry(13, 13), new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), Math.max(1, lamps.length)); this.lampPool.frustumCulled = false; sc.add(this.lampPool);
     this.lampStreak = PBR ? makeStreaks(lamps.length, LOOK.streak[0], 5.1) : null;
     if (this.lampStreak) { var SU = this.lampStreak.material.uniforms, wm = rwWetMask(); SU.uK.value = LOOK.streak[1]; SU.uMask.value = wm.tex; SU.uMaskT.value.set(wm.x0, wm.z0, 1 / wm.size, 0); sc.add(this.lampStreak); }
     this.lamps = lamps; this.propAct = [];
@@ -7730,6 +7738,7 @@ BENCH.tick = function (dt) {
   if (RACE.skyline) skylineUpdate(RACE.skyline, RACE.farMarks, cam, RACE.scene.fog, RACE.skyL || SKYL.night);
   if (RACE.sun) { RACE.sun.position.set(x - 35, 70, z + 28); RACE.sun.target.position.set(x, 0, z); }
   if (RACE.pcull) propCull(RACE, cam);
+  if (RW.fkit) RW.fkit.update(cam.position.x, cam.position.z, performance.now() / 1000);
   renderFrame(renderer, RACE.scene, cam, dt);
   if (B.t > 1 && dt > 0 && dt < 1) { B.dts.push(dt); B.calls += renderer.info.render.calls; B.n++; }
   $('benchLeft').textContent = Math.max(0, Math.ceil(21 - B.t));

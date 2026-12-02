@@ -385,6 +385,7 @@ export function spbBuild(sc, K) {
       NEON.push({ x: mx, y: SW + 3.3, z: mz, nx: e.nx, nz: e.nz, h: hh, wi: wi, s: h2(idx + k, 2.9), L: e.L * 0.8 }); // между верхом витрин и карнизом первого этажа
     });
   };
+  const FACE = [], LME = [];
   const BCH = new Map(), bchunk = function (x, z) { const k = Math.floor(x / 192) + ',' + Math.floor(z / 192); let c = BCH.get(k); if (!c) { c = { f: new MeshAcc(), r: new MeshAcc() }; BCH.set(k, c); } return c; };
   S.b.forEach(function (o, idx) {
     const rings = o.rings, b = bbox(rings[0]);
@@ -405,6 +406,7 @@ export function spbBuild(sc, K) {
       const ux = (e.bx - e.ax) / e.L * pd, uz = (e.bz - e.az) / e.L * pd;
       K.rwSeg(e.ax + e.nx * pd - ux, e.az + e.nz * pd - uz, e.bx + e.nx * pd + ux, e.bz + e.nz * pd + uz, 0, 'building', h + 0.5, e.nx, e.nz);
     }); stat.segs += E.length;
+    if (LMD.has(o)) E.forEach(function (e) { LME.push(e); }); // 7.15: у знаковых мест детали соседей не ставим (лезли бы сквозь их фасад)
     if (o.x || LMD.has(o)) return; // контур с 3D-частями (рисуем части) или знаковое место (своя модель)
     const y0 = o.m || 0, floors = Math.max(1, o.l || Math.round((h - y0) / 3.6));
     if (church) {
@@ -421,14 +423,27 @@ export function spbBuild(sc, K) {
         if (o.k !== 'mosque') LM.cross(cx, top - 0.1, cz, Math.min(1.6, rD * 0.22), LATIN.test(o.n || ''));
       }
     } else {
-      const ch = bchunk(cx, cz);
-      ch.f.walls(E, y0, h, floors, 0, (idx % 64) * 1000, o.c ? K.colOf(o.c) : K.facCol(Math.round(cx), Math.round(cz)));
+      const ch = bchunk(cx, cz), fcol = o.c ? K.colOf(o.c) : K.facCol(Math.round(cx), Math.round(cz));
+      ch.f.walls(E, y0, h, floors, 0, (idx % 64) * 1000, fcol);
+      // 7.15: рёбра фасада для объёмных деталей у камеры (facadeKit.js): слева направо, как UV стены
+      if (h - y0 > 5 && floors >= 2 && !o.nokit) E.forEach(function (e) { if (e.L < 3) return; let lx = e.ax, lz = e.az, rx = e.bx, rz = e.bz;
+        if ((e.bx - e.ax) * e.nz - (e.bz - e.az) * e.nx < 0) { lx = e.bx; lz = e.bz; rx = e.ax; rz = e.az; }
+        FACE.push(lx, lz, rx, rz, e.nx, e.nz, y0, h, floors, Math.max(1, Math.round(e.L / 3.3)), idx % 64, fcol.r, fcol.g, fcol.b); });
       ch.r.geom(shapeGeo(rings, h), o.rc ? K.colOf(o.rc) : MT.roofCols[idx % MT.roofCols.length]);
       if (h >= 9 && y0 < 1) neonOn(E, idx);
     }
     stat.b++;
   });
   BCH.forEach(function (c) { bt.add('facspb', MT.facadeV, c.f.build(), 0, 0, 0); bt.add('roofspb', MT.roofV, c.r.build(), 0, 0, 0); });
+  { // рёбра фасадов рядом со стенами знаковых мест (общая стена) - без объёмных деталей
+    const keep = []; for (let k = 0; k < FACE.length; k += 14) {
+      const mx = (FACE[k] + FACE[k + 2]) / 2, mz = (FACE[k + 1] + FACE[k + 3]) / 2;
+      const bad = LME.some(function (e) { if (Math.abs(mx - (e.ax + e.bx) / 2) > e.L / 2 + 6 || Math.abs(mz - (e.az + e.bz) / 2) > e.L / 2 + 6) return false;
+        const dx = e.bx - e.ax, dz = e.bz - e.az; let t = ((mx - e.ax) * dx + (mz - e.az) * dz) / (dx * dx + dz * dz); t = Math.max(0, Math.min(1, t)); return Math.hypot(e.ax + dx * t - mx, e.az + dz * t - mz) < 4; });
+      if (!bad) for (let q = 0; q < 14; q++) keep.push(FACE[k + q]);
+    }
+    RW.facE = new Float32Array(keep);
+  }
   // 3D-части знаковых зданий: соборы, купола, башни (стены - с окнами, если это не храм)
   const topOf = new Map(); // самые высокие низы частей одного здания: крест ставим, только если над куполом ничего нет
   S.parts.forEach(function (o) { if (o.pn && !o.skip) (topOf.get(o.pn) || topOf.set(o.pn, []).get(o.pn)).push(o); });

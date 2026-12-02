@@ -156,7 +156,7 @@ export function ornamentAtlas(size) {
   const D = g.getImageData(0, 0, W, Hh).data, H = new Float32Array(W * Hh);
   for (let i = 0; i < H.length; i++) H[i] = D[i * 4] / 255;
   const G5 = grid(5), N = function (x, y) { return ns(G5, x / 2, y / 2); };
-  return bake(H, W, Hh, { strength: 7, ao: 3.2, wrap: false,
+  return bake(H, W, Hh, { strength: 11, ao: 4.5, wrap: false,
     albedo: function (x, y, h, ao) { const n = 0.92 + 0.12 * N(x, y); const v = n * ao * (0.9 + 0.12 * h); return [0.94 * v, 0.92 * v, 0.85 * v]; },
     rough: function (x, y, h, ao) { return Math.min(1, 0.78 + 0.1 * N(x * 3, y * 3) - 0.12 * h + (1 - ao) * 0.3); } });
 }
