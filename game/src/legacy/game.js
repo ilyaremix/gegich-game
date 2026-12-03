@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Peer } from 'peerjs';
 import trackUrl from '../assets/track.mp3?url';
 import * as QL from '../core/quality.js';
-import { setupPost, renderFrame, resizePost, punch as postPunch, bloomTune, precompile, POST, slowLook } from '../render/post.js';
+import { setupPost, renderFrame, resizePost, punch as postPunch, bloomTune, precompile, POST, slowLook, focus as postFocus } from '../render/post.js';
 import { ChaseRig, FootRig, Shaker, Cine, smooth01, FOOT_SBX as SBX_RIG } from '../render/camera.js';
 import { GpuFx } from '../render/particles.js';
 import { NukeFx } from '../render/nuke.js';
@@ -42,6 +42,7 @@ import { FOE_TYPES, makeFoe, foeTick, foeDamage, foeHear, foeKnock, foeClip } fr
 import { CombatHud } from '../ui/combat.js';
 import { GunAudio } from '../audio/guns.js';
 import { ArmsView } from '../chars/arms.js';
+import { SKIN } from '../chars/skin.js';
 import { makeTree, makeBush, makeTuft, foliagePatch, GrassField } from '../world/trees.js';
 import { SHOP_BY, carSpec, cosOf, modelOpts, modelKey, lookPack, lookUnpack, cosItem, NO_RACK } from '../play/garage.js';
 import { buildGarage } from '../render/garage.js';
@@ -1974,7 +1975,7 @@ var Game = {
     HEMI = new THREE.HemisphereLight('#a9b4ff', '#5a4048', 0.62 * LIGHT_K); scene.add(HEMI);
     LIGHT = new THREE.DirectionalLight('#ffd0a0', 1.5 * LIGHT_K); LIGHT.castShadow = true;
     LIGHT.shadow.mapSize.set(Math.min(2048, QL.Q.p.shadowMap), Math.min(2048, QL.Q.p.shadowMap)); var sc = LIGHT.shadow.camera; sc.left = -18; sc.right = 18; sc.top = 22; sc.bottom = -14; sc.near = 1; sc.far = 80;
-    LIGHT.shadow.bias = -0.0008; scene.add(LIGHT); scene.add(LIGHT.target);
+    LIGHT.shadow.bias = -0.0005; LIGHT.shadow.normalBias = 0.02; scene.add(LIGHT); scene.add(LIGHT.target);
     var rim = new THREE.DirectionalLight('#6fa8ff', 0.45 * LOOK.menuK); rim.position.set(6, 6, -20); scene.add(rim);
     if (PBR) { scene.environment = bakeEnv(renderer, LOOK.menuEnv); scene.environmentIntensity = 0.7; }
     buildCity(); initFx();
@@ -5049,7 +5050,7 @@ var RACE = {
     this.rig = new ChaseRig(CAMW); this.frig = new FootRig(CAMW); this.shk = new Shaker(); this.cine = new Cine(CAMW); // кино-камера (этап 4.2)
     sc.add(this.hemi = new THREE.HemisphereLight(LOOK.hemi[0], LOOK.hemi[1], LOOK.hemi[2]));
     var sun = this.sun = new THREE.DirectionalLight(LOOK.moon[0], LOOK.moon[1]); sun.castShadow = true; var ms = QL.Q.p.shadowMap; sun.shadow.mapSize.set(ms, ms);
-    var c = sun.shadow.camera; c.left = -48; c.right = 48; c.top = 48; c.bottom = -48; c.near = 1; c.far = 220; sun.shadow.bias = -0.0006; sc.add(sun); sc.add(sun.target);
+    var c = sun.shadow.camera; c.left = -48; c.right = 48; c.top = 48; c.bottom = -48; c.near = 1; c.far = 220; sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.02; sc.add(sun); sc.add(sun.target);
     this.siren = new THREE.PointLight('#ff2030', 0, 18, 1.6); sc.add(this.siren);
     this.sky = rwSky(sc); rwBuild(sc);
     // этап 7.3: дальние кварталы за туманом (+ Исаакий, телебашня, Лахта по настоящим направлениям), неон над витринами
@@ -6209,6 +6210,7 @@ var RACE = {
     if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
     if (cine.bars !== !!this.barsOn) { this.barsOn = cine.bars; document.body.classList.toggle('cine', cine.bars); }
     sunAt(this.sun, me.x, me.y, me.z);
+    raceFocus(this, rdt);
   },
   hud: function (dt) {
     var me = this.me;
@@ -7752,6 +7754,23 @@ function race3Visual(R, dt) {
   if (R.fpGun.visible) { R.fpGun.position.z += (-0.55 - R.fpGun.position.z) * Math.min(1, dt * 12); R.fpGun.rotation.x = R.gun.rel > 0 ? 0.6 : 0; }
   document.body.classList.toggle('aiming', me.foot || R.camMode === 2);
 }
+/** 9.3: глубина резкости как в кино - фокус на герое (пешком) или машине, дальний план мягко размыт; от 1-го лица -
+ *  фокус на руках, фон слегка мягче; в прицеле и с выключенными кино-ракурсами - резко всё (только Высоко/Ультра, post.js) */
+function raceFocus(R, dt) {
+  if (!POST.dof) return;
+  var me = R.me, cam = R.cam, k = 0, d = 4, rg = 8;
+  if (PREF.cine !== false && !me.wasted) {
+    if (R.camMode === 2) { if (!R.aimHeld) { d = 0.55; rg = 2.2; k = 0.3; } }
+    else {
+      var hy = (me.y || 0) + (me.foot ? 1.3 : 0.8);
+      d = Math.max(1.5, Math.hypot(cam.position.x - me.x, cam.position.y - hy, cam.position.z - me.z));
+      rg = Math.max(8, d * 2.4); k = me.foot ? (R.aimHeld ? 0.3 : 0.75) : 0.45;
+    }
+  }
+  var a = 1 - Math.exp(-dt * 6);
+  R.dofK = (R.dofK || 0) + (k - (R.dofK || 0)) * a; R.dofD = (R.dofD || d) + (d - (R.dofD || d)) * a; R.dofR = (R.dofR || rg) + (rg - (R.dofR || rg)) * a;
+  postFocus(R.dofD, R.dofR, R.dofK);
+}
 function race3Camera(R, dt, rdt) {
   var me = R.me;
   if (!me.foot && R.camMode !== 2) return null;
@@ -8664,6 +8683,9 @@ function raceWeather(R) {
   R.rain.visible = !!W.rain; R.wetK = W.rain && (R.solo || R.coop) ? 0.9 : 1;
   var SL = R.skyL = SKYL[k] || SKYL.night; // этап 7.3
   STONE_FL.value = SL.flood; // 7.12: подсветка знаковых зданий
+  // 9.3: свет на людях - контровой (тёплые натриевые фонари), заполняющий (небо); в белые ночи мягче и холоднее
+  var SKL = { night: [[1, 0.62, 0.36, 0.55], [0.55, 0.62, 0.78, 0.1]], rain: [[1, 0.66, 0.42, 0.5], [0.5, 0.58, 0.72, 0.09]], white: [[1, 0.86, 0.72, 0.32], [0.72, 0.74, 0.82, 0.16]] }[k] || [[1, 0.62, 0.36, 0.55], [0.55, 0.62, 0.78, 0.1]];
+  SKIN.uRimC.value.setRGB(SKL[0][0], SKL[0][1], SKL[0][2]).multiplyScalar(SKL[0][3]); SKIN.uFillC.value.setRGB(SKL[1][0], SKL[1][1], SKL[1][2]).multiplyScalar(SKL[1][3]);
   if (R.neon) R.neon.material.uniforms.uK.value = POST.composer && POST.hdr ? SL.neon : Math.min(1.25, SL.neon); /* без HDR-буфера ярче 1 - белая клякса */
   if (R.neonStreak) R.neonStreak.material.uniforms.uK.value = LOOK.streak[1] * 0.75 * W.streak;
   if (R.lampHaze) R.lampHaze.material.uniforms.uK.value = SL.lampHaze;
@@ -8992,7 +9014,7 @@ loadMissions();
 Game.init();
 renderMissions();
 // отладочный доступ для тестового стенда: открыть игру с #debug в адресе
-if (/debug/.test(location.hash)) window.__G = { MIR: MIR, raceSandbox: raceSandbox, get SBX() { return SBX; }, WEAPONS: WEAPONS, sbxSelect: sbxSelect, sbxFoeSpawn: sbxFoeSpawn, sbxSpot: sbxSpot, sbxExplode: sbxExplode, sbxHurt: sbxHurt, rwLOS: rwLOS, rwGroundH: rwGroundH,  rwInWater: rwInWater, rwInBuilding: rwInBuilding, bqCands: bqCands, bqDrive: function (car) { // этап 7.5: «идеальный» водитель к Вале (тот же, что у полиции и гонщиков) - проверить срок свежести
+if (/debug/.test(location.hash)) window.__G = { MIR: MIR, POST: POST, raceSandbox: raceSandbox, get SBX() { return SBX; }, WEAPONS: WEAPONS, sbxSelect: sbxSelect, sbxFoeSpawn: sbxFoeSpawn, sbxSpot: sbxSpot, sbxExplode: sbxExplode, sbxHurt: sbxHurt, rwLOS: rwLOS, rwGroundH: rwGroundH,  rwInWater: rwInWater, rwInBuilding: rwInBuilding, bqCands: bqCands, bqDrive: function (car) { // этап 7.5: «идеальный» водитель к Вале (тот же, что у полиции и гонщиков) - проверить срок свежести
   var S = RACE.bq; if (!S || !S.s) return { gas: 0, brake: 1, steer: 0 }; if (!car.srU) car.srU = unitState(); var f = S.s, d = Math.hypot(f.x - car.x, f.z - car.z);
   var inp = policeDrive(car, car.srU, 'chase', { net: cityNet(), fChase: S.Ff, fIcpt: null, iD: 0, fZone: null, P: { x: f.x, z: f.z, vx: 0, vz: 0, a: 0 }, zone: { x: f.x, z: f.z, r: 10 }, t: RACE.t, dt: 1 / 30, clear: rwClear, vK: 1 });
   inp.nitro = d > 70 && Math.abs(inp.steer || 0) < 0.25 && Math.hypot(car.vx, car.vz) > 12; inp.ram = false; return inp; }, srDrive: function (car, vK) { if (!car.srU) car.srU = unitState(); car.srVK = vK || 1; var sv = RACE.sr.car; RACE.sr.car = car; var inp = streetAI(RACE, car, 1 / 30); RACE.sr.car = sv; return inp; }, CLOUD: CLOUD, cloudTick: cloudTick, netKeyId: function () { return NET.K ? keyId(NET.K) : null; }, THREE: THREE, playEvent: playEvent, playOrder: playOrder, playTick: playTick, raceCity: raceCity, cityHud: cityHud, cityOffense: cityOffense, carRepaint: carRepaint, renderer: renderer, RACE: RACE, RW: RW, MAP: function () { return MAPID; }, spbRoofH: spbRoofH, NET: NET, Game: Game, raceSolo: raceSolo, raceCountdown: raceCountdown, QL: QL, BENCH: BENCH, applyQualityRuntime: applyQualityRuntime, Notify: Notify, HUD: HUD, PROFILE: PROFILE, PREF: PREF, UI: UI, pauseOpen: pauseOpen, menuRefresh: menuRefresh, POST: POST, LOOK: LOOK, FMAT: FMAT, BATCH_MATS: BATCH_MATS, raceDoor: raceDoor, VSPEC: VSPEC, GAR3D: GAR3D, carImpact: carImpact, carRepair: carRepair, rwGroundH: rwGroundH, carGround: carGround, Snd: Snd, RA: RA, CAMW: CAMW, raceNuke: raceNuke, rwLOS: rwLOS, garModel: garModel, carPrep: carPrep, raceRally: raceRally, rallyRecs: rallyRecs, voiceList: voiceList, voiceFiles: voiceFiles, voiceLast: voiceLast, voiceState: voiceState, voiceBuf: voiceBuf, voiceChain: voiceChain, rSay: rSay };

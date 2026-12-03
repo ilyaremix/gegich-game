@@ -515,13 +515,13 @@
     `tools/assets/foliage2.py` (Leaf001: 3 веточки + пучок травы). Деревья отбрасывают тень с Высоко. Пост-обработка (post.js):
     `SharpenEffect` (нерезкая маска по яркости в HDR до bloom, ±30%) и `GrainEffect` (зерно после ACES) - в том же проходе, что SMAA.
     Снимки: `views.py ... trees` (дерево, снизу, куст, трава), `sbx.py ... fps` (+ `06_fps_guard`, `06_fps_knife`).
-  - Люди-модели (этап 9.2): 13 настоящих людей Microsoft Rocketbox (MIT, лицензия - `game/public/people/v1/LICENSE-Rocketbox.txt`):
+  - Люди-модели (этап 9.2): 13 настоящих людей Microsoft Rocketbox (MIT, лицензия - `game/public/people/v2/LICENSE-Rocketbox.txt`):
     gegich (Male_Adult_04, текстура 1024), vasya (Male_Adult_10), cop (Police_Male_03), swat (Police_Male_02), thug/bandit/bandit2
     (Male_Adult_20/18/17), man1-3, woman1-3; остальные - 512. Конвейер: `tools/assets/people/rb_export.py` (Blender как модуль -
     `python3 -m venv /tmp/bpyenv && /tmp/bpyenv/bin/pip install bpy`; FBX -> кости Biped переименованы в Mixamo, треугольники, LOD
     Decimate) -> `tools/assets/people/rocketbox.py <исходники> game/public/people/v1 [ключи]` (скачивает FBX/TGA с GitHub, пересаживает
     на скелет игры - 65 костей UE, рост 1,80 / 1,68 м, веса, атлас: плитки материалов в ряд, вторая карта RG нормаль + B шероховатость,
-    WebP, квантование KHR_mesh_quantization; пишет manifest.json). Файлы лежат в `game/public/people/v1/` (Vite копирует в next/people,
+    WebP, квантование KHR_mesh_quantization; пишет manifest.json). Файлы лежат в `game/public/people/v2/` (с 9.3; Vite копирует в next/people,
     deploy.sh prod - в корень people/), ~7,6 МБ. Новая версия моделей - новая папка v2 и `PEOPLE_VER` (jsDelivr держит @main до 12 ч).
     Загрузка - `src/chars/models.js`: на *.github.io сначала jsDelivr (`cdn.jsdelivr.net/gh/ilyaremix/gegich-game@main/...`, `#cdn` - и
     локально), через 2,5 с или после ошибки - ещё и с GitHub Pages, первый целый ответ выигрывает; `splitGlb` вынимает картинки и
@@ -536,6 +536,28 @@
     сворачивается в «3D-модели людей N/13 ✓», в гонке без ошибок скрыт; нажатие - развернуть). Тесты: маршруты Playwright должны
     пропускать `blob:` и `data:` (иначе текстуры моделей не грузятся). Просмотр .glb - `game/dev/glbview.html` (файлы в game/dev/glb/,
     не в репо), толпа и герои - charview (см. этап 4.1).
+  - Кожа, кисти и кино-свет (этап 9.3): `src/chars/skin.js` - `skinDetail` рисует на видеокарте при загрузке карту микрорельефа кожи
+    (поры двух размеров, сетка складок; RG нормаль, B шероховатость, A впадины; бесшовная, мипы; Высоко/Ультра 2048, Средне 1024),
+    `skinPatch` встраивает кожу в MeshPhysicalMaterial героев (`realMat`) и кистей: поры по трём осям в позе покоя (`vSkP/vSkN` -
+    `position/normal` до скиннинга, базис по производным `skTBN`), шероховатость 0,45, clearcoat 0,25/0,35, sheen 0,4 #ff9977;
+    класс материала - альфа цветового атласа (`rocketbox.py` `material_class`: 255 ткань, 230 кожа, 205 металл, <= 180 волосы,
+    альфа WebP без потерь): металл - металличность и x1,5 отражений, волосы - шероховатость 0,58. Анизотропия волос выключена
+    (`SKIN.aniso`): на плоских карточках прядей Rocketbox давала металлические полосы. Свет на людях без новых источников
+    (`SKIN.uRimC/uFillC/uSssC`, по погоде в `raceWeather`): заполняющий в irradiance, тёплый контровой и «подповерхностный» край
+    после `lights_fragment_end` (у волос контровой гасится - иначе карточки светятся). Толпа - `skinPatchLite` (классы и свет, без пор).
+    Модели людей - `people/v2` (с маской классов; v1 остаётся в проде для старых страниц). Пересадка скелета - `tools/assets/people/retarget.py`.
+    Кисти от 1-го лица - `src/chars/fphand.js`: WebXR generic-hand (MIT), сглаженная Катмуллом-Кларком (`hands_bpy.py`, Blender-модуль) до
+    55 тыс. треугольников, gltfpack -cc -kn -vpf (meshopt, позиции во float, 0,3 МБ), `src/assets/chars/hand_r.glb`; левая - зеркало
+    (`mir.scale.x = -1`). Суставы в модели плоские (дети одного узла) - цепочки пальцев считает `FpHand.update` (`rel` - поза звена
+    относительно предыдущего, сгиб вокруг оси `axes`: поперёк пальца к ладони, `PALM_SIGN`). Совмещение с костью кисти героя - `fit`
+    по запястью и костяшкам указательного, среднего, мизинца (рамки `frame`, масштаб по длине до костяшки среднего). Хваты `GRIPS`
+    (relax, fist, knife, pistol, support, fore), по оружию - `HAND_GRIP` [правая, левая], палец на спуске при выстреле (`trig`).
+    Ногти и костяшки - атрибуты `aNail/aKn` (по тыльной стороне сустава - против сгиба). В `ArmsView` от Rocketbox остаются
+    только предплечья (рукава). На Низко кисти - простой матовый материал. Витрина: `/dev/handview.html#grips=relax,fist,pistol&spin=1`
+    (`dbg=1` - маски ногтей и костяшек цветом). Глубина резкости - post.js `focus(дистанция, зона, сила)`: отдельный проход
+    DepthOfFieldEffect до основного (Высоко/Ультра, `#nodof` - без), не задан фокус в кадре - выключен; в игре `raceFocus`
+    (пешком - на герое, в машине - на машине, от 1-го лица - на руках и слабо, в прицеле от 1-го лица - резко всё, выключатель -
+    «кино-ракурсы»). Тени: bias -0,0005, normalBias 0,02. Тест: `sbx.py` отдаёт `dof`, `SBX_VP=1600x900` - крупные снимки.
   - `src/core/prefs.js` - настройки игрока (подсказки, автогаз, наклон, вибрация, громкость, кино-камера, тряска).
   - `src/ui/` - интерфейс «Протокол» (этап 1, вариант B из макетов): `ui.css` - все экраны и HUD,
     `hud.js` - HUD гонки (читает объект RACE, пишет в DOM), `notify.js` - надписи во время игры,
@@ -603,7 +625,8 @@ node tools/test/arsenal.mjs                                       # 8: арсе�
 python3 -I tools/test/sbx.py next/index.html /tmp/sbx high [webkit] [nobots] [move,weapons,melee,fps,aim,rpg,ai,death,car]  # 8: песочница в игре
 python3 -I tools/test/sbxnet.py next/index.html /tmp/sbxnet low [old=index.html] [webkit]  # 8: песочница онлайн в двух браузерах
 sh tools/assets/chars/fetch.sh /tmp/chars_src && python3 -I tools/assets/chars/build.py /tmp/chars_src game/src/assets/chars  # скелет и клипы UAL (kit.bin)
-python3 -I tools/assets/people/rocketbox.py /tmp/rbsrc game/public/people/v1 [gegich,cop]  # люди Rocketbox -> .glb (нужен /tmp/bpyenv с bpy)
+python3 -I tools/assets/people/rocketbox.py /tmp/rbsrc game/public/people/v2 [gegich,cop]  # люди Rocketbox -> .glb (нужен /tmp/bpyenv с bpy)
+/tmp/bpyenv/bin/python tools/assets/people/hands_bpy.py <right.glb> /tmp/h2.glb 2 && npx gltfpack -i /tmp/h2.glb -o game/src/assets/chars/hand_r.glb -cc -kn -vpf  # кисть 1-го лица
 python3 -I tools/assets/foliage2.py <папка Leaf001_1K-PNG> game/src/assets/tex   # атлас веточек и травы (ambientCG Leaf001)
 ```
 Для тестов: `cd tools/test && npm ci` (локальный брокер aedes). Хром: `/usr/bin/google-chrome`. WebKit ставится

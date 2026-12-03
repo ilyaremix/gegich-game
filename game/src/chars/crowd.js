@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { akGeo } from './guns3d.js';
 import { GUN_LOCAL } from './models.js';
 import { NRM_PACKED, ROUGH_PACKED } from './mats.js';
+import { skinPatchLite } from './skin.js';
 
 const BONES = ['root', 'pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head', 'clavicle_l', 'upperarm_l', 'lowerarm_l', 'hand_l',
   'clavicle_r', 'upperarm_r', 'lowerarm_r', 'hand_r', 'thigh_l', 'calf_l', 'foot_l', 'ball_l', 'thigh_r', 'calf_r', 'foot_r', 'ball_r'];
@@ -155,10 +156,11 @@ function crowdMaterial(pbr, map, nmap, u) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vReg;')
       .replace('#include <map_fragment>', '#include <map_fragment>\nif ( vReg > 1.5 ) diffuseColor = vec4( vColor.rgb, 1.0 );') // автомат - цвет вершин без текстуры
       .replace('#include <color_fragment>', 'if ( vReg < 1.5 ) {\n#include <color_fragment>\n}')
-      .replace('#include <normal_fragment_maps>', NRM_PACKED)
+      .replace('#include <normal_fragment_maps>', NRM_PACKED + '\n// SKN')
       .replace('#include <roughnessmap_fragment>', ROUGH_PACKED + '\nif ( vReg > 1.5 ) roughnessFactor = 0.42;');
+    if (pbr) skinPatchLite(sh); // 9.3: кожа, волосы, металл по классу из альфы атласа; заполняющий и контровой свет
   };
-  m.customProgramCacheKey = () => 'crowdReal' + (pbr ? 'p' : 'l') + (nmap ? 'n' : '');
+  m.customProgramCacheKey = () => 'crowdReal3' + (pbr ? 'p' : 'l') + (nmap ? 'n' : '');
   return m;
 }
 function crowdDepth(u) {

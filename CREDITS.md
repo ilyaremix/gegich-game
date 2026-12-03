@@ -46,7 +46,8 @@
 | bark_brown_02 | Poly Haven | CC0 | кора деревьев (`bark_*`) |
 | Leaf001 | ambientCG | CC0 | лист, из которого собраны веточки листвы деревьев и кустов и пучки травы (`twig_*`, `tools/assets/foliage2.py`) |
 | Атлас петербургских фасадов | свой (рисуется скриптом `tools/assets/facade_atlas.py`) | - | окна, наличники, балконы, витрины, парадные (`facade_*`) |
-| Microsoft Rocketbox Avatar Library: Male_Adult_04, 10, 20, 18, 17, 02, 08, 12; Female_Adult_04, 07, 01; Police_Male_03, 02 | Microsoft (Rocketbox) | MIT | все люди (с этапа 9.2): Гегич, Вася, ДПС, ОМОН, бандиты, прохожие - `game/public/people/v1/*.glb`, перегнаны скриптами `tools/assets/people/rb_export.py` и `rocketbox.py` |
+| Microsoft Rocketbox Avatar Library: Male_Adult_04, 10, 20, 18, 17, 02, 08, 12; Female_Adult_04, 07, 01; Police_Male_03, 02 | Microsoft (Rocketbox) | MIT | все люди (с этапа 9.2): Гегич, Вася, ДПС, ОМОН, бандиты, прохожие - `game/public/people/v2/*.glb` (9.3: с маской классов материала; v1 - в проде для старых страниц), перегнаны скриптами `tools/assets/people/rb_export.py` и `rocketbox.py` |
+| WebXR Input Profiles - generic-hand (правая кисть, 25 суставов) | Amazon / W3C Immersive Web (@webxr-input-profiles/assets 1.0.20) | MIT | кисти от 1-го лица (этап 9.3) - сглажены подразделением (`tools/assets/people/hands_bpy.py`), `game/src/assets/chars/hand_r.glb`; лицензия - `game/src/assets/chars/LICENSE-webxr-hand.txt` |
 | Universal Base Characters [Standard] (только скелет и пропорции) | Quaternius | CC0 | скелет, на который пересажены модели Rocketbox (`kit.bin`, `tools/assets/chars/build.py`) |
 | Universal Animation Library | Quaternius | CC0 | анимации людей: стойка, ходьба, бег, прицел и стрельба, посадка в машину, падение и вставание, удары, танец, сальто и др. |
 | Universal Animation Library 2 | Quaternius | CC0 | анимации: удар машиной, полёт и падение, вставание, разговор по телефону, бросок, испуг |
@@ -57,7 +58,7 @@
 упакованы в одну карту.
 
 Люди Microsoft Rocketbox: https://github.com/microsoft/Microsoft-Rocketbox (лицензия MIT, Copyright (c) Microsoft Corporation;
-текст лицензии - `game/public/people/v1/LICENSE-Rocketbox.txt`). Из FBX + TGA перегнаны в .glb: скелет игры, LOD, текстуры WebP (цвет; нормаль + шероховатость в одной карте).
+текст лицензии - `game/public/people/v2/LICENSE-Rocketbox.txt`). Из FBX + TGA перегнаны в .glb: скелет игры, LOD, текстуры WebP (цвет; нормаль + шероховатость в одной карте).
 В игре грузятся с jsDelivr (копия этого репозитория) или с GitHub Pages; на экране - индикатор «3D-модели людей».
 
 Скелет и анимации Quaternius: https://quaternius.com/packs/universalbasecharacters.html, https://quaternius.com/packs/universalanimationlibrary.html,

@@ -1,7 +1,7 @@
 // Пост-обработка (этап 2): bloom по яркости (фары, неон, окна, фонари, мигалки - без отдельного
 // прохода выделения), сглаживание по пресету, виньетка, тонмаппинг ACES, «удар» на ульте.
 // Низко: без композера, тонмаппинг делает сам рендер - самый дешёвый путь.
-import { Effect, BlendFunction, EffectComposer, RenderPass, EffectPass, BloomEffect, SMAAEffect, SMAAPreset, FXAAEffect, VignetteEffect, ToneMappingEffect, ToneMappingMode, ChromaticAberrationEffect } from 'postprocessing';
+import { Effect, BlendFunction, EffectComposer, RenderPass, EffectPass, DepthOfFieldEffect, BloomEffect, SMAAEffect, SMAAPreset, FXAAEffect, VignetteEffect, ToneMappingEffect, ToneMappingMode, ChromaticAberrationEffect } from 'postprocessing';
 import { HalfFloatType, UnsignedByteType, NoToneMapping, ACESFilmicToneMapping, Vector2, Scene, PerspectiveCamera, Uniform } from 'three';
 
 /*
@@ -65,6 +65,13 @@ export function setupPost(renderer, p) {
   const rp = new RenderPass(null, null);
   composer.addPass(rp);
 
+  // 9.3: глубина резкости (Высоко/Ультра) - отдельным проходом до основного (в HDR, до bloom и ACES), выключается целиком,
+  // когда не нужна (меню, прицел); фокус и сила - POST.focus() из игры каждый кадр
+  if (p.post >= 2 && !/nodof/.test(location.hash)) {
+    const dof = new DepthOfFieldEffect(null, { focusDistance: 4, focusRange: 8, bokehScale: 0, resolutionScale: p.post >= 3 ? 0.5 : 0.4 });
+    const dp = new EffectPass(null, dof); dp.enabled = false; composer.addPass(dp);
+    POST.dof = dof; POST.dp = dp; POST.dofMax = p.post >= 3 ? 2.2 : 1.7;
+  } else { POST.dof = POST.dp = null; }
   const bloom = new BloomEffect({
     mipmapBlur: true, intensity: p.bloomK || 1.1, radius: 0.72, levels: p.post >= 3 ? 8 : (p.post >= 2 ? 7 : 6),
     luminanceThreshold: POST.hdr ? 1.0 : 0.72, luminanceSmoothing: 0.25, resolutionScale: p.bloomRes || 0.5,
@@ -108,7 +115,7 @@ export function renderFrame(renderer, scene, camera, dt) {
   renderer.info.reset();
   if (POST.pre) POST.pre(scene, camera); // 7.18: планарные отражения - до основного прохода, в счётчик вызовов кадра
   if (POST.scene !== scene) { POST.scene = scene; POST.rp.mainScene = scene; }
-  if (POST.camera !== camera) { POST.camera = camera; POST.rp.mainCamera = camera; POST.ep.mainCamera = camera; if (POST.cp) POST.cp.mainCamera = camera; }
+  if (POST.camera !== camera) { POST.camera = camera; POST.rp.mainCamera = camera; POST.ep.mainCamera = camera; if (POST.cp) POST.cp.mainCamera = camera; if (POST.dp) POST.dp.mainCamera = camera; }
   if (POST.ao && (POST.ao.scene !== scene || POST.ao.camera !== camera)) { POST.ao.scene = scene; POST.ao.camera = camera; }
   // замедление (этап 4.2): виньетка темнее и ближе к центру - меняются только uniform-ы, шейдер тот же
   if (POST.vig && POST.vigS !== POST.slow) { POST.vigS = POST.slow; POST.vig.darkness = 0.5 + 0.3 * POST.slow; POST.vig.offset = 0.3 - 0.1 * POST.slow; }
@@ -119,6 +126,8 @@ export function renderFrame(renderer, scene, camera, dt) {
     if (on !== POST.caOn) { POST.caOn = on; POST.cp.enabled = on; POST.ep.renderToScreen = !on; POST.cp.renderToScreen = on; }
     if (on) POST.ca.offset.set(0.004 * pk, 0.0025 * pk);
   }
+  if (POST.dp && !POST.fSet && POST.dp.enabled) POST.dp.enabled = false; // фокус в этом кадре не задавали (меню) - без размытия
+  POST.fSet = false;
   C.render(dt);
 }
 
@@ -145,4 +154,15 @@ export function bloomTune(intensity, threshold) {
   if (!POST.bloom) return;
   POST.bloom.intensity = intensity;
   if (threshold !== undefined) POST.bloom.luminanceMaterial.threshold = POST.hdr ? threshold : Math.min(0.8, threshold * 0.78);
+}
+
+/** 9.3: глубина резкости - фокус (м до камеры), зона резкости (м), сила размытия 0..1 (доля от максимума пресета); 0 - выключено */
+export function focus(dist, range, k) {
+  if (!POST.dof) return;
+  POST.fSet = true;
+  const on = k > 0.02;
+  if (POST.dp.enabled !== on) POST.dp.enabled = on;
+  if (!on) return;
+  const c = POST.dof.cocMaterial; c.focusDistance = dist; c.focusRange = range;
+  POST.dof.bokehScale = k * POST.dofMax;
 }

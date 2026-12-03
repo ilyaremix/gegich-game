@@ -4,7 +4,7 @@
 
 python3 -I tools/test/sbx.py next/index.html out_dir [low|medium|high|ultra] [webkit] [сцены через запятую]
 """
-import functools, http.server, json, socketserver, sys, threading, time
+import functools, http.server, json, os, socketserver, sys, threading, time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -28,7 +28,8 @@ JS_AHEAD = """(d) => { const R = __G.RACE, c = R.cam.position, v = R.cam.getWorl
 with sync_playwright() as p:
     if WK: b = p.webkit.launch()
     else: b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--autoplay-policy=no-user-gesture-required"])
-    ctx = b.new_context(viewport={"width": 1100, "height": 520}, device_scale_factor=1)
+    VW = os.environ.get("SBX_VP", "1100x520").split("x")  # SBX_VP=1600x900 - крупные снимки
+    ctx = b.new_context(viewport={"width": int(VW[0]), "height": int(VW[1])}, device_scale_factor=1)
     ctx.route("**/*", lambda r: r.continue_() if r.request.url.startswith(("http://127.0.0.1", "blob:", "data:")) else r.abort())
     pg = ctx.new_page()
     pg.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
@@ -131,6 +132,7 @@ with sync_playwright() as p:
         ev("() => { __G.RACE.rmb = true; }"); step(21)
         ev("() => { __G.RACE.mouseFire = true; }"); step(2); ev("() => { __G.RACE.mouseFire = false; }"); step(8)
         shot('07_aim_bars')
+        res['dof'] = ev("() => { const P = __G.POST; return P.dof ? { on: P.dp.enabled, focus: +P.dof.cocMaterial.focusDistance.toFixed(2), range: +P.dof.cocMaterial.focusRange.toFixed(1), bokeh: +P.dof.bokehScale.toFixed(2) } : 'нет (пресет)'; }")  # 9.3
         res['aim'] = ev("() => ({ bars: [...document.querySelectorAll('.sb-hb')].filter(e => e.style.display !== 'none').length, nums: [...document.querySelectorAll('.sb-num')].filter(e => e.style.display !== 'none').map(e => e.textContent), fov: Math.round(__G.RACE.cam.fov) })")
         ev("() => { __G.RACE.rmb = false; __G.RACE.foes.length = 0; }")
     # РПГ: взрыв, отброс врагов

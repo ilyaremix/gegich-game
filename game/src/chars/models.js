@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { assetLog } from '../core/assetlog.js';
 
-export const PEOPLE_VER = 'v1';
+export const PEOPLE_VER = 'v2';
 const REPO = 'ilyaremix/gegich-game';
 /** роли моделей: герои (полная сетка, текстуры 1k у Гегича) и толпа (lod0/lod1) */
 export const ROSTER = {
@@ -28,7 +28,7 @@ function bases() {
   return { local, cdn };
 }
 
-function set(key, o) { MODELS.status[key] = Object.assign(MODELS.status[key] || { key }, o); if (MODELS.onChange) MODELS.onChange(MODELS.status); }
+export function set(key, o) { MODELS.status[key] = Object.assign(MODELS.status[key] || { key }, o); if (MODELS.onChange) MODELS.onChange(MODELS.status); }
 
 /** скачать файл: CDN, через 2,5 с (или сразу после его ошибки) - ещё и с GitHub Pages; первый целый ответ выигрывает */
 function fetchModel(key, file) {

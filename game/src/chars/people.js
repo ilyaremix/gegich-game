@@ -3,6 +3,8 @@
 // больше нет: пока модели не пришли, людей просто не видно (PPL.ready = false), сбой загрузки - в индикаторе в углу экрана.
 import { loadKit, kitAdd } from './kit.js';
 import { realMat } from './mats.js';
+import { skinDetail } from './skin.js';
+import { loadHand } from './fphand.js';
 import { Hero } from './hero.js';
 import { Crowd, FLAG } from './crowd.js';
 import { loadModels, MODELS, ROSTER } from './models.js';
@@ -14,8 +16,10 @@ const MEN = ['man1', 'man2', 'man3'], WOMEN = ['woman1', 'woman2', 'woman3'];
 /** Загрузка: kit.bin (скелет, клипы), потом модели .glb по важности. Готово, когда пришли все (или не пришли) - но Гегич обязателен */
 export function pplLoad(renderer, preset, pbr) {
   PPL.pbr = pbr;
+  if (pbr) skinDetail(renderer, preset === 'high' || preset === 'ultra' ? 2048 : 1024); // 9.3: микрорельеф кожи (поры, складки)
   const low = preset === 'low', keys = Object.keys(ROSTER).sort((a, b) => ROSTER[a].prio - ROSTER[b].prio)
     .filter((k) => !(low && /^(man3|woman3|bandit2)$/.test(k))); // на Низко - меньше разных прохожих (память, загрузка)
+  loadHand().catch(() => { /* без кистей 1-го лица - останутся рукава (ошибка видна в индикаторе) */ });
   return loadKit().then((kit) => {
     PPL.kit = kit;
     return loadModels(keys, (key, d) => {

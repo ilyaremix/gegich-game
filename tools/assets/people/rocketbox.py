@@ -4,7 +4,7 @@
   1. качает FBX и текстуры (raw.githubusercontent.com, только данные);
   2. Blender (pip install bpy, tools/assets/people/rb_export.py): FBX -> glb, кости Biped -> имена Mixamo,
      упрощённые копии для толпы (lod0, lod1);
-  3. пересаживает сетку на скелет игры (65 костей UE, поза покоя игры, суставы - в точках модели; как mixamo.py),
+  3. пересаживает сетку на скелет игры (65 костей UE, поза покоя игры, суставы - в точках модели; функции - retarget.py),
      рост - 1,80 м у мужчин, 1,68 у женщин;
   4. собирает атлас текстур: тело | голова | волосы и ресницы (альфа) в ряд; вторая карта - RG нормаль + B шероховатость
      (из карты блеска); webp;
@@ -17,11 +17,11 @@ python3 -I tools/assets/people/rocketbox.py /tmp/rbsrc game/public/people/v1 [к
 import io, json, struct, subprocess, sys
 from pathlib import Path
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent / 'chars'))
-from mixamo import glb, acc, rot_between, twist_to, mat_to_quat, MAP, AIM  # noqa: E402
+sys.path.insert(0, str(HERE)); sys.path.insert(0, str(HERE.parent / 'chars'))  # retarget.py; build.py (скелет игры)
+from retarget import glb, acc, rot_between, twist_to, mat_to_quat, MAP, AIM  # noqa: E402
 
 RAW = 'https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/master/Assets/Avatars/'
 # ключ: (папка в репозитории Rocketbox, пол, роль для подписи, плитка атласа, доли LOD толпы)
@@ -94,7 +94,7 @@ def rerig(path, base, height):
     def T(p): return ((p - P0[idx['Hips']]) @ Rb.T) * s
     y0 = T(Pb)[:, 1].min(); P0 = T(P0); P0[:, 1] -= y0
     assert (P0[idx['LeftToeBase']] - P0[idx['LeftFoot']])[2] > 0, 'модель смотрит не туда'
-    # ---- поза покоя игры: FK по иерархии модели (как mixamo.py)
+    # ---- поза покоя игры: FK по иерархии модели
     L = base.L; n = len(names); Rc = [np.eye(3)] * n; Pc = P0.copy()
     def depth(k):
         d = 0
@@ -162,6 +162,29 @@ def rerig(path, base, height):
     return skel, out
 
 
+CLS = dict(cloth=255, skin=230, metal=205, hair=180)   # класс материала в альфе цвета (9.3): шейдер кожи, волос, металла
+
+
+def material_class(rgba, key, spec):
+    """альфа цвета = класс: ткань 255, кожа 230, металл/снаряжение 205, волосы 180 и ниже (прозрачность прядей сохраняется).
+    Кожа - по цвету (YCbCr) в плитках тела и головы, волосы - плитка opacity и тёмное не-кожа на голове, металл - блестящее в снаряжении."""
+    f = rgba[..., :3].astype(np.float32)
+    Y = 0.299 * f[..., 0] + 0.587 * f[..., 1] + 0.114 * f[..., 2]
+    Cb = 128 - 0.168736 * f[..., 0] - 0.331264 * f[..., 1] + 0.5 * f[..., 2]
+    Cr = 128 + 0.5 * f[..., 0] - 0.418688 * f[..., 1] - 0.081312 * f[..., 2]
+    out = np.full(Y.shape, CLS['cloth'], np.float32)
+    if 'opacity' in key:
+        return np.minimum(rgba[..., 3].astype(np.float32), CLS['hair']).astype(np.uint8)
+    if 'body' in key or 'head' in key:
+        sk = (Cr > 136) & (Cr < 178) & (Cb > 82) & (Cb < 130) & (Y > 38) & (f[..., 0] > f[..., 2] + 6)
+        sk = np.asarray(Image.fromarray((sk * 255).astype(np.uint8)).filter(ImageFilter.MedianFilter(5))) > 127
+        out[sk] = CLS['skin']
+        if 'head' in key: out[(~sk) & (Y < 70)] = CLS['hair']
+    if 'pistol' in key: out[:] = CLS['metal']
+    elif any(k in key for k in ('equipment', 'helmet')): out[spec > 0.3] = CLS['metal']
+    return out.astype(np.uint8)
+
+
 def atlas(tex_dir, mats, tile):
     """атлас: [тело | голова | прозрачное (волосы, ресницы)]; цвет (RGBA) и RG нормаль + B шероховатость"""
     n = len(mats); W = tile * n
@@ -176,7 +199,9 @@ def atlas(tex_dir, mats, tile):
         c = get('_color'); nm = get('_normal'); sp = get('_specular')
         if c is None: c = Image.new('RGBA', (tile, tile), (128, 128, 128, 255))
         c = c.convert('RGBA').resize((tile, tile), Image.LANCZOS)
-        if 'opacity' not in key: c.putalpha(255)
+        if sp is not None: spc = np.asarray(sp.convert('L').resize((tile, tile), Image.LANCZOS)).astype(np.float32) / 255
+        else: spc = np.zeros((tile, tile), np.float32)
+        c = Image.fromarray(np.dstack([np.asarray(c)[..., :3], material_class(np.asarray(c), key, spc)]), 'RGBA')
         col.paste(c, (i * tile, 0))
         if nm is not None:
             a = np.asarray(nm.convert('RGB').resize((tile, tile), Image.LANCZOS)).astype(np.float32)

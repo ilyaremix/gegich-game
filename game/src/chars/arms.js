@@ -3,7 +3,11 @@
 // видны его кисти, предплечья, рукава и оружие в кости hand_r. Позы - клипы игры: с оружием - прицел (Pistol_Aim),
 // кулаки и нож - стойка (первый кадр удара), удары - клипы jab/cross/hook/upper и slashA/B/H, перезарядка - верх тела,
 // отдача - процедурная (Hero.shot). Покачивание при ходьбе и запаздывание за мышью - смещением всей группы.
+// 9.3: кисти Rocketbox у камеры не показываем (мало треугольников, ломаные суставы) - от модели остаются только предплечья
+// с рукавами, на кости кистей висят отдельные гладкие кисти (fphand.js) с хватом под оружие и кожей skin.js.
 import * as THREE from 'three';
+import { loadHand, FpHand, handMat, HAND_GRIP } from './fphand.js';
+import { PPL } from './people.js';
 
 const SWING = { fist: [['jab', 1.5], ['cross', 1.45], ['hook', 1.3]], knife: [['slashA', 1.35], ['slashB', 1.35], ['slashA', 1.2]] };
 const HEAVY = { fist: ['upper', 1.2], knife: ['slashH', 1.35] };
@@ -22,7 +26,7 @@ export class ArmsView {
     // от тела остаются только руки: треугольники, у которых все вершины держатся в основном за кости рук
     // (предплечье, кисть, пальцы - плечо у самой камеры дало бы «простыню»); туловище, голова и ноги в кадр не попадают и не режутся о камеру
     const m = hero.mesh, g = m.geometry, bn = m.skeleton.bones.map((b) => b.name);
-    const arm = bn.map((n) => /^(lowerarm|hand|thumb|index|middle|ring|pinky)/.test(n));
+    const arm = bn.map((n) => /^lowerarm/.test(n)); // 9.3: только предплечья (кисти - отдельная модель)
     const si = g.attributes.skinIndex, sw = g.attributes.skinWeight, nv = si.count, ok = new Uint8Array(nv);
     for (let v = 0; v < nv; v++) {
       let a = 0; for (let k = 0; k < 4; k++) if (arm[si.getComponent(v, k)]) a += sw.getComponent(v, k);
@@ -38,10 +42,22 @@ export class ArmsView {
     ag.setIndex(out); ag.userData = g.userData;
     m.geometry = ag; this.tris = out.length / 3;
     this.id = 'deagle'; this.melee = false; this.bob = 0; this.rec = 0; this.lag = new THREE.Vector2(); this.rel0 = 0; this.guardT = 0;
+    this.trig = 0; this.hands = null;
     this.setWeapon('deagle');
+    loadHand().then((tpl) => {
+      const mat = handMat(0x946246, PPL.pbr), S = m.skeleton, idx = Object.fromEntries(S.bones.map((b, i) => [b.name, i]));
+      const bindOf = (n) => S.boneInverses[idx[n]].clone().invert();
+      this.hands = ['r', 'l'].map((s) => { const fh = new FpHand(tpl, s, mat); fh.fit(hero.bones['hand_' + s], bindOf, s); return fh; });
+      this.setGrip(0);
+    }).catch((e) => { if (window.console) console.error('кисти 1-го лица:', e); });
+  }
+  setGrip(t) {
+    if (!this.hands) return;
+    const g = HAND_GRIP[this.id] || HAND_GRIP.deagle;
+    this.hands[0].grip(g[0], t); this.hands[1].grip(g[1], t);
   }
   setWeapon(id) {
-    this.id = id; this.melee = id === 'fist' || id === 'knife'; this.h.setWeapon(id); this.hd = null; this.ay = 0;
+    this.id = id; this.melee = id === 'fist' || id === 'knife'; this.h.setWeapon(id); this.hd = null; this.ay = 0; this.setGrip(0.15);
     if (this.melee) this.guard(0.15); else this.h.release(0.15);
   }
   // стойка: конец PunchKick_Enter (кулаки у подбородка; с ножом - так же, нож в правой); клипа нет (старый набор) - первый кадр удара
@@ -50,7 +66,7 @@ export class ArmsView {
     if (h.clips.guard) h.play('guard', { fade: f, from: h.clips.guard.duration - 0.02, hold: true });
     else h.play(this.id === 'knife' ? 'slashA' : 'jab', { fade: f, speed: 1e-4, hold: true });
   }
-  kick(k) { this.rec = Math.min(1.5, this.rec + k); this.h.shot(); }
+  kick(k) { this.rec = Math.min(1.5, this.rec + k); this.h.shot(); this.trig = 1; }
   swing(heavy, step) {
     const h = this.h, L = heavy ? HEAVY[this.id] : (SWING[this.id] || SWING.fist)[Math.max(0, step) % 3];
     if (!L) return;
@@ -86,6 +102,7 @@ export class ArmsView {
     // с оружием - поза прицела (наклон не нужен: группа висит на камере и наклоняется вместе с ней)
     h.move(0, 0, this.melee ? 0 : 1, 0);
     h.update(dt);
+    if (this.hands) { this.trig = Math.max(0, this.trig - dt * 7); for (let i = 0; i < 2; i++) this.hands[i].update(dt, i ? 0 : this.trig); }
     if (this.melee) this.anchor(this._k || 1);
   }
   /** где голова и кулаки в координатах героя (без его сдвига и поворота) - для следующего кадра */

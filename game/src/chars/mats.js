@@ -1,9 +1,10 @@
-// Материал людей (этап 9.2): настоящие модели Microsoft Rocketbox из .glb (models.js) - атлас цвета (альфа - волосы и ресницы,
+// Материал людей (этап 9.2, кожа - 9.3, skin.js): настоящие модели Microsoft Rocketbox из .glb (models.js) - атлас цвета (альфа - волосы и ресницы,
 // отсекается alphaTest) и атлас «RG - нормаль, B - шероховатость» (из карт нормалей и блеска Rocketbox). Освещение - PBR
 // (MeshStandardMaterial: свет фонарей и луны, отражения HDRI-окружения, тени). Кожа чуть глаже и с бликом, ткань - матовая
 // (шероховатость из карты). В атрибуте aRV старшие 4 бита - вариант (15 - автомат толпы, прячется у героев).
 // Образ Гегича из гаража (uTop/uBot) - лёгкий оттенок одежды выше/ниже пояса, только если образ выбран.
 import * as THREE from 'three';
+import { skinPatch, skinPhys } from './skin.js';
 
 function lookUniforms(u) {
   u.uTop = { value: new THREE.Vector4(1, 1, 1, 0) }; u.uBot = { value: new THREE.Vector4(1, 1, 1, 0) }; u.uShoe = { value: new THREE.Vector4(1, 1, 1, 0) };
@@ -36,18 +37,20 @@ function patch(sh, u) {
     .replace('#include <color_fragment>', `#include <color_fragment>
 { float up = step( uReg.x + 0.4, vH ); vec4 tc = mix( uBot, uTop, up ); float l = dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) );
   diffuseColor.rgb = mix( diffuseColor.rgb, l * tc.rgb * 1.9, tc.a * 0.35 ); }`)
-    .replace('#include <normal_fragment_maps>', NRM_PACKED)
+    .replace('#include <normal_fragment_maps>', NRM_PACKED + '\n// SKN')
     .replace('#include <roughnessmap_fragment>', ROUGH_PACKED);
 }
 
-/** Материал героя из .glb: albedo - атлас цвета, nmap - атлас «нормаль + шероховатость» */
+/** Материал героя из .glb: albedo - атлас цвета (альфа - класс материала), nmap - атлас «нормаль + шероховатость».
+ *  С 9.3 на Средне+ - MeshPhysicalMaterial с кожей (skin.js): поры, влажный блеск, sheen, анизотропия волос, металл, свет по контуру. */
 export function realMat(pbr, albedo, nmap) {
   const p = { map: albedo, vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide };
-  const m = pbr ? new THREE.MeshStandardMaterial(Object.assign(p, { normalMap: nmap || null, roughness: 1, metalness: 0, envMapIntensity: 0.7 })) : new THREE.MeshLambertMaterial(p);
+  const m = pbr ? skinPhys(new THREE.MeshPhysicalMaterial(Object.assign(p, { normalMap: nmap || null, roughness: 1, metalness: 0, envMapIntensity: 0.7 })), true)
+    : new THREE.MeshLambertMaterial(p);
   if (m.normalScale) m.normalScale.set(1, -1); // как у GLTFLoader без касательных (нормали в стиле glTF/OpenGL)
   m.userData.uGun = { value: 0 }; lookUniforms(m.userData);
-  m.onBeforeCompile = function (sh) { patch(sh, this.userData); };
-  m.customProgramCacheKey = function () { return 'real1' + (pbr ? 'p' : 'l') + (nmap ? 'n' : ''); };
+  m.onBeforeCompile = function (sh) { patch(sh, this.userData); if (pbr) skinPatch(sh, { cls: true }); };
+  m.customProgramCacheKey = function () { return 'real3' + (pbr ? 'p' : 'l') + (nmap ? 'n' : ''); };
   return m;
 }
 export function cloneHeroMat(m) {
