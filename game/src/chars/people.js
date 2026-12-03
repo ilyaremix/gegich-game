@@ -1,61 +1,61 @@
-// Люди в игре (этап 4): загрузка набора персонажей, герои (Гегич, ДПС, Вася), толпа прохожих и бандиты.
-// Если набор не загрузился (нет сети, старый телефон) - игра остаётся со старыми фигурками (PPL.ready = false).
-import * as THREE from 'three';
-import { loadKit, texUrl } from './kit.js';
-import { heroMat, prepTex } from './mats.js';
+// Люди в игре (этап 9.2): настоящие 3D-модели людей Microsoft Rocketbox (MIT) из .glb - Гегич, ДПС, ОМОН, Вася, гопники,
+// бандиты, прохожие и прохожие-женщины (models.js); скелет и анимации - kit.bin (UAL). Своих «человечков из фигур»
+// больше нет: пока модели не пришли, людей просто не видно (PPL.ready = false), сбой загрузки - в индикаторе в углу экрана.
+import { loadKit, kitAdd } from './kit.js';
+import { realMat } from './mats.js';
 import { Hero } from './hero.js';
 import { Crowd, FLAG } from './crowd.js';
+import { loadModels, MODELS, ROSTER } from './models.js';
 
-export { FLAG };
-export const PPL = { kit: null, ready: false, err: null, mats: {}, crowdMaps: null, nmaps: null, pbr: true };
+export { FLAG, MODELS };
+export const PPL = { kit: null, ready: false, err: null, mats: {}, maps: {}, pbr: true, men: [], women: [], loaded: [] };
+const MEN = ['man1', 'man2', 'man3'], WOMEN = ['woman1', 'woman2', 'woman3'];
 
-/** Загрузка набора и атласов под пресет качества (размер текстур: Ультра - все 1k, Высоко - Гегич 1k, иначе 512) */
+/** Загрузка: kit.bin (скелет, клипы), потом модели .glb по важности. Готово, когда пришли все (или не пришли) - но Гегич обязателен */
 export function pplLoad(renderer, preset, pbr) {
-  const big = preset === 'ultra', hi = big || preset === 'high';
   PPL.pbr = pbr;
-  const tex = (name, srgb, nearest) => new Promise((res) => {
-    const url = texUrl(name); if (!url) { res(null); return; }
-    const t = new THREE.TextureLoader().load(url, () => { renderer.initTexture(t); res(t); }, undefined, () => res(null));
-    prepTex(t, renderer, srgb);
-    if (nearest) { t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; }
-  });
-  const s1 = (k) => (k ? '1k' : '512');
-  return loadKit().then((kit) => Promise.all([
-    tex('gegich_a' + s1(hi), true), tex('cop_a' + s1(big), true), tex('vasya_a' + s1(big), true),
-    tex('crowd_m_a' + s1(big), true), tex('crowd_f_a' + s1(big), true), tex('crowd_m_r', false, true), tex('crowd_f_r', false, true),
-    pbr ? tex('body_m_n' + s1(hi), false) : null, pbr ? tex('body_f_n' + s1(hi), false) : null,
-  ]).then(([g, c, v, cm, cf, rm, rf, nm, nf]) => {
-    PPL.kit = kit; PPL.nmaps = { m: nm, f: nf };
-    PPL.mats = { gegich: heroMat(pbr, g, nm), cop: heroMat(pbr, c, nm), vasya: heroMat(pbr, v, nm) };
-    PPL.crowdMaps = { m: { a: cm, r: rm }, f: { a: cf, r: rf } };
+  const low = preset === 'low', keys = Object.keys(ROSTER).sort((a, b) => ROSTER[a].prio - ROSTER[b].prio)
+    .filter((k) => !(low && /^(man3|woman3|bandit2)$/.test(k))); // на Низко - меньше разных прохожих (память, загрузка)
+  return loadKit().then((kit) => {
+    PPL.kit = kit;
+    return loadModels(keys, (key, d) => {
+      kitAdd(kit, key, d);
+      if (d.map) renderer.initTexture(d.map);
+      if (d.nmap && pbr) renderer.initTexture(d.nmap);
+      PPL.maps[key] = { a: d.map, n: pbr ? d.nmap : null };
+      PPL.mats[key] = realMat(pbr, d.map, pbr ? d.nmap : null);
+      PPL.loaded.push(key);
+    });
+  }).then(() => {
+    PPL.men = MEN.filter((k) => PPL.mats[k]); PPL.women = WOMEN.filter((k) => PPL.mats[k]);
+    if (!PPL.mats.gegich) throw new Error('не загрузилась модель Гегича');
     PPL.ready = true;
     return PPL;
-  })).catch((e) => { PPL.err = e; if (window.console) console.error('персонажи:', e); });
+  }).catch((e) => { PPL.err = e; if (window.console) console.error('персонажи:', e); });
 }
 
+/** роли героев -> модели (если какой-то нет - Гегич) */
+const HERO_MODEL = { gegich: 'gegich', cop: 'cop', vasya: 'vasya', swat: 'swat', thug: 'thug', bandit: 'bandit', bandit2: 'bandit2' };
+/** друзья и боты-игроки - разные люди (по номеру игрока), сам игрок - всегда Гегич */
+export const PAL_MODELS = ['vasya', 'man3', 'bandit2', 'man2', 'thug'];
+export function pplModel(id) { const k = HERO_MODEL[id] || id; return PPL.mats[k] ? k : 'gegich'; }
 /** 7.17: материал настоящего автомата в руке героев (кузовной материал машин) */
 export function pplRifle(mat) { Hero.rifleMat = mat; }
-export function pplHero(id) { return new Hero(PPL.kit, id, PPL.mats[id]); }
+export function pplHero(id) { const k = pplModel(id), h = new Hero(PPL.kit, k, PPL.mats[k]); h.role = id; h.model = k; return h; }
 
 export function pplCrowd(scene, n, shadows, near) {
-  return new Crowd(PPL.kit, scene, { n, pbr: PPL.pbr, maps: PPL.crowdMaps, nmaps: PPL.nmaps, shadows, near: near || 26, far: 170 });
+  return new Crowd(PPL.kit, scene, { n, pbr: PPL.pbr, models: PPL.loaded.filter((k) => PPL.kit.geo[k + '0']), maps: PPL.maps, shadows, near: near || 26, far: 170 });
 }
 
-/* ---------- внешность прохожих: зимний Петербург, куртки и пальто тёмные, иногда яркие ---------- */
-const TOPS = [0x23262e, 0x2b3a55, 0x3c4a3a, 0x5a2a2e, 0x1d1d22, 0x6b6f78, 0xb9a27a, 0x8a5a3a, 0x355c7d, 0xc0392b, 0x2a6f6f, 0x5d4a6e, 0xd9d4c7, 0x7a1f2b, 0x3f3f46, 0xe0a030];
-const BOTS = [0x2d3e5c, 0x1d1f26, 0x28282e, 0x3d4250, 0x55565c, 0x4a3f33, 0x2b3448, 0x6b5a45];
-const SHOES = [0x1b1b1e, 0x2a2420, 0xe8e8e8, 0x3a2a20, 0x202226, 0xd8d8d8];
-const HAIRS = [0x16100c, 0x2a1a10, 0x3d2817, 0x5a3c22, 0x8a6a40, 0xc9a86a, 0x9a9a9a, 0x6b2a18];
+/* ---------- внешность прохожих: модель (мужчина или женщина), остальное - у модели своё ---------- */
 export function npcLook(i, rnd) {
-  const r = rnd || Math.random, pick = (a) => a[Math.floor(r() * a.length)];
-  const sx = r() < 0.48 ? 'f' : 'm', hat = r() < 0.28;
-  // у мужчин: 1 пробор, 2 коротко, 3 борода; у женщин: 1 длинные, 2 пучки, 3 коротко; под шапкой - коротко
-  const style = hat ? (sx === 'm' ? 2 : 3) : 1 + Math.floor(r() * 3);
-  return { sx, top: pick(TOPS), bot: pick(BOTS), shoe: pick(SHOES), hair: pick(HAIRS), skin: r() < 0.82 ? r() * 0.12 : 0.25 + r() * 0.5, style, flags: hat ? FLAG.hat : 0 };
+  const r = rnd || Math.random, f = PPL.women.length && r() < 0.46, L = f ? PPL.women : PPL.men;
+  return { sx: f ? 'f' : 'm', mdl: L.length ? L[Math.floor(r() * L.length)] : (PPL.men[0] || 'gegich'), top: 0, bot: 0, shoe: 0, hair: 0, skin: 0, style: 1, flags: 0 };
 }
-/** бандит: чёрный спортивный костюм, балаклава, перчатки, автомат */
+/** бандит: модели бандитов, автомат */
 export function banditLook(i) {
-  return { sx: 'm', top: 0x16171c, bot: 0x16171c, shoe: 0xe8e8e8, hair: 0x111111, skin: 0, style: 2, flags: FLAG.gun | FLAG.mask };
+  const L = ['bandit', 'bandit2', 'thug'].filter((k) => PPL.mats[k]);
+  return { sx: 'm', mdl: L.length ? L[(i || 0) % L.length] : 'gegich', top: 0, bot: 0, shoe: 0, hair: 0, skin: 0, style: 1, flags: FLAG.gun };
 }
 
 /* ---------- анимация героя по состоянию игрока ----------

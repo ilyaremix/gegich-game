@@ -38,6 +38,11 @@ for f in (root / 'next' / 'assets').iterdir():
     shutil.copy2(f, root / 'assets' / f.name)
     keep.add(f.name)
 shutil.copy2(root / 'next' / 'index.html', root / 'index.html')
+# 3D-модели людей (9.2): папки с версией (people/v1, v2...) - добавляем, старые не трогаем (их может ждать кэш)
+src = root / 'next' / 'people'
+if src.exists():
+    for d in src.iterdir():
+        if d.is_dir(): shutil.copytree(d, root / 'people' / d.name, dirs_exist_ok=True)
 for f in (root / 'assets').iterdir():
     if f.name not in keep: f.unlink()
 print('Прод обновлён: index.html + assets/ (файлы прошлой сборки оставлены)')

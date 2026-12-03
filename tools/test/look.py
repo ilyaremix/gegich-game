@@ -55,7 +55,7 @@ VIEWS = """(() => { const G = window.__G, RW = G.RW;
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=GL)
     ctx = b.new_context(viewport={"width": W, "height": H}, device_scale_factor=1.5, is_mobile=True, has_touch=True)
-    ctx.route("**/*", lambda r: r.continue_() if r.request.url.startswith("http://127.0.0.1") else r.abort())
+    ctx.route("**/*", lambda r: r.continue_() if r.request.url.startswith(("http://127.0.0.1", "blob:", "data:")) else r.abort())
     pg = ctx.new_page()
     pg.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
     pg.on("pageerror", lambda e: errs.append("PAGEERROR " + str(e)))

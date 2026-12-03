@@ -292,14 +292,7 @@ class Ctx {
     const wx = -xh * 0.48, ws = o.wheelS === undefined ? sd + 0.42 : o.wheelS;
     if (!Q.lite) tor(this.mb, m.black, 0, T(wx, yT + 0.2, this.z(ws), 1.05, 0, 0), 0.17, 0.022, 0, 6, 18);
     { const hz0 = this.z(rows[0] - 0.02), hy0 = yT + 0.43 + (o.dy || 0); this.seat = [wx, hy0 + 0.04, hz0 - 0.06]; }
-    if (o.driver) {
-      const hz = this.z(rows[0] - 0.02), hy = yT + 0.43 + (o.dy || 0);
-      sph(this.mb, m.skin, 0, T(wx, hy, hz), 0.115, 12, 9);
-      if (o.driver === 'gegich') sph(this.mb, mt('#2b1d14', 0.95), 0, T(wx, hy + 0.025, hz + 0.01, 0.35, 0, 0), 0.125, 12, 8, 0, PI * 0.55);
-      else if (o.driver === 'cop') { cyl(this.mb, mt('#1d2a4a', 0.7), 0, T(wx, hy + 0.1, hz), 0.13, 0.12, 0.07, 14); box(this.mb, mt('#1d2a4a', 0.7), 0, wx, hy + 0.075, hz - 0.12, 0.2, 0.02, 0.1, 0.01); }
-      else sph(this.mb, mt(o.hair || '#3a2a1e', 0.95), 0, T(wx, hy + 0.03, hz + 0.01, 0.3, 0, 0), 0.12, 10, 6, 0, PI * 0.5);
-      box(this.mb, mt((o.driver === 'gegich' && this.o.shirt) || o.shirt || '#d8d8d8', 0.9), 0, wx, yT + 0.22, hz + 0.05, 0.36, 0.3, 0.2, 0.06);
-    }
+    // 9.2: водителя из сферы и бруска больше нет - в машину садится настоящая модель человека (game.js makeCarModel, M.driver)
   }
   /** колёса: оси [{s, x - полуколея, r, w, dual, steer}], ниши колёс изнутри */
   axles(list, rimO) {

@@ -25,7 +25,7 @@ traces = []
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=GL)
     ctx = b.new_context(viewport={"width": W, "height": W // 2})
-    ctx.route("**/*", lambda r: r.continue_() if r.request.url.startswith("http://127.0.0.1") else r.abort())
+    ctx.route("**/*", lambda r: r.continue_() if r.request.url.startswith(("http://127.0.0.1", "blob:", "data:")) else r.abort())
     ctx.add_init_script("try { localStorage.setItem('gegich_onb', '1'); } catch (e) {}")
     pg = ctx.new_page(); pg.goto(url, wait_until="load", timeout=120000)
     pg.wait_for_function("document.getElementById('loading').classList.contains('hidden')", timeout=180000)

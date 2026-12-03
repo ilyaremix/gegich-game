@@ -98,12 +98,10 @@
     модуль работает и в OfflineAudioContext. В game.js объект `RA`: 4 мотора (Низко - 2), 2 сирены (Низко - 1); молчащий
     голос отключается от выхода (Web Audio его не считает). Музыка (`Snd.music`) тише, когда полиция вплотную или идёт задержание.
   - Люди (этап 4.1) - `src/chars/`, модели Quaternius Universal Base Characters + анимации Universal Animation Library 1 и 2 (CC0).
-    Набор `src/assets/chars/kit.bin` + атласы собирает `tools/assets/chars/build.py` (исходники - `tools/assets/chars/fetch.sh`,
-    нужен `cd tools/assets/chars && npm ci` - meshoptimizer): тела мужчины и женщины с более узкими плечами (ключицы сдвинуты
-    вместе с костями), одежда - сглаживание мышц под тканью, «драпировка» (куртка прямо от груди, рукава трубой, джинсы прямые),
-    раздувание по нормалям; цвет и детали (пуговицы, карманы, швы, лампасы, жилет ДПС) рисуются в атлас по 3D-координатам точки
-    тела; кудри Гегича, воротник, пуговицы, фуражка, кепка Васи, шапки прохожих, автомат - генерируются. Атлас: тело - левые 3/4
-    (u*0.75), справа пряди волос и белые образцы для навесок (цвет у вершин). Нормаль атласа: RG - нормаль, B - шероховатость.
+    С этапа 9.2 сами люди - модели Microsoft Rocketbox (.glb, см. «Люди-модели (этап 9.2)»); от Quaternius остались скелет и клипы:
+    `src/assets/chars/kit.bin` собирает `tools/assets/chars/build.py` (исходники - `tools/assets/chars/fetch.sh`, нужен
+    `cd tools/assets/chars && npm ci` - meshoptimizer): скелеты m/f (тела с более узкими плечами - `Body` + `reproportion`), клипы UAL,
+    дуло автомата. Своих нарядов, кудрей, фуражек, шапок из примитивов больше нет (код удалён).
     `kit.js` - загрузка (meshopt-декодер из three/examples), скелеты (65 костей, имена как у UE-манекена), клипы (повороты int16,
     таз - смещение от позы покоя UAL). `hero.js` - `Hero`: SkinnedMesh + AnimationMixer, ходьба/бег раздельно низ/верх тела
     (верх может целиться), позы прицела по наклону, разовые клипы `play(name, {fade, speed, hold, then})`, отдача `shot()`.
@@ -501,9 +499,8 @@
     (у них - «призраки» `R.pfoes` в толпе, с полосками), 'rfh' - друг попал в моего врага, 'rshot' - в игрока. Тесты: `tools/test/sbx.py`
     (одиночная: бег, прыжок, 6 стволов, ближний бой, 1-е лицо, прицел и полоски, РПГ, ИИ, смерть, машина; кадры шагаются `R.tick(1/30)`),
     `tools/test/sbxnet.py` (два браузера: друг с оружием, выстрелы, призраки и 'rfh', PvP, взрыв; `old=index.html` - старая версия не стартует).
-  - Графика и модели (этап 9, исправлено в 9.1): люди - снова свои наряды на телах Quaternius (Гегич, ДПС, Вася, прохожие, бандиты).
-    Модели Mixamo (Soldier/Xbot/Michelle) автор отверг - «роботы и мутанты, не Петербург»: их код остался (`tools/assets/chars/mixamo.py`,
-    `build.py --mixamo`), в сборку не входят. Руки от 1-го лица - `src/chars/arms.js` `ArmsView`: тот же Hero (Гегич) на камере, от меша
+  - Графика и модели (этап 9, исправлено в 9.1 и 9.2): люди - модели Rocketbox (9.2); Mixamo (Soldier/Xbot/Michelle) и свои наряды на
+    телах Quaternius автор отверг («роботы и мутанты», «примитивы, пластиковые волосы») - их код удалён. Руки от 1-го лица - `src/chars/arms.js` `ArmsView`: тот же Hero (Гегич) на камере, от меша
     оставлены только треугольники предплечий, кистей и пальцев (иначе плечи и шея режутся о камеру); с оружием - поза прицела
     (позиции `POSE` по стволам), кулаки и нож - стойка `guard` (конец PunchKick_Enter), камера ставится в глаза модели и тело
     доворачивается, чтобы кулаки были по центру (`anchor`); удары - клипы jab/cross/hook/upper/slash*, перезарядка - `playUpper`.
@@ -518,6 +515,27 @@
     `tools/assets/foliage2.py` (Leaf001: 3 веточки + пучок травы). Деревья отбрасывают тень с Высоко. Пост-обработка (post.js):
     `SharpenEffect` (нерезкая маска по яркости в HDR до bloom, ±30%) и `GrainEffect` (зерно после ACES) - в том же проходе, что SMAA.
     Снимки: `views.py ... trees` (дерево, снизу, куст, трава), `sbx.py ... fps` (+ `06_fps_guard`, `06_fps_knife`).
+  - Люди-модели (этап 9.2): 13 настоящих людей Microsoft Rocketbox (MIT, лицензия - `game/public/people/v1/LICENSE-Rocketbox.txt`):
+    gegich (Male_Adult_04, текстура 1024), vasya (Male_Adult_10), cop (Police_Male_03), swat (Police_Male_02), thug/bandit/bandit2
+    (Male_Adult_20/18/17), man1-3, woman1-3; остальные - 512. Конвейер: `tools/assets/people/rb_export.py` (Blender как модуль -
+    `python3 -m venv /tmp/bpyenv && /tmp/bpyenv/bin/pip install bpy`; FBX -> кости Biped переименованы в Mixamo, треугольники, LOD
+    Decimate) -> `tools/assets/people/rocketbox.py <исходники> game/public/people/v1 [ключи]` (скачивает FBX/TGA с GitHub, пересаживает
+    на скелет игры - 65 костей UE, рост 1,80 / 1,68 м, веса, атлас: плитки материалов в ряд, вторая карта RG нормаль + B шероховатость,
+    WebP, квантование KHR_mesh_quantization; пишет manifest.json). Файлы лежат в `game/public/people/v1/` (Vite копирует в next/people,
+    deploy.sh prod - в корень people/), ~7,6 МБ. Новая версия моделей - новая папка v2 и `PEOPLE_VER` (jsDelivr держит @main до 12 ч).
+    Загрузка - `src/chars/models.js`: на *.github.io сначала jsDelivr (`cdn.jsdelivr.net/gh/ilyaremix/gegich-game@main/...`, `#cdn` - и
+    локально), через 2,5 с или после ошибки - ещё и с GitHub Pages, первый целый ответ выигрывает; `splitGlb` вынимает картинки и
+    декодирует их сам (Blob -> img), дальше GLTFLoader; по 4 файла параллельно, статус каждого - `MODELS.status` (источник, КБ, мс,
+    треугольники или текст ошибки). На Низко не грузятся man3/woman3/bandit2. `people.js` `pplLoad` -> `kitAdd` (скелет, клипы, LOD:
+    key / key0 / key1) -> `realMat` (mats.js: MeshStandardMaterial, карта, нормаль, шероховатость, alphaTest для волос, тень, HDRI).
+    Без модели Гегича `PPL.ready` = false (игра идёт со старыми заглушками-пустышками). Герои: `pplHero('gegich')` - я, друзья и боты -
+    `palModel(id)` из `PAL_MODELS`, полиция - 'cop'/'swat'. Толпа `crowd.js`: InstancedMesh на модель x LOD, текстура костей - столбец на
+    модель (`uCol`), строки кадров общие; автомат из `guns3d` вклеен в кисть (вариант 15) у `ARMED`. Неподвижные люди меню и раннера,
+    водители в машинах - `personSlot(model, clip)` (game.js, заполняются, когда модели пришли; у водителя голова ставится к `V.seat`, голени
+    срезаны). Индикатор - `src/ui/modelstatus.js` (#mdlStat слева внизу: ✓/✗ по каждому файлу, источник, вес, ошибка; через 6 с
+    сворачивается в «3D-модели людей N/13 ✓», в гонке без ошибок скрыт; нажатие - развернуть). Тесты: маршруты Playwright должны
+    пропускать `blob:` и `data:` (иначе текстуры моделей не грузятся). Просмотр .glb - `game/dev/glbview.html` (файлы в game/dev/glb/,
+    не в репо), толпа и герои - charview (см. этап 4.1).
   - `src/core/prefs.js` - настройки игрока (подсказки, автогаз, наклон, вибрация, громкость, кино-камера, тряска).
   - `src/ui/` - интерфейс «Протокол» (этап 1, вариант B из макетов): `ui.css` - все экраны и HUD,
     `hud.js` - HUD гонки (читает объект RACE, пишет в DOM), `notify.js` - надписи во время игры,
@@ -584,7 +602,8 @@ python3 -I tools/test/coop.py next/index.html /tmp/coop low [webkit] [old=index.
 node tools/test/arsenal.mjs                                       # 8: арсенал и ИИ врагов без браузера
 python3 -I tools/test/sbx.py next/index.html /tmp/sbx high [webkit] [nobots] [move,weapons,melee,fps,aim,rpg,ai,death,car]  # 8: песочница в игре
 python3 -I tools/test/sbxnet.py next/index.html /tmp/sbxnet low [old=index.html] [webkit]  # 8: песочница онлайн в двух браузерах
-sh tools/assets/chars/fetch.sh /tmp/chars_src && python3 -I tools/assets/chars/build.py /tmp/chars_src game/src/assets/chars  # пересобрать персонажей (Mixamo + клипы UAL)
+sh tools/assets/chars/fetch.sh /tmp/chars_src && python3 -I tools/assets/chars/build.py /tmp/chars_src game/src/assets/chars  # скелет и клипы UAL (kit.bin)
+python3 -I tools/assets/people/rocketbox.py /tmp/rbsrc game/public/people/v1 [gegich,cop]  # люди Rocketbox -> .glb (нужен /tmp/bpyenv с bpy)
 python3 -I tools/assets/foliage2.py <папка Leaf001_1K-PNG> game/src/assets/tex   # атлас веточек и травы (ambientCG Leaf001)
 ```
 Для тестов: `cd tools/test && npm ci` (локальный брокер aedes). Хром: `/usr/bin/google-chrome`. WebKit ставится

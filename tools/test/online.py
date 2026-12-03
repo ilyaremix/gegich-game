@@ -26,7 +26,7 @@ try:
         pages = []
         for name in ("host", "guest"):
             ctx = b.new_context(viewport={"width": 915, "height": 412})
-            ctx.route("**/*", lambda r: r.continue_() if r.request.url.startswith("http://127.0.0.1") else r.abort())
+            ctx.route("**/*", lambda r: r.continue_() if r.request.url.startswith(("http://127.0.0.1", "blob:", "data:")) else r.abort())
             # этап 5.3: в гараже у обоих Газель с прокачкой и тюнингованная Жига (в онлайне должна ехать стоковая Жига, но в своём виде)
             ctx.add_init_script("try { if (!localStorage.getItem('gegich_t53')) { localStorage.setItem('gegich_t53', '1'); localStorage.setItem('gegich_profile', JSON.stringify({ money: 5000, gar: { cur: 'gazel', own: ['zhiga', 'gazel'], up: { zhiga: { eng: 5, arm: 5 }, gazel: { eng: 3 } }, cos: { zhiga: { p: 'gold', r: 'chrome', s: 'flame', k: 'tree' } }, have: { p: ['stock', 'gold'], r: ['stock', 'chrome'], s: ['none', 'flame'], k: ['none', 'bag', 'tree'], o: ['classic', 'courier'] }, look: 'courier' } })); } } catch (e) {}")
             pg = ctx.new_page(); pg.on("pageerror", lambda e, n=name: errs.append(n + ": " + str(e)))

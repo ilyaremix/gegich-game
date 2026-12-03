@@ -43,7 +43,7 @@ try:
         pages = []
         for name, src in (("host", SRC), ("guest", OLD or SRC)):
             ctx = b.new_context(viewport={"width": 915, "height": 412})
-            ctx.route("**/*", lambda r: r.continue_() if r.request.url.startswith("http://127.0.0.1") else r.abort())
+            ctx.route("**/*", lambda r: r.continue_() if r.request.url.startswith(("http://127.0.0.1", "blob:", "data:")) else r.abort())
             ctx.add_init_script("try { if (!localStorage.getItem('gegich_t720')) { localStorage.setItem('gegich_t720', '1'); localStorage.setItem('gegich_onb', '1'); localStorage.setItem('gegich_profile', '%s'); } } catch (e) {}" % json.dumps(PROF[name]))
             pg = ctx.new_page(); pg.on("pageerror", lambda e, n=name: errs.append(n + ": " + str(e)))
             pg.on("console", lambda m, n=name: errs.append(n + " console: " + m.text) if m.type == "error" and "404" not in m.text and "ERR_" not in m.text else None)

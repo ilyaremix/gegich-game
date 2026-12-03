@@ -28,7 +28,7 @@ ERRS = []; RES = {}
 
 def device(b, name, cloud=None, mock=True):
     ctx = b.new_context(viewport={"width": 915, "height": 412})
-    ctx.route("**/*", lambda r: r.continue_() if r.request.url.startswith("http://127.0.0.1") else r.abort())
+    ctx.route("**/*", lambda r: r.continue_() if r.request.url.startswith(("http://127.0.0.1", "blob:", "data:")) else r.abort())
     if mock: ctx.add_init_script(MOCK)
     if cloud is not None: ctx.add_init_script("window.__cloudData = %s;" % json.dumps(cloud))
     pg = ctx.new_page(); pg.on("pageerror", lambda e: ERRS.append(name + ': ' + str(e)))

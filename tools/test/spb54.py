@@ -26,7 +26,7 @@ def ok(c, m):
 with sync_playwright() as p:
     b = p.webkit.launch() if WK else p.chromium.launch(executable_path='/usr/bin/google-chrome', args=GL)
     ctx = b.new_context(viewport={"width": 915, "height": 412}, device_scale_factor=2, is_mobile=not WK, has_touch=True)
-    ctx.route("**/*", lambda r: r.continue_() if r.request.url.startswith("http://127.0.0.1") else r.abort())
+    ctx.route("**/*", lambda r: r.continue_() if r.request.url.startswith(("http://127.0.0.1", "blob:", "data:")) else r.abort())
     ctx.add_init_script("try { if (!sessionStorage.getItem('t54')) { sessionStorage.setItem('t54', '1'); localStorage.setItem('gegich_onb', '1'); } } catch (e) {}")  # онбординг проверяется отдельно
     pg = ctx.new_page()
     pg.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)

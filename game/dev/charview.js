@@ -3,10 +3,7 @@
 // window.__step(dt) - продвинуть анимацию, __ready - всё загружено.
 import * as THREE from 'three';
 import { bakeEnv } from '../src/render/env.js';
-import { loadKit, texUrl } from '../src/chars/kit.js';
-import { heroMat, prepTex } from '../src/chars/mats.js';
-import { Hero } from '../src/chars/hero.js';
-import { Crowd, FLAG } from '../src/chars/crowd.js';
+import { PPL, pplLoad, pplHero, pplCrowd, npcLook, banditLook } from '../src/chars/people.js'; // 9.2: настоящие модели .glb
 
 const P = Object.fromEntries(location.hash.slice(1).split('&').filter(Boolean).map((s) => s.split('=')));
 const R = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true });
@@ -28,32 +25,26 @@ g.rotation.x = -Math.PI / 2; g.receiveShadow = true; sc.add(g);
 const cam = new THREE.PerspectiveCamera(Number(P.fov || 30), innerWidth / innerHeight, 0.05, 200);
 window.__ready = false;
 const ids = (P.ids || 'gegich,cop,vasya').split(',');
-const sz = P.q === 'low' || P.q === 'medium' ? '512' : '1k';
-const loader = new THREE.TextureLoader();
-function tex(name, srgb) { return new Promise((res) => { const t = loader.load(texUrl(name), () => res(t), undefined, () => res(null)); prepTex(t, R, srgb); }); }
-const kit = await loadKit();
-const nm = { m: pbr ? await tex('body_m_n' + sz, false) : null, f: pbr ? await tex('body_f_n' + sz, false) : null };
+await pglbase();
+async function pglbase() { await pplLoad(R, P.q || 'high', pbr); }
 const heroes = [];
 let x = -(ids.length - 1) * 0.6;
 for (const id of ids) {
-  const alb = await tex(id.replace(/[01]$/, '') + '_a' + sz, true);
-  const h = new Hero(kit, id, heroMat(pbr, alb, nm[kit.geo[id].userData.sex]));
+  const h = pplHero(id);
   h.root.position.set(x, 0, 0); h.root.rotation.y = Number(P.ry === undefined ? Math.PI : P.ry); sc.add(h.root); x += 1.2;
   h.gun = !!P.gun;
   heroes.push(h);
 }
+const kit = PPL.kit;
 // толпа: #crowd=24&clip=walk
 let crowd = null; const people = [];
 if (P.crowd) {
-  const cm = { m: { a: await tex('crowd_m_a' + sz, true), r: await tex('crowd_m_r', false) }, f: { a: await tex('crowd_f_a' + sz, true), r: await tex('crowd_f_r', false) } };
-  for (const k of ['m', 'f']) { cm[k].r.minFilter = cm[k].r.magFilter = THREE.NearestFilter; cm[k].r.generateMipmaps = false; }
-  const tb = performance.now(); crowd = new Crowd(kit, sc, { n: 64, pbr, maps: cm, nmaps: nm, shadows: true, near: Number(P.near || 26) }); window.__bake = performance.now() - tb;
-  const N = Number(P.crowd), tops = [0x2b3a55, 0x7a1f2b, 0x3c4a3a, 0xb9a27a, 0x1d1d22, 0x8a8f99, 0xc0392b, 0x355c7d], bots = [0x2d3e5c, 0x1d1f26, 0x55565c, 0x6b5a45], hairs = [0x1a120c, 0x3a2414, 0x6b4a2a, 0xc9a86a, 0x888888];
+  const tb = performance.now(); crowd = pplCrowd(sc, 64, true, Number(P.near || 26)); window.__bake = performance.now() - tb;
+  const N = Number(P.crowd);
   const clips = (P.clip || 'walk,idle,phone,jog,sprint,dance,talk,aim').split(',');
   for (let i = 0; i < N; i++) {
-    const sx = i % 2 ? 'f' : 'm', fl = (i % 7 === 3 ? FLAG.hat : 0) | (sx === 'm' && i % 9 === 4 ? FLAG.gun | FLAG.mask : 0);
-    people.push({ x: (i % 8 - 3.5) * 1.1, y: 0, z: Math.floor(i / 8) * 1.6, yaw: Number(P.ry || 0), clip: clips[i % clips.length], t: i * 0.37, w2: 0,
-      look: { sx, top: tops[i % tops.length], bot: bots[i % bots.length], shoe: i % 3 ? 0xeeeeee : 0x222222, hair: hairs[i % hairs.length], skin: (i * 0.137) % 0.5, style: 1 + (i % 3), flags: fl } });
+    const look = i % 5 === 4 ? banditLook(i) : npcLook(i);
+    people.push({ x: (i % 8 - 3.5) * 1.1, y: 0, z: Math.floor(i / 8) * 1.6, yaw: Number(P.ry || 0), clip: clips[i % clips.length], t: i * 0.37, w2: 0, look });
   }
 }
 function drawCrowd() { if (!crowd) return; cam.updateMatrixWorld(); crowd.begin(cam); for (const q of people) crowd.add(q); crowd.end(); }

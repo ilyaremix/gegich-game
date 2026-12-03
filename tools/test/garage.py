@@ -31,7 +31,7 @@ def calls(pg, n=6):
 with sync_playwright() as p:
     b = (p.webkit.launch() if WK else p.chromium.launch(executable_path='/usr/bin/google-chrome', args=GL))
     ctx = b.new_context(viewport={"width": 412, "height": 915} if PORT else {"width": 915, "height": 412}, device_scale_factor=2, is_mobile=not WK, has_touch=True)
-    ctx.route("**/*", lambda r: r.continue_() if r.request.url.startswith("http://127.0.0.1") else r.abort())
+    ctx.route("**/*", lambda r: r.continue_() if r.request.url.startswith(("http://127.0.0.1", "blob:", "data:")) else r.abort())
     pg = ctx.new_page()
     pg.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
     pg.on("pageerror", lambda e: errors.append("PAGEERROR " + str(e)))

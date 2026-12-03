@@ -34,7 +34,7 @@ with sync_playwright() as p:
     if WEBKIT: b = p.webkit.launch()
     else: b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=GL)
     ctx = b.new_context(viewport={"width": 915, "height": 412}, device_scale_factor=1 if WEBKIT else 1.25, is_mobile=not WEBKIT, has_touch=not WEBKIT)
-    ctx.route("**/*", lambda r: r.continue_() if r.request.url.startswith("http://127.0.0.1") else r.abort())
+    ctx.route("**/*", lambda r: r.continue_() if r.request.url.startswith(("http://127.0.0.1", "blob:", "data:")) else r.abort())
     pg = ctx.new_page()
     pg.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
     pg.on("pageerror", lambda e: errs.append("PAGEERROR " + str(e)))

@@ -15,7 +15,7 @@ errors, warns = [], []
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
     ctx = b.new_context(viewport={"width": 915, "height": 412}, device_scale_factor=2, is_mobile=True, has_touch=True)
-    ctx.route("**/*", lambda r: r.continue_() if r.request.url.startswith("http://127.0.0.1") else r.abort())
+    ctx.route("**/*", lambda r: r.continue_() if r.request.url.startswith(("http://127.0.0.1", "blob:", "data:")) else r.abort())
     pg = ctx.new_page()
     pg.on("console", lambda m: (errors if m.type == "error" else warns if m.type == "warning" else []).append(m.text))
     pg.on("pageerror", lambda e: errors.append("PAGEERROR " + str(e)))

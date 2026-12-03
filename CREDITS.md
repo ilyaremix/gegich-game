@@ -46,17 +46,21 @@
 | bark_brown_02 | Poly Haven | CC0 | кора деревьев (`bark_*`) |
 | Leaf001 | ambientCG | CC0 | лист, из которого собраны веточки листвы деревьев и кустов и пучки травы (`twig_*`, `tools/assets/foliage2.py`) |
 | Атлас петербургских фасадов | свой (рисуется скриптом `tools/assets/facade_atlas.py`) | - | окна, наличники, балконы, витрины, парадные (`facade_*`) |
-| Universal Base Characters [Standard] (тела Superhero Male/Female, причёски, брови, глаза) | Quaternius | CC0 | все люди: Гегич, ДПС, Вася, прохожие, бандиты (`game/src/assets/chars/`, собираются скриптом `tools/assets/chars/build.py`) |
-| Universal Animation Library | Quaternius | CC0 | анимации людей: стойка, ходьба, бег, прицел и стрельба, посадка в машину, падение и вставание, танец, сальто и др. |
+| Microsoft Rocketbox Avatar Library: Male_Adult_04, 10, 20, 18, 17, 02, 08, 12; Female_Adult_04, 07, 01; Police_Male_03, 02 | Microsoft (Rocketbox) | MIT | все люди (с этапа 9.2): Гегич, Вася, ДПС, ОМОН, бандиты, прохожие - `game/public/people/v1/*.glb`, перегнаны скриптами `tools/assets/people/rb_export.py` и `rocketbox.py` |
+| Universal Base Characters [Standard] (только скелет и пропорции) | Quaternius | CC0 | скелет, на который пересажены модели Rocketbox (`kit.bin`, `tools/assets/chars/build.py`) |
+| Universal Animation Library | Quaternius | CC0 | анимации людей: стойка, ходьба, бег, прицел и стрельба, посадка в машину, падение и вставание, удары, танец, сальто и др. |
 | Universal Animation Library 2 | Quaternius | CC0 | анимации: удар машиной, полёт и падение, вставание, разговор по телефону, бросок, испуг |
-| Одежда, кудри Гегича, фуражка ДПС, кепка Васи, шапки | свои (генерируются скриптом `tools/assets/chars/build.py` поверх тел Quaternius) | - | наряды персонажей |
 | Оружие (Desert Eagle, АК-74У, дробовик, РПГ-7 с выстрелом, нож) | своё (профили и тела вращения, `game/src/chars/guns3d.js`) | - | оружие в руках и от первого лица |
 | Деревья, кусты, трава | свои (генератор `game/src/world/trees.js` + атлас из Leaf001) | - | зелень города |
 
 Источники: https://polyhaven.com и https://ambientcg.com (все текстуры - CC0). Переведены в WebP 1024 и 512, нормаль и шероховатость
 упакованы в одну карту.
 
-Персонажи Quaternius: https://quaternius.com/packs/universalbasecharacters.html, https://quaternius.com/packs/universalanimationlibrary.html,
+Люди Microsoft Rocketbox: https://github.com/microsoft/Microsoft-Rocketbox (лицензия MIT, Copyright (c) Microsoft Corporation;
+текст лицензии - `game/public/people/v1/LICENSE-Rocketbox.txt`). Из FBX + TGA перегнаны в .glb: скелет игры, LOD, текстуры WebP (цвет; нормаль + шероховатость в одной карте).
+В игре грузятся с jsDelivr (копия этого репозитория) или с GitHub Pages; на экране - индикатор «3D-модели людей».
+
+Скелет и анимации Quaternius: https://quaternius.com/packs/universalbasecharacters.html, https://quaternius.com/packs/universalanimationlibrary.html,
 https://quaternius.com/packs/universalanimationlibrary2.html (лицензия CC0 1.0 в каждом архиве). Файлы взяты из CC0-копий на GitHub
 (https://github.com/NafisRayan/Animate-Rigged-Humanoid-No-Blender - Universal Base Characters [Standard];
 https://github.com/tilakpatell/tilakverse-assets - Universal Animation Library 1 и 2), скрипт загрузки `tools/assets/chars/fetch.sh`.

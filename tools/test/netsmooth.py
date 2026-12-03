@@ -78,7 +78,7 @@ def run(build, tag):
             pages = []
             for name in ("host", "guest"):
                 ctx = b.new_context(viewport={"width": 760, "height": 340})
-                ctx.route("**/*", lambda r: r.continue_() if r.request.url.startswith("http://127.0.0.1") else r.abort())
+                ctx.route("**/*", lambda r: r.continue_() if r.request.url.startswith(("http://127.0.0.1", "blob:", "data:")) else r.abort())
                 ctx.add_init_script("try { localStorage.setItem('gegich_onb', '1'); } catch (e) {}")
                 pg = ctx.new_page(); pg.on("pageerror", lambda e, n=name: errs.append(n + ": " + str(e)))
                 pg.goto(url, wait_until="load", timeout=120000); pages.append(pg)

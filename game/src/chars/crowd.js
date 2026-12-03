@@ -1,18 +1,23 @@
-// Толпа (этап 4): прохожие и бандиты - InstancedMesh, анимация запечена в текстуру костей.
-// Каждый кадр - один вызов отрисовки на сетку (мужчины/женщины x ближние/дальние), тень - только у ближних.
-// Пальцы и «листовые» кости слиты с кистью/стопой: 23 кости, матрица кости - 3 текселя RGBA16F в строке кадра.
-// У экземпляра: матрица, кадр текущего клипа и прошлого (плавный переход), цвета верха, низа, обуви и волос,
-// тон кожи, вариант причёски, флаги (1 - автомат, 2 - шапка, 4 - балаклава и перчатки).
+// Толпа (этап 4, модели - этап 9.2): прохожие, бандиты, пешие ДПС и ОМОН - InstancedMesh, анимация запечена в текстуру костей.
+// Модели - настоящие люди Microsoft Rocketbox (.glb, models.js): у каждой своя пара сеток (ближняя lod0 и дальняя lod1) и свой
+// атлас; рисуются только сетки, у которых в кадре есть люди (count 0 - без вызова). Тень - у ближних.
+// Пальцы слиты с кистью: 23 кости, матрица кости - 3 текселя RGBA16F. У каждой модели свой скелет (рост, длина рук) -
+// своя полоса столбцов в текстуре костей (uCol), строки - кадры клипов (одинаковые у всех моделей).
+// У экземпляра: матрица, кадр текущего клипа и прошлого (плавный переход), флаги (1 - автомат в руках).
 import * as THREE from 'three';
+import { akGeo } from './guns3d.js';
+import { GUN_LOCAL } from './models.js';
+import { NRM_PACKED, ROUGH_PACKED } from './mats.js';
 
 const BONES = ['root', 'pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head', 'clavicle_l', 'upperarm_l', 'lowerarm_l', 'hand_l',
   'clavicle_r', 'upperarm_r', 'lowerarm_r', 'hand_r', 'thigh_l', 'calf_l', 'foot_l', 'ball_l', 'thigh_r', 'calf_r', 'foot_r', 'ball_r'];
 export const CROWD_CLIPS = ['walk', 'jog', 'sprint', 'idle', 'phone', 'talk', 'look', 'airfall', 'impact', 'death', 'getup', 'scared', 'dance', 'aim', 'shoot', 'knock', 'no', 'cheer',
   'jab', 'cross', 'kick', 'crouch', 'hithead', 'death2']; // этап 8: ближний бой, укрытие, попадание в голову, вторая смерть
 export const FLAG = { gun: 1, hat: 2, mask: 4 };
+/** у кого в толпе бывает автомат (у остальных его сетки нет - меньше вершин) */
+const ARMED = new Set(['cop', 'swat', 'bandit', 'bandit2', 'thug', 'gegich']);
 
 function compactIndex(S) {
-  // имя кости -> номер в BONES (пальцы -> кисть, «листья» -> родитель)
   const map = new Uint8Array(S.names.length);
   S.names.forEach((n, i) => {
     let k = BONES.indexOf(n);
@@ -28,39 +33,65 @@ function compactIndex(S) {
   return map;
 }
 
-/** Копия геометрии с суставами в нумерации толпы (веса одинаковых костей складываются) */
-function crowdGeometry(geo, S) {
-  const map = compactIndex(S), g = new THREE.BufferGeometry(), J = geo.attributes.skinIndex.array, W = geo.attributes.skinWeight.array, n = J.length / 4;
-  for (const k of ['position', 'normal', 'uv', 'color', 'aRV']) g.setAttribute(k, geo.attributes[k]); // общие с набором, без копий
-  g.setIndex(geo.index); g.boundingSphere = geo.boundingSphere;
+let GUN = null;
+/** автомат толпы: сетка guns3d.js в кисти hand_r (поза покоя модели), вариант 15 (виден по флагу), цвет - в вершинах */
+function gunPart(S) {
+  if (!GUN) GUN = akGeo();
+  const hi = S.idx.hand_r, hand = new THREE.Matrix4().fromArray(S.ibm, hi * 16).invert().multiply(GUN_LOCAL);
+  const g = GUN, n = g.attributes.position.count, P = new Float32Array(n * 3), N = new Float32Array(n * 3), v = new THREE.Vector3(), nm = new THREE.Matrix3().getNormalMatrix(hand);
+  for (let i = 0; i < n; i++) {
+    v.fromBufferAttribute(g.attributes.position, i).applyMatrix4(hand); P.set([v.x, v.y, v.z], i * 3);
+    v.fromBufferAttribute(g.attributes.normal, i).applyMatrix3(nm).normalize(); N.set([v.x, v.y, v.z], i * 3);
+  }
+  const C = new Uint8Array(n * 3), c = g.attributes.color; for (let i = 0; i < n * 3; i++) C[i] = Math.round(Math.min(1, c.array[i]) * 255);
+  return { n, P, N, C, I: g.index.array, bone: BONES.indexOf('hand_r') };
+}
+
+/** Геометрия толпы из сетки .glb: суставы в нумерации толпы (веса одинаковых костей складываются), + автомат у вооружённых */
+function crowdGeometry(geo, S, armed) {
+  const map = compactIndex(S), A = geo.attributes, n0 = A.position.count, gun = armed ? gunPart(S) : null, n = n0 + (gun ? gun.n : 0);
+  const P = new Float32Array(n * 3), N = new Float32Array(n * 3), UV = new Float32Array(n * 2), C = new Uint8Array(n * 3).fill(255), RV = new Uint8Array(n);
   const J2 = new Uint8Array(n * 4), W2 = new Uint8Array(n * 4);
-  for (let v = 0; v < n; v++) {
+  for (let v = 0; v < n0; v++) {
+    P[v * 3] = A.position.getX(v); P[v * 3 + 1] = A.position.getY(v); P[v * 3 + 2] = A.position.getZ(v);
+    N[v * 3] = A.normal.getX(v); N[v * 3 + 1] = A.normal.getY(v); N[v * 3 + 2] = A.normal.getZ(v);
+    UV[v * 2] = A.uv.getX(v); UV[v * 2 + 1] = A.uv.getY(v);
     const acc = new Map();
-    for (let k = 0; k < 4; k++) { const w = W[v * 4 + k]; if (!w) continue; const b = map[J[v * 4 + k]]; acc.set(b, (acc.get(b) || 0) + w); }
+    for (let k = 0; k < 4; k++) { const w = A.skinWeight.getComponent(v, k); if (!w) continue; const b = map[A.skinIndex.getComponent(v, k)]; acc.set(b, (acc.get(b) || 0) + w); }
     const list = [...acc.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4);
     let s = 0; list.forEach(([, w]) => (s += w));
-    list.forEach(([b, w], k) => { J2[v * 4 + k] = b; W2[v * 4 + k] = Math.round(w / s * 255); });
+    list.forEach(([b, w], k) => { J2[v * 4 + k] = b; W2[v * 4 + k] = Math.round(w / (s || 1) * 255); });
     let t = 0; for (let k = 0; k < 4; k++) t += W2[v * 4 + k]; W2[v * 4] += 255 - t;
   }
-  g.setAttribute('skinIndex', new THREE.BufferAttribute(J2, 4));
-  g.setAttribute('skinWeight', new THREE.BufferAttribute(W2, 4, true));
+  const I0 = geo.index.array, ni = I0.length + (gun ? gun.I.length : 0), I = n > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+  I.set(I0);
+  if (gun) {
+    P.set(gun.P, n0 * 3); N.set(gun.N, n0 * 3); C.set(gun.C, n0 * 3);
+    for (let v = n0; v < n; v++) { RV[v] = 15 * 16 + 2; J2[v * 4] = gun.bone; W2[v * 4] = 255; }
+    for (let i = 0; i < gun.I.length; i++) I[I0.length + i] = gun.I[i] + n0;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(UV, 2)); g.setAttribute('color', new THREE.BufferAttribute(C, 3, true));
+  g.setAttribute('aRV', new THREE.BufferAttribute(RV, 1));
+  g.setAttribute('skinIndex', new THREE.BufferAttribute(J2, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(W2, 4, true));
+  g.setIndex(new THREE.BufferAttribute(I, 1)); g.computeBoundingSphere();
   return g;
 }
 
-/** Текстура костей: строки - кадры клипов CROWD_CLIPS для мужчины и женщины подряд */
-function bakeBones(kit) {
-  const rows = [], index = { m: {}, f: {} };
-  let total = 0;
-  for (const sx of ['m', 'f']) for (const c of CROWD_CLIPS) { const cl = kit.clips[sx][c]; if (!cl) continue; index[sx][c] = { row: total, n: cl.userData.n, fps: cl.userData.fps, loop: cl.userData.loop, dur: cl.duration }; total += cl.userData.n; }
-  const W = BONES.length * 3, data = new Uint16Array(W * total * 4), toHalf = THREE.DataUtils.toHalfFloat;
-  // без AnimationMixer: ключи клипов стоят ровно на кадрах (или один ключ на весь клип) - берём значения напрямую
+/** Текстура костей: столбцы - модели (по 23 x 3 текселя), строки - кадры клипов CROWD_CLIPS (у всех моделей одни и те же) */
+function bakeBones(kit, models) {
+  const index = {}; let total = 0;
+  const S0 = kit.clips[models[0]];
+  for (const c of CROWD_CLIPS) { const cl = S0[c]; if (!cl) continue; index[c] = { row: total, n: cl.userData.n, fps: cl.userData.fps, loop: cl.userData.loop, dur: cl.duration }; total += cl.userData.n; }
+  const BW = BONES.length * 3, W = BW * models.length, data = new Uint16Array(W * total * 4), toHalf = THREE.DataUtils.toHalfFloat;
   const q = new THREE.Quaternion(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), tmp = new THREE.Matrix4();
-  for (const sx of ['m', 'f']) {
-    const S = kit.skel[sx], bi = BONES.map((n) => S.idx[n]), par = BONES.map((n) => BONES.indexOf(S.names[S.parent[S.idx[n]]]));
+  models.forEach((md, mi) => {
+    const S = kit.skel[md], bi = BONES.map((n) => S.idx[n]), par = BONES.map((n) => BONES.indexOf(S.names[S.parent[S.idx[n]]]));
     const inv = bi.map((i) => new THREE.Matrix4().fromArray(S.ibm, i * 16)), world = BONES.map(() => new THREE.Matrix4()), local = new THREE.Matrix4();
     for (const c of CROWD_CLIPS) {
-      const ix = index[sx][c]; if (!ix) continue;
-      const tr = {}; kit.clips[sx][c].tracks.forEach((t) => { tr[t.name] = t; });
+      const ix = index[c]; if (!ix) continue;
+      const tr = {}; kit.clips[md][c].tracks.forEach((t) => { tr[t.name] = t; });
       for (let f = 0; f < ix.n; f++) {
         const row = ix.row + f;
         for (let k = 0; k < BONES.length; k++) {
@@ -69,36 +100,30 @@ function bakeBones(kit) {
           if (pt) { const o = (pt.times.length > 1 ? Math.min(f, pt.times.length - 1) : 0) * 3; v.set(pt.values[o], pt.values[o + 1], pt.values[o + 2]); } else v.fromArray(S.t[b]);
           local.compose(v, q, one);
           if (par[k] >= 0) world[k].multiplyMatrices(world[par[k]], local); else world[k].copy(local);
-          tmp.multiplyMatrices(world[k], inv[k]); const e = tmp.elements, o = (row * W + k * 3) * 4;
+          tmp.multiplyMatrices(world[k], inv[k]); const e = tmp.elements, o = (row * W + mi * BW + k * 3) * 4;
           for (let r = 0; r < 3; r++) { data[o + r * 4] = toHalf(e[r]); data[o + r * 4 + 1] = toHalf(e[4 + r]); data[o + r * 4 + 2] = toHalf(e[8 + r]); data[o + r * 4 + 3] = toHalf(e[12 + r]); }
         }
       }
     }
-  }
+  });
   const tex = new THREE.DataTexture(data, W, total, THREE.RGBAFormat, THREE.HalfFloatType);
   tex.minFilter = tex.magFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
-  return { tex, index, rows: total };
+  return { tex, index, rows: total, cols: W };
 }
 
 const VERT_PARS = `
 uniform highp sampler2D uBones;
+uniform float uCol;
 attribute vec4 skinIndex;
 attribute vec4 skinWeight;
 attribute float aRV;
 attribute vec4 iAnim;
-attribute vec4 iC0;
-attribute vec4 iC1;
 attribute vec4 iC2;
-attribute vec4 iC3;
 varying float vReg;
-varying vec4 vC0;
-varying vec4 vC1;
-varying vec4 vC2;
-varying vec4 vC3;
 mat4 crowdM = mat4( 1.0 );
 bool cShow = true, cDone = false;
 mat4 crowdBone( float row, float b ) {
-  int x = int( b + 0.5 ) * 3; int y = int( row + 0.5 );
+  int x = int( b + 0.5 ) * 3 + int( uCol + 0.5 ); int y = int( row + 0.5 );
   vec4 r0 = texelFetch( uBones, ivec2( x, y ), 0 ), r1 = texelFetch( uBones, ivec2( x + 1, y ), 0 ), r2 = texelFetch( uBones, ivec2( x + 2, y ), 0 );
   return mat4( r0.x, r1.x, r2.x, 0.0, r0.y, r1.y, r2.y, 0.0, r0.z, r1.z, r2.z, 0.0, r0.w, r1.w, r2.w, 1.0 );
 }
@@ -110,129 +135,104 @@ void crowdPrep() {
   cDone = true;
   crowdM = crowdSkin( iAnim.x );
   if ( iAnim.z > 0.002 ) crowdM = crowdM * ( 1.0 - iAnim.z ) + crowdSkin( iAnim.y ) * iAnim.z;
-  float cVar = floor( aRV / 16.0 + 0.01 ), cIVar = floor( iC1.a * 255.0 + 0.5 ), cFl = floor( iC2.a * 255.0 + 0.5 );
-  cShow = cVar < 0.5 || abs( cVar - cIVar ) < 0.5 || ( cVar > 14.5 && mod( cFl, 2.0 ) > 0.5 ) || ( abs( cVar - HATVAR ) < 0.5 && mod( floor( cFl / 2.0 ), 2.0 ) > 0.5 );
+  float cVar = floor( aRV / 16.0 + 0.01 ), cFl = floor( iC2.a * 255.0 + 0.5 );
+  cShow = cVar < 14.5 || mod( cFl, 2.0 ) > 0.5;
 }
 `;
-
-function patchVertex(sh, hatVar) {
-  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n#define HATVAR ' + hatVar.toFixed(1) + '\n' + VERT_PARS)
-    .replace('#include <begin_vertex>', '#include <begin_vertex>\ncrowdPrep();\ntransformed = cShow ? ( crowdM * vec4( transformed, 1.0 ) ).xyz : vec3( 0.0 );\nvReg = mod( aRV, 16.0 ); vC0 = iC0; vC1 = iC1; vC2 = iC2; vC3 = iC3;');
+function patchVertex(sh, u) {
+  sh.uniforms.uBones = u.uBones; sh.uniforms.uCol = u.uCol;
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + VERT_PARS)
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\ncrowdPrep();\ntransformed = cShow ? ( crowdM * vec4( transformed, 1.0 ) ).xyz : vec3( 0.0 );\nvReg = mod( aRV, 16.0 );');
 }
 
-const FRAG = `
-uniform sampler2D uRegion;
-varying float vReg;
-varying vec4 vC0;
-varying vec4 vC1;
-varying vec4 vC2;
-varying vec4 vC3;
-`;
-const FRAG_TINT = `
-{
-  float cFl = floor( vC2.a * 255.0 + 0.5 ); bool mask = mod( floor( cFl / 4.0 ), 2.0 ) > 0.5;
-  vec3 cTop = pow( vC0.rgb, vec3( 2.2 ) ), cBot = pow( vC1.rgb, vec3( 2.2 ) ), cShoe = pow( vC2.rgb, vec3( 2.2 ) ), cHair = pow( vC3.rgb, vec3( 2.2 ) );
-  vec3 skin = mask ? vec3( 0.0025 ) : mix( vec3( 1.0 ), vec3( 0.36, 0.22, 0.13 ), vC0.a );
-  vec3 tint = vec3( 1.0 );
-  if ( vReg < 0.5 ) {
-    float code = texture2D( uRegion, vMapUv ).r;
-    tint = code < 0.125 ? skin : code < 0.375 ? cTop : code < 0.625 ? cBot : code < 0.875 ? cShoe : skin;
-  } else if ( vReg < 1.5 ) tint = cHair;
-  else if ( vReg > 2.5 ) tint = cBot * 1.3;
-  diffuseColor.rgb *= tint;
-}
-`;
-const NRM = `
-#ifdef USE_NORMALMAP_TANGENTSPACE
-	vec4 nrT = texture2D( normalMap, vNormalMapUv );
-	vec3 mapN = vec3( nrT.xy * 2.0 - 1.0, 0.0 );
-	mapN.z = sqrt( saturate( 1.0 - dot( mapN.xy, mapN.xy ) ) );
-	mapN.xy *= normalScale;
-	normal = normalize( tbn * mapN );
-#endif
-`;
-
-function crowdMaterial(pbr, map, region, nmap, bones, hatVar) {
-  const p = { map, vertexColors: true };
-  const m = pbr ? new THREE.MeshStandardMaterial(Object.assign(p, { normalMap: nmap || null, roughness: 1, metalness: 0, envMapIntensity: 0.5 })) : new THREE.MeshLambertMaterial(p);
+function crowdMaterial(pbr, map, nmap, u) {
+  const p = { map, vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide };
+  const m = pbr ? new THREE.MeshStandardMaterial(Object.assign(p, { normalMap: nmap || null, roughness: 1, metalness: 0, envMapIntensity: 0.6 })) : new THREE.MeshLambertMaterial(p);
+  if (m.normalScale) m.normalScale.set(1, -1);
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uBones = { value: bones }; sh.uniforms.uRegion = { value: region };
-    patchVertex(sh, hatVar);
+    patchVertex(sh, u);
     sh.vertexShader = sh.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\ncrowdPrep();\nobjectNormal = normalize( mat3( crowdM ) * objectNormal );');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + FRAG)
-      .replace('#include <color_fragment>', '#include <color_fragment>\n' + FRAG_TINT)
-      .replace('#include <normal_fragment_maps>', NRM)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n#ifdef USE_NORMALMAP_TANGENTSPACE\nroughnessFactor = texture2D( normalMap, vNormalMapUv ).b;\n#endif');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vReg;')
+      .replace('#include <map_fragment>', '#include <map_fragment>\nif ( vReg > 1.5 ) diffuseColor = vec4( vColor.rgb, 1.0 );') // автомат - цвет вершин без текстуры
+      .replace('#include <color_fragment>', 'if ( vReg < 1.5 ) {\n#include <color_fragment>\n}')
+      .replace('#include <normal_fragment_maps>', NRM_PACKED)
+      .replace('#include <roughnessmap_fragment>', ROUGH_PACKED + '\nif ( vReg > 1.5 ) roughnessFactor = 0.42;');
   };
-  m.customProgramCacheKey = () => 'crowd' + (pbr ? 'p' : 'l') + (nmap ? 'n' : '') + hatVar;
+  m.customProgramCacheKey = () => 'crowdReal' + (pbr ? 'p' : 'l') + (nmap ? 'n' : '');
   return m;
 }
-function crowdDepth(bones, hatVar) {
+function crowdDepth(u) {
   const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
-  m.onBeforeCompile = (sh) => { sh.uniforms.uBones = { value: bones }; patchVertex(sh, hatVar); };
-  m.customProgramCacheKey = () => 'crowdDepth' + hatVar;
+  m.onBeforeCompile = (sh) => { patchVertex(sh, u); };
+  m.customProgramCacheKey = () => 'crowdDepthR';
   return m;
 }
 
 export class Crowd {
-  /** kit, opts: { n - сколько людей, pbr, maps: {m: {a, r}, f: {a, r}}, nmaps: {m, f}, shadows, near (м до дальней сетки), far } */
+  /** kit, opts: { n - сколько людей, pbr, models: [ключи моделей толпы], maps: {ключ: {a, n}}, shadows, near (м до дальней сетки), far } */
   constructor(kit, scene, opts) {
     this.kit = kit; this.n = opts.n; this.near = opts.near || 26; this.far = opts.far || 160;
-    this.bake = bakeBones(kit);
+    this.models = opts.models.slice();
+    this.bake = bakeBones(kit, this.models);
     this.meshes = {}; this.list = [];
     const shadows = !!opts.shadows;
-    for (const sx of ['m', 'f']) {
-      const hatVar = kit.meta['crowd_' + sx + '0'].vars || 4;
+    this.models.forEach((md, mi) => {
+      const u = { uBones: { value: this.bake.tex }, uCol: { value: mi * BONES.length * 3 } }, S = kit.skel[md];
+      const depth = shadows ? crowdDepth(u) : null;
       for (const lod of [0, 1]) {
-        const id = 'crowd_' + sx + lod, S = kit.skel[sx], geo = crowdGeometry(kit.geo[id], S), n = this.n;
-        const mat = crowdMaterial(opts.pbr, opts.maps[sx].a, opts.maps[sx].r, lod === 0 && opts.pbr ? opts.nmaps[sx] : null, this.bake.tex, hatVar);
+        const id = md + lod, src = kit.geo[id]; if (!src) continue;
+        const geo = crowdGeometry(src, S, ARMED.has(md)), n = this.n;
+        const mat = crowdMaterial(opts.pbr, opts.maps[md].a, lod === 0 && opts.pbr ? opts.maps[md].n : null, u);
         const im = new THREE.InstancedMesh(geo, mat, n);
         im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
         const at = (name, arr, size, norm) => { const a = new THREE.InstancedBufferAttribute(arr, size, norm); a.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(name, a); return a; };
-        im.userData = { anim: at('iAnim', new Float32Array(n * 4), 4), c0: at('iC0', new Uint8Array(n * 4), 4, true), c1: at('iC1', new Uint8Array(n * 4), 4, true), c2: at('iC2', new Uint8Array(n * 4), 4, true), c3: at('iC3', new Uint8Array(n * 4), 4, true), k: 0, sx, lod };
-        im.frustumCulled = false; im.count = 0;
+        im.userData = { anim: at('iAnim', new Float32Array(n * 4), 4), c2: at('iC2', new Uint8Array(n * 4), 4, true), k: 0, md, lod };
+        im.frustumCulled = false; im.count = 0; im.visible = false;
         im.castShadow = shadows && lod === 0; im.receiveShadow = !!opts.pbr;
-        if (im.castShadow) im.customDepthMaterial = crowdDepth(this.bake.tex, hatVar);
+        if (im.castShadow) im.customDepthMaterial = depth;
         im.name = id; scene.add(im); this.meshes[id] = im; this.list.push(im);
       }
-    }
+    });
     this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._e = new THREE.Euler(0, 0, 0, 'YXZ'); this._v = new THREE.Vector3(); this._s = new THREE.Vector3(1, 1, 1);
     this._fr = new THREE.Frustum(); this._pm = new THREE.Matrix4(); this._sp = new THREE.Sphere(new THREE.Vector3(), 1.3);
   }
-  /** Строка кадра клипа во времени t (с) */
-  row(sx, clip, t) {
-    const ix = this.bake.index[sx][clip] || this.bake.index[sx].idle;
+  /** Строка кадра клипа во времени t (с) - одинакова у всех моделей */
+  row(md, clip, t) {
+    const ix = this.bake.index[clip] || this.bake.index.idle;
     let f = t * ix.fps;
     if (ix.loop) { const L = ix.n - 1; f = ((f % L) + L) % L; } else f = Math.min(Math.max(0, f), ix.n - 1);
     return ix.row + Math.floor(f);
   }
-  dur(sx, clip) { const ix = this.bake.index[sx][clip]; return ix ? ix.dur : 1; }
+  dur(md, clip) { const ix = this.bake.index[clip]; return ix ? ix.dur : 1; }
   begin(cam) {
     for (const im of this.list) im.userData.k = 0;
     this._pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this._fr.setFromProjectionMatrix(this._pm); this.cam = cam.position;
   }
-  /** p: {x, y, z, yaw, pitch(наклон тела вперёд), look: {sx, top, bot, shoe, hair (0xRRGGBB), skin 0..1, style, flags}, clip, t, clip2, t2, w2} */
+  /** модель экземпляра: look.mdl, если загружена; иначе первая подходящего пола */
+  model(L) {
+    if (L.mdl && this.meshes[L.mdl + '0']) return L.mdl;
+    const want = L.sx === 'f' ? /^woman/ : /^man/; return this.models.find((k) => want.test(k)) || this.models[0];
+  }
+  /** p: {x, y, z, yaw, pitch(наклон тела вперёд), look: {sx, mdl, flags}, clip, t, clip2, t2, w2} */
   add(p) {
     const L = p.look, dx = p.x - this.cam.x, dz = p.z - this.cam.z, d2 = dx * dx + dz * dz;
     if (d2 > this.far * this.far) return false;
     this._sp.center.set(p.x, p.y + 0.9, p.z);
     if (!this._fr.intersectsSphere(this._sp)) return false;
-    const im = this.meshes['crowd_' + L.sx + (d2 < this.near * this.near ? 0 : 1)], u = im.userData, k = u.k;
+    const md = this.model(L), im = this.meshes[md + (d2 < this.near * this.near ? 0 : 1)] || this.meshes[md + '0'], u = im.userData, k = u.k;
     if (k >= this.n) return false;
     u.k++;
     this._e.set(p.pitch || 0, (p.yaw || 0) + Math.PI, p.roll || 0); this._q.setFromEuler(this._e); this._v.set(p.x, p.y, p.z);
     this._m.compose(this._v, this._q, this._s); im.setMatrixAt(k, this._m);
     const a = u.anim.array, o = k * 4;
-    a[o] = this.row(L.sx, p.clip, p.t); a[o + 1] = p.w2 > 0 ? this.row(L.sx, p.clip2, p.t2) : a[o]; a[o + 2] = p.w2 > 0 ? p.w2 : 0; a[o + 3] = 0;
-    const put = (arr, hex, al) => { arr[o] = (hex >> 16) & 255; arr[o + 1] = (hex >> 8) & 255; arr[o + 2] = hex & 255; arr[o + 3] = al; };
-    put(u.c0.array, L.top, Math.round((L.skin || 0) * 255)); put(u.c1.array, L.bot, L.style || 1);
-    put(u.c2.array, L.shoe, L.flags || 0); put(u.c3.array, L.hair, 0);
+    a[o] = this.row(md, p.clip, p.t); a[o + 1] = p.w2 > 0 ? this.row(md, p.clip2, p.t2) : a[o]; a[o + 2] = p.w2 > 0 ? p.w2 : 0; a[o + 3] = 0;
+    const c2 = u.c2.array; c2[o + 3] = L.flags || 0;
     return true;
   }
   end() {
     for (const im of this.list) {
       const u = im.userData; im.count = u.k;
-      if (u.k) { im.instanceMatrix.needsUpdate = true; u.anim.needsUpdate = u.c0.needsUpdate = u.c1.needsUpdate = u.c2.needsUpdate = u.c3.needsUpdate = true; }
+      if (u.k) { im.instanceMatrix.needsUpdate = true; u.anim.needsUpdate = u.c2.needsUpdate = true; }
       im.visible = u.k > 0;
     }
   }

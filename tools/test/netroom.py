@@ -74,7 +74,7 @@ def wsmap(i):
 
 def open_page(b, build, i, name):
     ctx = b.new_context(viewport={"width": 640, "height": 300})
-    ctx.route("**/*", lambda r: r.continue_() if r.request.url.startswith("http://127.0.0.1") else r.abort())
+    ctx.route("**/*", lambda r: r.continue_() if r.request.url.startswith(("http://127.0.0.1", "blob:", "data:")) else r.abort())
     ctx.add_init_script(wsmap(i))
     pg = ctx.new_page(); pg.on("pageerror", lambda e, n=name: ERRS.append(n + ": " + str(e)))
     pg.goto(url_of(build), wait_until="load", timeout=120000)

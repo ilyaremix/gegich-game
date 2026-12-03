@@ -25,7 +25,7 @@ PRE = """const G = window.__G, R = G.RACE, me = R.me, dt = 1 / 15;
 with sync_playwright() as p:
     b = p.webkit.launch() if ENGINE == "webkit" else p.chromium.launch(executable_path="/usr/bin/google-chrome", args=GL)
     ctx = b.new_context(viewport={"width": 915, "height": 412}, device_scale_factor=1, has_touch=True, **({} if ENGINE == "webkit" else {"is_mobile": True}))
-    ctx.route("**/*", lambda r: r.continue_() if r.request.url.startswith("http://127.0.0.1") else r.abort())
+    ctx.route("**/*", lambda r: r.continue_() if r.request.url.startswith(("http://127.0.0.1", "blob:", "data:")) else r.abort())
     pg = ctx.new_page(); pg.set_default_timeout(180000)
     pg.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
     pg.on("pageerror", lambda e: errs.append("PAGEERROR " + str(e)))

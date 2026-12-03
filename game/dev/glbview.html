@@ -1,0 +1,17 @@
+<!doctype html><html><body style="margin:0;background:#222"><canvas id="c" style="width:100vw;height:100vh"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+const P = Object.fromEntries(location.hash.slice(1).split('&').filter(Boolean).map((s) => s.split('=')));
+const R = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true }); R.setSize(innerWidth, innerHeight, false); R.toneMapping = THREE.ACESFilmicToneMapping;
+const sc = new THREE.Scene(); sc.background = new THREE.Color('#556'); sc.add(new THREE.HemisphereLight('#fff', '#444', 2)); const d = new THREE.DirectionalLight('#fff', 2.5); d.position.set(2, 4, 5); sc.add(d);
+const cam = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.05, 100);
+const urls = (P.f || 'readyplayer.me.glb').split(',');
+let x = -(urls.length - 1) * 0.5;
+for (const u of urls) {
+  const g = await new GLTFLoader().loadAsync('/dev/glb/' + u);
+  const o = g.scene; o.traverse((m) => { if (/^lod/.test(m.name)) m.visible = false; if (m.isMesh && m.material.normalMap && P.nonm) { m.material.normalMap = null; m.material.needsUpdate = true; } }); const b = new THREE.Box3().setFromObject(o); const h = b.max.y - b.min.y; const s = 1.8 / h; o.scale.setScalar(s); o.position.set(x, -b.min.y * s, 0); sc.add(o); x += 1.0;
+  console.log(u, 'h', h.toFixed(3));
+}
+cam.position.set(Number(P.x || 0), Number(P.y || 1.2), Number(P.z || 4)); cam.lookAt(0, Number(P.ty || 1.0), 0); R.render(sc, cam); window.__ready = true;
+</script></body></html>

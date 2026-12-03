@@ -26,8 +26,8 @@ import { PART, PART_NAME, MB, mt as vmt, box as vbox, cyl as vcyl, sph as vsph, 
 import { VEH, vehType, vehCol } from '../vehicles/specs.js';
 import { driveGround, driveAir, bodyMotion, GEARS } from '../vehicles/drive.js';
 import { EngineVoice, SirenVoice, SquealVoice, NoiseVoice, spatial, starter, engineInput, engineProfile } from '../audio/cars.js';
-import { PPL, pplLoad, pplHero, pplRifle, pplCrowd, npcLook, banditLook, Rider, FLAG as PFLAG } from '../chars/people.js';
-import { CLOTH } from '../chars/mats.js';
+import { PPL, pplLoad, pplHero, pplRifle, pplCrowd, npcLook, banditLook, Rider, FLAG as PFLAG, PAL_MODELS, MODELS as PMODELS } from '../chars/people.js';
+import { modelStatusInit } from '../ui/modelstatus.js';
 import { playInit, playStart, playOrder, playDeliver, playHit, playEvent, playTick, playResult, playSlots } from '../play/race.js';
 import { cityInit, cityStart, cityStop, cityTick, cityAI, cityOffense, cityWash, cityHud, cityResult, cityBust, starsTxt, cityRoadCut, cityBridgeJump, cityNet } from '../play/city.js';
 import { makeSkyline, makeFarMarks, skylineUpdate } from '../render/skyline.js';
@@ -260,7 +260,7 @@ var MOBILE = Math.min(window.innerWidth, window.innerHeight) < 600;
 
 var renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('gl'), antialias: QL.Q.p.aa, powerPreference: 'high-performance', stencil: false });
 /* этап 4: персонажи Quaternius - грузятся параллельно с городом; не загрузились - остаются старые фигурки */
-var PPL_T0 = performance.now(), MENU_HERO = null; pplLoad(renderer, QL.Q.id, PBR);
+var PPL_T0 = performance.now(), MENU_HERO = null; modelStatusInit(PMODELS); pplLoad(renderer, QL.Q.id, PBR).then(function () { if (PPL.ready) personSlotsFill(); }); // 9.2: модели людей .glb + индикатор загрузки
 renderer.setPixelRatio(QL.baseDpr());
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
@@ -278,7 +278,6 @@ function photoReg(m, key, rep) { PHOTO.push([m, key, rep]); if (TEX_READY) apply
 function applyTextures() {
   if (!TEX_READY) return;
   PHOTO.forEach(function (p) { applyPhoto(p[0], TEX[p[1]], p[2]); });
-  if (TEX.denim && TEX.denim.n && TEX.leather && TEX.leather.n) { CLOTH.uDen.value = TEX.denim.n; CLOTH.uLth.value = TEX.leather.n; CLOTH.uCK.value = 1; } // 7.18: ткань героев
   var facs = FMAT.concat(FAC_RACE ? [FAC_RACE] : [], FAC_SPB && PBR ? [FAC_SPB] : []);
   if (TEX.facade && TEX.facade.a && TEX.facade.n) {
     FAC_U.uFD.value = TEX.facade.n;
@@ -318,7 +317,7 @@ POST.pre = function (sc, cam) {
 var HDRI = { night: null, dawn: null, pend: 0, t0: performance.now() };
 if (PBR) ['night', 'dawn'].forEach(function (k) { HDRI.pend++; loadHdri(renderer, k).then(function (t) { HDRI[k] = t; HDRI.pend--; if (k === 'dawn' && t && scene.environment && !HDRI.menu) { HDRI.menu = 1; scene.environment = t; scene.environmentIntensity = LOOK.hdriMenu; } }); });
 if (!PBR) loadTextures(renderer, '512', ['twig', 'bark'], function () { applyTreeTex(); }); // этап 9: листва и кора нужны и на Низко
-if (PBR) loadTextures(renderer, QL.Q.p.post >= 2 ? '1k' : '512', ['asphalt', 'cobble', 'grass', 'concrete', 'granite', 'plaster', 'facade', 'bark', 'twig', 'slab', 'sandst', 'peel', 'denim', 'leather', 'grate', 'manhole'], function () { TEX_READY = true; applyTextures(); });
+if (PBR) loadTextures(renderer, QL.Q.p.post >= 2 ? '1k' : '512', ['asphalt', 'cobble', 'grass', 'concrete', 'granite', 'plaster', 'facade', 'bark', 'twig', 'slab', 'sandst', 'peel', 'grate', 'manhole'], function () { TEX_READY = true; applyTextures(); });
 renderer.shadowMap.enabled = QL.Q.p.shadows; renderer.shadowMap.type = THREE.PCFShadowMap;
 var scene = new THREE.Scene();
 var FOG = new THREE.Color('#8f6c88');
@@ -392,30 +391,32 @@ function glow(color, size, parent, op, name, own) {
 }
 function shadowsOn(g) { g.traverse(function (o) { if (o.isMesh && !(o.material && o.material.transparent)) { o.castShadow = true; } }); return g; }
 
-/* ================= ЛЮДИ (NPC) ================= */
-function buildPerson(o) {
-  var g = new THREE.Group(), coat = o.coat, skin = mat('#f1c9a5', { roughness: 0.55 }), pants = o.pants || mat('#2d3047');
-  var pel = grp(g, 0, 0.88, 0, 'pelvis');
-  for (var s = -1; s <= 1; s += 2) {
-    var hip = grp(pel, s * 0.12, 0, 0, s < 0 ? 'legL' : 'legR');
-    mesh(CapG(0.1, 0.5), pants, 0, -0.4, 0, hip);
-    rbox(0.17, 0.12, 0.3, 0.05, o.shoe || mat('#2b2b2b'), 0, -0.82, -0.05, hip);
-  }
-  var up = grp(pel, 0, 0, 0, 'upper');
-  mesh(CapG(0.25, 0.35), coat, 0, 0.38, 0, up).scale.z = 0.85;
-  if (o.skirt) mesh(CylG(0.24, 0.4, 0.62, 20), coat, 0, -0.05, 0, up);
-  var head = grp(up, 0, 0.92, 0, 'head');
-  mesh(SphG(0.23), skin, 0, 0, 0, head);
-  mesh(SphG(0.04), skin, 0, -0.03, 0.22, head);
-  rbox(0.06, 0.025, 0.02, 0.01, mat('#1a1a1a'), -0.08, 0.03, 0.21, head); rbox(0.06, 0.025, 0.02, 0.01, mat('#1a1a1a'), 0.08, 0.03, 0.21, head);
-  if (o.hat) o.hat(head);
-  for (s = -1; s <= 1; s += 2) {
-    var sh = grp(up, s * 0.31, 0.62, 0, s < 0 ? 'armL' : 'armR');
-    mesh(CapG(0.075, 0.32), coat, 0, -0.22, 0, sh);
-    mesh(SphG(0.075), skin, 0, -0.46, 0, sh);
-  }
-  return shadowsOn(g);
+/* ================= ЛЮДИ ================= */
+/* 9.2: людей из цилиндров, сфер и капсул больше нет. personSlot - место под человека: в него садится настоящая модель (.glb,
+   Microsoft Rocketbox, chars/models.js) в позе клипа, как только модели загрузятся (personSlotsFill). До этого - пусто. */
+var PSLOTS = [];
+function personSlot(model, clip) { var g = new THREE.Group(); g.name = 'person'; g.userData.dyn = true; var sl = { g: g, model: model || 'man1', clip: clip }; PSLOTS.push(sl); if (PPL.ready) personSlotFill(sl); return g; }
+function personSlotFill(sl) {
+  if (sl.h || !PPL.ready) return;
+  try {
+    var h = sl.h = pplHero(sl.model); h.gun = false;
+    if (sl.clip) h.play(sl.clip, { fade: 0, hold: true });
+    h.move(0, 0, 0, 0); h.update(0.4);
+    h.root.traverse(function (o) { o.userData.dyn = true; });
+    sl.g.add(h.root);
+    if (sl.g.userData.headAt && h.bones.Head) { // водитель: модель сдвигается так, чтобы глаза были в точке места (как камера из салона)
+      h.root.updateMatrixWorld(true); var hp = h.bones.Head.getWorldPosition(new THREE.Vector3()); sl.g.worldToLocal(hp);
+      h.root.position.set(-hp.x, -hp.y - 0.1, -hp.z + 0.02);
+      // голени и ступни в позе «за рулём» уходят к педалям сквозь пол низкой Жиги - у водителя их не рисуем (их всё равно не видно)
+      var m = h.mesh, g = m.geometry, bn = m.skeleton.bones.map(function (b) { return /^(calf|foot|ball)/.test(b.name); }), si = g.attributes.skinIndex, sw = g.attributes.skinWeight, src = g.index.array, keep = [];
+      var low = function (v) { var w = 0; for (var k = 0; k < 4; k++) if (bn[si.getComponent(v, k)]) w += sw.getComponent(v, k); return w > 0.5; };
+      for (var t = 0; t < src.length; t += 3) if (!(low(src[t]) || low(src[t + 1]) || low(src[t + 2]))) keep.push(src[t], src[t + 1], src[t + 2]);
+      var dg = new THREE.BufferGeometry(); for (var an in g.attributes) dg.setAttribute(an, g.attributes[an]); dg.setIndex(keep); dg.userData = g.userData; dg.boundingSphere = g.boundingSphere; m.geometry = dg;
+    }
+  } catch (e) { if (window.console) console.error('personSlot', e); }
 }
+function personSlotsFill() { PSLOTS.forEach(personSlotFill); }
+function buildPerson(o) { return personSlot(o && o.model); }
 
 /* ================= ВАЗ-2104 ================= */
 var PLATE = null;
@@ -453,8 +454,8 @@ function buildCar(driver) {
     rbox(0.34, 0.1, 0.8, 0.05, dark, sx * 0.02, 0.36, 0, w).position.y = 0.32;
   }
   if (driver) {
-    mesh(SphG(0.24), mat('#f1c9a5', { roughness: 0.55 }), -0.36, 1.33, 0.3, g);
-    var hr = mesh(SphG(0.255, 20, 12, 0, Math.PI * 0.6), mat('#2b1d14', { roughness: 0.95 }), -0.36, 1.35, 0.32, g); hr.rotation.x = 0.5;
+    // 9.2: водитель - не голова-шар, а место под настоящую модель (сидит, видно только голову и плечи)
+    var drv = personSlot('gegich', 'drive'); drv.position.set(-0.36, 0.22, 0.3); drv.rotation.y = Math.PI; g.add(drv);
     var wheelS = mesh(TorG(0.17, 0.025), black, -0.36, 1.2, -0.25, g); wheelS.rotation.x = 1.1;
   }
   return shadowsOn(g);
@@ -517,11 +518,7 @@ function buildBelaz(ramp, colVar) {
 function buildEnemy(kind) {
   var g = new THREE.Group();
   if (kind === 'babka') {
-    var p = buildPerson({ coat: mat('#6a4c93', { roughness: 0.9 }), skirt: true, hat: function (h) {
-      var sc = mesh(SphG(0.26, 20, 12, 0, Math.PI * 0.62), mat('#c1121f', { roughness: 0.8 }), 0, 0.02, 0.02, h); sc.rotation.x = -0.25;
-      mesh(SphG(0.07), mat('#c1121f'), 0, -0.18, -0.12, h);
-      var gl = mesh(TorG(0.05, 0.012), mat('#c9ced6', { metalness: 0.8 }), -0.08, 0.04, 0.22, h); var gl2 = mesh(TorG(0.05, 0.012), mat('#c9ced6', { metalness: 0.8 }), 0.08, 0.04, 0.22, h);
-    } });
+    var p = buildPerson({ model: 'woman3' });
     p.position.x = -0.25; p.name = 'bob'; g.add(p);
     var cart = grp(g, 0.4, 0, 0.3, 'cart');
     rbox(0.46, 0.52, 0.38, 0.08, mat('#3d348b', { roughness: 0.8 }), 0, 0.6, 0, cart);
@@ -534,7 +531,7 @@ function buildEnemy(kind) {
     mesh(CylG(0.03, 0.03, 1.05, 10), mat('#444', { metalness: 0.7 }), 0, 0.66, 0.44, sc2).rotation.x = -0.1;
     var hb = mesh(CylG(0.025, 0.025, 0.6, 8), mat('#333'), 0, 1.16, 0.48, sc2); hb.rotation.z = Math.PI / 2;
     for (var s2 = -1; s2 <= 1; s2 += 2) { var ww = mesh(TorG(0.09, 0.035), mat('#111'), 0, 0.12, s2 * 0.42, sc2, 'spinw'); ww.rotation.y = Math.PI / 2; }
-    var rider = buildPerson({ coat: mat('#2bb24c', { roughness: 0.6 }), hat: function (h) { mesh(SphG(0.25, 20, 10, 0, Math.PI / 2), mat('#2bb24c', { roughness: 0.3 }), 0, 0.03, 0, h); } });
+    var rider = buildPerson({ model: 'man3' });
     rider.position.y = 0.18; rider.name = 'rider'; sc2.add(rider);
     rbox(0.14, 0.1, 0.06, 0.03, emis('#fff6b0', 2.2), 0, 0.92, 0.5, sc2);
     var lg = glow('#fff6b0', 1.8, sc2, 0.8, 'light'); lg.position.set(0, 0.92, 0.7);
@@ -543,7 +540,7 @@ function buildEnemy(kind) {
     for (var s3 = -1; s3 <= 1; s3 += 2) { var w3 = mesh(TorG(0.33, 0.04), mat('#111'), 0, 0.37, s3 * 0.55, bike, 'spinw'); w3.rotation.y = Math.PI / 2; mesh(CylG(0.03, 0.03, 0.08, 8), mat('#aaa'), 0, 0.37, s3 * 0.55, bike).rotation.z = Math.PI / 2; }
     var fr = mesh(CylG(0.035, 0.035, 1.1, 8), mat('#2a9d8f', { metalness: 0.5 }), 0, 0.6, 0, bike); fr.rotation.x = Math.PI / 2;
     mesh(CylG(0.03, 0.03, 0.6, 8), mat('#2a9d8f', { metalness: 0.5 }), 0, 0.75, 0.45, bike);
-    var c = buildPerson({ coat: mat('#ff8c42', { roughness: 0.7 }), hat: function (h) { mesh(SphG(0.25, 20, 10, 0, Math.PI / 2), mat('#ff8c42', { roughness: 0.4 }), 0, 0.03, 0, h); } });
+    var c = buildPerson({ model: 'thug' });
     c.position.y = 0.2; c.name = 'rider'; bike.add(c);
     rbox(0.62, 0.62, 0.48, 0.1, mat('#2a9d8f', { roughness: 0.6 }), 0, 1.45, -0.35, bike);
     rbox(0.64, 0.08, 0.5, 0.03, mat('#ffd23f'), 0, 1.45, -0.35, bike);
@@ -554,7 +551,7 @@ function buildEnemy(kind) {
     rbox(1.8, 1.0, 0.75, 0.12, mat('#adb5bd', { metalness: 0.35, roughness: 0.4 }), 0, 0.5, 0.25, g);
     rbox(1.7, 0.05, 0.5, 0.02, mat('#1d2026'), 0, 1.02, 0.3, g);
     rbox(0.42, 0.32, 0.32, 0.06, mat('#495057'), 0.5, 1.18, 0.25, g); rbox(0.26, 0.1, 0.02, 0.01, emis('#9be564', 1.8), 0.5, 1.26, 0.42, g);
-    var cs = buildPerson({ coat: mat('#e63946', { roughness: 0.7 }), hat: function (h) { mesh(SphG(0.24, 20, 12, 0, Math.PI * 0.55), mat('#c47a3a'), 0, 0.04, -0.02, h); mesh(SphG(0.12), mat('#c47a3a'), 0, 0.2, -0.12, h); } });
+    var cs = buildPerson({ model: 'woman2' });
     cs.position.z = -0.4; cs.name = 'bob'; g.add(cs);
     var sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTex(['ПАКЕТ НУЖЕН?'], '#ffffff', '#1d2026', 512, 96, 46) })); sign.material.userData.cached = true;
     sign.scale.set(2.2, 0.42, 1); sign.position.y = 2.3; sign.name = 'sign'; g.add(sign);
@@ -997,116 +994,27 @@ function addOutline(root, th) {
 }
 
 /* ================= ГЕГИЧ (стиль Subway Surfers, только лучше) ================= */
+/* 9.2: «пустые кости» для старого кода раннера, который крутил части самодельного Гегича (руки, веки, рот...):
+   любое поле - невидимый Object3D (или список из двух), поэтому старая анимация раннера ничего не ломает и ничего не рисует */
+function rigDummy() {
+  var o = new THREE.Object3D();
+  return new Proxy(o, { get: function (t, k) {
+    if (k in t) return t[k];
+    if (typeof k === 'symbol') return undefined;
+    if (k === 'length') return 2;
+    if (k === 'forEach') return function (f) { f(t._0 || (t._0 = rigDummy()), 0); f(t._1 || (t._1 = rigDummy()), 1); };
+    var key = '_' + k; return t[key] || (t[key] = rigDummy());
+  } });
+}
 function buildGegich() {
-  var skin = toon('#f3c7a0'), shirt = toon('#fbfbf8'), jeans = toon('#3d5a8a'), hairM = toon('#3a2618'),
-    dark = toon('#1b1b22'), white = toon('#ffffff'), red = toon('#e63946'), lips = toon('#8a3b35'), cheek = toon('#f2a38f');
+  // 9.2: Гегич меню-раннера - настоящая модель (место под неё; в меню его подменяет MENU_HERO)
   var R = { root: new THREE.Group() };
   R.flip = grp(R.root, 0, 1.0, 0); R.model = grp(R.flip, 0, -1.0, 0);
-  R.pelvis = grp(R.model, 0, 0.97, 0);
-  mesh(RBox(0.62, 0.34, 0.4, 0.16), jeans, 0, -0.02, 0, R.pelvis);
-  rbox(0.64, 0.07, 0.42, 0.035, toon('#5a3a22'), 0, 0.12, 0, R.pelvis);
-  R.upper = grp(R.pelvis, 0, 0.08, 0);
-  R.torso = mesh(CapG(0.34, 0.3), shirt, 0, 0.4, 0, R.upper); R.torso.scale.z = 0.86;
-  mesh(CylG(0.37, 0.41, 0.2, 24), shirt, 0, 0.1, 0, R.upper);
-  var col = mesh(TorG(0.17, 0.055), shirt, 0, 0.78, -0.02, R.upper); col.rotation.x = Math.PI / 2 + 0.2;
-  for (var i = 0; i < 4; i++) mesh(SphG(0.026, 10, 8), toon('#c9ced6'), 0, 0.66 - i * 0.14, -0.295, R.upper);
-  rbox(0.15, 0.14, 0.04, 0.02, shirt, -0.16, 0.58, -0.28, R.upper);
-  rbox(0.02, 0.5, 0.02, 0.01, toon('#e9ecef'), 0, 0.42, 0.29, R.upper);
-  mesh(CylG(0.11, 0.12, 0.16), skin, 0, 0.86, 0, R.upper);
-  // голова
-  R.head = grp(R.upper, 0, 1.24, 0);
-  var skull = mesh(SphG(0.44, 32, 24), skin, 0, 0, 0, R.head); skull.scale.set(1, 0.98, 0.95);
-  mesh(SphG(0.1), skin, -0.43, -0.02, 0.02, R.head).scale.set(0.5, 1, 0.8); mesh(SphG(0.1), skin, 0.43, -0.02, 0.02, R.head).scale.set(0.5, 1, 0.8);
-  R.lids = [];
-  for (var s = -1; s <= 1; s += 2) {
-    var eye = grp(R.head, s * 0.16, 0.04, -0.37);
-    mesh(SphG(0.1, 20, 14), white, 0, 0, 0, eye).scale.set(1, 1.05, 0.5);
-    mesh(SphG(0.052, 14, 10), dark, 0, -0.012, -0.04, eye);
-    mesh(SphG(0.016, 8, 6), white, 0.015, 0.005, -0.085, eye);
-    var lid = mesh(SphG(0.108, 20, 10, 0, Math.PI * 0.5), skin, 0, 0, 0, eye); lid.scale.set(1, 1.05, 0.55); lid.rotation.x = -0.35; lid.name = 'lid'; R.lids.push(lid);
-    var brow = rbox(0.17, 0.05, 0.05, 0.022, hairM, s * 0.17, 0.18, -0.37, R.head); brow.rotation.z = -s * 0.08;
-    if (s < 0) R.browL = brow; else R.browR = brow;
-    mesh(SphG(0.06, 12, 8), cheek, s * 0.25, -0.12, -0.33, R.head).scale.set(1, 0.6, 0.4);
-  }
-  R.brows = [R.browL, R.browR];
-  mesh(SphG(0.065, 14, 10), skin, 0, -0.06, -0.43, R.head).scale.set(1, 0.85, 1);
-  R.mouth = rbox(0.17, 0.035, 0.03, 0.015, lips, 0, -0.22, -0.39, R.head);
-  // причёска из «прядей»
-  var cap = mesh(SphG(0.465, 28, 18, 0, Math.PI * 0.55), hairM, 0, 0.02, 0.02, R.head); cap.rotation.x = 0.32;
-  var clumps = [[0, 0.36, 0.05, 0.2], [-0.2, 0.32, 0.1, 0.17], [0.2, 0.32, 0.1, 0.17], [0, 0.26, 0.28, 0.2], [-0.27, 0.15, 0.2, 0.16], [0.27, 0.15, 0.2, 0.16], [0, 0.05, 0.36, 0.17], [-0.15, 0.36, -0.18, 0.15], [0.12, 0.38, -0.2, 0.15], [0, 0.4, -0.08, 0.16], [-0.3, 0.26, -0.12, 0.12], [0.3, 0.26, -0.12, 0.12]];
-  for (var c = 0; c < clumps.length; c++) mesh(SphG(clumps[c][3], 16, 12), hairM, clumps[c][0], clumps[c][1], clumps[c][2], R.head);
-  // каска
-  R.helmet = grp(R.head, 0, 0.12, 0);
-  var hm = toon('#ff8c1a');
-  mesh(SphG(0.52, 28, 14, 0, Math.PI / 2), hm, 0, 0.02, 0, R.helmet); mesh(CylG(0.62, 0.62, 0.05, 32), hm, 0, 0.03, -0.06, R.helmet); rbox(0.1, 0.07, 1.0, 0.035, hm, 0, 0.53, 0, R.helmet);
-  R.helmet.visible = false;
-  // руки
-  R.arms = [];
-  for (s = -1; s <= 1; s += 2) {
-    var sh = grp(R.upper, s * 0.42, 0.68, 0);
-    mesh(SphG(0.14, 16, 12), shirt, 0, -0.02, 0, sh);
-    mesh(CapG(0.125, 0.18), shirt, 0, -0.17, 0, sh);
-    var el = grp(sh, 0, -0.34, 0);
-    mesh(TorG(0.11, 0.05), shirt, 0, 0.0, 0, el).rotation.x = Math.PI / 2;
-    mesh(CapG(0.1, 0.16), skin, 0, -0.14, 0, el);
-    var hand = mesh(SphG(0.13, 16, 12), skin, 0, -0.33, 0, el); hand.scale.set(0.9, 1, 0.85);
-    var th = mesh(CapG(0.045, 0.07), skin, -s * 0.09, -0.29, -0.06, el); th.rotation.z = s * 0.6;
-    if (s > 0) {
-      R.bag = grp(el, 0, -0.4, 0);
-      mesh(TorG(0.09, 0.022), toon('#f2c14e'), 0, 0, 0, R.bag);
-      rbox(0.34, 0.38, 0.16, 0.07, toon('#ffc83d'), 0, -0.27, 0, R.bag);
-      rbox(0.36, 0.05, 0.14, 0.02, toon('#e0a92a'), 0, -0.07, 0, R.bag);
-    }
-    R.arms.push({ sh: sh, el: el });
-  }
-  // ноги
-  R.legs = []; R.shoes = [];
-  for (s = -1; s <= 1; s += 2) {
-    var hip = grp(R.pelvis, s * 0.17, -0.05, 0);
-    mesh(CapG(0.155, 0.22), jeans, 0, -0.19, 0, hip);
-    var knee = grp(hip, 0, -0.42, 0);
-    mesh(CapG(0.14, 0.2), jeans, 0, -0.17, 0, knee);
-    mesh(TorG(0.13, 0.05), jeans, 0, -0.33, 0, knee).rotation.x = Math.PI / 2;
-    var foot = grp(knee, 0, -0.42, 0);
-    var shoe = rbox(0.3, 0.22, 0.54, 0.1, white, 0, 0.02, -0.08, foot);
-    rbox(0.32, 0.07, 0.56, 0.03, red, 0, -0.09, -0.08, foot);
-    rbox(0.16, 0.04, 0.24, 0.02, dark, 0, 0.13, -0.16, foot);
-    rbox(0.31, 0.05, 0.16, 0.02, red, 0, 0.05, 0.12, foot);
-    R.shoes.push(shoe);
-    R.legs.push({ hip: hip, knee: knee, foot: foot });
-  }
-  // дрон
-  R.drone = grp(R.root, 0, 3.4, 0);
-  var dm = toon('#2b2d42');
-  rbox(0.66, 0.22, 0.66, 0.09, toon('#ffd23f'), 0, 0, 0, R.drone);
-  R.rotors = [];
-  for (var a = 0; a < 4; a++) {
-    var ang = a * Math.PI / 2 + Math.PI / 4, ax = Math.cos(ang) * 0.6, az = Math.sin(ang) * 0.6;
-    var armD = mesh(CylG(0.035, 0.035, 0.62, 8), dm, ax / 2, 0, az / 2, R.drone); armD.rotation.z = Math.PI / 2; armD.rotation.y = -ang;
-    mesh(CylG(0.07, 0.07, 0.14, 12), dm, ax, 0.05, az, R.drone);
-    var rot = mesh(CylG(0.32, 0.32, 0.015, 24), new THREE.MeshBasicMaterial({ color: '#dfe3e8', transparent: true, opacity: 0.4 }), ax, 0.14, az, R.drone); rot.castShadow = false; R.rotors.push(rot);
-    mesh(SphG(0.05, 8, 6), emis(a < 2 ? '#ff3b3b' : '#3bff6b', 2.5), ax, -0.06, az, R.drone);
-  }
-  mesh(CylG(0.015, 0.015, 0.85, 6), toon('#dddddd'), 0, -0.5, 0, R.drone);
-  R.drone.visible = false;
-  addOutline(R.root, 0.022);
-  R.aura = glow('#7CFF4F', 3.6, R.flip, 0.0, null, true);
-  shadowsOn(R.root);
-  return R;
+  R.model.add(personSlot('gegich'));
+  return new Proxy(R, { get: function (t, k) { if (k in t || typeof k === 'symbol') return t[k]; return t[k] = rigDummy(); } });
 }
-
-/* ================= ОХРАННИК (гонится за Гегичем) ================= */
 function buildGuard() {
-  var g = buildPerson({ coat: toon('#1f2d44'), pants: toon('#1a2233'), shoe: toon('#111'), hat: function (h) {
-    mesh(CylG(0.25, 0.24, 0.14, 20), toon('#1f2d44'), 0, 0.17, 0, h); rbox(0.3, 0.03, 0.2, 0.015, toon('#111'), 0, 0.11, 0.2, h);
-    mesh(SphG(0.035, 8, 6), toon('#ffd23f'), 0, 0.2, 0.25, h);
-    rbox(0.2, 0.04, 0.04, 0.02, toon('#3a2618'), 0, -0.08, 0.22, h);
-  } });
-  var lbl = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.13), new THREE.MeshBasicMaterial({ map: textTex(['ОХРАНА'], null, '#ffd23f', 256, 72, 50), transparent: true }));
-  lbl.position.set(0, 1.42, -0.23); lbl.rotation.y = Math.PI; g.add(lbl);
-  var w = new THREE.Group(); w.rotation.y = Math.PI; w.add(g);
-  indexRefs(w);
-  addOutline(g, 0.02);
+  var w = new THREE.Group(); w.add(personSlot('cop')); indexRefs(w); // 9.2: охранник - модель ДПС/ППС
   return w;
 }
 
@@ -4710,6 +4618,11 @@ function makeCarModel(type, o) {
   if (V.red) { M.redM = C.lamp('#ff1a26'); M.bluM = C.lamp('#1e52ff'); M.redM.userData.anim = M.bluM.userData.anim = true; out.add(new THREE.Mesh(V.red, M.redM)); out.add(new THREE.Mesh(V.blue, M.bluM)); }
   var pa = V.body.userData.part, seen = {}; for (i = 0; i < pa.length; i++) seen[pa[i]] = 1; for (var k in seen) if (PART_NAME[k]) M.parts[PART_NAME[k]] = true;
   if (gm) M.parts.glass = true;
+  // 9.2: водитель - настоящая модель (Гегич, ДПС, прохожий) в позе за рулём; голова там, где камера из салона (V.seat)
+  if (o.driver && !o.lite && V.seat) {
+    var dm = o.driver === 'gegich' ? 'gegich' : o.driver === 'cop' ? 'cop' : 'man2', drv = personSlot(dm, 'drive');
+    drv.position.set(V.seat[0], V.seat[1], V.seat[2]); drv.userData.headAt = true; out.add(drv); M.driver = drv; // место = глаза водителя
+  }
   return M;
 }
 /* высота земли под каждым колесом (относительно машины): наклон кузова по земле и ход подвески */
@@ -5031,19 +4944,10 @@ CarBatch.prototype.update = function (cam) {
   if (box.isEmpty()) { this.bs.center.set(0, -1e5, 0); this.bs.radius = 1; } else { box.getBoundingSphere(this.bs); this.bs.radius += 7; } // + длина машины и поднятый кузов
 };
 function buildVasya() {
-  var p = buildPerson({ coat: mat('#2f55c8'), pants: mat('#1c2f80'), shoe: mat('#f2f2f2'), hat: function (h) {
-    mesh(SphG(0.25, 18, 10, 0, Math.PI / 2), mat('#222222'), 0, 0.04, 0, h); rbox(0.34, 0.04, 0.24, 0.02, mat('#222222'), 0, 0.06, 0.2, h);
-    for (var k = 0; k < 5; k++) { var sp = mesh(ConeG(0.06, 0.25), mat('#c9843a'), -0.2 + k * 0.1, 0.2, -0.12, h); sp.rotation.z = (k - 2) * 0.35; }
-  } });
-  ['armL', 'armR'].forEach(function (n) { var a = p.getObjectByName(n); for (var k = 0; k < 3; k++) rbox(0.03, 0.34, 0.03, 0.01, mat('#ffffff'), (n === 'armL' ? -1 : 1) * 0.07, -0.22, -0.03 + k * 0.03, a); });
-  var hd = p.getObjectByName('head'), eyeW = mat('#ffffff');
-  mesh(SphG(0.07, 10, 8), eyeW, -0.08, 0.04, 0.19, hd); mesh(SphG(0.09, 10, 8), eyeW, 0.09, 0.05, 0.18, hd);
-  mesh(SphG(0.03, 8, 6), mat('#111111'), -0.07, 0.05, 0.25, hd); mesh(SphG(0.035, 8, 6), mat('#111111'), 0.11, 0.02, 0.26, hd);
-  rbox(0.14, 0.04, 0.03, 0.015, mat('#7a1d1d'), 0.02, -0.1, 0.21, hd);
-  var bag = rbox(0.24, 0.18, 0.06, 0.03, mat('#f7f7f7', { emissive: '#ffffff', emissiveIntensity: 0.4 }), 0, -0.55, 0.08, p.getObjectByName('armR'), 'wbag'); bag.visible = false;
-  addOutline(p, 0.02);
-  var tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTex(['ВАСЯ НАРКОМАН'], 'rgba(20,20,30,0.75)', '#ffd23f', 512, 96, 44), depthTest: false })); tag.scale.set(3.4, 0.64, 1); tag.position.y = 2.6; p.add(tag);
-  p.refs = {}; ['armL', 'armR', 'legL', 'legR', 'head', 'upper', 'pelvis', 'wbag'].forEach(function (n) { p.refs[n] = p.getObjectByName(n); });
+  // 9.2: Вася - настоящая модель (до загрузки - место под неё); в гонке его заменяет pplHero('vasya')
+  var p = personSlot('vasya');
+  var tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTex(['ВАСЯ НАРКОМАН'], 'rgba(20,20,30,0.75)', '#ffd23f', 512, 96, 44), depthTest: false })); tag.scale.set(3.4, 0.64, 1); tag.position.y = 2.45; p.add(tag);
+  p.refs = {}; ['armL', 'armR', 'legL', 'legR', 'head', 'upper', 'pelvis', 'wbag'].forEach(function (n) { p.refs[n] = new THREE.Object3D(); p.add(p.refs[n]); });
   return p;
 }
 function buildBeacon() {
@@ -6558,23 +6462,10 @@ var raceTrack = {
 
 /* ---------- модели ---------- */
 function buildShooter() {
-  var dark = mat('#1b1c22');
-  var p = buildPerson({ coat: dark, pants: dark, shoe: mat('#f2f2f2'), hat: function (h) {
-    mesh(SphG(0.245, 18, 12), mat('#111114'), 0, 0.01, 0, h);
-    rbox(0.3, 0.07, 0.05, 0.02, mat('#f1c9a5'), 0, 0.03, 0.22, h); rbox(0.32, 0.06, 0.05, 0.02, mat('#0a0a0a'), 0, 0.045, 0.235, h);
-  } });
-  ['armL', 'armR'].forEach(function (n) { var a = p.getObjectByName(n); rbox(0.03, 0.34, 0.03, 0.01, mat('#ffffff'), (n === 'armL' ? -1 : 1) * 0.08, -0.22, 0, a); });
-  var aL = p.getObjectByName('armL'), aR = p.getObjectByName('armR'); aL.rotation.set(-1.4, 0, 0.45); aR.rotation.set(-1.5, 0, 0);
-  var gun = new THREE.Group(); gun.position.set(0, -0.5, 0.06); aR.add(gun);
-  var gm = mat('#2b2d35');
-  rbox(0.12, 0.6, 0.16, 0.03, gm, 0, -0.12, 0, gun); mesh(CylG(0.035, 0.035, 0.55, 8), mat('#111111'), 0, -0.65, 0.02, gun);
-  rbox(0.09, 0.14, 0.24, 0.02, mat('#4a3020'), 0, 0.16, -0.03, gun); rbox(0.07, 0.24, 0.1, 0.02, gm, 0, -0.12, 0.12, gun);
-  var muzzle = new THREE.Object3D(); muzzle.position.set(0, -0.95, 0.02); gun.add(muzzle);
-  p.updateMatrixWorld(true); var mz = new THREE.Vector3(); muzzle.getWorldPosition(mz);
-  var m = mergeModel(p, null); addOutline(m, 0.02);
-  var root = new THREE.Group(); root.add(m);
+  // 9.2: бандит на крыше - тело рисует толпа (настоящая модель бандита), здесь держатель, дуло и вспышка
+  var root = new THREE.Group(), mz = new THREE.Vector3(0.02, 1.43, 0.62);
   var fl = glow('#ffd27a', 1.6, root, 0, null, true); fl.position.copy(mz);
-  return { root: root, body: m, muz: mz, flash: fl };
+  return { root: root, body: null, muz: mz, flash: fl };
 }
 function buildHeli() {
   var g = new THREE.Group(), dk = mat('#20304a');
@@ -7141,16 +7032,9 @@ function raceCivModel(R, n) {
 }
 function raceFreeModel(M) { if (M && M.civ !== undefined) { M.used = false; M.root.visible = false; } }
 function buildRacer(role) {
-  var g = new THREE.Group(), top = mat(role === 'gegich' ? '#c0392b' : '#1f3f8a'), pants = mat(role === 'gegich' ? '#1d1f26' : '#16244a'), skin = mat('#f1c27d');
-  rbox(0.52, 0.68, 0.3, 0.06, top, 0, 1.15, 0, g); mesh(SphG(0.19, 12, 10), skin, 0, 1.7, 0, g);
-  if (role === 'gegich') { rbox(0.06, 0.6, 0.31, 0.02, mat('#ffffff'), -0.24, 1.15, 0, g); rbox(0.06, 0.6, 0.31, 0.02, mat('#ffffff'), 0.24, 1.15, 0, g); rbox(0.42, 0.12, 0.42, 0.04, mat('#111'), 0, 1.86, 0, g); }
-  else { rbox(0.44, 0.1, 0.5, 0.04, mat('#16244a'), 0, 1.87, -0.04, g); rbox(0.12, 0.08, 0.04, 0.02, mat('#ffd23f'), 0, 1.89, -0.28, g); }
-  var legs = [], arms = [];
-  for (var s = -1; s <= 1; s += 2) {
-    var lp = new THREE.Group(); lp.position.set(s * 0.12, 0.84, 0); rbox(0.17, 0.82, 0.19, 0.04, pants, 0, -0.41, 0, lp); g.add(lp); legs.push(lp);
-    var ap = new THREE.Group(); ap.position.set(s * 0.34, 1.44, 0); rbox(0.13, 0.6, 0.13, 0.04, top, 0, -0.3, 0, ap); g.add(ap); arms.push(ap);
-  }
-  var gun = new THREE.Group(); rbox(0.1, 0.14, 0.5, 0.03, mat('#2b2d35'), 0, 0, -0.2, gun); rbox(0.08, 0.18, 0.1, 0.02, mat('#2b2d35'), 0, -0.12, 0, gun); gun.position.set(0, -0.58, -0.05); arms[1].add(gun);
+  // 9.2: игрок пешком без загруженных моделей - не рисуется (людей из фигур больше нет); с моделями - racePersonTick
+  var g = new THREE.Group(), legs = [new THREE.Group(), new THREE.Group()], arms = [new THREE.Group(), new THREE.Group()];
+  legs.concat(arms).forEach(function (o) { g.add(o); });
   return { root: g, legs: legs, arms: arms, ph: 0 };
 }
 
@@ -7585,7 +7469,7 @@ function racePersonTick(R, c, dt) {
   var me = R.me, P = R.person[c.id];
   if (!P) {
     if (!c.foot) return;
-    var h = pplHero(c.role === 'gegich' ? 'gegich' : 'cop'); h.root.visible = false; R.scene.add(h.root); if (c.role === 'gegich') heroLook(h, c.lk ? c.lk.o : 'classic');
+    var h = pplHero(c === R.me ? 'gegich' : (R.sbx || R.coop || c.role === 'gegich') ? palModel(c.id) : 'cop'); h.root.visible = false; R.scene.add(h.root); if (c === R.me) heroLook(h, c.lk ? c.lk.o : 'classic'); // 9.2: друзья - разные люди
     P = R.person[c.id] = { root: h.root, hero: h, rider: new Rider(h), foot: false };
     P.rider.mode = 'car';
   }
@@ -7846,6 +7730,9 @@ function race3Tick(R, dt) {
 }
 function race3Visual(R, dt) {
   var me = R.me;
+  // 9.2: водитель-модель виден, только когда в машине кто-то едет (и не у камеры из салона)
+  R.list.forEach(function (c) { var M = c.M; if (M && M.driver) M.driver.visible = !c.foot && !c.wasted && !(c === me && R.camMode === 2); });
+  (R.parked || []).forEach(function (P) { if (P.M && P.M.driver) P.M.driver.visible = false; });
   R.list.forEach(function (c) {
     var P = R.person[c.id];
     if (R.crowd && PPL.ready) { racePersonTick(R, c, dt); return; }
@@ -8579,7 +8466,7 @@ function bootRace() {
       if (RACE.built) { Load.done(afterBoot); return; }
       if (!RACE.prepI && MAPID === 'spb' && !SPB.data && !SPB.err) { setTimeout(step, 50); return; } // ждём карту Петербурга
       if (!RACE.prepI && HDRI.pend && !HDRI.night && performance.now() - HDRI.t0 < 8000) { setTimeout(step, 50); return; } // 7.18: ждём ночное HDRI
-      var nxs = RACE_PREP[RACE.prepI || 0]; if (nxs && nxs.k === 'people' && !PPL.ready && !PPL.err && performance.now() - PPL_T0 < 25000) { setTimeout(step, 60); return; } // ждём персонажей
+      var nxs = RACE_PREP[RACE.prepI || 0]; if (nxs && nxs.k === 'people' && !PPL.ready && !PPL.err && performance.now() - PPL_T0 < 60000) { setTimeout(step, 60); return; } // ждём персонажей (настоящие модели .glb, до 60 с)
       try { var k = RACE.prepNext(); Load.set(k, 'ok'); var nx = RACE_PREP[RACE.prepI]; if (nx) Load.set(nx.k, 'run'); }
       catch (e) { if (window.console) console.error(e); RACE.built = true; }
       setTimeout(step, 30);
@@ -8728,6 +8615,8 @@ function garRoom() {
   return GAR3D.room;
 }
 /** образ Гегича на герое (пешком, в меню, в гараже) */
+/** 9.2: друг / другой игрок - модель по номеру (одинаково у всех в комнате) */
+function palModel(id) { var s = 0, t = String(id || ''); for (var i = 0; i < t.length; i++) s = (s * 31 + t.charCodeAt(i)) >>> 0; return PAL_MODELS[s % PAL_MODELS.length]; }
 function heroLook(h, id) { if (!h || !h.setLook) return; var L = cosItem('o', id || 'classic'); h.setLook(L.top, L.bot, L.shoe); }
 /** модель машины для гаража и гонки: Гегич за рулём, всё купленное на ней */
 function garModel(id, cos, look) {
@@ -9508,11 +9397,11 @@ function sbxSpot(R, dmin, dmax, hidden) {
 function sbxFoeSpawn(R, type, x, z, home) {
   var f = makeFoe(type, x, rwGroundH(x, z, rwBaseY(x, z) + 1), z, Math.random, ++R.foeId);
   if (home) f.home = home;
-  var L = type === 'thug' ? { sx: 'm', top: pick([0x23262e, 0x1d3a6e, 0x7a1f2b, 0x2a6f6f, 0x3c4a3a]), bot: pick([0x1d1f26, 0x2b3448]), shoe: 0xe8e8e8, hair: 0x16100c, skin: Math.random() * 0.12, style: 2, flags: Math.random() < 0.5 ? PFLAG.hat : 0 }
-    : type === 'bandit' ? { sx: 'm', top: 0x16171c, bot: 0x16171c, shoe: 0xe8e8e8, hair: 0x111111, skin: Math.random() * 0.1, style: 2, flags: PFLAG.gun | (Math.random() < 0.6 ? PFLAG.mask : 0) }
+  var L = type === 'thug' ? { sx: 'm', mdl: 'thug', top: pick([0x23262e, 0x1d3a6e, 0x7a1f2b, 0x2a6f6f, 0x3c4a3a]), bot: pick([0x1d1f26, 0x2b3448]), shoe: 0xe8e8e8, hair: 0x16100c, skin: Math.random() * 0.12, style: 2, flags: Math.random() < 0.5 ? PFLAG.hat : 0 }
+    : type === 'bandit' ? { sx: 'm', mdl: Math.random() < 0.5 ? 'bandit' : 'bandit2', top: 0x16171c, bot: 0x16171c, shoe: 0xe8e8e8, hair: 0x111111, skin: Math.random() * 0.1, style: 2, flags: PFLAG.gun | (Math.random() < 0.6 ? PFLAG.mask : 0) }
     : type === 'gunner' ? banditLook(0)
-    : type === 'cop' ? { sx: 'm', top: 0x2b3448, bot: 0x22283a, shoe: 0x111111, hair: 0x2a1a10, skin: Math.random() * 0.12, style: 2, flags: PFLAG.gun | PFLAG.hat }
-    : { sx: 'm', top: 0x0e1012, bot: 0x14161a, shoe: 0x111111, hair: 0x111111, skin: 0, style: 2, flags: PFLAG.gun | PFLAG.mask | PFLAG.hat };
+    : type === 'cop' ? { sx: 'm', mdl: 'cop', top: 0x2b3448, bot: 0x22283a, shoe: 0x111111, hair: 0x2a1a10, skin: Math.random() * 0.12, style: 2, flags: PFLAG.gun | PFLAG.hat }
+    : { sx: 'm', mdl: 'swat', top: 0x0e1012, bot: 0x14161a, shoe: 0x111111, hair: 0x111111, skin: 0, style: 2, flags: PFLAG.gun | PFLAG.mask | PFLAG.hat };
   f.look = L; f.clip = 'look'; f.at = Math.random() * 2;
   R.foes.push(f); return f;
 }
@@ -9626,7 +9515,7 @@ function sbxBotsStart(R) {
   var n = QL.Q.id === 'low' ? 1 : QL.Q.id === 'medium' ? 2 : 3, nicks = SBX.botNicks.slice().sort(function () { return Math.random() - 0.5; });
   for (var i = 0; i < n; i++) {
     var s = sbxSpot(R, 25, 70, false); if (!s) continue;
-    var h = pplHero(i % 3 === 1 ? 'vasya' : 'gegich'); if (i % 3 !== 1) heroLook(h, pick(['courier', 'sport', 'leather', 'night', 'major', 'classic']));
+    var h = pplHero(PAL_MODELS[(i * 2 + 1) % PAL_MODELS.length]); // 9.2: боты-игроки - разные люди (Вася, прохожие, бандиты)
     h.root.visible = true; R.scene.add(h.root);
     var b = { id: 'bot' + i, nick: nicks[i], x: s[0], z: s[1], y: rwGroundH(s[0], s[1], 2), a: Math.random() * 6.28, vx: 0, vz: 0, hp: 100, armor: 50, h: h, rider: new Rider(h), wid: pick(['ak', 'deagle', 'shotgun', 'ak']), ars: new Arsenal(), aimP: 0, tgt: null, wp: null, t: 0, dead: false, deadT: 0, jumpT: 3 + Math.random() * 6, angry: 0, losT: 0, los: false };
     b.ars.select(WIDX[b.wid]); b.rider.mode = 'foot';
@@ -9805,8 +9694,8 @@ function sbxPhantomIn(R, m) {
   for (var k in R.pfoes) if (R.pfoes[k].own === own && !seen[k]) delete R.pfoes[k];
 }
 function sbxLookFor(ty) {
-  return ty === 'thug' ? { sx: 'm', top: 0x1d3a6e, bot: 0x1d1f26, shoe: 0xe8e8e8, hair: 0x16100c, skin: 0.05, style: 2, flags: 0 } : ty === 'cop' ? { sx: 'm', top: 0x2b3448, bot: 0x22283a, shoe: 0x111111, hair: 0x2a1a10, skin: 0.05, style: 2, flags: PFLAG.gun | PFLAG.hat }
-    : ty === 'swat' ? { sx: 'm', top: 0x0e1012, bot: 0x1e2226, shoe: 0x111111, hair: 0x111111, skin: 0, style: 2, flags: PFLAG.gun | PFLAG.mask | PFLAG.hat } : banditLook(0);
+  return ty === 'thug' ? { sx: 'm', mdl: 'thug', top: 0x1d3a6e, bot: 0x1d1f26, shoe: 0xe8e8e8, hair: 0x16100c, skin: 0.05, style: 2, flags: 0 } : ty === 'cop' ? { sx: 'm', mdl: 'cop', top: 0x2b3448, bot: 0x22283a, shoe: 0x111111, hair: 0x2a1a10, skin: 0.05, style: 2, flags: PFLAG.gun | PFLAG.hat }
+    : ty === 'swat' ? { sx: 'm', mdl: 'swat', top: 0x0e1012, bot: 0x1e2226, shoe: 0x111111, hair: 0x111111, skin: 0, style: 2, flags: PFLAG.gun | PFLAG.mask | PFLAG.hat } : banditLook(0);
 }
 function sbxPhantoms(R, dt) {
   for (var k in R.pfoes) {

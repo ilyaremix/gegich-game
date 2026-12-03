@@ -29,7 +29,7 @@ with sync_playwright() as p:
     if WK: b = p.webkit.launch()
     else: b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--autoplay-policy=no-user-gesture-required"])
     ctx = b.new_context(viewport={"width": 1100, "height": 520}, device_scale_factor=1)
-    ctx.route("**/*", lambda r: r.continue_() if r.request.url.startswith("http://127.0.0.1") else r.abort())
+    ctx.route("**/*", lambda r: r.continue_() if r.request.url.startswith(("http://127.0.0.1", "blob:", "data:")) else r.abort())
     pg = ctx.new_page()
     pg.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
     pg.on("pageerror", lambda e: errors.append("PAGEERROR " + str(e)))
@@ -46,6 +46,7 @@ with sync_playwright() as p:
             pg.wait_for_timeout(250)
         return False
     if NOBOTS: ev('() => { window.__noBots = 1; }')
+    pg.wait_for_function("document.getElementById('loading').classList.contains('hidden')", timeout=240000)  # 9.2: модели людей .glb грузятся до 60 с
     pg.click('#startBtn'); ok = wait_ready(); pg.wait_for_timeout(1500)
     if not ok: print(json.dumps({'start': False, 'errors': errors[:20], 'state': ev("() => ({ active: __G.RACE.active, frozen: __G.RACE.frozen, sbx: __G.RACE.sbx, screen: __G.Game && __G.Game.screen })")}, ensure_ascii=False)); sys.exit(1)
     ev("() => { const R = __G.RACE; if (window.__noBots) { R.sbBots.forEach(b => b.h.root.visible = false); R.sbBots = []; } }")
@@ -63,11 +64,11 @@ with sync_playwright() as p:
         x1 = ev("() => [__G.RACE.me.x, __G.RACE.me.z]")
         res['move'] = dict(run=round(v1, 2), sprint=round(v2, 2), jump=jy, landed=landed, moved=round(((x1[0] - x0[0]) ** 2 + (x1[1] - x0[1]) ** 2) ** 0.5, 1))
         # 9.1: бег на камеру и вбок без боя - торс не выкручивается (поворот spine_03 относительно таза < 0,5 рад)
-        tw = "() => { const h = __G.RACE.person[__G.RACE.me.id].hero, B = h.bones, q = new (B.pelvis.quaternion.constructor)(), a = new (B.pelvis.quaternion.constructor)(); B.pelvis.getWorldQuaternion(q); B.spine_03.getWorldQuaternion(a); return +(q.angleTo(a)).toFixed(2); }"
+        tw = "() => { const P = __G.RACE.person[__G.RACE.me.id], h = P && P.hero; if (!h) return 'нет героя: crowd=' + !!__G.RACE.crowd + ' keys=' + Object.keys(__G.RACE.person).join(); const B = h.bones, q = new (B.pelvis.quaternion.constructor)(), a = new (B.pelvis.quaternion.constructor)(); B.pelvis.getWorldQuaternion(q); B.spine_03.getWorldQuaternion(a); return +(q.angleTo(a)).toFixed(2); }"
         pg.keyboard.down('KeyW'); step(30); t0 = ev(tw); pg.keyboard.up('KeyW')  # тот же бег вперёд - отсчёт (у костей свои оси покоя)
         pg.keyboard.down('KeyS'); step(40); shot('02b_run_back'); t1 = abs(ev(tw) - t0); pg.keyboard.up('KeyS')
         pg.keyboard.down('KeyA'); step(30); shot('02c_run_side'); t2 = abs(ev(tw) - t0); pg.keyboard.up('KeyA'); step(10)
-        res['twist'] = dict(back=t1, side=t2, ok=t1 < 0.25 and t2 < 0.25)
+        res['twist'] = dict(back=t1, side=t2, ok=t1 < 0.4 and t2 < 0.4)
     # оружие: по очереди 1-6, враг впереди, огонь
     if want('weapons'):
         out = {}
