@@ -9,13 +9,13 @@ export const PRESETS = {
   low: { peds: 12, name: 'Низко', dpr: 1, aa: false, shadows: false, shadowMap: 512, outline: false, fogFar: 240, traffic: 8, particles: 0.4, minScale: 0.6, pbr: false, post: 0, bloomRes: 0, bloomK: 0, aaMode: 'none', msaa: 0, clearcoat: false, envK: 0 },
   medium: { peds: 22, name: 'Средне', dpr: 1.25, aa: false, shadows: true, shadowMap: 1024, outline: false, fogFar: 320, traffic: 14, particles: 0.7, minScale: 0.7, pbr: true, post: 1, bloomRes: 0.4, bloomK: 1.0, aaMode: 'fxaa', msaa: 0, clearcoat: false, envK: 1 },
   high: { peds: 36, name: 'Высоко', dpr: 1.5, aa: false, shadows: true, shadowMap: 2048, outline: false, fogFar: 430, traffic: 20, particles: 1, minScale: 0.75, pbr: true, post: 2, bloomRes: 0.5, bloomK: 1.15, aaMode: 'smaa', msaa: 0, clearcoat: true, envK: 1 },
-  ultra: { peds: 56, name: 'Ультра', dpr: 2, aa: false, shadows: true, shadowMap: 4096, outline: false, fogFar: 430, traffic: 20, particles: 1, minScale: 0.85, pbr: true, post: 3, bloomRes: 0.75, bloomK: 1.2, aaMode: 'smaa', msaa: 4, clearcoat: true, envK: 1, detailShadows: true },
+  ultra: { peds: 72, name: 'Ультра', dpr: 2, aa: false, shadows: true, shadowMap: 4096, outline: false, fogFar: 430, traffic: 26, particles: 1, minScale: 0.85, pbr: true, post: 3, bloomRes: 0.75, bloomK: 1.2, aaMode: 'smaa', msaa: 4, clearcoat: true, envK: 1, detailShadows: true },
 };
 
 const KEY = 'gegich_quality';
 
 /** Текущее состояние: выбранный пресет, авто ли он, масштаб разрешения, модель GPU. */
-export const Q = { id: 'high', auto: true, p: PRESETS.high, scale: 1, gpu: '', reason: '', showFps: false };
+export const Q = { id: 'high', auto: true, p: PRESETS.high, scale: 1, gpu: '', reason: '', showFps: false, desktop: false };
 
 function read() {
   try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; }
@@ -51,11 +51,11 @@ export function detect() {
   const mobile = ios || android || /Mobi/.test(ua);
   const mem = navigator.deviceMemory || 0;
   let id = 'medium', why = 'по умолчанию';
+  Q.desktop = !mobile;
   if (!mobile) {
-    if (/nvidia|geforce|rtx|gtx|radeon rx|radeon pro|apple m\d|intel\(r\) arc|arc a\d/.test(g)) { id = 'ultra'; why = 'дискретная видеокарта'; }
-    else if (/iris|radeon|apple/.test(g)) { id = 'high'; why = 'встроенная графика'; }
-    else if (/intel/.test(g)) { id = 'medium'; why = 'Intel HD/UHD'; }
-    else { id = 'high'; why = 'ПК'; }
+    // 9.4: игра делается под компьютер - на нём сразу максимум; слабая встроенная Intel HD/UHD - «Высоко» (разрешение подстроится само)
+    if (/intel/.test(g) && !/iris|arc/.test(g)) { id = 'high'; why = 'компьютер, Intel HD/UHD'; }
+    else { id = 'ultra'; why = 'компьютер'; }
   } else if (ios) {
     id = Math.min(screen.width, screen.height) <= 375 ? 'medium' : 'high';
     why = 'iPhone/iPad';
@@ -82,7 +82,8 @@ export function init() {
   else {
     Q.auto = true; Q.id = auto;
     // если авто-режим раньше понизил пресет из-за FPS - помним это
-    if (s && ORDER.includes(s.id) && ORDER.indexOf(s.id) < ORDER.indexOf(auto)) Q.id = s.id;
+    if (!Q.desktop && s && ORDER.includes(s.id) && ORDER.indexOf(s.id) < ORDER.indexOf(auto)) Q.id = s.id; // на ПК каждый запуск - с максимума
+    if (Q.desktop && ORDER.indexOf(Q.id) < ORDER.indexOf('high')) Q.id = 'high'; // 9.4: на ПК старое понижение до «Средне»/«Низко» не держим
   }
   const m = location.hash.match(/[#&]q=(low|medium|high|ultra)/);
   if (m) { Q.id = m[1]; Q.auto = false; }
@@ -129,7 +130,7 @@ export function watch(dt, active, onScale, onLower) {
     if (W.lowWin >= 6) {
       W.lowWin = 0;
       const i = ORDER.indexOf(Q.id);
-      if (i > 0) {
+      if (i > (Q.desktop ? ORDER.indexOf('high') : 0)) { // 9.4: на ПК ниже «Высоко» не опускаем
         Q.id = ORDER[i - 1]; Q.p = PRESETS[Q.id]; Q.scale = 1;
         try { localStorage.setItem(KEY, JSON.stringify({ id: Q.id, auto: true, showFps: Q.showFps })); } catch (e) { /* */ }
         onLower(Q.id);

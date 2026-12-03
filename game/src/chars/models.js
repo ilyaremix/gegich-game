@@ -11,6 +11,10 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { assetLog } from '../core/assetlog.js';
 
 export const PEOPLE_VER = 'v2';
+/** 9.4: комплект для ПК («Ультра»): текстуры Гегича 2048, остальных 1024 (у v2 - 1024 / 512) */
+export const PEOPLE_PC = 'v3u';
+let DIR = PEOPLE_VER;
+export function peopleDir(d) { DIR = d; MODELS.dir = d; }
 const REPO = 'ilyaremix/gegich-game';
 /** роли моделей: герои (полная сетка, текстуры 1k у Гегича) и толпа (lod0/lod1) */
 export const ROSTER = {
@@ -18,13 +22,13 @@ export const ROSTER = {
   swat: { label: 'ОМОН', prio: 2 }, bandit2: { label: 'бандит', prio: 2 }, man1: { label: 'прохожий', prio: 2 }, woman1: { label: 'прохожая', prio: 2 },
   man2: { label: 'прохожий', prio: 3 }, woman2: { label: 'прохожая', prio: 3 }, vasya: { label: 'Вася', prio: 3 }, man3: { label: 'прохожий', prio: 4 }, woman3: { label: 'прохожая', prio: 4 },
 };
-export const MODELS = { status: {}, loaded: {}, onChange: null, done: false, t0: 0 };
+export const MODELS = { status: {}, loaded: {}, onChange: null, done: false, t0: 0, dir: PEOPLE_VER };
 
 /** папка с моделями: рядом с игрой (GitHub Pages / локальный сервер) и на CDN */
 function bases() {
-  const local = new URL((/\/dev\//.test(location.pathname) ? '../' : '') + 'people/' + PEOPLE_VER + '/', document.baseURI).href; // dev/ - витрины без игры
+  const local = new URL((/\/dev\//.test(location.pathname) ? '../' : '') + 'people/' + DIR + '/', document.baseURI).href; // dev/ - витрины без игры
   const m = location.hostname.endsWith('github.io') ? location.pathname.match(/^\/[^/]+\/(.*?)[^/]*$/) : null;
-  const cdn = m || /cdn/.test(location.hash) ? 'https://cdn.jsdelivr.net/gh/' + REPO + '@main/' + (m ? m[1] : '') + 'people/' + PEOPLE_VER + '/' : null;
+  const cdn = m || /cdn/.test(location.hash) ? 'https://cdn.jsdelivr.net/gh/' + REPO + '@main/' + (m ? m[1] : '') + 'people/' + DIR + '/' : null;
   return { local, cdn };
 }
 

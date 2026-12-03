@@ -66,7 +66,8 @@ with sync_playwright() as p:
         res['move'] = dict(run=round(v1, 2), sprint=round(v2, 2), jump=jy, landed=landed, moved=round(((x1[0] - x0[0]) ** 2 + (x1[1] - x0[1]) ** 2) ** 0.5, 1))
         # 9.1: бег на камеру и вбок без боя - торс не выкручивается (поворот spine_03 относительно таза < 0,5 рад)
         tw = "() => { const P = __G.RACE.person[__G.RACE.me.id], h = P && P.hero; if (!h) return 'нет героя: crowd=' + !!__G.RACE.crowd + ' keys=' + Object.keys(__G.RACE.person).join(); const B = h.bones, q = new (B.pelvis.quaternion.constructor)(), a = new (B.pelvis.quaternion.constructor)(); B.pelvis.getWorldQuaternion(q); B.spine_03.getWorldQuaternion(a); return +(q.angleTo(a)).toFixed(2); }"
-        pg.keyboard.down('KeyW'); step(30); t0 = ev(tw); pg.keyboard.up('KeyW')  # тот же бег вперёд - отсчёт (у костей свои оси покоя)
+        pg.keyboard.down('KeyW'); step(30); t0 = ev(tw); pg.keyboard.up('KeyW')
+        if isinstance(t0, str): print('ГЕРОЙ:', t0, errors[:8], ev("() => ({ ready: __G.PPL && __G.PPL.ready, err: __G.PPL && String(__G.PPL.err), st: __G.PPL && Object.values(__G.PMODELS ? __G.PMODELS.status : {}).map(s => s.key + ':' + s.state + ':' + (s.err || '')) })")); t0 = 0  # тот же бег вперёд - отсчёт (у костей свои оси покоя)
         pg.keyboard.down('KeyS'); step(40); shot('02b_run_back'); t1 = abs(ev(tw) - t0); pg.keyboard.up('KeyS')
         pg.keyboard.down('KeyA'); step(30); shot('02c_run_side'); t2 = abs(ev(tw) - t0); pg.keyboard.up('KeyA'); step(10)
         res['twist'] = dict(back=t1, side=t2, ok=t1 < 0.4 and t2 < 0.4)

@@ -7,15 +7,18 @@ import { skinDetail } from './skin.js';
 import { loadHand } from './fphand.js';
 import { Hero } from './hero.js';
 import { Crowd, FLAG } from './crowd.js';
-import { loadModels, MODELS, ROSTER } from './models.js';
+import { loadModels, MODELS, ROSTER, peopleDir, PEOPLE_PC } from './models.js';
 
 export { FLAG, MODELS };
-export const PPL = { kit: null, ready: false, err: null, mats: {}, maps: {}, pbr: true, men: [], women: [], loaded: [] };
+export const PPL = { kit: null, ready: false, err: null, mats: {}, maps: {}, pbr: true, full: false, men: [], women: [], loaded: [] };
 const MEN = ['man1', 'man2', 'man3'], WOMEN = ['woman1', 'woman2', 'woman3'];
 
 /** Загрузка: kit.bin (скелет, клипы), потом модели .glb по важности. Готово, когда пришли все (или не пришли) - но Гегич обязателен */
 export function pplLoad(renderer, preset, pbr) {
   PPL.pbr = pbr;
+  // 9.4: на «Ультра» (ПК) - чёткие текстуры и полные сетки толпы вблизи; атлас полицейских 6 плиток x 1024 - нужна текстура до 6144
+  PPL.full = preset === 'ultra' && renderer.capabilities.maxTextureSize >= 8192;
+  if (PPL.full) peopleDir(PEOPLE_PC);
   if (pbr) skinDetail(renderer, preset === 'high' || preset === 'ultra' ? 2048 : 1024); // 9.3: микрорельеф кожи (поры, складки)
   const low = preset === 'low', keys = Object.keys(ROSTER).sort((a, b) => ROSTER[a].prio - ROSTER[b].prio)
     .filter((k) => !(low && /^(man3|woman3|bandit2)$/.test(k))); // на Низко - меньше разных прохожих (память, загрузка)
@@ -48,7 +51,7 @@ export function pplRifle(mat) { Hero.rifleMat = mat; }
 export function pplHero(id) { const k = pplModel(id), h = new Hero(PPL.kit, k, PPL.mats[k]); h.role = id; h.model = k; return h; }
 
 export function pplCrowd(scene, n, shadows, near) {
-  return new Crowd(PPL.kit, scene, { n, pbr: PPL.pbr, models: PPL.loaded.filter((k) => PPL.kit.geo[k + '0']), maps: PPL.maps, shadows, near: near || 26, far: 170 });
+  return new Crowd(PPL.kit, scene, { n, full: PPL.full, pbr: PPL.pbr, models: PPL.loaded.filter((k) => PPL.kit.geo[k + '0']), maps: PPL.maps, shadows, near: near || 26, far: 170 });
 }
 
 /* ---------- внешность прохожих: модель (мужчина или женщина), остальное - у модели своё ---------- */

@@ -25,6 +25,8 @@ from retarget import glb, acc, rot_between, twist_to, mat_to_quat, MAP, AIM  # n
 
 RAW = 'https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/master/Assets/Avatars/'
 # ключ: (папка в репозитории Rocketbox, пол, роль для подписи, плитка атласа, доли LOD толпы)
+import os
+PC = os.environ.get('RB_PC') == '1'   # RB_PC=1 - комплект для ПК (game/public/people/v3u)
 PEOPLE = {
     'gegich': ('Adults/Male_Adult_04', 'm', 'Гегич', 1024, (0.5, 0.15)),
     'vasya': ('Adults/Male_Adult_10', 'm', 'Вася', 512, (0.5, 0.15)),
@@ -303,6 +305,7 @@ def main():
     manifest = {}
     for key in only:
         path, sex, role, tile, lods = PEOPLE[key]
+        if PC: tile = 2048 if key == 'gegich' else 1024   # 9.4: комплект для ПК («Ультра») - текстуры в 2-4 раза чётче
         print('==', key, path)
         d = fetch(path, src); name = path.split('/')[-1]
         raw = src / (name + '.glb')

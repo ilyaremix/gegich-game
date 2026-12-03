@@ -2,7 +2,7 @@
 // Строка на модель: ✓ имя файла, роль, откуда (jsDelivr / GitHub Pages), размер, время; ✗ - точная ошибка (HTTP-код,
 // «нет ответа (сеть, CORS или блокировка)» по каждому источнику). Пока что-то грузится - развёрнут; когда всё пришло -
 // через 6 с сворачивается в значок «модели 13/13 ✓» (нажать - развернуть/свернуть). Ошибки не сворачиваются сами.
-let EL = null, BODY = null, CHIP = null, open = true, hideT = 0;
+let EL = null, BODY = null, CHIP = null, open = true, hideT = 0, MSET = null;
 
 function esc(s) { return String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])); }
 
@@ -16,7 +16,7 @@ export function modelStatusInit(MODELS) {
   EL.appendChild(CHIP); EL.appendChild(BODY);
   EL.addEventListener('click', () => { open = !open; clearTimeout(hideT); render(MODELS.status); });
   document.body.appendChild(EL);
-  MODELS.onChange = (st) => render(st);
+  MODELS.onChange = (st) => render(st); MSET = MODELS;
   render(MODELS.status);
   // в игре (racing, не пауза) свёрнутый значок без ошибок не показываем - там слева снизу здоровье; в меню и на паузе - виден
   setInterval(() => {
@@ -29,7 +29,7 @@ function render(st) {
   if (!EL) return;
   const list = Object.values(st), ok = list.filter((s) => s.state === 'ok').length, err = list.filter((s) => s.state === 'err'), busy = list.some((s) => s.state === 'load' || s.state === 'wait');
   const kb = list.reduce((a, s) => a + (s.kb || 0), 0);
-  CHIP.innerHTML = '<b style="color:#ffd23f">3D-модели людей</b> ' + ok + '/' + list.length + (busy ? ' · грузятся…' : err.length ? ' · <span style="color:#ff6b5a">ошибок ' + err.length + '</span>' : ' ✓')
+  CHIP.innerHTML = '<b style="color:#ffd23f">3D-модели людей</b>' + (MSET && MSET.dir === 'v3u' ? ' (ПК, чёткие)' : '') + ' ' + ok + '/' + list.length + (busy ? ' · грузятся…' : err.length ? ' · <span style="color:#ff6b5a">ошибок ' + err.length + '</span>' : ' ✓')
     + (kb ? ' · ' + (kb / 1024).toFixed(1) + ' МБ' : '') + ' <span style="opacity:.6">' + (open ? '▾' : '▸') + '</span>';
   BODY.style.display = open ? 'block' : 'none';
   BODY.innerHTML = list.map((s) => {

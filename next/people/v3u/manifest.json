@@ -1,0 +1,106 @@
+{
+ "gegich": {
+  "file": "gegich.glb",
+  "src": "Male_Adult_04",
+  "sex": "m",
+  "role": "Гегич",
+  "height": 1.802,
+  "bytes": 3414900
+ },
+ "vasya": {
+  "file": "vasya.glb",
+  "src": "Male_Adult_10",
+  "sex": "m",
+  "role": "Вася",
+  "height": 1.801,
+  "bytes": 902484
+ },
+ "cop": {
+  "file": "cop.glb",
+  "src": "Police_Male_03",
+  "sex": "m",
+  "role": "ДПС / ППС",
+  "height": 1.803,
+  "bytes": 1197032
+ },
+ "swat": {
+  "file": "swat.glb",
+  "src": "Police_Male_02",
+  "sex": "m",
+  "role": "ОМОН",
+  "height": 1.804,
+  "bytes": 1654928
+ },
+ "thug": {
+  "file": "thug.glb",
+  "src": "Male_Adult_20",
+  "sex": "m",
+  "role": "гопник",
+  "height": 1.804,
+  "bytes": 778732
+ },
+ "bandit": {
+  "file": "bandit.glb",
+  "src": "Male_Adult_18",
+  "sex": "m",
+  "role": "бандит",
+  "height": 1.801,
+  "bytes": 664692
+ },
+ "bandit2": {
+  "file": "bandit2.glb",
+  "src": "Male_Adult_17",
+  "sex": "m",
+  "role": "бандит",
+  "height": 1.804,
+  "bytes": 906416
+ },
+ "man1": {
+  "file": "man1.glb",
+  "src": "Male_Adult_02",
+  "sex": "m",
+  "role": "прохожий",
+  "height": 1.804,
+  "bytes": 934632
+ },
+ "man2": {
+  "file": "man2.glb",
+  "src": "Male_Adult_08",
+  "sex": "m",
+  "role": "прохожий",
+  "height": 1.804,
+  "bytes": 1004328
+ },
+ "man3": {
+  "file": "man3.glb",
+  "src": "Male_Adult_12",
+  "sex": "m",
+  "role": "прохожий",
+  "height": 1.804,
+  "bytes": 838900
+ },
+ "woman1": {
+  "file": "woman1.glb",
+  "src": "Female_Adult_04",
+  "sex": "f",
+  "role": "прохожая",
+  "height": 1.692,
+  "bytes": 1192584
+ },
+ "woman2": {
+  "file": "woman2.glb",
+  "src": "Female_Adult_07",
+  "sex": "f",
+  "role": "прохожая",
+  "height": 1.681,
+  "bytes": 1149096
+ },
+ "woman3": {
+  "file": "woman3.glb",
+  "src": "Female_Adult_01",
+  "sex": "f",
+  "role": "прохожая",
+  "height": 1.679,
+  "bytes": 1102980
+ }
+}

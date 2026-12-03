@@ -182,7 +182,7 @@ export class Crowd {
       const u = { uBones: { value: this.bake.tex }, uCol: { value: mi * BONES.length * 3 } }, S = kit.skel[md];
       const depth = shadows ? crowdDepth(u) : null;
       for (const lod of [0, 1]) {
-        const id = md + lod, src = kit.geo[id]; if (!src) continue;
+        const id = md + lod, src = lod === 0 && opts.full && kit.geo[md] ? kit.geo[md] : kit.geo[id]; if (!src) continue; // 9.4: на ПК вблизи - полная сетка
         const geo = crowdGeometry(src, S, ARMED.has(md)), n = this.n;
         const mat = crowdMaterial(opts.pbr, opts.maps[md].a, lod === 0 && opts.pbr ? opts.maps[md].n : null, u);
         const im = new THREE.InstancedMesh(geo, mat, n);
