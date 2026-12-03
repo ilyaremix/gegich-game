@@ -114,9 +114,9 @@ export function setPreset(id, auto) {
 /** Базовый devicePixelRatio для пресета (без динамического масштаба). */
 export function baseDpr() { return Math.min(window.devicePixelRatio || 1, Q.p.dpr); }
 
-/** 11: потолок кадров в секунду. Телефон - не выше 60 (экраны 90-120 Гц иначе рисуют вдвое больше и греются), с экономией
- * батареи - 30 (ровно каждый второй кадр экрана). Компьютер - без потолка (экономия - только если включить вручную). */
-export function fpsCap(saver) { return saver ? 30 : (Q.desktop ? 0 : 60); }
+/** 11.3: потолок кадров в секунду - 120 и на ПК, и на телефоне (решение автора; мониторы 144-240 Гц не рисуют лишнего),
+ * с экономией батареи - 30 (ровно каждый второй кадр экрана 60 Гц). */
+export function fpsCap(saver) { return saver ? 30 : 120; }
 /** 11: нижний предел динамического разрешения: на телефоне ниже (мелкие пиксели - на маленьком экране почти незаметно) */
 function minScale() { return Q.desktop ? Q.p.minScale : Math.min(Q.p.minScale, 0.6); }
 
@@ -128,7 +128,7 @@ const W = { acc: 0, n: 0, t: 0, slowT: 0, lowWin: 0, fpsAcc: 0, fpsN: 0, fpsT: 0
  * onScale(newScale) - когда надо поменять разрешение, onLower(newId) - когда авто-режим понизил пресет.
  */
 export function watch(dt, active, onScale, onLower, cap) {
-  const tf = cap || 60; // 11: пороги - от целевой частоты (с потолком 30 кадр в 33 мс - норма, а не тормоза)
+  const tf = Math.min(cap || 60, 60); // 11: пороги - от целевой частоты (с потолком 30 кадр в 33 мс - норма); 60 кадров на экране 60 Гц - тоже норма, хоть потолок и 120
   if (!(dt > 0) || dt > 2) return;
   W.fpsAcc += dt; W.fpsN++;
   if (W.fpsAcc >= 0.5) { W.fps = W.fpsN / W.fpsAcc; W.fpsAcc = 0; W.fpsN = 0; }

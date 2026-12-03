@@ -2100,8 +2100,8 @@ var Game = {
     function loop(ts) {
       GU.uTime.value = (ts / 1000) % 3600;
       if (self.hold) { self.last = 0; requestAnimationFrame(loop); return; } // #debug: кадры рисует тест вручную
-      var cap = QL.fpsCap(saverOn()); // 11: потолок кадров (телефон 60, экономия батареи 30); кадр экрана пропускаем, если рано
-      if (cap) { var iv = 1000 / cap; if (self.nextT && ts < self.nextT - 2) { requestAnimationFrame(loop); return; } self.nextT = self.nextT && ts - self.nextT < iv ? self.nextT + iv : ts + iv; } else self.nextT = 0; // 90 Гц и потолок 60 - кадры через раз-два, в среднем 60
+      var cap = QL.fpsCap(saverOn()); // 11.3: потолок кадров 120 (экономия батареи 30); кадр экрана пропускаем, если рано
+      if (cap) { var iv = 1000 / cap; if (self.nextT && ts < self.nextT - Math.min(2, iv * 0.1)) { requestAnimationFrame(loop); return; } self.nextT = self.nextT && ts - self.nextT < iv ? self.nextT + iv : ts + iv; } else self.nextT = 0; // 144 Гц и потолок 120 - иногда кадр пропускаем, в среднем 120
       var raw = self.last ? (ts - self.last) / 1000 : 0.016, dt = Math.min(0.05, raw);
       self.last = ts;
       try { if (BENCH.active) BENCH.tick(raw); else if (RACE.active) { if (!RACE.paused) RACE.tick(dt); } else self.tick(dt); } catch (e) { if (window.console) console.error(e); }
