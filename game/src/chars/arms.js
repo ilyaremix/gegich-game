@@ -19,7 +19,7 @@ const _M = new THREE.Matrix4(), _A = new THREE.Vector3(), _B = new THREE.Vector3
 
 export class ArmsView {
   constructor(hero) {
-    this.h = hero; this.root = new THREE.Group(); this.root.name = 'arms-fp';
+    this.h = hero; hero.ikOff = true; this.root = new THREE.Group(); this.root.name = 'arms-fp';
     this.root.add(hero.root);
     hero.root.rotation.set(0, 0, 0);
     hero.root.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = false; o.receiveShadow = false; o.renderOrder = 2; } });

@@ -7,6 +7,7 @@ import { makeRifle } from './rifle.js';
 import { makeHandWeapon } from './weapons.js';
 import { makeBones, makeSkeleton } from './kit.js';
 import { cloneHeroMat } from './mats.js';
+import { GunPose } from './gunpose.js';
 
 const LOWER = new Set(['root', 'pelvis', 'thigh_l', 'calf_l', 'foot_l', 'ball_l', 'ball_leaf_l', 'thigh_r', 'calf_r', 'foot_r', 'ball_r', 'ball_leaf_r']);
 // скорость (м/с), при которой клип идёт с обычной скоростью; ходьба переходит в бег и рывок
@@ -77,6 +78,7 @@ export class Hero {
     const by = (n, d) => { const b = this.bones[n]; return b ? b.getWorldPosition(new THREE.Vector3()).y : d; };
     const knee = by('calf_l', 0.5), foot = by('foot_l', 0.09);
     this.mat.userData.uReg.value.set(knee + 0.04, by('neck_01', 1.5), foot + (knee - foot) * 0.42);
+    this.gp = new GunPose(this); // 9.8б: хват оружия двумя руками
   }
   /** образ: цвета верха, низа и обуви (hex или null - как в атласе) */
   setLook(top, bot, shoe) {
@@ -125,7 +127,7 @@ export class Hero {
   /** Вернуться к ходьбе (плавно) */
   release(fade) { if (this.full) { this.fullOut = true; this.fullFade = fade === undefined ? 0.25 : fade; } }
   busy() { return !!this.full && !this.fullOut; }
-  shot() { this.recoil = Math.min(1, this.recoil + 0.65); }
+  shot() { this.recoil = Math.min(1, this.recoil + 0.65); if (this.gp) this.gp.shot(); }
   hit() { this.hitK = 1; }
 
   update(dt) {
@@ -203,16 +205,25 @@ export class Hero {
       _ax.set(Math.cos(ay), 0, -Math.sin(ay)); // вправо от тела - ось наклона
       const B = this.bones, aimK = this.aimW;
       // рыскание: по позвоночнику, остаток - шея и голова; наклон: при прицеле позы уже наклоняют руки, торс - добавка, голова - всегда
-      rotWorld(B.spine_01, UPY, yw * 0.22); rotWorld(B.spine_02, UPY, yw * 0.26); rotWorld(B.spine_03, UPY, yw * 0.26);
-      rotWorld(B.neck_01, UPY, yw * 0.12); rotWorld(B.Head, UPY, yw * 0.14);
-      const sp = pt * (0.12 + 0.18 * (1 - aimK));
+      // 9.8б: вне боя (w < 1) крутятся только шея и голова - корпус идёт за ногами, иначе талию «перекручивает»
+      const spK = (this.twT || 0) >= 0.99 ? 1 : 0, hdK = spK ? 1 : 2.2;
+      rotWorld(B.spine_01, UPY, yw * 0.22 * spK); rotWorld(B.spine_02, UPY, yw * 0.26 * spK); rotWorld(B.spine_03, UPY, yw * 0.26 * spK);
+      rotWorld(B.neck_01, UPY, yw * 0.12 * hdK); rotWorld(B.Head, UPY, yw * 0.14 * hdK);
+      const sp = pt * (0.12 + 0.18 * (1 - aimK)) * spK;
       rotWorld(B.spine_02, _ax, sp); rotWorld(B.spine_03, _ax, sp);
       rotWorld(B.neck_01, _ax, pt * 0.18); rotWorld(B.Head, _ax, pt * 0.26 * (1 - 0.4 * aimK));
     }
+    // ---- 9.8б: оружие двумя руками (руки, кисти, пальцы - поверх клипов)
+    let gpw = 0;
+    if (this.gp && !this.ikOff) {
+      const w = this.wid, held = w === 'ak' ? !!this._gun : !!(this.hw[w] && this.hw[w].visible);
+      gpw = this.gp.update(dt, { wid: w, aim: this.aimW, yaw: this.root.rotation.y + Math.max(-0.9, Math.min(0.9, this.twYs || 0)) * twk, pitch: (this.aimP || 0) * 0.8,
+        on: held ? rest : 0, left: 1 - u1 });
+    }
     // ---- процедурная отдача и вздрагивание от попадания
     if (this.recoil > 0.001 || this.hitK > 0.001) {
-      const r = this.recoil, h = this.hitK;
-      this.bones.spine_03.rotateX(-0.07 * r - 0.25 * h);
+      const r = this.recoil * (1 - gpw), h = this.hitK;
+      this.bones.spine_03.rotateX(-0.07 * this.recoil - 0.25 * h);
       this.bones.upperarm_r.rotateZ(0.12 * r); this.bones.lowerarm_r.rotateZ(0.1 * r);
       this.bones.Head.rotateX(-0.15 * h);
       this.recoil = Math.max(0, this.recoil - dt * 9); this.hitK = Math.max(0, this.hitK - dt * 4);

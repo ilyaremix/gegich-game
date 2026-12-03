@@ -412,7 +412,7 @@ function shadowsOn(g) { g.traverse(function (o) { if (o.isMesh && !(o.material &
 /* 9.2: людей из цилиндров, сфер и капсул больше нет. personSlot - место под человека: в него садится настоящая модель (.glb,
    Microsoft Rocketbox, chars/models.js) в позе клипа, как только модели загрузятся (personSlotsFill). До этого - пусто. */
 var PSLOTS = [];
-function personSlot(model, clip) { var g = new THREE.Group(); g.name = 'person'; g.userData.dyn = true; var sl = { g: g, model: model || 'man1', clip: clip }; PSLOTS.push(sl); if (PPL.ready) personSlotFill(sl); return g; }
+function personSlot(model, clip, headAt) { var g = new THREE.Group(); g.name = 'person'; g.userData.dyn = true; if (headAt) g.userData.headAt = true; var sl = { g: g, model: model || 'man1', clip: clip }; PSLOTS.push(sl); if (PPL.ready) personSlotFill(sl); return g; }
 function personSlotFill(sl) {
   if (sl.h || !PPL.ready) return;
   try {
@@ -4757,8 +4757,8 @@ function makeCarModel(type, o) {
   if (gm) M.parts.glass = true;
   // 9.2: водитель - настоящая модель (Гегич, ДПС, прохожий) в позе за рулём; голова там, где камера из салона (V.seat)
   if (o.driver && !o.lite && V.seat) {
-    var dm = o.driver === 'gegich' ? 'gegich' : o.driver === 'cop' ? 'cop' : 'man2', drv = personSlot(dm, 'drive');
-    drv.position.set(V.seat[0], V.seat[1], V.seat[2]); drv.userData.headAt = true; out.add(drv); M.driver = drv; // место = глаза водителя
+    var dm = o.driver === 'gegich' ? 'gegich' : o.driver === 'cop' ? 'cop' : 'man2', drv = personSlot(dm, 'drive', true); // 9.8б: флаг «глаза в точку места» - до посадки модели (иначе водитель сидел на крыше)
+    drv.position.set(V.seat[0], V.seat[1], V.seat[2]); out.add(drv); M.driver = drv; // место = глаза водителя
   }
   return M;
 }
@@ -9285,7 +9285,7 @@ loadMissions();
 Game.init();
 renderMissions();
 // отладочный доступ для тестового стенда: открыть игру с #debug в адресе
-if (/debug/.test(location.hash)) window.__G = { spbOnRoad: spbOnRoad, rwCrossAt: rwCrossAt, tlPhase: tlPhase, TL: TL, PEDS: PEDS, raceNpcs: raceNpcs, MIR: MIR, POST: POST, RW: RW, PPL: PPL, PMODELS: PMODELS, raceSandbox: raceSandbox, get SBX() { return SBX; }, WEAPONS: WEAPONS, sbxSelect: sbxSelect, sbxFoeSpawn: sbxFoeSpawn, sbxSpot: sbxSpot, sbxExplode: sbxExplode, sbxHurt: sbxHurt, rwLOS: rwLOS, rwGroundH: rwGroundH,  rwInWater: rwInWater, rwInBuilding: rwInBuilding, bqCands: bqCands, bqDrive: function (car) { // этап 7.5: «идеальный» водитель к Вале (тот же, что у полиции и гонщиков) - проверить срок свежести
+if (/debug/.test(location.hash)) window.__G = { makeCarModel: makeCarModel, spbOnRoad: spbOnRoad, rwCrossAt: rwCrossAt, tlPhase: tlPhase, TL: TL, PEDS: PEDS, raceNpcs: raceNpcs, MIR: MIR, POST: POST, RW: RW, PPL: PPL, PMODELS: PMODELS, raceSandbox: raceSandbox, get SBX() { return SBX; }, WEAPONS: WEAPONS, sbxSelect: sbxSelect, sbxFoeSpawn: sbxFoeSpawn, sbxSpot: sbxSpot, sbxExplode: sbxExplode, sbxHurt: sbxHurt, rwLOS: rwLOS, rwGroundH: rwGroundH,  rwInWater: rwInWater, rwInBuilding: rwInBuilding, bqCands: bqCands, bqDrive: function (car) { // этап 7.5: «идеальный» водитель к Вале (тот же, что у полиции и гонщиков) - проверить срок свежести
   var S = RACE.bq; if (!S || !S.s) return { gas: 0, brake: 1, steer: 0 }; if (!car.srU) car.srU = unitState(); var f = S.s, d = Math.hypot(f.x - car.x, f.z - car.z);
   var inp = policeDrive(car, car.srU, 'chase', { net: cityNet(), fChase: S.Ff, fIcpt: null, iD: 0, fZone: null, P: { x: f.x, z: f.z, vx: 0, vz: 0, a: 0 }, zone: { x: f.x, z: f.z, r: 10 }, t: RACE.t, dt: 1 / 30, clear: rwClear, vK: 1 });
   inp.nitro = d > 70 && Math.abs(inp.steer || 0) < 0.25 && Math.hypot(car.vx, car.vz) > 12; inp.ram = false; return inp; }, srDrive: function (car, vK) { if (!car.srU) car.srU = unitState(); car.srVK = vK || 1; var sv = RACE.sr.car; RACE.sr.car = car; var inp = streetAI(RACE, car, 1 / 30); RACE.sr.car = sv; return inp; }, CLOUD: CLOUD, cloudTick: cloudTick, netKeyId: function () { return NET.K ? keyId(NET.K) : null; }, THREE: THREE, playEvent: playEvent, playOrder: playOrder, playTick: playTick, raceCity: raceCity, cityHud: cityHud, cityOffense: cityOffense, carRepaint: carRepaint, renderer: renderer, RACE: RACE, RW: RW, MAP: function () { return MAPID; }, spbRoofH: spbRoofH, NET: NET, Game: Game, raceSolo: raceSolo, raceCountdown: raceCountdown, QL: QL, BENCH: BENCH, applyQualityRuntime: applyQualityRuntime, Notify: Notify, HUD: HUD, PROFILE: PROFILE, PREF: PREF, UI: UI, pauseOpen: pauseOpen, menuRefresh: menuRefresh, POST: POST, LOOK: LOOK, FMAT: FMAT, BATCH_MATS: BATCH_MATS, raceDoor: raceDoor, VSPEC: VSPEC, GAR3D: GAR3D, carImpact: carImpact, carRepair: carRepair, rwGroundH: rwGroundH, carGround: carGround, Snd: Snd, RA: RA, CAMW: CAMW, raceNuke: raceNuke, rwLOS: rwLOS, garModel: garModel, carPrep: carPrep, raceRally: raceRally, rallyRecs: rallyRecs, voiceList: voiceList, voiceFiles: voiceFiles, voiceLast: voiceLast, voiceState: voiceState, voiceBuf: voiceBuf, voiceChain: voiceChain, rSay: rSay };

@@ -69,8 +69,10 @@ class Base:
         self.names, self.parent, self.idx, self.L, self.world = b.names, b.parent, b.idx, b.L, b.world
 
 
-def rerig(path, base, height, upright=()):
-    """сетки body/lod0/lod1 из glb (кости Mixamo) -> на скелет игры. Возвращает (skel, {узел: данные})"""
+def rerig(path, base, height, upright=(), src_bind=False):
+    """сетки body/lod0/lod1 из glb (кости Mixamo) -> на скелет игры. Возвращает (skel, {узел: данные})
+    src_bind (9.8б): сетка остаётся в своей позе (A-поза MetaHuman), кости привязаны в ней же (обратные матрицы привязки - поза модели);
+    без него сетка сначала перегибается в позу покоя игры (двойная деформация - мнёт плечи и талию, если позы сильно разные)"""
     j, bn = glb(path); N = j['nodes']; sk = j['skins'][0]; Jn = sk['joints']
     IBM = acc(j, bn, sk['inverseBindMatrices']).astype(np.float64).reshape(-1, 4, 4).transpose(0, 2, 1)
     names = [N[i]['name'] for i in Jn]; idx = {n: k for k, n in enumerate(names)}
@@ -124,9 +126,11 @@ def rerig(path, base, height, upright=()):
     for key, (P, Nn, UV, J, W, I, MI) in meshes.items():
         P = T(P); P[:, 1] -= y0; Nn = Nn @ Rb.T
         Wn = W / (W.sum(1, keepdims=True) + 1e-12); newP = np.zeros_like(P); newN = np.zeros_like(Nn)
-        for c4 in range(4):
-            jj = J[:, c4]; w = Wn[:, c4:c4 + 1]
-            newP += w * (np.einsum('nij,nj->ni', Rc[jj], P - P0[jj]) + Pc[jj]); newN += w * np.einsum('nij,nj->ni', Rc[jj], Nn)
+        if src_bind: newP = P.copy(); newN = Nn.copy()
+        else:
+            for c4 in range(4):
+                jj = J[:, c4]; w = Wn[:, c4:c4 + 1]
+                newP += w * (np.einsum('nij,nj->ni', Rc[jj], P - P0[jj]) + Pc[jj]); newN += w * np.einsum('nij,nj->ni', Rc[jj], Nn)
         if m2u is None:
             m2u = np.zeros(n, np.int64)
             for k, nm in enumerate(names):
@@ -144,7 +148,7 @@ def rerig(path, base, height, upright=()):
         out[key] = dict(P=newP, N=newN / (np.linalg.norm(newN, axis=1, keepdims=True) + 1e-12), UV=UV, J=Jo, W=Wo, I=I, MI=MI)
     yb = out['body']['P'][:, 1].min()
     for d in out.values(): d['P'][:, 1] -= yb
-    Pc[:, 1] -= yb
+    Pc[:, 1] -= yb; P0[:, 1] -= yb
     # ---- скелет: имена и повороты покоя игры, суставы - в точках модели
     inv = {MAP[nm]: k for k, nm in enumerate(names) if nm in MAP and MAP[nm] in ui}
     hs = height / (L['Head'][1] + 0.18)
@@ -161,7 +165,19 @@ def rerig(path, base, height, upright=()):
     for b in range(nb):
         pb = base.parent[b]; Lm = np.linalg.inv(Wt[pb]) @ Wt[b] if pb >= 0 else Wt[b]
         tl.append(Lm[:3, 3]); q4 = mat_to_quat(Lm[:3, :3]); rl.append(q4 / np.linalg.norm(q4))
-    skel = dict(names=UEn, parent=base.parent, t=tl, r=rl, ibm=np.linalg.inv(Wt), mats=mats)
+    ibm = np.linalg.inv(Wt)
+    if src_bind:
+        # привязка в позе модели: у кости из модели - её сустав и поворот игры, повёрнутый обратно в позу модели (Rc^T);
+        # у прочих - то же смещение от родителя, что в позе покоя игры
+        Wb = np.zeros((nb, 4, 4))
+        for b in range(nb):
+            nmb = UEn[b]; pb = base.parent[b]
+            if nmb in inv:
+                k = inv[nmb]; Wb[b] = np.eye(4); Wb[b][:3, :3] = Rc[k].T @ Wr[b]; Wb[b][:3, 3] = P0[k]
+            elif pb < 0: Wb[b] = Wt[b]
+            else: Wb[b] = Wb[pb] @ (np.linalg.inv(Wt[pb]) @ Wt[b])
+        ibm = np.linalg.inv(Wb)
+    skel = dict(names=UEn, parent=base.parent, t=tl, r=rl, ibm=ibm, mats=mats)
     return skel, out
 
 

@@ -612,9 +612,19 @@
     карточки волос - вырезана используемая часть; нормали UE DirectX -> перевёрнут G; шероховатость - G карты SRMF; глаз - склера + радужка
     по центру; волосистая часть в карте головы закрашена «ёжиком») -> `write_glb(..., uvmap=...)`. Цвета: волосы русые `HAIRC`, борода/брови
     `BEARD`, футболка белая (её перекрашивают образы гаража), шорты тёмные, кроссовки чёрные. 144 тыс. треугольников, ~11 МБ (Ультра, атлас 4096 -
-    `people/v4u`), 9,6 МБ (атлас 2048 - `people/v4`); остальные люди в v4/v4u - те же Rocketbox. Пряди (класс «волосы», альфа <= 0,7) режутся не
+    `people/v5u`), 9,6 МБ (атлас 2048 - `people/v5`; v4/v4u - первая версия 9.8, остаются в проде для старых страниц); остальные люди - те же Rocketbox. Пряди (класс «волосы», альфа <= 0,7) режутся не
     по 0,5, а ситом по покрытию (`HAIR_DITHER` в chars/mats.js, alphaTest 0,04). Лицензия - Unreal Engine EULA (MetaHuman можно в игре,
     сделанной не на UE, по правилам Epic для MetaHuman с 5.6). Просмотр - charview (`ids=gegich&q=ultra&cam=0,1.62,0.85,0,1.6,0`).
+  - Позы и оружие (этап 9.8б): `rerig(..., src_bind=True)` - сетка MetaHuman остаётся в своей A-позе, обратные матрицы привязки - поза модели
+    (`Wb = Rc^T * Wr`, сустав - точка модели); без этого сетку перегибало в позу покоя игры и потом ещё раз скиннингом - плечи и талия мялись,
+    футболку крутило. `src/chars/gunpose.js` `GunPose` (в `Hero`, после микшера и поворота торса): оружие держится двумя руками - рукоять в
+    точке у пояса («наготове») или у плеча (прицел, `aimW`), ствол по взгляду (`W` - смещения по стволам), правая кисть по осям держателя
+    (ствол - +y кисти, верх - +z, рукоять `GRIP`), левая - под цевьём (`fore`), у пистолета обхватывает правую; локти - двухзвенный IK (`ik`,
+    локоть вниз и наружу), пальцы сжаты (`curl`: ось - поперёк ладони, знак - к ладони, считается из позы покоя). Отдача - смещение оружия
+    (`kick`), разовый клип верха (перезарядка) снимает левую руку. От 1-го лица (`ArmsView`) - выключено (`hero.ikOff`). Поворот к прицелу вне
+    боя (`twT` < 1) - только шея и голова (корпус идёт за ногами). Водитель: `personSlot(model, clip, headAt)` - флаг до посадки модели (иначе в
+    машинах, созданных после загрузки людей, водитель сидел на крыше). Проверка - `tools/test/pose98.py next/index.html /tmp/p high [drivers,poses]`
+    (герой с 4 сторон: без оружия, АК стоя/шагом/в прицеле, пистолет, бег; голова водителя у места), витрина - charview `&gun=1&wpn=ak|deagle`.
   - `src/core/prefs.js` - настройки игрока (подсказки, автогаз, наклон, вибрация, громкость, кино-камера, тряска).
   - `src/ui/` - интерфейс «Протокол» (этап 1, вариант B из макетов): `ui.css` - все экраны и HUD,
     `hud.js` - HUD гонки (читает объект RACE, пишет в DOM), `notify.js` - надписи во время игры,
@@ -681,6 +691,7 @@ python3 -I tools/test/coop.py next/index.html /tmp/coop low [webkit] [old=index.
 node tools/test/arsenal.mjs                                       # 8: арсенал и ИИ врагов без браузера
 python3 -I tools/test/sbx.py next/index.html /tmp/sbx high [webkit] [nobots] [move,weapons,melee,fps,aim,rpg,ai,death,car]  # 8: песочница в игре
 python3 -I tools/test/sbxnet.py next/index.html /tmp/sbxnet low [old=index.html] [webkit]  # 8: песочница онлайн в двух браузерах
+python3 -I tools/test/pose98.py next/index.html /tmp/p98 high [drivers,poses]  # 9.8б: позы героя с оружием, водители в машинах
 python3 -I tools/test/street96.py next/index.html /tmp/s96 high [shots]  # 9.6: «зебры», машины по своим полосам, прохожие по тротуарам и на зелёный
 sh tools/assets/chars/fetch.sh /tmp/chars_src && python3 -I tools/assets/chars/build.py /tmp/chars_src game/src/assets/chars  # скелет и клипы UAL (kit.bin)
 python3 -I tools/assets/people/rocketbox.py /tmp/rbsrc game/public/people/v2 [gegich,cop]  # люди Rocketbox -> .glb (нужен /tmp/bpyenv с bpy)

@@ -4,8 +4,8 @@
   "src": "MetaHuman Gegich",
   "sex": "m",
   "role": "Гегич",
-  "height": 1.793,
-  "bytes": 11369896
+  "height": 1.8,
+  "bytes": 9838388
  },
  "vasya": {
   "file": "vasya.glb",
@@ -13,7 +13,7 @@
   "sex": "m",
   "role": "Вася",
   "height": 1.801,
-  "bytes": 902484
+  "bytes": 472032
  },
  "cop": {
   "file": "cop.glb",
@@ -21,7 +21,7 @@
   "sex": "m",
   "role": "ДПС / ППС",
   "height": 1.803,
-  "bytes": 1197032
+  "bytes": 763364
  },
  "swat": {
   "file": "swat.glb",
@@ -29,7 +29,7 @@
   "sex": "m",
   "role": "ОМОН",
   "height": 1.804,
-  "bytes": 1654928
+  "bytes": 798236
  },
  "thug": {
   "file": "thug.glb",
@@ -37,7 +37,7 @@
   "sex": "m",
   "role": "гопник",
   "height": 1.804,
-  "bytes": 778732
+  "bytes": 426724
  },
  "bandit": {
   "file": "bandit.glb",
@@ -45,7 +45,7 @@
   "sex": "m",
   "role": "бандит",
   "height": 1.801,
-  "bytes": 664692
+  "bytes": 374936
  },
  "bandit2": {
   "file": "bandit2.glb",
@@ -53,7 +53,7 @@
   "sex": "m",
   "role": "бандит",
   "height": 1.804,
-  "bytes": 906416
+  "bytes": 441940
  },
  "man1": {
   "file": "man1.glb",
@@ -61,7 +61,7 @@
   "sex": "m",
   "role": "прохожий",
   "height": 1.804,
-  "bytes": 934632
+  "bytes": 496112
  },
  "man2": {
   "file": "man2.glb",
@@ -69,7 +69,7 @@
   "sex": "m",
   "role": "прохожий",
   "height": 1.804,
-  "bytes": 1004328
+  "bytes": 516412
  },
  "man3": {
   "file": "man3.glb",
@@ -77,7 +77,7 @@
   "sex": "m",
   "role": "прохожий",
   "height": 1.804,
-  "bytes": 838900
+  "bytes": 420540
  },
  "woman1": {
   "file": "woman1.glb",
@@ -85,7 +85,7 @@
   "sex": "f",
   "role": "прохожая",
   "height": 1.692,
-  "bytes": 1192584
+  "bytes": 657884
  },
  "woman2": {
   "file": "woman2.glb",
@@ -93,7 +93,7 @@
   "sex": "f",
   "role": "прохожая",
   "height": 1.681,
-  "bytes": 1149096
+  "bytes": 585404
  },
  "woman3": {
   "file": "woman3.glb",
@@ -101,6 +101,6 @@
   "sex": "f",
   "role": "прохожая",
   "height": 1.679,
-  "bytes": 1102980
+  "bytes": 599864
  }
 }

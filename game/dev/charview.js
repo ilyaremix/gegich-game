@@ -4,6 +4,8 @@
 import * as THREE from 'three';
 import { bakeEnv } from '../src/render/env.js';
 import { PPL, pplLoad, pplHero, pplCrowd, npcLook, banditLook } from '../src/chars/people.js'; // 9.2: настоящие модели .glb
+import { Hero } from '../src/chars/hero.js';
+Hero.rifleMat = new THREE.MeshStandardMaterial({ color: '#2b2d31', metalness: 0.55, roughness: 0.42 }); // 9.8б: оружие в руках (wpn=ak|deagle|shotgun|rpg)
 
 const P = Object.fromEntries(location.hash.slice(1).split('&').filter(Boolean).map((s) => s.split('=')));
 const R = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true });
@@ -32,7 +34,7 @@ let x = -(ids.length - 1) * 0.6;
 for (const id of ids) {
   const h = pplHero(id);
   h.root.position.set(x, 0, 0); h.root.rotation.y = Number(P.ry === undefined ? Math.PI : P.ry); sc.add(h.root); x += 1.2;
-  h.gun = !!P.gun;
+  h.gun = !!P.gun; if (P.wpn) h.setWeapon(P.wpn);
   heroes.push(h);
 }
 const kit = PPL.kit;

@@ -130,7 +130,7 @@ def main():
     r = subprocess.run(['/tmp/bpyenv/bin/python', str(HERE / 'mh_bpy.py'), '--', str(src / 'export' / 'mesh'), name, str(raw)], capture_output=True, text=True)
     print('\n'.join(l for l in r.stdout.splitlines() if any(t in l for t in ('full', 'lod ', '??', 'тело'))))
     if r.returncode: print(r.stderr[-3000:]); sys.exit(1)
-    skel, meshes = RB.rerig(raw, RB.Base('m'), height, upright=('Head',))
+    skel, meshes = RB.rerig(raw, RB.Base('m'), height, upright=('Head',), src_bind=True)
     mats = skel['mats']
     # используемая область UV каждого материала (по полной сетке); сдвиг UDIM (у тела u в 1..2)
     boxes, off = {}, {}

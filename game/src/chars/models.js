@@ -10,9 +10,9 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { assetLog } from '../core/assetlog.js';
 
-export const PEOPLE_VER = 'v4';
+export const PEOPLE_VER = 'v5';
 /** 9.4: комплект для ПК («Ультра»): текстуры Гегича 2048, остальных 1024 (у v2 - 1024 / 512) */
-export const PEOPLE_PC = 'v4u';
+export const PEOPLE_PC = 'v5u';
 let DIR = PEOPLE_VER;
 export function peopleDir(d) { DIR = d; MODELS.dir = d; }
 const REPO = 'ilyaremix/gegich-game';
