@@ -692,7 +692,9 @@ body.sbpass #sbCross, body.sbpass #sbSel, body.sbpass #sbWp { display: none !imp
 #dWheel .dw-b b { font-weight: 400; margin-top: calc(2px * var(--k)); max-width: 92%; }
 #dWheel .dw-b u { position: absolute; right: calc(4px * var(--k)); top: calc(2px * var(--k)); text-decoration: none; font: 400 calc(8px * var(--k)) monospace; opacity: .55; }
 #dWheel .dw-b:hover, #dWheel .dw-b:active { background: var(--yel); transform: translate(-50%, -50%) scale(1.08); }
-#pDance { right: calc(var(--sr) + 8px); bottom: calc(var(--sb) + 208px); }
+#pDance { right: calc(var(--sr) + 104px); bottom: calc(var(--sb) + 122px); } /* 11.4: над R - правый столбец (ОГОНЬ, ПРЫЖОК, СЕСТЬ) свободен до миникарты */
+/* 11.4: на телефоне карточка оружия - внизу левее ЦЕЛИ (сверху справа она закрывала кнопку СЕСТЬ/УГНАТЬ, если у Telegram большой отступ сверху) */
+body.touch .sb-wp { top: auto; bottom: calc(var(--sb) + 8px); right: calc(var(--sr) + 176px); transform-origin: 100% 100%; }
 body.sbx-on.dancing #sbCross, body.sbx-on.dancing #rCross { display: none !important; }
 
 /* ---------- 10.3: военная техника ---------- */

@@ -8177,7 +8177,7 @@ function race3Camera(R, dt, rdt) {
 function race3Hud(R) { HUD.radar(R); }
 /* ================= КАЧЕСТВО: настройки, FPS, тест производительности ================= */
 var QL_BOOT = { id: QL.Q.id, aa: QL.Q.p.aa, traffic: QL.Q.p.traffic, pbr: QL.Q.p.pbr, clearcoat: !!QL.Q.p.clearcoat };
-function saverOn() { return PREF.saver === null || PREF.saver === undefined ? !QL.Q.desktop : !!PREF.saver; } // 11: экономия батареи - по умолчанию на телефоне
+function saverOn() { return !!PREF.saver; } // 11.4: экономия батареи (30 кадров) - только если включить в настройках (автор: на телефоне нужно 120)
 function qualityScale(sc) { renderer.setPixelRatio(QL.baseDpr() * sc); if (POST.composer) resizePost(window.innerWidth, window.innerHeight); }
 function qualityLowered(id) { applyQualityRuntime(); if (RACE.active) RACE.toast('КАЧЕСТВО: ' + QL.PRESETS[id].name.toUpperCase() + ' - ДЛЯ ПЛАВНОСТИ', '#7bdff2'); }
 function raceDrawDistance() {
@@ -9050,7 +9050,7 @@ function tiltAsk(cb) {
   else { tiltListen(); cb(true); }
 }
 if (PREF.tilt) document.addEventListener('pointerdown', function f() { document.removeEventListener('pointerdown', f); tiltAsk(function () {}); });
-settingsBind({ volume: function () { Snd.applyVol(); }, tilt: tiltAsk, saverDef: !QL.Q.desktop }); // 11: экономия батареи по умолчанию - на телефоне
+settingsBind({ volume: function () { Snd.applyVol(); }, tilt: tiltAsk, saverDef: false }); // 11.4: экономия батареи по умолчанию выключена
 settingsRender();
 
 /* гараж и задания */
