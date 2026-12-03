@@ -22,7 +22,7 @@ CPU = next((float(a[4:]) for a in ARGS if a.startswith('cpu=')), 1.0)
 PROF = 'prof' in ARGS
 VP = next((a[3:] for a in ARGS if a.startswith('vp=')), '640x300').split('x')
 ALL = ['load', 'foot', 'fight', 'car', 'chase', 'tank', 'heli', 'plane', 'firsts']
-SC = next((a.split(',') for a in ARGS if a not in ('prof',) and not a.startswith(('cpu=', 'vp='))), ALL)
+SC = next((a.split(',') for a in ARGS if a not in ('prof', 'shots') and not a.startswith(('cpu=', 'vp='))), ALL)
 NF = 150  # кадров на сцену (5 с игры)
 
 class H(http.server.SimpleHTTPRequestHandler):
@@ -232,6 +232,7 @@ with sync_playwright() as p:
             res['scenes'][name] = dict(st, **extra)
             short = {k: v for k, v in st.items() if k not in ('state',)}
             print(name, json.dumps(short, ensure_ascii=False), json.dumps(st['state'], ensure_ascii=False), flush=True)
+            if 'shots' in ARGS: pg.screenshot(path=str(OUT / (Q + '_' + name + '.png')))
             if teardown: ev(teardown)
             save()
         except Exception as e:

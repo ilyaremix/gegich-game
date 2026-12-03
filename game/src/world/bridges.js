@@ -85,7 +85,7 @@ export function spanLocal(sp, x, z) { const dx = x - sp.x, dz = z - sp.z; return
 /** какой пролёт под точкой (с запасом m по длине) */
 export function spanAt(spans, x, z, m) {
   m = m || 0;
-  for (let i = 0; i < spans.length; i++) { const sp = spans[i], q = spanLocal(sp, x, z); if (Math.abs(q.l) <= sp.hw && Math.abs(q.s) <= sp.L + m) return sp; }
+  for (let i = 0; i < spans.length; i++) { const sp = spans[i], dx = x - sp.x, dz = z - sp.z; if (Math.abs(dx * sp.nx + dz * sp.nz) <= sp.hw && Math.abs(dx * sp.ux + dz * sp.uz) <= sp.L + m) return sp; } // 11: без объекта на каждый вызов
   return null;
 }
 /**
@@ -95,10 +95,10 @@ export function spanAt(spans, x, z, m) {
 export function spanGround(spans, x, z) {
   for (let i = 0; i < spans.length; i++) {
     const sp = spans[i]; if (sp.a < 0.003) continue;
-    const q = spanLocal(sp, x, z); if (Math.abs(q.l) > sp.hw || Math.abs(q.s) > sp.L) continue;
-    const d = sp.L - Math.abs(q.s), ca = Math.cos(sp.a);
+    const dx = x - sp.x, dz = z - sp.z, qs = dx * sp.ux + dz * sp.uz, ql = dx * sp.nx + dz * sp.nz; if (Math.abs(ql) > sp.hw || Math.abs(qs) > sp.L) continue; // 11: без объекта
+    const d = sp.L - Math.abs(qs), ca = Math.cos(sp.a);
     if (d > sp.L * ca) return { gap: true, sp: sp };
-    return { h: d * Math.tan(sp.a), sp: sp, steep: sp.a > STEEP, side: q.s < 0 ? -1 : 1 };
+    return { h: d * Math.tan(sp.a), sp: sp, steep: sp.a > STEEP, side: qs < 0 ? -1 : 1 };
   }
   return null;
 }

@@ -1,0 +1,103 @@
+{
+ "q": "high",
+ "rounds": [
+  {
+   "heap": 269,
+   "geo": 448,
+   "tex": 281,
+   "prog": 133,
+   "vram": 651,
+   "objs": 1656,
+   "audio": 0,
+   "listeners": 230,
+   "active": false
+  },
+  {
+   "heap": 269.1,
+   "geo": 453,
+   "tex": 281,
+   "prog": 134,
+   "vram": 652,
+   "objs": 1656,
+   "audio": 0,
+   "listeners": 265,
+   "active": false,
+   "new_progs": [
+    [
+     "basic",
+     1,
+     [
+      [
+       55,
+       "8520705",
+       "8520707"
+      ]
+     ]
+    ]
+   ],
+   "dup_keys": 0
+  },
+  {
+   "heap": 269.5,
+   "geo": 454,
+   "tex": 281,
+   "prog": 134,
+   "vram": 653,
+   "objs": 1656,
+   "audio": 0,
+   "listeners": 300,
+   "active": false,
+   "new_progs": [],
+   "dup_keys": 0
+  },
+  {
+   "heap": 269.8,
+   "geo": 455,
+   "tex": 281,
+   "prog": 134,
+   "vram": 653,
+   "objs": 1656,
+   "audio": 0,
+   "listeners": 335,
+   "active": false,
+   "new_progs": [],
+   "dup_keys": 0
+  },
+  {
+   "heap": 270.1,
+   "geo": 455,
+   "tex": 280,
+   "prog": 134,
+   "vram": 653,
+   "objs": 1656,
+   "audio": 0,
+   "listeners": 370,
+   "active": false,
+   "new_progs": [],
+   "dup_keys": 0
+  }
+ ],
+ "menu0": {
+  "heap": 258.5,
+  "geo": 377,
+  "tex": 255,
+  "prog": 126,
+  "vram": 631,
+  "objs": 1544,
+  "audio": 0,
+  "listeners": 190
+ },
+ "errors": [
+  "Failed to load resource: net::ERR_FAILED"
+ ],
+ "growth_per_round": {
+  "heap": 0.28,
+  "geo": 1.75,
+  "tex": -0.25,
+  "prog": 0.25,
+  "vram": 0.5,
+  "objs": 0.0,
+  "audio": 0.0,
+  "listeners": 35.0
+ }
+}

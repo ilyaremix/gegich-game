@@ -1,0 +1,583 @@
+{
+ "q": "medium",
+ "cpu": 1.0,
+ "src": "/tmp/new_prod/index.html",
+ "scenes": {
+  "load": {
+   "load_s": 20.0,
+   "start_s": 7.8,
+   "longtasks_load": 60,
+   "longest_load": 2082,
+   "longtasks_start": 35,
+   "longest_start": 667,
+   "lt_over100": 86,
+   "programs": 120,
+   "compiles_load": 131,
+   "compile_ms_load": 149,
+   "compiles_start": [
+    [
+     1,
+     "MeshDepthMaterial [batching,map] 15226 [depth_packing,map,alphatest] 12720"
+    ],
+    [
+     0,
+     "MeshDepthMaterial [skinning,map] 15161 [depth_packing,map,alphatest] 12698"
+    ],
+    [
+     0,
+     "MeshStandardMaterial [batching] 20351 81459"
+    ],
+    [
+     0,
+     "MeshStandardMaterial [instancing] 20297 81435"
+    ]
+   ],
+   "vram_top": [
+    [
+     32,
+     "1024x1024",
+     "8c43",
+     ""
+    ],
+    [
+     21.3,
+     "2048x2048",
+     "8c43",
+     ""
+    ],
+    [
+     21.3,
+     "2048x2048",
+     "8058",
+     ""
+    ],
+    [
+     9.1,
+     "897x1325",
+     "881a",
+     ""
+    ],
+    [
+     8,
+     "3072x512",
+     "8c43",
+     ""
+    ],
+    [
+     8,
+     "3072x512",
+     "8058",
+     ""
+    ],
+    [
+     5.3,
+     "1024x1024",
+     "8058",
+     ""
+    ],
+    [
+     5.3,
+     "2048x512",
+     "8c43",
+     ""
+    ],
+    [
+     5.3,
+     "2048x512",
+     "8c43",
+     ""
+    ],
+    [
+     5.3,
+     "2048x512",
+     "8058",
+     ""
+    ],
+    [
+     5.3,
+     "1024x1024",
+     "8c43",
+     ""
+    ],
+    [
+     5.3,
+     "1024x1024",
+     "8058",
+     ""
+    ],
+    [
+     5.3,
+     "1024x1024",
+     "8c43",
+     ""
+    ],
+    [
+     4,
+     "1024x1024",
+     "8058",
+     ""
+    ],
+    [
+     4,
+     "1024x1024",
+     "81a6",
+     ""
+    ],
+    [
+     4,
+     "256x256",
+     "881a",
+     ""
+    ],
+    [
+     4,
+     "256x256",
+     "881a",
+     ""
+    ],
+    [
+     4,
+     "256x256",
+     "881a",
+     ""
+    ],
+    [
+     4,
+     "1536x512",
+     "8c43",
+     ""
+    ],
+    [
+     4,
+     "1536x512",
+     "8058",
+     ""
+    ],
+    [
+     4,
+     "1536x512",
+     "8c43",
+     ""
+    ],
+    [
+     4,
+     "1536x512",
+     "8058",
+     ""
+    ],
+    [
+     4,
+     "1536x512",
+     "8c43",
+     ""
+    ],
+    [
+     4,
+     "1536x512",
+     "8058",
+     ""
+    ],
+    [
+     4,
+     "1536x512",
+     "8c43",
+     ""
+    ],
+    [
+     4,
+     "1536x512",
+     "8058",
+     ""
+    ],
+    [
+     4,
+     "1536x512",
+     "8c43",
+     ""
+    ],
+    [
+     4,
+     "1536x512",
+     "8058",
+     ""
+    ],
+    [
+     4,
+     "1536x512",
+     "8c43",
+     ""
+    ],
+    [
+     4,
+     "1536x512",
+     "8058",
+     ""
+    ],
+    [
+     2.7,
+     "1024x512",
+     "8c43",
+     ""
+    ],
+    [
+     2.7,
+     "1024x512",
+     "8058",
+     ""
+    ],
+    [
+     2.7,
+     "1024x512",
+     "8c43",
+     ""
+    ],
+    [
+     2.7,
+     "1024x512",
+     "8058",
+     ""
+    ],
+    [
+     2.7,
+     "1024x512",
+     "8c43",
+     ""
+    ],
+    [
+     2.7,
+     "1024x512",
+     "8058",
+     ""
+    ],
+    [
+     2.7,
+     "1024x512",
+     "8c43",
+     ""
+    ],
+    [
+     2.7,
+     "1024x512",
+     "8058",
+     ""
+    ],
+    [
+     1.5,
+     "640x300",
+     "881a",
+     ""
+    ],
+    [
+     1.5,
+     "640x300",
+     "881a",
+     ""
+    ]
+   ],
+   "vram_mb": [
+    284,
+    57,
+    0
+   ]
+  },
+  "foot": {
+   "n": 150,
+   "avg": 10.9,
+   "p50": 9.7,
+   "p95": 17.9,
+   "p99": 20.4,
+   "max": 23.1,
+   "f33": 0,
+   "f50": 0,
+   "f100": 0,
+   "calls": 130,
+   "calls_max": 144,
+   "tris_k": 1100,
+   "alloc_kb_f": 229.2,
+   "gc_drops": 47,
+   "prog_new": 1,
+   "gc_n": 47,
+   "gc_minor": 47,
+   "gc_major": 0,
+   "gc_ms": 40.6,
+   "gc_max": 2.0,
+   "heap_mb": 254.5,
+   "vram_mb": 343,
+   "vram_tex": 284,
+   "geo": 413,
+   "tex": 247,
+   "programs": 121,
+   "compiles": [
+    [
+     0,
+     "MeshDepthMaterial [instancing,map] 16450 [depth_packing,map,alphatest] 12698",
+     "foot"
+    ]
+   ],
+   "state": {
+    "foot": true,
+    "mv": "",
+    "stars": 0,
+    "cops": 2,
+    "kmh": 26,
+    "foes": 0,
+    "peds": 22,
+    "traffic": 20
+   }
+  },
+  "fight": {
+   "n": 150,
+   "avg": 10.6,
+   "p50": 10,
+   "p95": 15.2,
+   "p99": 20.9,
+   "max": 22.9,
+   "f33": 0,
+   "f50": 0,
+   "f100": 0,
+   "calls": 130,
+   "calls_max": 135,
+   "tris_k": 1118,
+   "alloc_kb_f": 214.3,
+   "gc_drops": 50,
+   "prog_new": 0,
+   "gc_n": 50,
+   "gc_minor": 50,
+   "gc_major": 0,
+   "gc_ms": 37.6,
+   "gc_max": 1.2,
+   "heap_mb": 254.9,
+   "vram_mb": 345,
+   "vram_tex": 284,
+   "geo": 438,
+   "tex": 248,
+   "programs": 121,
+   "compiles": [],
+   "state": {
+    "foot": true,
+    "mv": "",
+    "stars": 0,
+    "cops": 2,
+    "kmh": 0,
+    "foes": 8,
+    "peds": 22,
+    "traffic": 20
+   }
+  },
+  "car": {
+   "n": 150,
+   "avg": 11.8,
+   "p50": 11.2,
+   "p95": 20,
+   "p99": 24.8,
+   "max": 27.1,
+   "f33": 0,
+   "f50": 0,
+   "f100": 0,
+   "calls": 132,
+   "calls_max": 141,
+   "tris_k": 1086,
+   "alloc_kb_f": 204.4,
+   "gc_drops": 45,
+   "prog_new": 0,
+   "gc_n": 45,
+   "gc_minor": 45,
+   "gc_major": 0,
+   "gc_ms": 40.8,
+   "gc_max": 3.1,
+   "heap_mb": 255.2,
+   "vram_mb": 347,
+   "vram_tex": 284,
+   "geo": 447,
+   "tex": 248,
+   "programs": 121,
+   "compiles": [],
+   "state": {
+    "foot": false,
+    "mv": "",
+    "stars": 1,
+    "cops": 1,
+    "kmh": 108,
+    "foes": 2,
+    "peds": 22,
+    "traffic": 20
+   }
+  },
+  "chase": {
+   "n": 150,
+   "avg": 12.9,
+   "p50": 12,
+   "p95": 20.4,
+   "p99": 26,
+   "max": 29.3,
+   "f33": 0,
+   "f50": 0,
+   "f100": 0,
+   "calls": 189,
+   "calls_max": 199,
+   "tris_k": 1154,
+   "alloc_kb_f": 291.8,
+   "gc_drops": 38,
+   "prog_new": 0,
+   "gc_n": 39,
+   "gc_minor": 39,
+   "gc_major": 0,
+   "gc_ms": 41.5,
+   "gc_max": 3.0,
+   "heap_mb": 258.1,
+   "vram_mb": 350,
+   "vram_tex": 284,
+   "geo": 487,
+   "tex": 251,
+   "programs": 123,
+   "compiles": [
+    [
+     0,
+     "MeshDepthMaterial [map] 15138 [depth_packing,map,alphatest] 12696",
+     "chase:setup"
+    ],
+    [
+     0,
+     "MeshStandardMaterial 20095 80195",
+     "chase:setup"
+    ]
+   ],
+   "state": {
+    "foot": false,
+    "mv": "",
+    "stars": 5,
+    "cops": 4,
+    "kmh": 83,
+    "foes": 12,
+    "peds": 22,
+    "traffic": 20
+   }
+  },
+  "tank": {
+   "n": 150,
+   "avg": 12.0,
+   "p50": 10.7,
+   "p95": 18.7,
+   "p99": 33.8,
+   "max": 44,
+   "f33": 2,
+   "f50": 0,
+   "f100": 0,
+   "calls": 145,
+   "calls_max": 154,
+   "tris_k": 979,
+   "alloc_kb_f": 224.2,
+   "gc_drops": 39,
+   "prog_new": 1,
+   "gc_n": 43,
+   "gc_minor": 43,
+   "gc_major": 0,
+   "gc_ms": 43.3,
+   "gc_max": 3.4,
+   "heap_mb": 258.1,
+   "vram_mb": 355,
+   "vram_tex": 285,
+   "geo": 511,
+   "tex": 255,
+   "programs": 124,
+   "compiles": [
+    [
+     0,
+     "MeshBasicMaterial 18148 13779",
+     "tank"
+    ]
+   ],
+   "state": {
+    "foot": false,
+    "mv": "tank",
+    "stars": 2,
+    "cops": 2,
+    "kmh": 5,
+    "foes": 3,
+    "peds": 22,
+    "traffic": 20
+   }
+  },
+  "heli": {
+   "n": 150,
+   "avg": 11.3,
+   "p50": 10.6,
+   "p95": 17.6,
+   "p99": 19.6,
+   "max": 19.8,
+   "f33": 0,
+   "f50": 0,
+   "f100": 0,
+   "calls": 117,
+   "calls_max": 124,
+   "tris_k": 885,
+   "alloc_kb_f": 178.5,
+   "gc_drops": 40,
+   "prog_new": 0,
+   "gc_n": 41,
+   "gc_minor": 41,
+   "gc_major": 0,
+   "gc_ms": 36.3,
+   "gc_max": 2.3,
+   "heap_mb": 257.1,
+   "vram_mb": 355,
+   "vram_tex": 284,
+   "geo": 517,
+   "tex": 256,
+   "programs": 124,
+   "compiles": [],
+   "state": {
+    "foot": false,
+    "mv": "heli",
+    "stars": 4,
+    "cops": 0,
+    "kmh": 71,
+    "foes": 0,
+    "peds": 22,
+    "traffic": 20
+   }
+  },
+  "plane": {
+   "n": 150,
+   "avg": 11.9,
+   "p50": 11.2,
+   "p95": 19.5,
+   "p99": 24.8,
+   "max": 28.8,
+   "f33": 0,
+   "f50": 0,
+   "f100": 0,
+   "calls": 122,
+   "calls_max": 127,
+   "tris_k": 937,
+   "alloc_kb_f": 252.5,
+   "gc_drops": 23,
+   "prog_new": 0,
+   "gc_n": 24,
+   "gc_minor": 24,
+   "gc_major": 0,
+   "gc_ms": 23.9,
+   "gc_max": 1.8,
+   "heap_mb": 258.6,
+   "vram_mb": 355,
+   "vram_tex": 284,
+   "geo": 524,
+   "tex": 262,
+   "programs": 124,
+   "compiles": [],
+   "state": {
+    "foot": false,
+    "mv": "plane",
+    "stars": 5,
+    "cops": 0,
+    "kmh": 393,
+    "foes": 0,
+    "peds": 22,
+    "traffic": 20
+   }
+  }
+ },
+ "errors": [
+  "Failed to load resource: net::ERR_FAILED"
+ ]
+}

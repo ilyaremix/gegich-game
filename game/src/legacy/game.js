@@ -334,7 +334,7 @@ function perfMatFix(sc) {
     var m = o.material, g = o.geometry;
     if (m && !Array.isArray(m) && m.transparent && m.side === THREE.DoubleSide && PFX.mat.get(m) !== 0 && g && g.attributes && g.attributes.position) {
       var flat = false;
-      if (!o.isSkinnedMesh) { if (!g.boundingBox) g.computeBoundingBox(); box.copy(g.boundingBox).getSize(sz); var mx = Math.max(sz.x, sz.y, sz.z), mn = Math.min(sz.x, sz.y, sz.z); flat = mx > 0 && mn <= mx * 0.02; }
+      if (!o.isSkinnedMesh && (g.boundingBox || g.attributes.position.array)) { if (!g.boundingBox) g.computeBoundingBox(); box.copy(g.boundingBox).getSize(sz); var mx = Math.max(sz.x, sz.y, sz.z), mn = Math.min(sz.x, sz.y, sz.z); flat = mx > 0 && mn <= mx * 0.02; }
       if (flat) { if (!m.forceSinglePass && !PFX.mat.has(m)) { m.forceSinglePass = true; PFX.mat.set(m, 1); PFX.n1++; } } // плоское - один проход
       else { if (PFX.mat.get(m) === 1) m.forceSinglePass = false; PFX.mat.set(m, 0); } // материал есть и у объёмного - как было
     }
@@ -355,6 +355,19 @@ function spotSync(R) {
   if (!vis || o !== R.scene) { sp.intensity = 0; return; } // машина скрыта - яркость 0 (свет не выключаем)
   A[0].updateWorldMatrix(true, false); A[1].updateWorldMatrix(true, false);
   sp.position.setFromMatrixPosition(A[0].matrixWorld); sp.target.position.setFromMatrixPosition(A[1].matrixWorld); sp.target.updateMatrixWorld();
+}
+/* 11 (оптимизация): у пачек (BatchedMesh: дома, знаковые места, поток машин, детали фасадов) геометрия после сборки не меняется -
+   после загрузки в видеокарту массивы вершин в памяти JS не нужны (~40 МБ). Только телефон (Telegram на iPhone выгружает тяжёлую
+   страницу). Потерю контекста WebGL страница с освобождёнными массивами пережить не может - тогда перезагрузка (онлайн вернёт в комнату, 6.4). */
+function freeOnUpload(sc) {
+  var drop = function () { this.array = null; }, n = 0;
+  sc.traverse(function (o) {
+    if (!o.isBatchedMesh || !o.geometry) return;
+    var GI = o._geometryInfo || [], bb = new THREE.Box3(), bs = new THREE.Sphere(); // рамки частей пачки three считает лениво по вершинам - считаем сейчас, пока вершины есть
+    for (var i = 0; i < GI.length; i++) if (GI[i] && GI[i].active !== false && GI[i].count > 0) { o.getBoundingBoxAt(i, bb); o.getBoundingSphereAt(i, bs); }
+    var g = o.geometry; for (var k in g.attributes) { g.attributes[k].onUpload(drop); n++; } // индекс не трогаем: BatchedMesh читает его тип каждый кадр
+  });
+  if (n && !RW.ctxReload) { RW.ctxReload = true; renderer.domElement.addEventListener('webglcontextrestored', function () { try { if (RACE.active && !RACE.solo) netSessSave(); } catch (e) { /* */ } location.reload(); }); }
 }
 function staticFreeze(sc) {
   var L = [];
@@ -5367,6 +5380,7 @@ var RACE = {
     pruneShadowCasters(this.scene); raceDrawDistance();
     try { grassTick(this.cam, this.scene); } catch (e) { /* без травы */ } // 11: трава создаётся заранее - её шейдер собирается на загрузке, а не в первом кадре игры
     perfMatFix(this.scene); // 11
+    if (!QL.Q.desktop) freeOnUpload(this.scene); // 11: телефон - копии геометрии пачек города в памяти JS не держим (они уже в видеокарте)
     if (this.nukeFx) this.nukeFx.warm(true);
     precompile(renderer, this.scene, this.cam);
     if (this.nukeFx) this.nukeFx.warm(false);
