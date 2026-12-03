@@ -10,7 +10,7 @@ import { bakeEnv } from '../render/env.js';
 import { makeFacadeKit } from '../world/facadeKit.js';
 import { makeCurbKit } from '../world/curbKit.js';
 import { GU, noiseTex, groundMat, copyPatch, facadePatch, waterMat, makeStreaks, SKY_STARS, groundTexture, facadeTexture, FAC_U, stoneMat, stoneTexture, interiorMat, STONE_FL, grimeMat, isGroundLike, photoMat, applyPhoto } from '../render/ground.js';
-import { loadHdri } from '../render/hdri.js';
+import { loadHdri, loadSky } from '../render/hdri.js';
 import { GroundMirror, NOMIR, MIR } from '../render/mirror.js';
 import { loadTextures, TEX } from '../render/textures.js';
 import { loadSpb, spbLayout, spbBuild, spbInWater, spbRoofH, spbOnRoad, spbBase, SW as SPB_SW, spbSpawns, spbFindPlace, spbWetMask, spbMinimap } from '../world/spb.js';
@@ -69,7 +69,11 @@ function sunAt(sun, x, y, z) {
   sun.target.position.copy(SUN_T); sun.position.copy(SUN_T).add(SUN_OFF);
 }
 /* 7.18: рассеянный свет HDRI-окружения слабее отражённого (ночью стены освещают фонари, а не небо), блики и отражения - в полную силу */
-THREE.ShaderChunk.lights_fragment_maps = THREE.ShaderChunk.lights_fragment_maps.replace('iblIrradiance += getIBLIrradiance( geometryNormal );', 'iblIrradiance += getIBLIrradiance( geometryNormal ) * 0.5;');
+/* 9.5: днём небо светит в полную силу - ослабление рассеянного света окружения убрано (ночь теперь только по R.weatherForce) */
+/* 9.5: дымка перспективы как FogExp2 (плотнее к горизонту, мягкое начало), но на прежних fogNear/fogFar - свои шейдеры
+   (дальние кварталы, неон, частицы) и культинг по дальности продолжают работать с near/far */
+THREE.ShaderChunk.fog_fragment = THREE.ShaderChunk.fog_fragment.replace('float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );',
+  'float fogD = max( vFogDepth - fogNear, 0.0 ) / max( fogFar - fogNear, 1.0 ); float fogFactor = 1.0 - exp( - fogD * fogD * 4.2 );');
 Load.set('code', 'ok'); Load.set('city', 'run'); Load.tip();
 /* этап 2.5: карта - центр Петербурга по OpenStreetMap (1:1); старая выдуманная карта - #map=old */
 var MAPID = /[#&]map=old\b/.test(location.hash) ? 'old' : 'spb', SPB = { data: null, err: null };
@@ -315,8 +319,11 @@ POST.pre = function (sc, cam) {
   RW.mirror.update(sc, cam);
 };
 /* 7.18: HDRI-окружение (Poly Haven) - ночь и рассвет белых ночей; мир гонки ждёт ночное до 8 с, иначе процедурное (bakeEnv) */
-var HDRI = { night: null, dawn: null, pend: 0, t0: performance.now() };
-if (PBR) ['night', 'dawn'].forEach(function (k) { HDRI.pend++; loadHdri(renderer, k).then(function (t) { HDRI[k] = t; HDRI.pend--; if (k === 'dawn' && t && scene.environment && !HDRI.menu) { HDRI.menu = 1; scene.environment = t; scene.environmentIntensity = LOOK.hdriMenu; } }); });
+var LAMP_BULB = null; // 9.5: лампа фонаря - днём не горит
+var DAY = { on: false, glow: 1 }; // 9.5: днём ореолы фар и мигалок слабее, пятно фар на асфальте не видно
+var HDRI = { night: null, dawn: null, overcast_city: null, sky: null, pend: 0, t0: performance.now() };
+loadSky().then(function (t) { HDRI.sky = t; }); // 9.5: небо пасмурного дня
+if (PBR) ['overcast_city', 'night', 'dawn'].forEach(function (k) { HDRI.pend++; loadHdri(renderer, k).then(function (t) { HDRI[k] = t; HDRI.pend--; if (k === 'dawn' && t && scene.environment && !HDRI.menu) { HDRI.menu = 1; scene.environment = t; scene.environmentIntensity = LOOK.hdriMenu; } }); });
 if (!PBR) loadTextures(renderer, '512', ['twig', 'bark'], function () { applyTreeTex(); }); // этап 9: листва и кора нужны и на Низко
 if (PBR) loadTextures(renderer, QL.Q.p.post >= 2 ? '1k' : '512', ['asphalt', 'cobble', 'grass', 'concrete', 'granite', 'plaster', 'facade', 'bark', 'twig', 'slab', 'sandst', 'peel', 'grate', 'manhole'], function () { TEX_READY = true; applyTextures(); });
 renderer.shadowMap.enabled = QL.Q.p.shadows; renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -3985,6 +3992,71 @@ function rwRoadMeshes(sc, whiteM, extra) {
   else { var road = new THREE.Mesh(geo(pos, idx), roadM); road.receiveShadow = true; sc.add(road); }
   if (RW.gm) RW.gm.road = roadM;
   var marks = new THREE.Mesh(geo(mk, mi), PBR ? groundMat('#d9d7cf', 2, 0.6, { emissive: '#777777', emissiveIntensity: 0.07 }) : whiteM); marks.receiveShadow = true; sc.add(marks);
+  if (RW.spb && PBR) { rwRuts(sc); rwGuardrails(sc); } // 9.5: колея и отбойники - Средне и выше
+}
+/* 9.5: колея - тёмные накатанные следы шин по два на каждую полосу движения (мягкие края, пятнами вдоль), одной сеткой на город */
+function rwRuts(sc) {
+  var P = [], U = [], I = [], pieces = 0;
+  RW.roads.forEach(function (r) {
+    if (r.minor || r.bridge) return;
+    var pts = r.pts, n = pts.length, hw = r.w / 2, lanes = Math.max(1, Math.floor((hw - 0.3) / 3.4)), m = r.closed ? n : n - 1;
+    for (var i = 0; i < m; i++) {
+      var A = pts[i], B = pts[(i + 1) % n], len = Math.hypot(B[0] - A[0], B[1] - A[1]); if (len < 2) continue;
+      var dx = (B[0] - A[0]) / len, dz = (B[1] - A[1]) / len;
+      for (var sg = -1; sg <= 1; sg += 2) for (var ln = 0; ln < lanes; ln++) for (var tk = -1; tk <= 1; tk += 2) {
+        var off = ((ln + 0.5) * (hw / lanes) + tk * 0.78) * sg;
+        for (var s0 = 0; s0 < len; s0 += 8) {
+          var s1 = Math.min(len, s0 + 8), mx = A[0] + dx * (s0 + s1) / 2 + dz * off, mz = A[1] + dz * (s0 + s1) / 2 - dx * off;
+          if (rwJuncNear(mx, mz, 5) || !spbOnRoad(RW, mx, mz) || rwInWater(mx, mz)) continue;
+          var o = P.length / 3, w = 0.3, y = rwBaseY(mx, mz) + 0.032;
+          var ax = A[0] + dx * s0 + dz * off, az = A[1] + dz * s0 - dx * off, bx = A[0] + dx * s1 + dz * off, bz = A[1] + dz * s1 - dx * off;
+          P.push(ax + dz * w, y, az - dx * w, ax - dz * w, y, az + dx * w, bx + dz * w, y, bz - dx * w, bx - dz * w, y, bz + dx * w);
+          var v0 = (s0 + i * 13.7 + off * 3.1) / 6, v1 = v0 + (s1 - s0) / 6;
+          U.push(0, v0, 1, v0, 0, v1, 1, v1); I.push(o, o + 2, o + 1, o + 1, o + 2, o + 3); pieces++;
+        }
+      }
+    }
+  });
+  if (!pieces) return;
+  var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals();
+  var tex = cachedTex('ruts', function () { return canvasTex(64, 512, function (c) {
+    var im = c.createImageData(64, 512), d = im.data;
+    for (var y = 0; y < 512; y++) { var along = 0.55 + 0.45 * Math.sin(y * 0.031) * Math.sin(y * 0.0117 + 1.3) + 0.2 * Math.sin(y * 0.29);
+      for (var x = 0; x < 64; x++) { var u = x / 63, e = Math.pow(Math.sin(u * Math.PI), 1.4), n = 0.75 + 0.25 * Math.random(), a = Math.max(0, Math.min(1, e * along * n));
+        var k = (y * 64 + x) * 4; d[k] = d[k + 1] = d[k + 2] = Math.round(a * 255); d[k + 3] = 255; } }
+    c.putImageData(im, 0, 0); }); });
+  tex.wrapS = THREE.ClampToEdgeWrapping; tex.wrapT = THREE.RepeatWrapping;
+  var m = new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.42, alphaMap: tex, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  var M = new THREE.Mesh(g, m); M.receiveShadow = true; M.renderOrder = 1; M.userData.dyn = true; M.frustumCulled = false; sc.add(M); RW.ruts = pieces; RW.rutM = M;
+}
+/* 9.5: металлические дорожные отбойники (оцинкованная «волна» на стойках) вдоль самых широких проспектов и набережных - по краю
+   тротуара, с разрывами у перекрёстков, «зебр», въездов и над водой. Только для вида (машины и люди сквозь них проходят, как сквозь кусты) */
+function rwGuardrails(sc) {
+  var segs = [];
+  RW.roads.forEach(function (r) {
+    if (r.minor || r.bridge || r.w < 15.5) return;
+    var pts = r.pts, n = pts.length, hw = r.w / 2, m = r.closed ? n : n - 1;
+    for (var i = 0; i < m; i++) {
+      var A = pts[i], B = pts[(i + 1) % n], len = Math.hypot(B[0] - A[0], B[1] - A[1]); if (len < 4) continue;
+      var dx = (B[0] - A[0]) / len, dz = (B[1] - A[1]) / len;
+      for (var sg = -1; sg <= 1; sg += 2) for (var s0 = 2; s0 + 4 <= len - 2; s0 += 4) {
+        var off = (hw + 0.55) * sg, mx = A[0] + dx * (s0 + 2) + dz * off, mz = A[1] + dz * (s0 + 2) - dx * off, rx = A[0] + dx * (s0 + 2) + dz * (hw - 0.8) * sg, rz = A[1] + dz * (s0 + 2) - dx * (hw - 0.8) * sg;
+        if (rwJuncNear(mx, mz, 9) || spbOnRoad(RW, mx, mz) || !spbOnRoad(RW, rx, rz) || rwInWater(mx, mz) || rwInBuilding(mx, mz, 1)) continue;
+        var nearX = (RW.xwalks || []).some(function (X) { return Math.hypot(X.x - mx, X.z - mz) < 9; }); if (nearX) continue;
+        segs.push(mx, rwBaseY(mx, mz), mz, Math.atan2(dx, dz));
+      }
+    }
+  });
+  var N = segs.length / 4; if (!N) return;
+  // профиль «волны» (сечение 0,31 м), вытянут на 4 м; стойка - швеллер 1 м
+  var sh = new THREE.Shape(); sh.moveTo(0, -0.155); [[0.03, -0.12], [0.0, -0.06], [0.03, 0], [0.0, 0.06], [0.03, 0.12], [0, 0.155], [-0.005, 0.155], [0.025, 0.12], [-0.005, 0.06], [0.025, 0], [-0.005, -0.06], [0.025, -0.12], [-0.005, -0.155]].forEach(function (q) { sh.lineTo(q[0], q[1]); });
+  var beam = new THREE.ExtrudeGeometry(sh, { depth: 4.02, bevelEnabled: false, curveSegments: 1 }); beam.translate(0, 0.62, -2.01);
+  var post = new THREE.BoxGeometry(0.08, 0.78, 0.12); post.translate(-0.07, 0.39, 0);
+  var metal = new THREE.MeshStandardMaterial({ color: '#a2a7ad', metalness: 0.75, roughness: 0.42, envMapIntensity: 1.1 }), dark = new THREE.MeshStandardMaterial({ color: '#56595e', metalness: 0.5, roughness: 0.6 });
+  var IB = new THREE.InstancedMesh(beam, metal, N), IP = new THREE.InstancedMesh(post, dark, N), Mx = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), S1 = new THREE.Vector3(1, 1, 1), Pp = new THREE.Vector3();
+  for (var k = 0; k < N; k++) { Q.setFromAxisAngle(Y, segs[k * 4 + 3]); Pp.set(segs[k * 4], segs[k * 4 + 1], segs[k * 4 + 2]); Mx.compose(Pp, Q, S1); IB.setMatrixAt(k, Mx); IP.setMatrixAt(k, Mx); }
+  [IB, IP].forEach(function (M) { M.castShadow = !!QL.Q.p.detailShadows; M.receiveShadow = true; M.userData.dyn = true; M.computeBoundingSphere(); sc.add(M); });
+  RW.rails = N;
 }
 /* портальный кран на причале */
 function rwCrane(bt, x, z) {
@@ -4353,7 +4425,7 @@ function racePropKinds() {
     { id: 'fence', r: 1.3, y: 0.6, slow: 0.93, parts: [[G([{ geo: boxG(3, 0.08, 0.06), y: 0.25 }, { geo: boxG(3, 0.08, 0.06), y: -0.25 }, { geo: boxG(0.1, 1.2, 0.1), x: -1.45 }, { geo: boxG(0.1, 1.2, 0.1), x: 1.45 }, { geo: boxG(0.08, 1.1, 0.04), x: -0.75 }, { geo: boxG(0.08, 1.1, 0.04) }, { geo: boxG(0.08, 1.1, 0.04), x: 0.75 }]), mat('#e8e2d0')]] },
     { id: 'barrier', r: 1.1, y: 0.45, slow: 0.84, dmg: 3, parts: [[boxG(2.2, 0.9, 0.6), mat('#c9c3bb')], [G([{ geo: boxG(2.22, 0.16, 0.62), y: 0.18 }]), mat('#e63946')]] },
     { id: 'pump', r: 0.6, y: 0.8, slow: 0.86, dmg: 2, parts: [[RBox(0.8, 1.6, 0.6, 0.08), mat('#e63946')]] },
-    { id: 'lamp', r: 0.4, top: 1, slow: 0.88, dmg: 2, lines: ['МИНУС ФОНАРЬ!', 'СВЕТ ВЫРУБИЛ!', 'ЖКХ ЗАПЛАЧЕТ!'], parts: [[G([{ geo: CylG(0.08, 0.12, 5.2, 8), y: 2.6 }, { geo: boxG(0.08, 0.08, 1.05), y: 5.12, z: 0.5 }]), dark], [G([{ geo: SphG(0.22, 10, 8), y: 5.12, z: 1.0 }]), emis('#ffc890', 2.6)]] },
+    { id: 'lamp', r: 0.4, top: 1, slow: 0.88, dmg: 2, lines: ['МИНУС ФОНАРЬ!', 'СВЕТ ВЫРУБИЛ!', 'ЖКХ ЗАПЛАЧЕТ!'], parts: [[G([{ geo: CylG(0.08, 0.12, 5.2, 8), y: 2.6 }, { geo: boxG(0.08, 0.08, 1.05), y: 5.12, z: 0.5 }]), dark], [G([{ geo: SphG(0.22, 10, 8), y: 5.12, z: 1.0 }]), (LAMP_BULB = emis('#ffc890', 2.6), LAMP_BULB.userData.bulb = 1, LAMP_BULB)]] },
     // 7.16: светофор (секции горят по циклу - TLM в game.js) и чугунное пешеходное ограждение (секция 2,5 м)
     { id: 'tlight', r: 0.35, top: 1, slow: 0.9, dmg: 2, lines: ['СВЕТОФОР СНЕСЁН!', 'ЗЕЛЁНЫЙ НАВСЕГДА!', 'ГИБДД ЗАПЛАЧЕТ!'], parts: [[G([{ geo: CylG(0.07, 0.085, 3.5, 8), y: 1.75 }, { geo: boxG(0.36, 1.02, 0.26), y: 3.0, z: 0.05 }, { geo: boxG(0.52, 1.2, 0.03), y: 3.0, z: -0.09 },
       { geo: boxG(0.3, 0.05, 0.16), y: 3.36, z: 0.24 }, { geo: boxG(0.3, 0.05, 0.16), y: 3.05, z: 0.24 }, { geo: boxG(0.3, 0.05, 0.16), y: 2.74, z: 0.24 }]), mat('#23262a', { roughness: 0.55, metalness: 0.4 })],
@@ -4533,7 +4605,7 @@ function rcFinish(g, bodyCol) {
   [[-0.8, -1.3], [0.8, -1.3], [-0.8, 1.3], [0.8, 1.3]].forEach(function (p) { var j = glow('#5cc8ff', 2.2, out, 0, null, true); j.position.set(p[0], -0.1, p[1]); jets.push(j); });
   var cone = new THREE.Mesh(new THREE.PlaneGeometry(6, 13), new THREE.MeshBasicMaterial({ map: cachedTex('hlcone3', hlConeTex), color: LOOK.hlPool, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
   cone.rotation.x = -Math.PI / 2; cone.position.set(0, 0.05, -8.6); out.add(cone);
-  var shadow = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 5), new THREE.MeshBasicMaterial({ map: cachedTex('carsh', function () { return canvasTex(64, 128, function (c) { var gr = c.createRadialGradient(32, 64, 4, 32, 64, 60); gr.addColorStop(0, 'rgba(0,0,0,0.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(0, 0, 64, 128); }); }), transparent: true, depthWrite: false }));
+  var shadow = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 5), new THREE.MeshBasicMaterial({ map: cachedTex('carsh', function () { return canvasTex(64, 128, function (c) { var gr = c.createRadialGradient(32, 64, 4, 32, 64, 60); gr.addColorStop(0, 'rgba(0,0,0,0.82)'); gr.addColorStop(0.55, 'rgba(0,0,0,0.6)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); /* 9.5: гуще - машина «впечатана» в асфальт */ c.fillStyle = gr; c.fillRect(0, 0, 64, 128); }); }), transparent: true, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.04; root.add(shadow);
   return { root: root, body: out, wheels: wheels, hl: hl, br: br, nf: nf, jets: jets, cone: cone, shadow: shadow, parts: parts, glass: glass, mats: mats, off: {}, hpShown: 100 };
 }
@@ -4558,7 +4630,7 @@ var CM = null;
 function carM() {
   if (CM) return CM;
   CM = carMats(PBR, CLEARCOAT, 1); CM.dec.map = decalAtlas(); pplRifle(CM.body); // 7.17: автомат героев - кузовной материал
-  CM.sh = new THREE.MeshBasicMaterial({ map: cachedTex('carsh', function () { return canvasTex(64, 128, function (c) { var gr = c.createRadialGradient(32, 64, 4, 32, 64, 60); gr.addColorStop(0, 'rgba(0,0,0,0.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(0, 0, 64, 128); }); }), transparent: true, depthWrite: false });
+  CM.sh = new THREE.MeshBasicMaterial({ map: cachedTex('carsh', function () { return canvasTex(64, 128, function (c) { var gr = c.createRadialGradient(32, 64, 4, 32, 64, 60); gr.addColorStop(0, 'rgba(0,0,0,0.82)'); gr.addColorStop(0.55, 'rgba(0,0,0,0.6)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); /* 9.5: гуще - машина «впечатана» в асфальт */ c.fillStyle = gr; c.fillRect(0, 0, 64, 128); }); }), transparent: true, depthWrite: false });
   return CM;
 }
 /* склейка геометрий машины (кузов + колёса для трафика): позиции, нормали, цвет, PBR, номер детали */
@@ -4904,13 +4976,14 @@ GlowBatch.prototype.update = function (fog) {
     s.updateWorldMatrix(true, false);
     var e = s.matrixWorld.elements; P[n * 3] = e[12]; P[n * 3 + 1] = e[13]; P[n * 3 + 2] = e[14];
     S[n] = GB_V.set(e[0], e[1], e[2]).length();
-    op *= LOOK.glowK; C[n * 3] = m.color.r * op; C[n * 3 + 1] = m.color.g * op; C[n * 3 + 2] = m.color.b * op; n++;
+    op *= LOOK.glowK * DAY.glow; C[n * 3] = m.color.r * op; C[n * 3 + 1] = m.color.g * op; C[n * 3 + 2] = m.color.b * op; n++;
   }
   this.mesh.geometry.instanceCount = n; this.pos.needsUpdate = this.size.needsUpdate = this.col.needsUpdate = true;
   if (fog) this.mat.uniforms.uFog.value.set(fog.near, fog.far);
   // отражения: огни на высоте машины (не пламя нитро под днищем) - полосой на мокром асфальте под ними
   var SK = this.streak;
-  if (SK) {
+  if (SK && DAY.on) SK.count = 0; // 9.5: днём асфальт сухой - отражений огней нет
+  if (SK && !DAY.on) {
     var k = 0, M = GB_M, cc = GB_C;
     for (var j = 0; j < n && k < SK.instanceMatrix.count; j++) {
       var y = P[j * 3 + 1]; if (y < 0.35 || y > 2.6 || S[j] < 0.7) continue;
@@ -6135,8 +6208,8 @@ var RACE = {
       var pf = car.popT > 0; if (pf) car.popT -= dt; // хлопок в выхлоп (звук - src/audio/cars.js) - жёлтая вспышка
       M.nf.forEach(function (s, i) { var on = !!car.nOn || (pf && i === 1); s.material.opacity = on ? 0.6 + Math.random() * 0.4 : 0; s.visible = on; s.scale.setScalar((on ? 1.2 + Math.random() * 0.8 : 1) * (1 - i * 0.3)); });
       M.jets.forEach(function (s) { s.material.opacity = car.fly > 0 ? 0.7 + Math.random() * 0.3 : 0; s.visible = car.fly > 0; s.scale.setScalar(2 + Math.random()); });
-      var lit = car.hp > 30 || Math.floor(t * 9) % 3 > 0; M.hl.forEach(function (s, i) { s.visible = lit && !M.off[i ? 'hlR' : 'hlL']; }); M.cone.visible = car.hp > 30;
-      if (M.spot) M.spot.intensity = lit && !car.foot ? LOOK.hlSpot[1] * (car.hp > 30 ? 1 : 0.5) : 0; // свет не выключаем (иначе пересборка шейдеров), только яркость
+      var lit = car.hp > 30 || Math.floor(t * 9) % 3 > 0; M.hl.forEach(function (s, i) { s.visible = lit && !M.off[i ? 'hlR' : 'hlL']; }); M.cone.visible = car.hp > 30 && !DAY.on;
+      if (M.spot) M.spot.intensity = lit && !car.foot ? LOOK.hlSpot[1] * (car.hp > 30 ? 1 : 0.5) * (DAY.on ? 0.12 : 1) : 0; // свет не выключаем (иначе пересборка шейдеров), только яркость
       var gh = rwGroundH(car.x, car.z, car.y + 0.5); M.shadow.visible = car.y - gh < 30; M.shadow.position.y = gh - car.y + 0.04;
       if (car.nOn && Math.random() < 0.6) self.fx.emit('spark', car.x + Math.sin(car.a) * 2.4, car.y + 0.35, car.z + Math.cos(car.a) * 2.4, '#5cc8ff', 2, 1, 0.25, 0.5);
       if (car.boost > 0 && Math.random() < 0.7) { var hue = new THREE.Color().setHSL((t * 0.8) % 1, 1, 0.6); self.fx.emit('spark', car.x + Math.sin(car.a) * 2.2, car.y + 0.6, car.z + Math.cos(car.a) * 2.2, '#' + hue.getHexString(), 2, 1.5, 0.6, 0.6); }
@@ -6163,7 +6236,7 @@ var RACE = {
       if (cop.wreck > 0 || cop.calm) redOn = bluOn = false;
       C.lr.material.opacity = redOn ? 1 : 0.08; C.lb.material.opacity = bluOn ? 1 : 0.08; C.redM.emissiveIntensity = redOn ? 3 : 0.3; C.bluM.emissiveIntensity = bluOn ? 3 : 0.3;
       C.pr.material.opacity = redOn ? 0.4 : 0; C.pb.material.opacity = bluOn ? 0.4 : 0;
-      if (cop === cn) { self.siren.position.set(cop.x, cop.y + 2.5, cop.z); self.siren.color.set(redOn ? '#ff2030' : '#2a5bff'); self.siren.intensity = ((redOn || bluOn) ? 1.5 : 0.2) * POINT_K; lit = true; }
+      if (cop === cn) { self.siren.position.set(cop.x, cop.y + 2.5, cop.z); self.siren.color.set(redOn ? '#ff2030' : '#2a5bff'); self.siren.intensity = ((redOn || bluOn) ? 1.5 : 0.2) * POINT_K * (DAY.on ? 0.15 : 1); /* 9.5: днём мигалка не заливает асфальт */ lit = true; }
     });
     if (!lit) this.siren.intensity = 0;
     if (this.boomL > 0) { var bp = this.boomP; this.siren.position.set(bp[0], bp[1], bp[2]); this.siren.color.set('#ff9a40'); this.siren.intensity = this.boomL * this.boomL * 26 * POINT_K; this.siren.distance = 55; this.boomL -= dt * 2.6; }
@@ -8485,7 +8558,7 @@ function bootRace() {
     function step() {
       if (RACE.built) { Load.done(afterBoot); return; }
       if (!RACE.prepI && MAPID === 'spb' && !SPB.data && !SPB.err) { setTimeout(step, 50); return; } // ждём карту Петербурга
-      if (!RACE.prepI && HDRI.pend && !HDRI.night && performance.now() - HDRI.t0 < 8000) { setTimeout(step, 50); return; } // 7.18: ждём ночное HDRI
+      if (!RACE.prepI && HDRI.pend && !(HDRI.overcast_city && HDRI.sky) && performance.now() - HDRI.t0 < 8000) { setTimeout(step, 50); return; } // 9.5: ждём дневное HDRI и небо
       var nxs = RACE_PREP[RACE.prepI || 0]; if (nxs && nxs.k === 'people' && !PPL.ready && !PPL.err && performance.now() - PPL_T0 < 60000) { setTimeout(step, 60); return; } // ждём персонажей (настоящие модели .glb, до 60 с)
       try { var k = RACE.prepNext(); Load.set(k, 'ok'); var nx = RACE_PREP[RACE.prepI]; if (nx) Load.set(nx.k, 'run'); }
       catch (e) { if (window.console) console.error(e); RACE.built = true; }
@@ -8658,38 +8731,48 @@ function carWrecked(id) { var n = (VSPEC[id] || VSPEC.zhiga).n, g = { uazC: 'Й'
    Дождь: косые струи вокруг камеры (одна линия на каплю, движение - в шейдере), туман ближе, отражения огней ярче;
    в одиночной игре на мокром асфальте шины держат на 10% хуже. */
 var SKYL = { // этап 7.3: дальние кварталы (окна, дымка), неон, дымка у фонарей - по погоде
+  day: { winK: 0.0, haze: 0.85, neon: 0.12, lampHaze: 0.0, flood: 0.0 },
   night: { winK: 0.75, haze: 0.42, neon: 1.7, lampHaze: 0.13, flood: 0.55 },
   white: { winK: 0.28, haze: 0.58, neon: 0.9, lampHaze: 0.03, flood: 0.12 },
   rain: { winK: 0.7, haze: 0.6, neon: 1.9, lampHaze: 0.22, flood: 0.6 },
 };
 var WEATHER = {
+  // 9.5: пасмурный день (как GTA 5 с модом Network Graphics) - теперь основная погода: небо-панорама облаков, рассеянный свет неба,
+  // солнце сквозь облака (мягкие тени), сухой матовый асфальт, фонари и вывески выключены, светлая холодная дымка
+  day: { day: 1, fog: '#c8d0d8', near: 25, far: 430, exp: 1.05, hemiC: ['#dde4ec', '#2b2d30', 0.75], sunC: ['#f4f1ea', 1.7], envK: 0.6, lit: 0.04, streak: 0, dry: 1, say: '' },
   night: { sky: null, fog: null, near: 80, far: 430, exp: 1, hemi: 1, moon: 1, lit: 1, streak: 1 },
   white: { sky: ['#5f74a8', '#a8afc8', '#e9cdb2'], fog: '#9da3b6', near: 110, far: 470, exp: 1.45, hemi: 2.4, moon: 1.8, lit: 0.45, streak: 0.5, say: 'БЕЛЫЕ НОЧИ: светло почти как днём' },
   rain: { sky: ['#06080f', '#1a2030', '#33302c'], fog: '#1c2029', near: 50, far: 330, exp: 1, hemi: 0.85, moon: 0.6, lit: 1.15, streak: 1.7, rain: 1, say: 'ДОЖДЬ: мокро, заносит сильнее' },
 };
 function raceWeather(R) {
-  var k = R.mode === 'rally' ? 'night' : (R.weatherForce || ['night', 'night', 'white', 'rain', 'night', 'white', 'rain', 'night'][((R.seed >>> 3) ^ (R.seed >>> 11)) & 7]), W = WEATHER[k], N = WEATHER.night;
-  R.weather = k; var U = R.sky.material.uniforms, sky = W.sky || LOOK.raceSky;
+  var k = R.weatherForce || 'day', W = WEATHER[k] || WEATHER.day, N = WEATHER.night; // 9.5: всегда пасмурный день (ночь, белые ночи, дождь - только R.weatherForce)
+  R.weather = k; var U = R.sky.material.uniforms, sky = W.sky || LOOK.raceSky, day = !!W.day;
   U.top.value.set(sky[0]); U.mid.value.set(sky[1]); U.bot.value.set(sky[2]);
-  R.scene.fog.color.set(W.fog || LOOK.raceFog); R.scene.fog.near = W.near; R.scene.fog.far = W.far;
-  renderer.toneMappingExposure = LOOK.raceExp * W.exp;
-  if (R.hemi) R.hemi.intensity = LOOK.hemi[2] * W.hemi;
-  var ht = k === 'white' ? (HDRI.dawn || HDRI.night) : HDRI.night; // 7.18: HDRI по погоде (белые ночи - рассвет)
-  MIR.wa.value = W.rain ? 1 : (k === 'white' ? 0.12 : 0.25); // 7.18: мокрота земли для отражений
-  if (PBR && ht) { R.scene.environment = ht; R.scene.environmentIntensity = LOOK.hdriK * (W.envK || 1); }
-  if (R.sun) R.sun.intensity = LOOK.moon[1] * W.moon;
-  GU.uLit.value = LOOK.raceLit * W.lit;
+  R.sky.visible = !(day && HDRI.sky); R.scene.background = day && HDRI.sky ? HDRI.sky : null; R.scene.backgroundIntensity = 1.0; // небо-панорама облаков
+  R.scene.fog.color.set(W.fog || LOOK.raceFog); R.scene.fog.near = W.near; R.scene.fog.far = Math.min(W.far, QL.Q.p.fogFar || W.far);
+  renderer.toneMappingExposure = day ? W.exp : LOOK.raceExp * W.exp;
+  if (R.hemi) { var hc = W.hemiC || LOOK.hemi; R.hemi.color.set(hc[0]); R.hemi.groundColor.set(hc[1]); R.hemi.intensity = W.hemiC ? hc[2] : LOOK.hemi[2] * W.hemi; }
+  var ht = day ? (HDRI.overcast_city || HDRI.dawn) : k === 'white' ? (HDRI.dawn || HDRI.night) : HDRI.night; // 7.18: HDRI по погоде; 9.5: день - пасмурный город
+  MIR.wa.value = day ? 0.0 : W.rain ? 1 : (k === 'white' ? 0.12 : 0.25); // 7.18: мокрота земли для отражений; днём сухо
+  GU.uDry.value = W.dry || 0;
+  if (PBR && ht) { R.scene.environment = ht; R.scene.environmentIntensity = day ? W.envK : LOOK.hdriK * (W.envK || 1); }
+  if (R.sun) { var sc2 = W.sunC || LOOK.moon; R.sun.color.set(sc2[0]); R.sun.intensity = W.sunC ? sc2[1] : LOOK.moon[1] * W.moon; R.sunDay = day; }
+  if (R.lampPool) R.lampPool.visible = !day;
+  R.scene.traverse(function (o) { var m = o.material; if (m && !Array.isArray(m) && m.userData && m.userData.bulb) m.emissiveIntensity = day ? 0.0 : 2.6; }); // и копии в пачках
+  R.scene.backgroundIntensity = day ? 1.3 : 1; DAY.on = day; DAY.glow = day ? 0.28 : 1;
+  GU.uLit.value = day ? W.lit : LOOK.raceLit * W.lit;
   if (R.carStreak) R.carStreak.material.uniforms.uK.value = LOOK.carStreak * W.streak;
   if (!R.rain) { R.rain = rainMesh(); R.scene.add(R.rain); }
   R.rain.visible = !!W.rain; R.wetK = W.rain && (R.solo || R.coop) ? 0.9 : 1;
   var SL = R.skyL = SKYL[k] || SKYL.night; // этап 7.3
   STONE_FL.value = SL.flood; // 7.12: подсветка знаковых зданий
   // 9.3: свет на людях - контровой (тёплые натриевые фонари), заполняющий (небо); в белые ночи мягче и холоднее
-  var SKL = { night: [[1, 0.62, 0.36, 0.55], [0.55, 0.62, 0.78, 0.1]], rain: [[1, 0.66, 0.42, 0.5], [0.5, 0.58, 0.72, 0.09]], white: [[1, 0.86, 0.72, 0.32], [0.72, 0.74, 0.82, 0.16]] }[k] || [[1, 0.62, 0.36, 0.55], [0.55, 0.62, 0.78, 0.1]];
+  var SKL = { day: [[0.92, 0.95, 1.0, 0.16], [0.72, 0.78, 0.86, 0.12]], night: [[1, 0.62, 0.36, 0.55], [0.55, 0.62, 0.78, 0.1]], rain: [[1, 0.66, 0.42, 0.5], [0.5, 0.58, 0.72, 0.09]], white: [[1, 0.86, 0.72, 0.32], [0.72, 0.74, 0.82, 0.16]] }[k] || [[1, 0.62, 0.36, 0.55], [0.55, 0.62, 0.78, 0.1]];
   SKIN.uRimC.value.setRGB(SKL[0][0], SKL[0][1], SKL[0][2]).multiplyScalar(SKL[0][3]); SKIN.uFillC.value.setRGB(SKL[1][0], SKL[1][1], SKL[1][2]).multiplyScalar(SKL[1][3]);
   if (R.neon) R.neon.material.uniforms.uK.value = POST.composer && POST.hdr ? SL.neon : Math.min(1.25, SL.neon); /* без HDR-буфера ярче 1 - белая клякса */
   if (R.neonStreak) R.neonStreak.material.uniforms.uK.value = LOOK.streak[1] * 0.75 * W.streak;
-  if (R.lampHaze) R.lampHaze.material.uniforms.uK.value = SL.lampHaze;
+  if (R.lampHaze) { R.lampHaze.material.uniforms.uK.value = SL.lampHaze; R.lampHaze.visible = !day; } // 9.5: днём фонари не горят - ни пятна лампы, ни дымки
+  if (R.lampStreak) { R.lampStreak.material.uniforms.uK.value = day ? 0 : LOOK.streak[1]; R.lampStreak.visible = !day; }
   if (W.say) R.toast(W.say, k === 'rain' ? '#7bdff2' : '#ffe9b0');
 }
 function rainMesh() {
@@ -9015,7 +9098,7 @@ loadMissions();
 Game.init();
 renderMissions();
 // отладочный доступ для тестового стенда: открыть игру с #debug в адресе
-if (/debug/.test(location.hash)) window.__G = { MIR: MIR, POST: POST, PPL: PPL, PMODELS: PMODELS, raceSandbox: raceSandbox, get SBX() { return SBX; }, WEAPONS: WEAPONS, sbxSelect: sbxSelect, sbxFoeSpawn: sbxFoeSpawn, sbxSpot: sbxSpot, sbxExplode: sbxExplode, sbxHurt: sbxHurt, rwLOS: rwLOS, rwGroundH: rwGroundH,  rwInWater: rwInWater, rwInBuilding: rwInBuilding, bqCands: bqCands, bqDrive: function (car) { // этап 7.5: «идеальный» водитель к Вале (тот же, что у полиции и гонщиков) - проверить срок свежести
+if (/debug/.test(location.hash)) window.__G = { MIR: MIR, POST: POST, RW: RW, PPL: PPL, PMODELS: PMODELS, raceSandbox: raceSandbox, get SBX() { return SBX; }, WEAPONS: WEAPONS, sbxSelect: sbxSelect, sbxFoeSpawn: sbxFoeSpawn, sbxSpot: sbxSpot, sbxExplode: sbxExplode, sbxHurt: sbxHurt, rwLOS: rwLOS, rwGroundH: rwGroundH,  rwInWater: rwInWater, rwInBuilding: rwInBuilding, bqCands: bqCands, bqDrive: function (car) { // этап 7.5: «идеальный» водитель к Вале (тот же, что у полиции и гонщиков) - проверить срок свежести
   var S = RACE.bq; if (!S || !S.s) return { gas: 0, brake: 1, steer: 0 }; if (!car.srU) car.srU = unitState(); var f = S.s, d = Math.hypot(f.x - car.x, f.z - car.z);
   var inp = policeDrive(car, car.srU, 'chase', { net: cityNet(), fChase: S.Ff, fIcpt: null, iD: 0, fZone: null, P: { x: f.x, z: f.z, vx: 0, vz: 0, a: 0 }, zone: { x: f.x, z: f.z, r: 10 }, t: RACE.t, dt: 1 / 30, clear: rwClear, vK: 1 });
   inp.nitro = d > 70 && Math.abs(inp.steer || 0) < 0.25 && Math.hypot(car.vx, car.vz) > 12; inp.ram = false; return inp; }, srDrive: function (car, vK) { if (!car.srU) car.srU = unitState(); car.srVK = vK || 1; var sv = RACE.sr.car; RACE.sr.car = car; var inp = streetAI(RACE, car, 1 / 30); RACE.sr.car = sv; return inp; }, CLOUD: CLOUD, cloudTick: cloudTick, netKeyId: function () { return NET.K ? keyId(NET.K) : null; }, THREE: THREE, playEvent: playEvent, playOrder: playOrder, playTick: playTick, raceCity: raceCity, cityHud: cityHud, cityOffense: cityOffense, carRepaint: carRepaint, renderer: renderer, RACE: RACE, RW: RW, MAP: function () { return MAPID; }, spbRoofH: spbRoofH, NET: NET, Game: Game, raceSolo: raceSolo, raceCountdown: raceCountdown, QL: QL, BENCH: BENCH, applyQualityRuntime: applyQualityRuntime, Notify: Notify, HUD: HUD, PROFILE: PROFILE, PREF: PREF, UI: UI, pauseOpen: pauseOpen, menuRefresh: menuRefresh, POST: POST, LOOK: LOOK, FMAT: FMAT, BATCH_MATS: BATCH_MATS, raceDoor: raceDoor, VSPEC: VSPEC, GAR3D: GAR3D, carImpact: carImpact, carRepair: carRepair, rwGroundH: rwGroundH, carGround: carGround, Snd: Snd, RA: RA, CAMW: CAMW, raceNuke: raceNuke, rwLOS: rwLOS, garModel: garModel, carPrep: carPrep, raceRally: raceRally, rallyRecs: rallyRecs, voiceList: voiceList, voiceFiles: voiceFiles, voiceLast: voiceLast, voiceState: voiceState, voiceBuf: voiceBuf, voiceChain: voiceChain, rSay: rSay };

@@ -69,6 +69,13 @@ https://github.com/tilakpatell/tilakverse-assets - Universal Animation Library 1
 Машины, город, вода, окна и звуки игры (кроме трека) генерируются кодом. Новые ассеты добавляются сюда
 с названием, автором, ссылкой и лицензией (только CC0 или свободные для коммерческого использования).
 
+## Этап 9.5: пасмурный день
+
+| Ассет | Источник | Лицензия | Где в игре |
+|---|---|---|---|
+| overcast_soil_puresky (тонированная JPG-панорама, уменьшена до 4096x2048 WebP) | Poly Haven | CC0 | видимое небо днём - `game/src/assets/hdr/overcast_sky.webp` (scene.background) |
+| potsdamer_platz (HDR 1k) | Poly Haven | CC0 | свет неба и отражения днём (машины, стёкла) - `game/src/assets/hdr/overcast_city.hdr` (PMREM, scene.environment) |
+
 ## Этап 7.18: фото-ассеты и HDRI
 
 | Ассет | Источник | Лицензия | Где в игре |

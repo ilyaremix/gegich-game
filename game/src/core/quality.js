@@ -54,7 +54,8 @@ export function detect() {
   Q.desktop = !mobile;
   if (!mobile) {
     // 9.4: игра делается под компьютер - на нём сразу максимум; слабая встроенная Intel HD/UHD - «Высоко» (разрешение подстроится само)
-    if (/intel/.test(g) && !/iris|arc/.test(g)) { id = 'high'; why = 'компьютер, Intel HD/UHD'; }
+    if (/swiftshader|llvmpipe|software|basic render/.test(g)) { id = /debug/.test(location.hash) ? 'high' : 'low'; why = 'видеокарта не включилась (программная отрисовка)'; }
+    else if (/intel/.test(g) && !/iris|arc/.test(g)) { id = 'high'; why = 'компьютер, Intel HD/UHD'; }
     else { id = 'ultra'; why = 'компьютер'; }
   } else if (ios) {
     id = Math.min(screen.width, screen.height) <= 375 ? 'medium' : 'high';

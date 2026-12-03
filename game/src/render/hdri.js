@@ -8,7 +8,7 @@ import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { assetLog, assetBytes } from '../core/assetlog.js';
 
 const URLS = import.meta.glob('../assets/hdr/*.hdr', { eager: true, query: '?url', import: 'default' });
-export const HDRI_SRC = { night: 'Poly Haven vignaioli_night (1k), CC0', dawn: 'Poly Haven venice_dawn_2 (1k), CC0' };
+export const HDRI_SRC = { night: 'Poly Haven vignaioli_night (1k), CC0', dawn: 'Poly Haven venice_dawn_2 (1k), CC0', overcast_city: 'Poly Haven potsdamer_platz (1k), CC0 - пасмурный город' };
 const CACHE = {}, CLAMP = 16;
 
 /** Промис PMREM-текстуры окружения по ключу ('night' | 'dawn'); null - не загрузилось. */
@@ -38,4 +38,20 @@ export function loadHdri(renderer, key) {
     }, undefined, function (e) { assetLog('HDRI', key, HDRI_SRC[key], false, { ms: performance.now() - t0, url: url, note: 'не загрузилось - процедурное окружение' }); res(null); });
   });
   return CACHE[key];
+}
+
+/** 9.5: видимое небо пасмурного дня - панорама облаков (Poly Haven overcast_soil_puresky, CC0, 4096x2048 WebP) для scene.background */
+import SKY_URL from '../assets/hdr/overcast_sky.webp?url';
+let SKY = null;
+export function loadSky() {
+  if (SKY) return SKY;
+  const t0 = performance.now();
+  SKY = new Promise((res) => {
+    new THREE.TextureLoader().load(SKY_URL, (t) => {
+      t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+      assetLog('небо', 'overcast_sky', 'Poly Haven overcast_soil_puresky, CC0', true, { ms: performance.now() - t0, url: SKY_URL, note: '4096x2048 - scene.background' });
+      res(t);
+    }, undefined, () => { assetLog('небо', 'overcast_sky', 'Poly Haven overcast_soil_puresky, CC0', false, { url: SKY_URL }); res(null); });
+  });
+  return SKY;
 }

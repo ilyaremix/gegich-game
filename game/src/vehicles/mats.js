@@ -37,8 +37,8 @@ function pbrFrag(sh) {
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   { vec3 sp = - vViewPosition, sx = dFdx( sp ), sy = dFdy( sp ), r1 = cross( sy, normal ), r2 = cross( normal, sx ); float det = dot( sx, r1 );
     vec2 dH = vec2( dFdx( cH ), dFdy( cH ) ) * 0.5; vec3 g = sign( det ) * ( dH.x * r1 + dH.y * r2 ); normal = normalize( abs( det ) * normal - g ); }`)
-    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix( vPbr.x, 0.2, cW );')
-    .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = vPbr.y;')
+    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix( vPbr.x, 0.2, cW );\nif ( vPbr.z > 0.9 ) roughnessFactor = min( roughnessFactor, 0.2 );') // 9.5: основная краска - глубокий металлик под лаком
+    .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = vPbr.y;\nif ( vPbr.z > 0.9 ) metalnessFactor = max( metalnessFactor, 0.7 );')
     .replace('#include <lights_physical_fragment>', THREE.ShaderChunk.lights_physical_fragment.replace('material.clearcoat = clearcoat;', 'material.clearcoat = clearcoat * step( 0.25, vPbr.z );'));
 }
 
@@ -66,7 +66,7 @@ export function carMats(pbr, clearcoat, envK) {
       .replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = emissive * vColor.rgb * mix( 1.0, 0.3 + 0.75 * uBrake, vBr );');
   };
   out.em.customProgramCacheKey = function () { return 'carem' + (pbr ? 'p' : 'l'); };
-  out.glass = pbr ? new THREE.MeshStandardMaterial({ color: '#16202b', metalness: 0.25, roughness: 0.04, transparent: true, opacity: 0.55, envMapIntensity: 1.4, depthWrite: false })
+  out.glass = pbr ? new THREE.MeshPhysicalMaterial({ color: '#0a0e13', metalness: 0.15, roughness: 0.03, reflectivity: 0.95, transparent: true, opacity: 0.86, envMapIntensity: 1.8, depthWrite: false }) // 9.5: глубокая тонировка, стекло как зеркало
     : new THREE.MeshLambertMaterial({ color: '#1a2430', transparent: true, opacity: 0.6, depthWrite: false });
   out.dec = pbr ? new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.45, metalness: 0, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
     : new THREE.MeshLambertMaterial({ color: '#ffffff', alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });

@@ -1,7 +1,7 @@
 // Пост-обработка (этап 2): bloom по яркости (фары, неон, окна, фонари, мигалки - без отдельного
 // прохода выделения), сглаживание по пресету, виньетка, тонмаппинг ACES, «удар» на ульте.
 // Низко: без композера, тонмаппинг делает сам рендер - самый дешёвый путь.
-import { Effect, BlendFunction, EffectComposer, RenderPass, EffectPass, DepthOfFieldEffect, BloomEffect, SMAAEffect, SMAAPreset, FXAAEffect, VignetteEffect, ToneMappingEffect, ToneMappingMode, ChromaticAberrationEffect } from 'postprocessing';
+import { Effect, BlendFunction, EffectComposer, RenderPass, EffectPass, DepthOfFieldEffect, HueSaturationEffect, BrightnessContrastEffect, BloomEffect, SMAAEffect, SMAAPreset, FXAAEffect, VignetteEffect, ToneMappingEffect, ToneMappingMode, ChromaticAberrationEffect } from 'postprocessing';
 import { HalfFloatType, UnsignedByteType, NoToneMapping, ACESFilmicToneMapping, Vector2, Scene, PerspectiveCamera, Uniform } from 'three';
 
 /*
@@ -79,9 +79,12 @@ export function setupPost(renderer, p) {
   const vig = new VignetteEffect({ offset: 0.32, darkness: 0.42 });
   const tm = new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC });
   // этап 9: резкость (до bloom, в HDR) и зерно (после ACES); на Средне - мягче
-  const sharp = new SharpenEffect(p.post >= 2 ? 0.5 : 0.35), grain = new GrainEffect(p.post >= 2 ? 0.07 : 0.05);
+  const sharp = new SharpenEffect(p.post >= 2 ? 0.62 : 0.4), grain = new GrainEffect(p.post >= 2 ? 0.05 : 0.04); // 9.5: резче, зерно мягче (день)
   POST.sharp = sharp; POST.grain = grain;
-  const fx = [sharp, bloom, vig, tm, grain];
+  // 9.5: цветокоррекция как в GTA 5 + Network Graphics - насыщенность -25% (натуральный бетон, штукатурка, листва), лёгкий контраст
+  const sat = new HueSaturationEffect({ saturation: -0.25 }), bc = new BrightnessContrastEffect({ brightness: 0.0, contrast: 0.08 });
+  POST.sat = sat; POST.bc = bc;
+  const fx = [sharp, bloom, vig, tm, sat, bc, grain];
   if (p.aaMode === 'smaa') fx.push(new SMAAEffect({ preset: p.post >= 3 ? SMAAPreset.HIGH : SMAAPreset.MEDIUM }));
   else if (p.aaMode === 'fxaa') fx.push(new FXAAEffect());
   const ep = new EffectPass(null, ...fx);

@@ -8,7 +8,7 @@ from playwright.sync_api import sync_playwright
 
 SRC = Path(sys.argv[1]).resolve(); OUT = Path(sys.argv[2]).resolve(); OUT.mkdir(parents=True, exist_ok=True)
 Q = sys.argv[3] if len(sys.argv) > 3 else 'high'; SET = sys.argv[4] if len(sys.argv) > 4 else 'gostiny'; WK = 'webkit' in sys.argv[5:]
-WEA = next((a[4:] for a in sys.argv[5:] if a.startswith('wea=')), 'night')  # погода снимков: night | white | rain
+WEA = next((a[4:] for a in sys.argv[5:] if a.startswith('wea=')), 'day')  # погода снимков: day (9.5, основная) | night | white | rain
 ROOT = SRC.parent
 while not (ROOT / 'tools').exists() and ROOT != ROOT.parent: ROOT = ROOT.parent
 VIEWS = {

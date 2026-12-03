@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { mirrorFrag, mirrorUniforms, MIRROR_DECL } from './mirror.js';
 
 // общие uniform: шум, время (вода, мерцание телевизоров), доля горящих окон
-export const GU = { uGN: { value: null }, uTime: { value: 0 }, uLit: { value: 0.46 } };
+export const GU = { uGN: { value: null }, uTime: { value: 0 }, uLit: { value: 0.46 }, uDry: { value: 0 } }; // uDry (9.5): 1 - сухой дневной асфальт, луж почти нет
 
 function rng(seed) { let s = seed >>> 0; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; }
 // бесшовный value noise: N×N, cells ячеек на сторону
@@ -104,13 +104,21 @@ const G_COLOR = `
   float tR = tx ? ( gNR.b - 0.5 ) * 0.14 : 0.0; // лужи стоят в низинах фактуры - края неровные, по трещинам
   float pf = 1.0, cm = 1.0;
   if ( uGK == 1 ) {
-    gWet = tx ? smoothstep( 0.6, 0.635, nL.b + ( nF.g - 0.5 ) * 0.1 + tR ) : smoothstep( 0.55, 0.66, nL.b + ( nF.g - 0.5 ) * 0.14 );
+    gWet = tx ? smoothstep( 0.6, 0.635, ( nL.b - uDry * 0.22 ) + ( nF.g - 0.5 ) * 0.1 + tR ) : smoothstep( 0.55, 0.66, ( nL.b - uDry * 0.22 ) + ( nF.g - 0.5 ) * 0.14 );
     float crack = smoothstep( 0.82, 0.96, nF.a ) * ( 1.0 - gWet ) * smoothstep( 0.35, 0.6, nL.g );
     pf = ( 0.72 + 0.52 * nF.r ) * ( 1.0 - 0.45 * crack );
-    cm = ( 0.88 + 0.24 * nL.g ) * mix( 1.0, 0.55, gWet );
+    cm = ( 0.88 + 0.24 * nL.g ) * mix( 1.0, 0.55, gWet ) * mix( 1.0, 0.58, uDry ); // 9.5: днём асфальт тёмно-серый, матовый
+    { // 9.5: заплатки - прямоугольники свежего (темнее и ровнее) асфальта, примерно в каждой пятой клетке 9 x 9 м
+      vec2 pc = floor( vGW.xz / 9.0 ), f = fract( vGW.xz / 9.0 ); float hp = fract( sin( dot( pc, vec2( 41.7, 289.3 ) ) ) * 43758.5453 );
+      if ( hp > 0.8 ) {
+        vec2 c = vec2( 0.3 + 0.4 * fract( hp * 13.1 ), 0.3 + 0.4 * fract( hp * 7.3 ) ), hs = vec2( 0.1 + 0.18 * fract( hp * 3.7 ), 0.08 + 0.22 * fract( hp * 5.9 ) );
+        vec2 d = abs( f - c ) - hs; float e = max( d.x, d.y ), inP = 1.0 - smoothstep( 0.0, 0.004, e ), seam = smoothstep( 0.006, 0.0, abs( e ) );
+        cm *= mix( 1.0, 0.72 + 0.12 * fract( hp * 31.0 ), inP ) * ( 1.0 - 0.35 * seam ); pf *= mix( 1.0, 0.8, inP );
+      }
+    }
   } else if ( uGK == 2 ) {
     // 7.16: краска потёрта шинами и временем: проплешины до асфальта, трещины, грязь; не стерильно белая
-    gWet = smoothstep( 0.55, 0.66, nL.b + ( nF.g - 0.5 ) * 0.14 );
+    gWet = smoothstep( 0.55, 0.66, ( nL.b - uDry * 0.22 ) + ( nF.g - 0.5 ) * 0.14 );
     vec4 nW = texture2D( uGN, vGW.xz * 1.4 + 0.5 );
     float wear = smoothstep( 0.6, 0.78, nW.r * 0.75 + nL.g * 0.4 ), crk = smoothstep( 0.88, 0.96, nF.a );
     pf = ( 0.72 + 0.28 * nF.r ) * mix( 1.0, 0.5, smoothstep( 0.4, 0.22, nF.g ) );
@@ -121,8 +129,8 @@ const G_COLOR = `
     // свой тон и пятна, лужи - на части плит, грязь в швах темнее
     vec2 id = floor( gUVg * 5.0 - 0.47 );
     float r3 = gH12( id * 1.7 + 4.1 ), stain = smoothstep( 0.6, 0.85, gH12( id * 0.37 + floor( nL.g * 3.0 ) ) ) * 0.22 + smoothstep( 0.62, 0.86, nF.b ) * 0.18;
-    float pud = step( 0.72, r3 ) * smoothstep( 0.45, 0.62, nL.b ) * smoothstep( 0.52, 0.47, gNR.b );
-    gWet = max( smoothstep( 0.66, 0.7, nL.b + tR ) * 0.8, pud );
+    float pud = step( 0.72, r3 ) * smoothstep( 0.45, 0.62, nL.b ) * smoothstep( 0.52, 0.47, gNR.b ) * ( 1.0 - uDry );
+    gWet = max( smoothstep( 0.66, 0.7, ( nL.b - uDry * 0.22 ) + tR ) * 0.8, pud );
     pf = ( 0.86 + 0.26 * r3 ) * ( 1.0 - stain );
     cm = ( 0.92 + 0.16 * nL.g ) * mix( 1.0, 0.6, gWet );
     tA *= pf;
@@ -137,8 +145,8 @@ const G_COLOR = `
     float r1 = gH12( id ), r2 = gH12( id + 17.3 ), r3 = gH12( id * 1.7 + 4.1 );
     vec2 tl = ( vec2( r1, r2 ) - 0.5 ) * 0.03; float low = dot( f - 0.5, normalize( tl + 1e-4 ) );
     gS = ( smoothstep( 0.0, 0.025 + fw, e ) - 1.0 ) * 0.01 + ( nF.g - 0.5 ) * 0.0015;
-    float pud = smoothstep( 0.2, 0.42, -low ) * step( 0.62, r3 ) * smoothstep( 0.45, 0.62, nL.b ) * ( 1.0 - far );
-    gWet = max( tx ? smoothstep( 0.66, 0.7, nL.b + tR ) * 0.8 : smoothstep( 0.64, 0.74, nL.b ) * 0.8, pud );
+    float pud = smoothstep( 0.2, 0.42, -low ) * step( 0.62, r3 ) * smoothstep( 0.45, 0.62, nL.b ) * ( 1.0 - far ) * ( 1.0 - uDry );
+    gWet = max( tx ? smoothstep( 0.66, 0.7, ( nL.b - uDry * 0.22 ) + tR ) * 0.8 : smoothstep( 0.64, 0.74, ( nL.b - uDry * 0.22 ) ) * 0.8, pud );
     float stain = smoothstep( 0.58, 0.82, gH12( id * 0.37 + floor( nL.g * 3.0 ) ) ) * 0.25 + smoothstep( 0.6, 0.85, nF.b ) * 0.2;
     pf = mix( 0.8 + 0.3 * r3, 1.0, far * 0.7 ) * ( 0.86 + 0.28 * nF.r ) * ( 1.0 - 0.72 * jt ) * ( 1.0 - stain );
     cm = ( 0.92 + 0.16 * nL.g ) * mix( 1.0, 0.6, gWet );
@@ -149,7 +157,7 @@ const G_COLOR = `
     float far = smoothstep( 0.18, 0.4, max( w.x, w.y ) );
     float rd = length( max( f - 0.34, 0.0 ) ) / 0.16;
     float e = smoothstep( 0.45 - max( w.x, w.y ) * 3.0, 1.0, rd ) * ( 1.0 - far );
-    gWet = tx ? smoothstep( 0.62, 0.66, nL.b + tR ) * 0.9 : smoothstep( 0.6, 0.7, nL.b ) * 0.9;
+    gWet = tx ? smoothstep( 0.62, 0.66, ( nL.b - uDry * 0.22 ) + tR ) * 0.9 : smoothstep( 0.6, 0.7, ( nL.b - uDry * 0.22 ) ) * 0.9;
     pf = mix( 0.76 + 0.42 * gH12( id ), 1.0, far ) * ( 0.88 + 0.24 * nF.r ) * ( 1.0 - 0.55 * e );
     cm = ( 0.92 + 0.16 * nL.g ) * mix( 1.0, 0.55, gWet );
   } else if ( uGK == 5 ) {
@@ -159,12 +167,12 @@ const G_COLOR = `
     vec2 p = vGW.xz * 0.25, id = floor( p ), f = abs( fract( p ) - 0.5 ), w = fwidth( p );
     float far = smoothstep( 0.03, 0.08, max( w.x, w.y ) );
     float e = max( smoothstep( 0.494 - w.x * 1.5, 0.5, f.x ), smoothstep( 0.494 - w.y * 1.5, 0.5, f.y ) ) * ( 1.0 - far );
-    gWet = tx ? smoothstep( 0.62, 0.66, nL.b + ( nF.g - 0.5 ) * 0.08 + tR ) : smoothstep( 0.58, 0.68, nL.b + ( nF.g - 0.5 ) * 0.1 );
+    gWet = tx ? smoothstep( 0.62, 0.66, ( nL.b - uDry * 0.22 ) + ( nF.g - 0.5 ) * 0.08 + tR ) : smoothstep( 0.58, 0.68, ( nL.b - uDry * 0.22 ) + ( nF.g - 0.5 ) * 0.1 );
     float stain = smoothstep( 0.62, 0.8, nL.g );
     pf = ( 0.88 + 0.2 * gH12( id ) ) * ( 0.8 + 0.36 * nF.r ) * ( 1.0 - 0.45 * e );
     cm = ( 1.0 - 0.3 * stain ) * mix( 1.0, 0.5, gWet );
   } else if ( uGK == 7 ) {
-    gWet = smoothstep( 0.58, 0.7, nL.b );
+    gWet = smoothstep( 0.58, 0.7, ( nL.b - uDry * 0.22 ) );
     pf = ( 0.7 + 0.5 * nF.g ) * ( 0.85 + 0.3 * nF.r );
     cm = mix( 1.0, 0.5, gWet );
   } else if ( uGK == 9 ) {
@@ -173,7 +181,7 @@ const G_COLOR = `
     float jt = ( 1.0 - smoothstep( 0.0, 0.025 + wv, bf ) ) + smoothstep( 0.975 - wv, 1.0, bf );
     float chip = step( 0.8, gH12( vec2( bi * 3.1 + floor( bf * 7.0 ), 7.7 ) ) ) * smoothstep( 0.72, 0.92, vCU.y ) * step( 0.2, fract( bf * 7.0 ) );
     float dirt = smoothstep( 0.55, 0.0, vCU.y ) * ( 0.7 + 0.3 * nF.g );
-    gWet = smoothstep( 0.3, 0.0, vCU.y ) * smoothstep( 0.45, 0.6, nL.b );
+    gWet = smoothstep( 0.3, 0.0, vCU.y ) * smoothstep( 0.45, 0.6, ( nL.b - uDry * 0.22 ) );
     pf = 1.0;
     cm = ( 0.82 + 0.3 * gH12( vec2( bi, 3.1 ) ) ) * ( 1.0 - 0.65 * jt ) * ( 1.0 - 0.4 * chip ) * mix( 1.0, 0.45, dirt ) * mix( 1.0, 1.18, smoothstep( 0.78, 0.95, vCU.y ) );
   } else {
@@ -221,10 +229,10 @@ export function groundTexture(m, set, o) {
 }
 function groundKey() { return 'g5' + 'gnd'; }
 function groundCompile(sh) {
-  sh.uniforms.uGN = GU.uGN; Object.assign(sh.uniforms, MU.get(this) || { uGK: { value: this.userData.gk || 1 }, uA: { value: T_WHITE }, uN: { value: T_FLAT }, uTex: { value: 0 }, uTS: { value: 0.25 }, uNS: { value: 1 }, uRK: { value: 1 } }); // this - материал (копия у батча делит uniform)
+  sh.uniforms.uGN = GU.uGN; sh.uniforms.uDry = GU.uDry; Object.assign(sh.uniforms, MU.get(this) || { uGK: { value: this.userData.gk || 1 }, uA: { value: T_WHITE }, uN: { value: T_FLAT }, uTex: { value: 0 }, uTS: { value: 0.25 }, uNS: { value: 1 }, uRK: { value: 1 } }); // this - материал (копия у батча делит uniform)
   shaderVertWorld(sh, ' varying vec2 vCU;');
   sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vCU = uv;');
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vCU; uniform sampler2D uGN; uniform int uGK; uniform sampler2D uA; uniform sampler2D uN; uniform float uTex; uniform float uTS; uniform float uNS; uniform float uRK;'
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vCU; uniform float uDry; uniform sampler2D uGN; uniform int uGK; uniform sampler2D uA; uniform sampler2D uN; uniform float uTex; uniform float uTS; uniform float uNS; uniform float uRK;'
       + ' varying vec3 vGW; float gWet = 0.0; float gGr = 0.5; vec4 gNR = vec4( 0.5, 0.5, 0.5, 1.0 ); vec2 gUVg = vec2( 0.0 ); float gS = 0.0;\n' + HASH)
     .replace('#include <color_fragment>', '#include <color_fragment>' + G_COLOR)
     .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>' + G_ROUGH)
