@@ -625,6 +625,18 @@
     боя (`twT` < 1) - только шея и голова (корпус идёт за ногами). Водитель: `personSlot(model, clip, headAt)` - флаг до посадки модели (иначе в
     машинах, созданных после загрузки людей, водитель сидел на крыше). Проверка - `tools/test/pose98.py next/index.html /tmp/p high [drivers,poses]`
     (герой с 4 сторон: без оружия, АК стоя/шагом/в прицеле, пистолет, бег; голова водителя у места), витрина - charview `&gun=1&wpn=ak|deagle`.
+  - Общий мир онлайн и пассажир (этап 9.9), `NV` = 8 (`netCoopOk` - все nv >= 8): у всех в комнате одни и те же машины потока и прохожие.
+    Хост главный (`shareHost`), гостю (`shareGuest`) - его снимки; блок `SHARE` в конце game.js (внутри IIFE!). Поток: хост раздаёт маршрут
+    машины (`trafSeedRoute` - зерно маршрута, 'rtf' [i, gen, cur, seed, ln, sp*10, угнана, разбита], раз в 5 с и при смене) - гость строит тот же
+    путь; положение по дуге и скорость - 'rtq' 2 раза в секунду (с временем гонки хоста `tm/ts` - скорость часов хоста `R.shRate`: у тормозящего
+    хоста время гонки идёт медленнее), гость между снимками досчитывает (`shareGuestTraffic`). Прохожие - 'rnp' ~3 раза в секунду
+    [i, x*10, z*10, y*10, yaw*100, состояние `PED_ST`, клип `PED_CL`] (`shareGuestPeds`), гость сбил прохожего - 'rnh' хосту (розыска у гостя нет),
+    разбитая машина - 'rtw'. Машины и прохожие поровну «принадлежат» игрокам (`sharePlayers`, номер % игроков): возрождаются у своего игрока
+    (дальше 300/200 м) - у далёкого друга свой поток. Частые сообщения - `shareRoute` (2 брокера). Пассажир: пешком у машины друга ближе 5,5 м
+    (`sbxPalCar`) - G (кнопка «К ДРУГУ») - `sbxBoard`: `me.pass` = id водителя, поле `ps` в 'rs', сижу на его месте пассажира (`sbxSeat`, клип sitin,
+    голова к зеркальному `V.seat`), камера - стрела за его машиной; G/F - выйти (`sbxUnboard`, рядом с дверью). Класс `sbpass` прячет прицел и оружие.
+    Угнанная гостем машина потока - `T.mine`, хост видит её угнанной. Тест - `tools/test/share99.py next/index.html /tmp/share low`
+    (два браузера: совпадение машин и прохожих, далёкий гость, посадка, поездка, выход, угон).
   - `src/core/prefs.js` - настройки игрока (подсказки, автогаз, наклон, вибрация, громкость, кино-камера, тряска).
   - `src/ui/` - интерфейс «Протокол» (этап 1, вариант B из макетов): `ui.css` - все экраны и HUD,
     `hud.js` - HUD гонки (читает объект RACE, пишет в DOM), `notify.js` - надписи во время игры,
@@ -692,6 +704,7 @@ node tools/test/arsenal.mjs                                       # 8: арсе�
 python3 -I tools/test/sbx.py next/index.html /tmp/sbx high [webkit] [nobots] [move,weapons,melee,fps,aim,rpg,ai,death,car]  # 8: песочница в игре
 python3 -I tools/test/sbxnet.py next/index.html /tmp/sbxnet low [old=index.html] [webkit]  # 8: песочница онлайн в двух браузерах
 python3 -I tools/test/pose98.py next/index.html /tmp/p98 high [drivers,poses]  # 9.8б: позы героя с оружием, водители в машинах
+python3 -I tools/test/share99.py next/index.html /tmp/share low  # 9.9: общий мир онлайн (машины, прохожие) и пассажир в машине друга
 python3 -I tools/test/street96.py next/index.html /tmp/s96 high [shots]  # 9.6: «зебры», машины по своим полосам, прохожие по тротуарам и на зелёный
 sh tools/assets/chars/fetch.sh /tmp/chars_src && python3 -I tools/assets/chars/build.py /tmp/chars_src game/src/assets/chars  # скелет и клипы UAL (kit.bin)
 python3 -I tools/assets/people/rocketbox.py /tmp/rbsrc game/public/people/v2 [gegich,cop]  # люди Rocketbox -> .glb (нужен /tmp/bpyenv с bpy)

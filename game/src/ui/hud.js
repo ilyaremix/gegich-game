@@ -108,6 +108,8 @@ function updAbil(R) {
 /* ---------- рядом машина? (для кнопки «угнать») ---------- */
 function nearCar(R) {
   const me = R.me; let bd = 5.2, own = false, hit = false;
+  if (me.pass) return 'out'; // 9.9: пассажир
+  if (R.sbx && R.coop && (R.list || []).some(function (c) { return c.remote && !c.bot && !c.foot && !c.pass && !(c.wreck > 0) && Math.hypot(c.x - me.x, c.z - me.z) < 5.5; })) return 'pal'; // 9.9: к другу в машину
   (R.parked || []).forEach(function (P) { const d = Math.hypot(P.x - me.x, P.z - me.z); if (d < bd) { bd = d; hit = true; own = !!P.own; } });
   (R.traffic || []).forEach(function (T) { if (T.stolen || T.wreck > 0) return; const d = Math.hypot(T.x - me.x, T.z - me.z); if (d < bd) { bd = d; hit = true; own = false; } });
   (R.parkedCars || []).forEach(function (P) { if (P.taken) return; const d = Math.hypot(P.x - me.x, P.z - me.z); if (d < bd) { bd = d; hit = true; own = false; } });
@@ -234,7 +236,7 @@ export function slow(R) {
   // кнопка двери
   if (E.pDoor) {
     const nc = foot ? nearCar(R) : '';
-    setT(E.pDoor, foot ? (nc === 'steal' ? 'УГНАТЬ' + (C.isTouch ? '' : ' · G') : 'СЕСТЬ') : 'ВЫЙТИ');
+    setT(E.pDoor, foot ? (nc === 'steal' ? 'УГНАТЬ' + (C.isTouch ? '' : ' · G') : nc === 'pal' ? 'К ДРУГУ' + (C.isTouch ? '' : ' · G') : nc === 'out' ? 'ВЫЙТИ' + (C.isTouch ? '' : ' · G') : 'СЕСТЬ') : 'ВЫЙТИ');
     // этап 5.5: кнопка только когда нужна - пешком рядом с машиной, в машине - когда почти стоишь
     const dv = foot ? !!nc : Math.hypot(me.vx || 0, me.vz || 0) < 2.5 && !(me.air) && !R.frozen; if (E.pDoor._v !== dv) { E.pDoor._v = dv; E.pDoor.classList.toggle('off', !dv); }
     const G2 = R.gun, fv = !!G2 && (G2.mag > 0 || (G2.res || 0) > 0 || G2.rel > 0); if (E.pFire && E.pFire._v !== fv) { E.pFire._v = fv; E.pFire.classList.toggle('off', !fv); }

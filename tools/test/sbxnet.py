@@ -88,10 +88,11 @@ try:
         hp0 = host.evaluate("() => __G.RACE.foes.map(f => Math.round(f.hp))")
         guest.evaluate("() => { const R = __G.RACE, q = Object.values(R.pfoes)[0]; __G.sbxSelect(R, 2); window.__q = q.fid; }")
         guest.wait_for_timeout(600)
-        guest.evaluate("() => { const R = __G.RACE, q = Object.values(R.pfoes).find(p => p.fid === window.__q); const m = R.me; R.footYaw = Math.atan2(-(q.x - m.x), -(q.z - m.z)); R.footPitch = 0; R.camMode = 2; }")
+        guest.evaluate("() => { const R = __G.RACE, q = Object.values(R.pfoes).find(p => p.fid === window.__q); const m = R.me; if (Math.hypot(q.x - m.x, q.z - m.z) > 20) { m.x = q.x + 8; m.z = q.z; m.y = __G.rwGroundH(m.x, m.z, 2); } R.footYaw = Math.atan2(-(q.x - m.x), -(q.z - m.z)); R.footPitch = 0; R.camMode = 2; }")
         guest.wait_for_timeout(1500)
         guest.evaluate("() => { const R = __G.RACE, q = Object.values(R.pfoes).find(p => p.fid === window.__q), m = R.me, c = R.cam.position; R.footYaw = Math.atan2(-(q.x - c.x), -(q.z - c.z)); R.footPitch = Math.atan2(q.y + 1.2 - c.y, Math.hypot(q.x - c.x, q.z - c.z)); }")
         guest.wait_for_timeout(500)
+        res['rfh_aim'] = guest.evaluate("() => { const R = __G.RACE, q = Object.values(R.pfoes).find(p => p.fid === window.__q), c = R.cam.position, d = new R.cam.position.constructor(); R.cam.getWorldDirection(d); const t = new R.cam.position.constructor(q.x - c.x, q.y + 1.2 - c.y, q.z - c.z); return { ang: +(d.angleTo(t) * 57.3).toFixed(1), dist: +t.length().toFixed(1), mode: R.camMode, pass: R.me.pass || 0, foot: !!R.me.foot }; }")
         guest.evaluate("() => { __G.RACE.mouseFire = true; }"); guest.wait_for_timeout(250); guest.evaluate("() => { __G.RACE.mouseFire = false; }")
         host.wait_for_timeout(2500)
         res['rfh'] = {'before': hp0, 'after': host.evaluate("() => __G.RACE.foes.map(f => Math.round(f.hp))"), 'guest_hits': guest.evaluate("() => __G.RACE.sbHits")}

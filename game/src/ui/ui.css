@@ -675,3 +675,6 @@ body.sbx-on.melee #pAim, body.sbx-on.melee #pRel { display: none !important; }
 body.sbx-on:not(.melee) #pHeavy { display: none !important; }
 body.sbx-on.onfoot #pDoor { bottom: calc(var(--sb) + 164px); }
 .mn-grid.g4.g2 { grid-template-columns: 1fr 1.25fr; } .mn-grid.g4.g2 .b { font-size: 13px; }
+
+/* 9.9: пассажир - прицел и выбор оружия не нужны */
+body.sbpass #sbCross, body.sbpass #sbSel, body.sbpass #sbWp { display: none !important; }
