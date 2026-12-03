@@ -10,9 +10,9 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { assetLog } from '../core/assetlog.js';
 
-export const PEOPLE_VER = 'v2';
+export const PEOPLE_VER = 'v4';
 /** 9.4: комплект для ПК («Ультра»): текстуры Гегича 2048, остальных 1024 (у v2 - 1024 / 512) */
-export const PEOPLE_PC = 'v3u';
+export const PEOPLE_PC = 'v4u';
 let DIR = PEOPLE_VER;
 export function peopleDir(d) { DIR = d; MODELS.dir = d; }
 const REPO = 'ilyaremix/gegich-game';
@@ -68,7 +68,7 @@ export async function loadModels(keys, ready) {
       const sp = splitGlb(r.buf), [g, tex] = await Promise.all([loader.parseAsync(sp.glb, ''), Promise.all(sp.images.map(decodeImage))]);
       const d = parseModel(key, g, tex);
       set(key, { state: 'ok', src: r.src, kb: Math.round(r.buf.byteLength / 1024), ms: Math.round(r.ms), tris: d.tris, name: (g.parser.json.extras || {}).source });
-      assetLog('модель', file + ' (' + (ROSTER[key] || {}).label + ')', ((g.parser.json.extras || {}).source || 'Microsoft Rocketbox') + ', MIT; ' + r.src, true, { ms: r.ms, bytes: r.buf.byteLength, url: r.url });
+      assetLog('модель', file + ' (' + (ROSTER[key] || {}).label + ')', ((g.parser.json.extras || {}).source || 'Microsoft Rocketbox') + ', ' + ((g.parser.json.extras || {}).license || 'MIT') + '; ' + r.src, true, { ms: r.ms, bytes: r.buf.byteLength, url: r.url });
       MODELS.loaded[key] = d; if (ready) ready(key, d);
     } catch (e) {
       set(key, { state: 'err', err: String(e && e.message || e) });

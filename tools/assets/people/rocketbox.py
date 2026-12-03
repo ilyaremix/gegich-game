@@ -69,7 +69,7 @@ class Base:
         self.names, self.parent, self.idx, self.L, self.world = b.names, b.parent, b.idx, b.L, b.world
 
 
-def rerig(path, base, height):
+def rerig(path, base, height, upright=()):
     """сетки body/lod0/lod1 из glb (кости Mixamo) -> на скелет игры. Возвращает (skel, {узел: данные})"""
     j, bn = glb(path); N = j['nodes']; sk = j['skins'][0]; Jn = sk['joints']
     IBM = acc(j, bn, sk['inverseBindMatrices']).astype(np.float64).reshape(-1, 4, 4).transpose(0, 2, 1)
@@ -115,6 +115,7 @@ def rerig(path, base, height):
             if sec and sec[0] in idx and sec[1] in idx:
                 R2 = twist_to(R2, tgt, R2 @ (P0[idx[sec[0]]] - P0[idx[sec[1]]]), L[sec[2]] - L[sec[3]])
             R = R2
+        if nm in upright: R = np.eye(3)   # 9.8: голова как в исходной позе (прямо), а не по направлению шеи
         Rc[k] = R
     Rc = np.array(Rc)
     out = {}
@@ -223,7 +224,7 @@ def webp(im, q):
     b = io.BytesIO(); im.save(b, 'WEBP', quality=q, method=6); return b.getvalue()
 
 
-def write_glb(path, key, sex, skel, meshes, col, nrm, extras):
+def write_glb(path, key, sex, skel, meshes, col, nrm, extras, uvmap=None, gen='gegich rocketbox.py', cpr='Microsoft Rocketbox (MIT), пересажено на скелет игры'):
     """glb: кости (иерархия игры), меши со скином; нормали int8, UV uint16, веса uint8 (KHR_mesh_quantization); webp (EXT_texture_webp)"""
     bufs = bytearray(); views = []; accs = []
     def add(arr, target=None):
@@ -269,7 +270,9 @@ def write_glb(path, key, sex, skel, meshes, col, nrm, extras):
         src = np.array([v for v, _ in newv], np.int64) if newv else np.zeros(0, np.int64)
         allv = np.concatenate([np.arange(len(P)), src]); mats_v = np.concatenate([np.maximum(vm, 0), np.array([m for _, m in newv], np.int64)]) if newv else np.maximum(vm, 0)
         nm = len(skel['mats'])
-        UV = d['UV'][allv].copy(); UV[:, 0] = (np.clip(UV[:, 0], 0, 1) + mats_v) / nm; UV[:, 1] = np.clip(UV[:, 1], 0, 1)
+        UV = d['UV'][allv].copy()
+        if uvmap is not None: UV = uvmap(UV, mats_v)   # свой атлас (metahuman.py): плитки по материалу
+        else: UV[:, 0] = (np.clip(UV[:, 0], 0, 1) + mats_v) / nm; UV[:, 1] = np.clip(UV[:, 1], 0, 1)
         UVq = np.round(UV * 65535).astype(np.uint16)
         J = d['J'][allv].astype(np.uint8); Wq = np.round(d['W'][allv] * 255).astype(np.int32)
         Wq[:, 0] += 255 - Wq.sum(1); Wq = np.clip(Wq, 0, 255).astype(np.uint8)
@@ -283,7 +286,7 @@ def write_glb(path, key, sex, skel, meshes, col, nrm, extras):
         nodes.append(dict(name=name, mesh=len(gmeshes) - 1, skin=0)); mnodes.append(len(nodes) - 1)
         print(f'  {name}: {len(allv)} вершин, {len(I)} треугольников')
     nodes.append(dict(name=key, children=roots + mnodes)); scene_root = len(nodes) - 1
-    j = dict(asset=dict(version='2.0', generator='gegich rocketbox.py', copyright='Microsoft Rocketbox (MIT), пересажено на скелет игры'),
+    j = dict(asset=dict(version='2.0', generator=gen, copyright=cpr),
              extensionsUsed=['KHR_mesh_quantization', 'EXT_texture_webp'], extensionsRequired=['KHR_mesh_quantization', 'EXT_texture_webp'],
              scene=0, scenes=[dict(nodes=[scene_root])], nodes=nodes, meshes=gmeshes, materials=[material], textures=textures, images=images,
              samplers=[dict(magFilter=9729, minFilter=9987, wrapS=33071, wrapT=33071)],

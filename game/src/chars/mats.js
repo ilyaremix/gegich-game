@@ -29,6 +29,12 @@ export const ROUGH_PACKED = `#include <roughnessmap_fragment>
 roughnessFactor = texture2D( normalMap, vNormalMapUv ).b;
 #endif`;
 
+// 9.8: пряди (класс «волосы», альфа <= 0,7) - не жёсткий срез по 0,5, а сито по покрытию (шум по пикселю экрана):
+// край причёски, брови и борода мягкие, как у MetaHuman, без сортировки прозрачного. Остальные классы (альфа >= 0,74) - как раньше.
+const HAIR_DITHER = `{ float ha = diffuseColor.a;
+  if ( ha < 0.74 ) { float hn = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
+    if ( clamp( ha / 0.7, 0.0, 1.0 ) < hn * 0.85 + 0.08 ) discard; } }`;
+
 function patch(sh, u) {
   sh.uniforms.uGun = u.uGun; sh.uniforms.uTop = u.uTop; sh.uniforms.uBot = u.uBot; sh.uniforms.uReg = u.uReg;
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aRV;\nuniform float uGun;\nvarying float vH;')
@@ -37,6 +43,7 @@ function patch(sh, u) {
     .replace('#include <color_fragment>', `#include <color_fragment>
 { float up = step( uReg.x + 0.4, vH ); vec4 tc = mix( uBot, uTop, up ); float l = dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) );
   diffuseColor.rgb = mix( diffuseColor.rgb, l * tc.rgb * 1.9, tc.a * 0.35 ); }`)
+    .replace('#include <alphatest_fragment>', HAIR_DITHER + '\n#include <alphatest_fragment>')
     .replace('#include <normal_fragment_maps>', NRM_PACKED + '\n// SKN')
     .replace('#include <roughnessmap_fragment>', ROUGH_PACKED);
 }
@@ -44,13 +51,13 @@ function patch(sh, u) {
 /** Материал героя из .glb: albedo - атлас цвета (альфа - класс материала), nmap - атлас «нормаль + шероховатость».
  *  С 9.3 на Средне+ - MeshPhysicalMaterial с кожей (skin.js): поры, влажный блеск, sheen, анизотропия волос, металл, свет по контуру. */
 export function realMat(pbr, albedo, nmap) {
-  const p = { map: albedo, vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide };
+  const p = { map: albedo, vertexColors: true, alphaTest: 0.04, side: THREE.DoubleSide };   // срез прядей - HAIR_DITHER
   const m = pbr ? skinPhys(new THREE.MeshPhysicalMaterial(Object.assign(p, { normalMap: nmap || null, roughness: 1, metalness: 0, envMapIntensity: 0.7 })), true)
     : new THREE.MeshLambertMaterial(p);
   if (m.normalScale) m.normalScale.set(1, -1); // как у GLTFLoader без касательных (нормали в стиле glTF/OpenGL)
   m.userData.uGun = { value: 0 }; lookUniforms(m.userData);
   m.onBeforeCompile = function (sh) { patch(sh, this.userData); if (pbr) skinPatch(sh, { cls: true }); };
-  m.customProgramCacheKey = function () { return 'real3' + (pbr ? 'p' : 'l') + (nmap ? 'n' : ''); };
+  m.customProgramCacheKey = function () { return 'real4' + (pbr ? 'p' : 'l') + (nmap ? 'n' : ''); };
   return m;
 }
 export function cloneHeroMat(m) {

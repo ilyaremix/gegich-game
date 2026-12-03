@@ -29,7 +29,7 @@ function render(st) {
   if (!EL) return;
   const list = Object.values(st), ok = list.filter((s) => s.state === 'ok').length, err = list.filter((s) => s.state === 'err'), busy = list.some((s) => s.state === 'load' || s.state === 'wait');
   const kb = list.reduce((a, s) => a + (s.kb || 0), 0);
-  CHIP.innerHTML = '<b style="color:#ffd23f">3D-модели людей</b>' + (MSET && MSET.dir === 'v3u' ? ' (ПК, чёткие)' : '') + ' ' + ok + '/' + list.length + (busy ? ' · грузятся…' : err.length ? ' · <span style="color:#ff6b5a">ошибок ' + err.length + '</span>' : ' ✓')
+  CHIP.innerHTML = '<b style="color:#ffd23f">3D-модели людей</b>' + (MSET && MSET.dir === 'v4u' ? ' (ПК, чёткие)' : '') + ' ' + ok + '/' + list.length + (busy ? ' · грузятся…' : err.length ? ' · <span style="color:#ff6b5a">ошибок ' + err.length + '</span>' : ' ✓')
     + (kb ? ' · ' + (kb / 1024).toFixed(1) + ' МБ' : '') + ' <span style="opacity:.6">' + (open ? '▾' : '▸') + '</span>';
   BODY.style.display = open ? 'block' : 'none';
   BODY.innerHTML = list.map((s) => {
