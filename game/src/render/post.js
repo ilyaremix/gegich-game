@@ -1,8 +1,8 @@
 // Пост-обработка (этап 2): bloom по яркости (фары, неон, окна, фонари, мигалки - без отдельного
 // прохода выделения), сглаживание по пресету, виньетка, тонмаппинг ACES, «удар» на ульте.
 // Низко: без композера, тонмаппинг делает сам рендер - самый дешёвый путь.
-import { Effect, BlendFunction, EffectComposer, RenderPass, EffectPass, DepthOfFieldEffect, HueSaturationEffect, BrightnessContrastEffect, BloomEffect, SMAAEffect, SMAAPreset, FXAAEffect, VignetteEffect, ToneMappingEffect, ToneMappingMode, ChromaticAberrationEffect } from 'postprocessing';
-import { HalfFloatType, UnsignedByteType, NoToneMapping, ACESFilmicToneMapping, Vector2, Scene, PerspectiveCamera, Uniform } from 'three';
+import { Effect, EffectAttribute, BlendFunction, EffectComposer, RenderPass, EffectPass, DepthOfFieldEffect, HueSaturationEffect, BrightnessContrastEffect, BloomEffect, SMAAEffect, SMAAPreset, FXAAEffect, VignetteEffect, ToneMappingEffect, ToneMappingMode, ChromaticAberrationEffect } from 'postprocessing';
+import { HalfFloatType, UnsignedByteType, NoToneMapping, ACESFilmicToneMapping, Vector2, Vector3, Color, Scene, PerspectiveCamera, Uniform } from 'three';
 
 /*
  * Этап 9: резкость и зерно - картинка без «мыльной игрушечности».
@@ -41,6 +41,96 @@ export class SharpenEffect extends Effect {
 export class GrainEffect extends Effect {
   constructor(k) { super('GrainEffect', GRAIN_FRAG, { blendFunction: BlendFunction.NORMAL, uniforms: new Map([['uGrain', new Uniform(k)], ['uSeed', new Uniform(0)]]) }); }
   update() { this.uniforms.get('uSeed').value = (this.uniforms.get('uSeed').value + 1.618) % 97; }
+}
+
+/*
+ * 9.7: солнце как в GTA 6 - «золотой час». Один эффект с глубиной в основном проходе (до bloom и ACES, в линейном HDR):
+ * 1) тёплая дымка вперёд к солнцу: чем дальше точка и чем ближе направление к солнцу, тем больше света рассеяно в воздухе
+ *    (Ми-рассеяние: широкий ореол + узкое ядро); небо не трогаем - у панорамы своё сияние;
+ * 2) лучи сквозь дома (crepuscular rays): от пикселя к солнцу на экране uSteps выборок глубины, «небо рядом с солнцем» -
+ *    яркое, дома и деревья его закрывают; сумма с затуханием - полосы света в воздухе. Солнце за кадром - лучи гаснут.
+ */
+const SUN_FRAG = `
+uniform vec3 uSunV;
+uniform vec2 uSunUV;
+uniform vec2 uTan;
+uniform vec3 uHazeC;
+uniform vec3 uRayC;
+uniform float uHaze;
+uniform float uRays;
+float sH(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth, out vec4 outputColor) {
+  vec3 c = inputColor.rgb;
+  vec3 rd = normalize(vec3((uv * 2.0 - 1.0) * uTan, -1.0));
+  float cs = max(dot(rd, uSunV), 0.0), sky = step(0.99995, depth);
+  if (uHaze > 0.0 && sky < 0.5) {
+    float dist = -getViewZ(depth) / max(-rd.z, 0.05);
+    float h = 1.0 - exp(-dist * uHaze);
+    c += uHazeC * h * (0.05 + pow(cs, 6.0) * 0.55 + pow(cs, 48.0) * 1.2);
+  }
+  if (uRays > 0.001) {
+    vec2 dl = uSunUV - uv;
+    vec2 st = dl / float(SUN_STEPS);
+    vec2 p = uv + st * sH(uv * resolution);
+    float sum = 0.0, w = 1.0, wt = 0.0;
+    for (int i = 0; i < SUN_STEPS; i++) {
+      p += st;
+      float inS = step(0.0, p.x) * step(p.x, 1.0) * step(0.0, p.y) * step(p.y, 1.0);
+      vec3 rq = normalize(vec3((p * 2.0 - 1.0) * uTan, -1.0));
+      float m = step(0.99995, readDepth(clamp(p, 0.0, 1.0))) * pow(max(dot(rq, uSunV), 0.0), 18.0) * inS;
+      sum += m * w; wt += w; w *= 0.965;
+    }
+    c += uRayC * uRays * sum / wt * (0.35 + 0.65 * pow(cs, 3.0));
+  }
+  outputColor = vec4(c, inputColor.a);
+}`;
+/* 9.7: цветокоррекция как в трейлерах GTA 6 - тени чуть в бирюзу, света в тёплое (split toning по яркости), мягкая S-кривая.
+   После ACES, в цвете дисплея; uK - сила (0 - без изменений: пасмурно и ночью почти выключено). */
+const GRADE_FRAG = `
+uniform float uK;
+uniform vec3 uShadow;
+uniform vec3 uHigh;
+void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
+  vec3 c = inputColor.rgb;
+  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  vec3 g = c * mix(uShadow, uHigh, smoothstep(0.08, 0.7, l));
+  g = mix(g, g * g * (3.0 - 2.0 * g), 0.22);
+  outputColor = vec4(mix(c, max(g, 0.0), uK), inputColor.a);
+}`;
+export class GradeEffect extends Effect {
+  constructor() { super('GradeEffect', GRADE_FRAG, { blendFunction: BlendFunction.NORMAL, uniforms: new Map([['uK', new Uniform(0)], ['uShadow', new Uniform(new Vector3(0.94, 1.0, 1.05))], ['uHigh', new Uniform(new Vector3(1.06, 1.0, 0.9))]]) }); }
+}
+/** 9.7: сила цветокоррекции и насыщенность (по погоде) */
+export function gradeLook(k, saturation, contrast) {
+  if (POST.grade) POST.grade.uniforms.get('uK').value = k;
+  if (POST.sat && saturation !== undefined) POST.sat.saturation = saturation;
+  if (POST.bc && contrast !== undefined) POST.bc.contrast = contrast;
+}
+export class SunEffect extends Effect {
+  constructor(steps) {
+    super('SunEffect', SUN_FRAG, {
+      blendFunction: BlendFunction.NORMAL, attributes: EffectAttribute.DEPTH, defines: new Map([['SUN_STEPS', String(steps)]]),
+      uniforms: new Map([['uSunV', new Uniform(new Vector3(0, 1, 0))], ['uSunUV', new Uniform(new Vector2(0.5, 2))], ['uTan', new Uniform(new Vector2(1, 1))],
+        ['uHazeC', new Uniform(new Color(0, 0, 0))], ['uRayC', new Uniform(new Color(0, 0, 0))], ['uHaze', new Uniform(0)], ['uRays', new Uniform(0)]]),
+    });
+    this.dirW = new Vector3(0, 1, 0); this.on = 0; this.hazeK = 0; this.raysK = 0; this._v = new Vector3();
+  }
+  update() {
+    const cam = POST.camera, U = this.uniforms; if (!cam) return;
+    const sv = U.get('uSunV').value.copy(this.dirW).transformDirection(cam.matrixWorldInverse);
+    const t = Math.tan(cam.fov * Math.PI / 360); U.get('uTan').value.set(t * cam.aspect, t);
+    // солнце на экране (за камерой - далеко за краем: лучи гаснут)
+    const v = this._v.copy(cam.position).addScaledVector(this.dirW, 1000).project(cam), front = sv.z < 0;
+    U.get('uSunUV').value.set(front ? v.x * 0.5 + 0.5 : 0.5, front ? v.y * 0.5 + 0.5 : 9);
+    const vis = this.on * Math.min(1, Math.max(0, -sv.z * 3));
+    U.get('uHaze').value = this.on * this.hazeK; U.get('uRays').value = vis * this.raysK;
+  }
+}
+/** 9.7: солнце для эффекта - направление (мир), цвет дымки и лучей, плотность дымки (1/м), сила лучей; on 0 - выключено (ночь, пасмурно) */
+export function sunLook(dir, hazeC, rayC, haze, rays, on) {
+  const S = POST.sunFx; if (!S) return;
+  S.dirW.copy(dir).normalize(); S.uniforms.get('uHazeC').value.copy(hazeC); S.uniforms.get('uRayC').value.copy(rayC);
+  S.hazeK = haze; S.raysK = rays; S.on = on ? 1 : 0;
 }
 
 export const POST = { composer: null, rp: null, ep: null, cp: null, ao: null, bloom: null, vig: null, ca: null, level: 0, punch: 0, slow: 0, vigS: -1, hdr: true, scene: null, camera: null, caOn: false };
@@ -84,7 +174,10 @@ export function setupPost(renderer, p) {
   // 9.5: цветокоррекция как в GTA 5 + Network Graphics - насыщенность -25% (натуральный бетон, штукатурка, листва), лёгкий контраст
   const sat = new HueSaturationEffect({ saturation: -0.25 }), bc = new BrightnessContrastEffect({ brightness: 0.0, contrast: 0.08 });
   POST.sat = sat; POST.bc = bc;
-  const fx = [sharp, bloom, vig, tm, sat, bc, grain];
+  // 9.7: солнце (дымка к солнцу, лучи сквозь дома) - первым, в линейном HDR; цветокоррекция золотого часа - после ACES
+  const sun = new SunEffect(p.post >= 3 ? 40 : (p.post >= 2 ? 28 : 16)); POST.sunFx = sun;
+  const grade = new GradeEffect(); POST.grade = grade;
+  const fx = [sun, sharp, bloom, vig, tm, sat, bc, grade, grain];
   if (p.aaMode === 'smaa') fx.push(new SMAAEffect({ preset: p.post >= 3 ? SMAAPreset.HIGH : SMAAPreset.MEDIUM }));
   else if (p.aaMode === 'fxaa') fx.push(new FXAAEffect());
   const ep = new EffectPass(null, ...fx);

@@ -75,6 +75,8 @@ https://github.com/tilakpatell/tilakverse-assets - Universal Animation Library 1
 |---|---|---|---|
 | overcast_soil_puresky (тонированная JPG-панорама, уменьшена до 4096x2048 WebP) | Poly Haven | CC0 | видимое небо днём - `game/src/assets/hdr/overcast_sky.webp` (scene.background) |
 | potsdamer_platz (HDR 1k) | Poly Haven | CC0 | свет неба и отражения днём (машины, стёкла) - `game/src/assets/hdr/overcast_city.hdr` (PMREM, scene.environment) |
+| syferfontein_18d_clear_puresky (тонированная JPG-панорама, уменьшена до 4096x2048 WebP) | Poly Haven | CC0 | 9.7: ясное небо золотого часа, солнце на 18° - `game/src/assets/hdr/gold_sky.webp` |
+| hamburg_canal (HDR 1k) | Poly Haven | CC0 | 9.7: свет и отражения солнечного вечера (машины, стёкла) - `game/src/assets/hdr/gold_city.hdr` (PMREM) |
 
 ## Этап 7.18: фото-ассеты и HDRI
 

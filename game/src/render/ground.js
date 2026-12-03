@@ -191,12 +191,13 @@ const G_COLOR = `
     pf = ( 0.86 + 0.2 * gH12( id ) ) * ( 0.74 + 0.5 * nS.r ) * ( 1.0 - 0.4 * e );
   }
   diffuseColor.rgb *= ( tx ? tA : vec3( pf ) ) * cm;
+  gWet *= 1.0 - smoothstep( 0.5, 1.0, uDry ) * 0.95; // 9.7: солнечный день (uDry 1) - луж и мокрых пятен нет
   if ( uGK == 5 ) diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 1.2, 1.05, 0.6 ), nL.r * 0.5 );
 }`;
 const G_ROUGH = `
   roughnessFactor = uTex > 0.5 ? clamp( gNR.b * uRK, 0.04, 1.0 ) : roughnessFactor * ( 0.85 + 0.3 * gGr );
   roughnessFactor = mix( roughnessFactor, 0.04, gWet );
-  roughnessFactor = mix( roughnessFactor, min( roughnessFactor, 0.3 ), smoothstep( 0.42, 0.56, texture2D( uGN, vGW.xz * 0.006 + 0.17 ).b ) * 0.75 ); // 7.15: сырые участки`;
+  roughnessFactor = mix( roughnessFactor, min( roughnessFactor, 0.3 ), smoothstep( 0.42, 0.56, texture2D( uGN, vGW.xz * 0.006 + 0.17 ).b ) * 0.75 * ( 1.0 - uDry ) ); // 7.15: сырые участки (9.7: не в сухой день)`;
 // нормали из текстуры (в лужах вода выглаживает фактуру)
 const G_NORM = `
   if ( uTex > 0.5 ) {

@@ -8,7 +8,7 @@ from playwright.sync_api import sync_playwright
 
 SRC = Path(sys.argv[1]).resolve(); OUT = Path(sys.argv[2]).resolve(); OUT.mkdir(parents=True, exist_ok=True)
 Q = sys.argv[3] if len(sys.argv) > 3 else 'high'; SET = sys.argv[4] if len(sys.argv) > 4 else 'gostiny'; WK = 'webkit' in sys.argv[5:]
-WEA = next((a[4:] for a in sys.argv[5:] if a.startswith('wea=')), 'day')  # погода снимков: day (9.5, основная) | night | white | rain
+WEA = next((a[4:] for a in sys.argv[5:] if a.startswith('wea=')), 'gold')  # погода снимков: gold (9.7, основная) | day (пасмурно) | night | white | rain
 ROOT = SRC.parent
 while not (ROOT / 'tools').exists() and ROOT != ROOT.parent: ROOT = ROOT.parent
 VIEWS = {
@@ -19,6 +19,7 @@ VIEWS = {
     # Елисеевский магазин (этап 7.10): с Невского напротив, угол с Малой Садовой, вдоль Невского издали
     # Пассаж (этап 7.11): напротив через Невский, наискось
     'close1': {'04_close': [-346, 1.7, 1046, -332, 6, 1037, 58]}, 'one': {'02_along': [-390, 1.8, 1050, -300, 7, 1038, 60]}, 'street': {'04_close': [-346, 1.7, 1046, -332, 6, 1037, 58], '01_wall': [-352, 2.0, 1056, -340, 7, 1036, 60], '02_along': [-390, 1.8, 1050, -300, 7, 1038, 60], '03_far': [-420, 3.0, 1062, -300, 12, 1040, 64]},
+    'sun': {'01_west': [-349, 1.7, 1081, -449, 9, 1060, 62], '02_east': [-349, 1.7, 1081, -249, 5, 1100, 62], '03_high': [-280, 45, 1130, -620, 10, 1020, 60], '04_tosun': [-349, 1.7, 1081, -440, 33.5, 1108, 70], '05_side': [-349, 1.7, 1081, -340, 3, 1000, 62]},
     'cross': {'04_curbc': [-352.5, 1.1, 1075.0, -349.5, 0.0, 1079.2, 55], '01_cross': [-349, 1.7, 1081, -358, 0.4, 1068, 62], '02_curb': [-343, 0.9, 1079.5, -333, 0.1, 1078, 60], '03_tl': [-366, 1.7, 1050, -352, 2.6, 1060, 60], '05_curbz': [-352.0, 0.55, 1076.6, -349.6, 0.05, 1079.6, 50]},
     'kazan': {'01_col': [-860, 2.2, 1020, -900, 9, 1050, 60], '02_mid': [-884, 2.8, 990, -906, 14, 1065, 62]},
     'passage': {'01_front': [-366, 2.8, 1066, -373, 8, 1034, 62], '02_oblique': [-320, 3.2, 1062, -372, 8, 1034, 60],

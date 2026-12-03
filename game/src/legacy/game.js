@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Peer } from 'peerjs';
 import trackUrl from '../assets/track.mp3?url';
 import * as QL from '../core/quality.js';
-import { setupPost, renderFrame, resizePost, punch as postPunch, bloomTune, precompile, POST, slowLook, focus as postFocus } from '../render/post.js';
+import { setupPost, renderFrame, resizePost, punch as postPunch, bloomTune, precompile, POST, slowLook, focus as postFocus, sunLook, gradeLook } from '../render/post.js';
 import { ChaseRig, FootRig, Shaker, Cine, smooth01, FOOT_SBX as SBX_RIG } from '../render/camera.js';
 import { GpuFx } from '../render/particles.js';
 import { NukeFx } from '../render/nuke.js';
@@ -10,7 +10,7 @@ import { bakeEnv } from '../render/env.js';
 import { makeFacadeKit } from '../world/facadeKit.js';
 import { makeCurbKit } from '../world/curbKit.js';
 import { GU, noiseTex, groundMat, copyPatch, facadePatch, waterMat, makeStreaks, SKY_STARS, groundTexture, facadeTexture, FAC_U, stoneMat, stoneTexture, interiorMat, STONE_FL, grimeMat, isGroundLike, photoMat, applyPhoto } from '../render/ground.js';
-import { loadHdri, loadSky } from '../render/hdri.js';
+import { loadHdri, loadSky, SKY_SUN } from '../render/hdri.js';
 import { GroundMirror, NOMIR, MIR } from '../render/mirror.js';
 import { loadTextures, TEX } from '../render/textures.js';
 import { loadSpb, spbLayout, spbBuild, spbInWater, spbRoofH, spbOnRoad, spbBase, SW as SPB_SW, spbSpawns, spbFindPlace, spbWetMask, spbMinimap } from '../world/spb.js';
@@ -61,6 +61,13 @@ THREE.ShaderChunk.lights_physical_fragment = THREE.ShaderChunk.lights_physical_f
   '{ vec3 sdu = dFdx( normal ), sdv = dFdy( normal ); float sk = min( 0.5 * ( dot( sdu, sdu ) + dot( sdv, sdv ) ), 0.18 ); material.roughness = sqrt( min( material.roughness * material.roughness + sk, 1.0 ) ); }\nmaterial.roughness = min( material.roughness, 1.0 );');
 /* 7.19: камера теней луны ходит за машиной шагами в один тексель карты теней (в осях света) - иначе края теней «плывут» и мерцают при движении */
 var SUN_OFF = new THREE.Vector3(-35, 70, 28), SUN_Z = SUN_OFF.clone().normalize(), SUN_X = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), SUN_Z).normalize(), SUN_Y = new THREE.Vector3().crossVectors(SUN_Z, SUN_X), SUN_T = new THREE.Vector3();
+/* 9.7: направление солнца (на солнце) и область теней: низкое солнце золотого часа - тени длинные, поэтому камера теней дальше и шире
+   (ширина - по пресету: Ультра ±100 м при карте 4096, Высоко ±75, Средне ±55; вдоль солнца на земле она и так растянута в 1/sin(высоты) раз) */
+function sunDirSet(sun, dir, ext) {
+  SUN_Z.copy(dir).normalize(); SUN_X.crossVectors(new THREE.Vector3(0, 1, 0), SUN_Z).normalize(); SUN_Y.crossVectors(SUN_Z, SUN_X);
+  var L = ext > 60 ? 260 : 90; SUN_OFF.copy(SUN_Z).multiplyScalar(L);
+  if (!sun) return; var c = sun.shadow.camera; c.left = c.bottom = -ext; c.right = c.top = ext; c.near = 1; c.far = L + ext * 1.6 + 60; c.updateProjectionMatrix();
+}
 function sunAt(sun, x, y, z) {
   var c = sun.shadow.camera, tex = (c.right - c.left) / Math.max(1, sun.shadow.mapSize.x);
   SUN_T.set(x, y, z);
@@ -322,9 +329,10 @@ POST.pre = function (sc, cam) {
 /* 7.18: HDRI-окружение (Poly Haven) - ночь и рассвет белых ночей; мир гонки ждёт ночное до 8 с, иначе процедурное (bakeEnv) */
 var LAMP_BULB = null; // 9.5: лампа фонаря - днём не горит
 var DAY = { on: false, glow: 1 }; // 9.5: днём ореолы фар и мигалок слабее, пятно фар на асфальте не видно
-var HDRI = { night: null, dawn: null, overcast_city: null, sky: null, pend: 0, t0: performance.now() };
-loadSky().then(function (t) { HDRI.sky = t; }); // 9.5: небо пасмурного дня
-if (PBR) ['overcast_city', 'night', 'dawn'].forEach(function (k) { HDRI.pend++; loadHdri(renderer, k).then(function (t) { HDRI[k] = t; HDRI.pend--; if (k === 'dawn' && t && scene.environment && !HDRI.menu) { HDRI.menu = 1; scene.environment = t; scene.environmentIntensity = LOOK.hdriMenu; } }); });
+var HDRI = { night: null, dawn: null, overcast_city: null, gold_city: null, sky: null, skyGold: null, pend: 0, t0: performance.now() };
+loadSky('overcast').then(function (t) { HDRI.sky = t; }); // 9.5: небо пасмурного дня
+loadSky('gold').then(function (t) { HDRI.skyGold = t; }); // 9.7: ясное небо золотого часа (как в трейлерах GTA 6)
+if (PBR) ['gold_city', 'overcast_city', 'night', 'dawn'].forEach(function (k) { HDRI.pend++; loadHdri(renderer, k).then(function (t) { HDRI[k] = t; HDRI.pend--; if (k === 'dawn' && t && scene.environment && !HDRI.menu) { HDRI.menu = 1; scene.environment = t; scene.environmentIntensity = LOOK.hdriMenu; } }); });
 if (!PBR) loadTextures(renderer, '512', ['twig', 'bark'], function () { applyTreeTex(); }); // этап 9: листва и кора нужны и на Низко
 if (PBR) loadTextures(renderer, QL.Q.p.post >= 2 ? '1k' : '512', ['asphalt', 'cobble', 'grass', 'concrete', 'granite', 'plaster', 'facade', 'bark', 'twig', 'slab', 'sandst', 'peel', 'grate', 'manhole'], function () { TEX_READY = true; applyTextures(); });
 renderer.shadowMap.enabled = QL.Q.p.shadows; renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -5182,6 +5190,7 @@ var RACE = {
     var c = sun.shadow.camera; c.left = -48; c.right = 48; c.top = 48; c.bottom = -48; c.near = 1; c.far = 220; sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.02; sc.add(sun); sc.add(sun.target);
     this.siren = new THREE.PointLight('#ff2030', 0, 18, 1.6); sc.add(this.siren);
     this.sky = rwSky(sc); rwBuild(sc);
+    this.sunDisk = sunDiskMesh(); sc.add(this.sunDisk); // 9.7: диск солнца (яркий - светится в bloom, от него лучи)
     // этап 7.3: дальние кварталы за туманом (+ Исаакий, телебашня, Лахта по настоящим направлениям), неон над витринами
     this.skyline = makeSkyline(GU, 2104); sc.add(this.skyline);
     if (RW.spb) { this.farMarks = makeFarMarks(); sc.add(this.farMarks); }
@@ -6371,6 +6380,7 @@ var RACE = {
     if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
     if (cine.bars !== !!this.barsOn) { this.barsOn = cine.bars; document.body.classList.toggle('cine', cine.bars); }
     sunAt(this.sun, me.x, me.y, me.z);
+    if (this.sunDisk && this.sunD) this.sunDisk.position.copy(cam.position).addScaledVector(this.sunD, 820);
     raceFocus(this, rdt);
   },
   hud: function (dt) {
@@ -8710,7 +8720,7 @@ function bootRace() {
     function step() {
       if (RACE.built) { Load.done(afterBoot); return; }
       if (!RACE.prepI && MAPID === 'spb' && !SPB.data && !SPB.err) { setTimeout(step, 50); return; } // ждём карту Петербурга
-      if (!RACE.prepI && HDRI.pend && !(HDRI.overcast_city && HDRI.sky) && performance.now() - HDRI.t0 < 8000) { setTimeout(step, 50); return; } // 9.5: ждём дневное HDRI и небо
+      if (!RACE.prepI && HDRI.pend && !(HDRI.gold_city && HDRI.skyGold) && performance.now() - HDRI.t0 < 8000) { setTimeout(step, 50); return; } // 9.5: ждём дневное HDRI и небо
       var nxs = RACE_PREP[RACE.prepI || 0]; if (nxs && nxs.k === 'people' && !PPL.ready && !PPL.err && performance.now() - PPL_T0 < 60000) { setTimeout(step, 60); return; } // ждём персонажей (настоящие модели .glb, до 60 с)
       try { var k = RACE.prepNext(); Load.set(k, 'ok'); var nx = RACE_PREP[RACE.prepI]; if (nx) Load.set(nx.k, 'run'); }
       catch (e) { if (window.console) console.error(e); RACE.built = true; }
@@ -8891,20 +8901,33 @@ var SKYL = { // этап 7.3: дальние кварталы (окна, дым�
 var WEATHER = {
   // 9.5: пасмурный день (как GTA 5 с модом Network Graphics) - теперь основная погода: небо-панорама облаков, рассеянный свет неба,
   // солнце сквозь облака (мягкие тени), сухой матовый асфальт, фонари и вывески выключены, светлая холодная дымка
+  /* 9.7: золотой час как в трейлерах GTA 6 - низкое тёплое солнце (18°, с запада-юго-запада), ясное небо, длинные тени, тёплая дымка к солнцу и лучи */
+  gold: { day: 1, gold: 1, fog: '#a9bfd6', near: 90, far: 1200, exp: 1.08, hemiC: ['#8fb2e0', '#5e4a38', 0.32], sunC: ['#ffcf98', 4.2], envK: 0.32, lit: 0.03, streak: 0, dry: 1, say: '',
+    sunDir: [-0.91, 0.317, 0.27], haze: ['#ffbf80', 0.0007], rays: ['#ffcd92', 0.85], grade: [1, 0.12, 0.12] },
   day: { day: 1, fog: '#c8d0d8', near: 40, far: 900, exp: 1.05, hemiC: ['#dde4ec', '#2b2d30', 0.75], sunC: ['#f4f1ea', 1.7], envK: 0.6, lit: 0.04, streak: 0, dry: 1, say: '' },
   night: { sky: null, fog: null, near: 80, far: 430, exp: 1, hemi: 1, moon: 1, lit: 1, streak: 1 },
   white: { sky: ['#5f74a8', '#a8afc8', '#e9cdb2'], fog: '#9da3b6', near: 110, far: 470, exp: 1.45, hemi: 2.4, moon: 1.8, lit: 0.45, streak: 0.5, say: 'БЕЛЫЕ НОЧИ: светло почти как днём' },
   rain: { sky: ['#06080f', '#1a2030', '#33302c'], fog: '#1c2029', near: 50, far: 330, exp: 1, hemi: 0.85, moon: 0.6, lit: 1.15, streak: 1.7, rain: 1, say: 'ДОЖДЬ: мокро, заносит сильнее' },
 };
 function raceWeather(R) {
-  var k = R.weatherForce || 'day', W = WEATHER[k] || WEATHER.day, N = WEATHER.night; // 9.5: всегда пасмурный день (ночь, белые ночи, дождь - только R.weatherForce)
+  var k = R.weatherForce || 'gold', W = WEATHER[k] || WEATHER.gold, N = WEATHER.night; // 9.7: всегда золотой час (пасмурно 'day', ночь, белые ночи, дождь - только R.weatherForce)
   R.weather = k; var U = R.sky.material.uniforms, sky = W.sky || LOOK.raceSky, day = !!W.day;
   U.top.value.set(sky[0]); U.mid.value.set(sky[1]); U.bot.value.set(sky[2]);
-  R.sky.visible = !(day && HDRI.sky); R.scene.background = day && HDRI.sky ? HDRI.sky : null; R.scene.backgroundIntensity = 1.0; // небо-панорама облаков
+  var skyT = W.gold ? HDRI.skyGold : HDRI.sky;
+  R.sky.visible = !(day && skyT); R.scene.background = day && skyT ? skyT : null; R.scene.backgroundIntensity = 1.0; // небо-панорама (облака / ясное золотого часа)
+  /* 9.7: солнце - с направления W.sunDir; панорамы неба и города повёрнуты так, чтобы их солнце стояло там же (SKY_SUN - солнце в исходных панорамах) */
+  var sd = W.sunDir ? new THREE.Vector3(W.sunDir[0], W.sunDir[1], W.sunDir[2]).normalize() : new THREE.Vector3(-35, 70, 28).normalize();
+  var ext = W.gold ? ({ ultra: 100, high: 75 }[QL.Q.id] || 55) : 48; sunDirSet(R.sun, sd, ext);
+  if (R.sun) { R.sun.shadow.bias = W.gold ? -0.0003 : -0.0005; R.sun.shadow.normalBias = W.gold ? 0.06 : 0.02; } // низкое солнце - больше сдвиг по нормали (иначе «рябь» тени на земле)
+  function rotFor(src) { return src ? Math.atan2(src[2], src[0]) - Math.atan2(sd.z, sd.x) : 0; }
+  R.scene.backgroundRotation.set(0, W.gold ? rotFor(SKY_SUN.gold) : 0, 0); R.scene.environmentRotation.set(0, W.gold ? rotFor(SKY_SUN.gold_city) : 0, 0);
+  R.sunD = W.gold ? sd : null; if (R.sunDisk) R.sunDisk.visible = !!W.gold;
+  sunLook(sd, new THREE.Color(W.haze ? W.haze[0] : '#000'), new THREE.Color(W.rays ? W.rays[0] : '#000'), W.haze ? W.haze[1] : 0, W.rays ? W.rays[1] : 0, !!W.gold);
+  gradeLook(W.grade ? W.grade[0] : 0, W.grade ? W.grade[1] : (day ? -0.25 : 0), W.grade ? W.grade[2] : 0.08);
   R.scene.fog.color.set(W.fog || LOOK.raceFog); R.scene.fog.near = W.near; R.scene.fog.far = Math.min(W.far, QL.Q.p.fogFar || W.far);
   renderer.toneMappingExposure = day ? W.exp : LOOK.raceExp * W.exp;
   if (R.hemi) { var hc = W.hemiC || LOOK.hemi; R.hemi.color.set(hc[0]); R.hemi.groundColor.set(hc[1]); R.hemi.intensity = W.hemiC ? hc[2] : LOOK.hemi[2] * W.hemi; }
-  var ht = day ? (HDRI.overcast_city || HDRI.dawn) : k === 'white' ? (HDRI.dawn || HDRI.night) : HDRI.night; // 7.18: HDRI по погоде; 9.5: день - пасмурный город
+  var ht = W.gold ? (HDRI.gold_city || HDRI.overcast_city || HDRI.dawn) : day ? (HDRI.overcast_city || HDRI.dawn) : k === 'white' ? (HDRI.dawn || HDRI.night) : HDRI.night; // 7.18: HDRI по погоде; 9.5: день - пасмурный город
   MIR.wa.value = day ? 0.0 : W.rain ? 1 : (k === 'white' ? 0.12 : 0.25); // 7.18: мокрота земли для отражений; днём сухо
   GU.uDry.value = W.dry || 0;
   if (PBR && ht) { R.scene.environment = ht; R.scene.environmentIntensity = day ? W.envK : LOOK.hdriK * (W.envK || 1); }
@@ -8916,16 +8939,28 @@ function raceWeather(R) {
   if (R.carStreak) R.carStreak.material.uniforms.uK.value = LOOK.carStreak * W.streak;
   if (!R.rain) { R.rain = rainMesh(); R.scene.add(R.rain); }
   R.rain.visible = !!W.rain; R.wetK = W.rain && (R.solo || R.coop) ? 0.9 : 1;
-  var SL = R.skyL = SKYL[k] || SKYL.night; // этап 7.3
+  var SL = R.skyL = SKYL[k] || (W.day ? SKYL.day : null) || SKYL.night; // этап 7.3
   STONE_FL.value = SL.flood; // 7.12: подсветка знаковых зданий
   // 9.3: свет на людях - контровой (тёплые натриевые фонари), заполняющий (небо); в белые ночи мягче и холоднее
-  var SKL = { day: [[0.92, 0.95, 1.0, 0.16], [0.72, 0.78, 0.86, 0.12]], night: [[1, 0.62, 0.36, 0.55], [0.55, 0.62, 0.78, 0.1]], rain: [[1, 0.66, 0.42, 0.5], [0.5, 0.58, 0.72, 0.09]], white: [[1, 0.86, 0.72, 0.32], [0.72, 0.74, 0.82, 0.16]] }[k] || [[1, 0.62, 0.36, 0.55], [0.55, 0.62, 0.78, 0.1]];
+  var SKL = { gold: [[1, 0.8, 0.58, 0.3], [0.62, 0.74, 0.92, 0.12]], day: [[0.92, 0.95, 1.0, 0.16], [0.72, 0.78, 0.86, 0.12]], night: [[1, 0.62, 0.36, 0.55], [0.55, 0.62, 0.78, 0.1]], rain: [[1, 0.66, 0.42, 0.5], [0.5, 0.58, 0.72, 0.09]], white: [[1, 0.86, 0.72, 0.32], [0.72, 0.74, 0.82, 0.16]] }[k] || [[1, 0.62, 0.36, 0.55], [0.55, 0.62, 0.78, 0.1]];
   SKIN.uRimC.value.setRGB(SKL[0][0], SKL[0][1], SKL[0][2]).multiplyScalar(SKL[0][3]); SKIN.uFillC.value.setRGB(SKL[1][0], SKL[1][1], SKL[1][2]).multiplyScalar(SKL[1][3]);
   if (R.neon) R.neon.material.uniforms.uK.value = POST.composer && POST.hdr ? SL.neon : Math.min(1.25, SL.neon); /* без HDR-буфера ярче 1 - белая клякса */
   if (R.neonStreak) R.neonStreak.material.uniforms.uK.value = LOOK.streak[1] * 0.75 * W.streak;
   if (R.lampHaze) { R.lampHaze.material.uniforms.uK.value = SL.lampHaze; R.lampHaze.visible = !day; } // 9.5: днём фонари не горят - ни пятна лампы, ни дымки
   if (R.lampStreak) { R.lampStreak.material.uniforms.uK.value = day ? 0 : LOOK.streak[1]; R.lampStreak.visible = !day; }
   if (W.say) R.toast(W.say, k === 'rain' ? '#7bdff2' : '#ffe9b0');
+}
+/* 9.7: диск солнца - квадрат на 820 м по направлению солнца (всегда лицом к камере), мягкий край; цвет ярче 1 - в HDR-буфере светится в bloom.
+   Дома и деревья закрывают его (тест глубины), туман не действует. */
+function sunDiskMesh() {
+  var cv = document.createElement('canvas'); cv.width = cv.height = 128; var g = cv.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.16, 'rgba(255,255,255,1)'); gr.addColorStop(0.24, 'rgba(255,240,215,0.35)'); gr.addColorStop(0.55, 'rgba(255,220,170,0.08)'); gr.addColorStop(1, 'rgba(255,210,160,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  var t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  var m = new THREE.MeshBasicMaterial({ map: t, color: new THREE.Color(POST.hdr ? 14 : 1.6, POST.hdr ? 12 : 1.45, POST.hdr ? 9 : 1.2), transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending });
+  var M = new THREE.Mesh(new THREE.PlaneGeometry(70, 70), m); M.frustumCulled = false; M.renderOrder = -1; M.visible = false; M.layers.set(NOMIR);
+  M.onBeforeRender = function (r, s2, cam) { M.quaternion.copy(cam.quaternion); };
+  return M;
 }
 function rainMesh() {
   var N = QL.Q.id === 'low' ? 500 : 1300, pos = new Float32Array(N * 6), off = new Float32Array(N * 2);
