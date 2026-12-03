@@ -73,7 +73,7 @@ export function bake(H, w, h, o) {
     const r = o.rough(x, y, Hs[i], ao) * 255; iR.data[j] = r; iR.data[j + 1] = r; iR.data[j + 2] = r; iR.data[j + 3] = 255;
   }
   gN.putImageData(iN, 0, 0); gA.putImageData(iA, 0, 0); gR.putImageData(iR, 0, 0);
-  const T = function (c, srgb) { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const T = function (c, srgb) { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = THREE.Texture.DEFAULT_ANISOTROPY; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
   return { map: T(cA, true), normalMap: T(cN, false), roughnessMap: T(cR, false) };
 }
 

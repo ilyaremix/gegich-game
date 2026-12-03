@@ -48,7 +48,7 @@ export function loadSky() {
   const t0 = performance.now();
   SKY = new Promise((res) => {
     new THREE.TextureLoader().load(SKY_URL, (t) => {
-      t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+      t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = THREE.Texture.DEFAULT_ANISOTROPY;
       assetLog('небо', 'overcast_sky', 'Poly Haven overcast_soil_puresky, CC0', true, { ms: performance.now() - t0, url: SKY_URL, note: '4096x2048 - scene.background' });
       res(t);
     }, undefined, () => { assetLog('небо', 'overcast_sky', 'Poly Haven overcast_soil_puresky, CC0', false, { url: SKY_URL }); res(null); });

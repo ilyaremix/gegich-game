@@ -73,7 +73,7 @@ function sunAt(sun, x, y, z) {
 /* 9.5: дымка перспективы как FogExp2 (плотнее к горизонту, мягкое начало), но на прежних fogNear/fogFar - свои шейдеры
    (дальние кварталы, неон, частицы) и культинг по дальности продолжают работать с near/far */
 THREE.ShaderChunk.fog_fragment = THREE.ShaderChunk.fog_fragment.replace('float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );',
-  'float fogD = max( vFogDepth - fogNear, 0.0 ) / max( fogFar - fogNear, 1.0 ); float fogFactor = 1.0 - exp( - fogD * fogD * 4.2 );');
+  'float fogD = max( vFogDepth - fogNear, 0.0 ) / max( fogFar - fogNear, 1.0 ); float fogFactor = max( 1.0 - exp( - fogD * fogD * 1.4 ), smoothstep( 0.8, 1.0, fogD ) );');
 Load.set('code', 'ok'); Load.set('city', 'run'); Load.tip();
 /* этап 2.5: карта - центр Петербурга по OpenStreetMap (1:1); старая выдуманная карта - #map=old */
 var MAPID = /[#&]map=old\b/.test(location.hash) ? 'old' : 'spb', SPB = { data: null, err: null };
@@ -270,7 +270,8 @@ renderer.setPixelRatio(QL.baseDpr());
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
 setupPost(renderer, QL.Q.p);
-if (PBR) noiseTex(Math.min(QL.Q.p.post >= 2 ? 4 : 2, renderer.capabilities.getMaxAnisotropy()));
+THREE.Texture.DEFAULT_ANISOTROPY = renderer.capabilities.getMaxAnisotropy(); // 9.6: все текстуры - максимальная анизотропия видеокарты
+if (PBR) noiseTex(renderer.capabilities.getMaxAnisotropy());
 /* этап 2.3: фото-текстуры поверхностей (Poly Haven, CC0): Высоко/Ультра - 1024, Средне - 512, Низко - без них */
 var TEX_READY = false;
 var TEXSET = { road: ['asphalt', { ts: 0.25, ns: 1.0, rk: 0.8, tint: '#d7dbe3' }], walk: ['slab', { ts: 0.286, ns: 1.3, rk: 1.0, tint: '#ece8e2' }], /* 7.18: плиты 0,7 м - фото Poly Haven granite_tile_04 */
@@ -346,7 +347,7 @@ function mat(color, o) {
 function emis(color, k) { return mat(color, { emissive: color, emissiveIntensity: k || 1.2 }); }
 function canvasTex(w, h, draw) {
   var c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
-  var t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  var t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = THREE.Texture.DEFAULT_ANISOTROPY; return t;
 }
 var TEXCACHE = {};
 function cachedTex(key, fn) { if (!TEXCACHE[key]) TEXCACHE[key] = fn(); return TEXCACHE[key]; }
@@ -3599,11 +3600,14 @@ function rwBuildGraph() {
     V.push({ x: x, z: z, n: [], w: 0, k: '' }); (H[kx + ',' + kz] = H[kx + ',' + kz] || []).push(V.length - 1); return V.length - 1;
   }
   function link(a, b) { if (a === b) return; if (V[a].n.indexOf(b) < 0) V[a].n.push(b); if (V[b].n.indexOf(a) < 0) V[b].n.push(a); }
+  /* 9.6: у ребра - ширина своей улицы (у узла w - самая широкая из сходящихся) и одностороннее движение (OSM oneway, по порядку точек) */
+  RW.ew = new Map(); RW.owF = new Set();
+  function edge(a, b, r) { if (a === b) return; var k = a < b ? a * 1e6 + b : b * 1e6 + a; if (!RW.ew.has(k) || RW.ew.get(k) < r.w) RW.ew.set(k, r.w); if (r.oneway) RW.owF.add(b * 1e6 + a); }
   RW.segs = []; RW.sgrid = {};
   RW.roads.forEach(function (r) {
     var D = rwDensify(r.pts, r.closed, 22), ids = D.map(function (p) { var i = vid(p[0], p[1]); if (r.w > V[i].w) { V[i].w = r.w; V[i].k = r.kind; } return i; });
     r.ids = ids;
-    for (var i = 0; i < ids.length - 1; i++) link(ids[i], ids[i + 1]); if (r.closed) link(ids[ids.length - 1], ids[0]);
+    for (var i = 0; i < ids.length - 1; i++) { link(ids[i], ids[i + 1]); edge(ids[i], ids[i + 1], r); } if (r.closed) { link(ids[ids.length - 1], ids[0]); edge(ids[ids.length - 1], ids[0], r); }
     var n = r.pts.length, m = r.closed ? n : n - 1;
     for (i = 0; i < m; i++) {
       var A = r.pts[i], B = r.pts[(i + 1) % n], s = { ax: A[0], az: A[1], bx: B[0], bz: B[1], w: r.w, r: r };
@@ -3612,7 +3616,8 @@ function rwBuildGraph() {
         for (var cz = Math.floor((Math.min(A[1], B[1]) - r.w) / 40); cz <= Math.floor((Math.max(A[1], B[1]) + r.w) / 40); cz++) (RW.sgrid[cx + ',' + cz] = RW.sgrid[cx + ',' + cz] || []).push(s);
     }
   });
-  V.forEach(function (v) { v.round = !!rwNearRound(v.x, v.z, 3); v.j = v.n.length >= 3; });
+  V.forEach(function (v, i) { v.i = i; v.round = !!rwNearRound(v.x, v.z, 3); v.j = v.n.length >= 3; });
+  RW.owF.forEach(function (k) { var a = Math.floor(k / 1e6), b = k - a * 1e6; if (!RW.owF.has(b * 1e6 + a)) return; RW.owF.delete(k); RW.owF.delete(b * 1e6 + a); }); // встречные одностороннние на одном ребре - двустороннее
   RW.junc = V.filter(function (v) { return v.j || v.n.length === 1; });
   // этап 2.5: сетки для быстрых запросов на большой карте
   RW.jgrid = {}; RW.junc.forEach(function (J) { var k = Math.floor(J.x / 32) + ',' + Math.floor(J.z / 32); (RW.jgrid[k] = RW.jgrid[k] || []).push(J); });
@@ -3623,6 +3628,13 @@ function rwJuncNear(x, z, pad) {
   for (var i = cx - 1; i <= cx + 1; i++) for (var j = cz - 1; j <= cz + 1; j++) { var L = RW.jgrid[i + ',' + j]; if (L) for (var q = 0; q < L.length; q++) { var J = L[q]; if (Math.hypot(J.x - x, J.z - z) < J.w / 2 + pad) return true; } }
   return false;
 }
+function rwEdgeW(a, b) { var w = RW.ew && RW.ew.get(a < b ? a * 1e6 + b : b * 1e6 + a); return w || Math.min(RW.gv[a].w, RW.gv[b].w); }
+function rwEdgeOk(a, b) { return !RW.owF || !RW.owF.has(a * 1e6 + b); } // можно ли ехать a -> b
+function rwEdgeOw(a, b) { return !!RW.owF && RW.owF.has(b * 1e6 + a); } // a -> b - улица с односторонним движением
+/* 9.6: фаза светофоров (все светофоры города - одна фаза, как tlightTick): 0-15 машинам зелёный, 15-18 жёлтый, 18-32 красный (пешеходам зелёный), 32-34 жёлтый */
+var TL = { off: 0 }; // сдвиг часов светофоров (тест крутит время вперёд)
+function tlNow() { return performance.now() / 1000 + TL.off; }
+function tlPhase() { return tlNow() % 34; }
 function rwVertsNear(x, z, rad) {
   var out = [], V = RW.gv;
   for (var i = Math.floor((x - rad) / 64); i <= Math.floor((x + rad) / 64); i++) for (var j = Math.floor((z - rad) / 64); j <= Math.floor((z + rad) / 64); j++) { var L = RW.vgrid[i + ',' + j]; if (L) for (var q = 0; q < L.length; q++) { var v = V[L[q]]; if (Math.hypot(v.x - x, v.z - z) <= rad) out.push(L[q]); } }
@@ -3923,6 +3935,29 @@ function rwBuild(sc) {
   if (RW.spb) { rwWetMask(); stashList(); /* этап 7.4: места заначек - пока дорожки садов ещё в памяти */ var S = RW.spb; S.D = S.b = S.parts = S.land = S.walk = S.grass = S.paths = S.cob = S.trees = null; SPB.data = null; } // данные карты больше не нужны - память телефона
 }
 /* разметка и асфальт по графу */
+/* 9.6: перекрёсток по геометрии - точка лежит на поперечной улице (не параллельной dx,dz, не проезд) в пределах её ширины + pad.
+   Узлы графа у широких перекрёстков стоят не по центру и по несколько - по ним разметка «пролезала» через перекрёсток. */
+function rwCrossAt(x, z, dx, dz, pad, self) {
+  var L = RW.sgrid[Math.floor(x / 40) + ',' + Math.floor(z / 40)];
+  if (L) for (var i = 0; i < L.length; i++) { var g = L[i]; if (g.r === self || g.r.minor) continue;
+    var ex = g.bx - g.ax, ez = g.bz - g.az, el = Math.hypot(ex, ez) || 1; if (Math.abs((ex * dx + ez * dz) / el) > 0.82) continue;
+    if (rwSegDist(g, x, z) < g.w / 2 + pad) return true; }
+  return false;
+}
+/* сегмент своей улицы (почти параллельный направлению), ближайший к точке */
+function rwSegAlong(x, z, dx, dz) {
+  var L = RW.sgrid[Math.floor(x / 40) + ',' + Math.floor(z / 40)], b = null, bd = 1e9;
+  if (L) for (var i = 0; i < L.length; i++) { var g = L[i], ex = g.bx - g.ax, ez = g.bz - g.az, el = Math.hypot(ex, ez) || 1;
+    if (Math.abs((ex * dx + ez * dz) / el) < 0.9) continue; var d = rwSegDist(g, x, z); if (d < bd) { bd = d; b = g; } }
+  return bd < 3 ? b : null;
+}
+/* у «зебры»: точка на её полосе (вдоль дороги ±along, поперёк - ширина + 1 м) */
+function rwXwalkNear(x, z, along) {
+  var G = RW.xgrid; if (!G) return false; var cx = Math.floor(x / 32), cz = Math.floor(z / 32);
+  for (var i = cx - 1; i <= cx + 1; i++) for (var j = cz - 1; j <= cz + 1; j++) { var L = G[i + ',' + j]; if (L) for (var q = 0; q < L.length; q++) { var X = L[q], ox = x - X.x, oz = z - X.z;
+    if (Math.abs(ox * X.dx + oz * X.dz) < along && Math.abs(-ox * X.dz + oz * X.dx) < X.w / 2 + 1) return true; } }
+  return false;
+}
 function rwRoadMeshes(sc, whiteM, extra) {
   var pos = [], idx = [], mk = [], mi = [];
   function addQuad(P, I, a, b, c, d, y) { var o = P.length / 3; P.push(a[0], y, a[1], b[0], y, b[1], c[0], y, c[1], d[0], y, d[1]); I.push(o, o + 2, o + 1, o + 1, o + 2, o + 3); }
@@ -3930,6 +3965,42 @@ function rwRoadMeshes(sc, whiteM, extra) {
   function rect(P, I, cx, cz, dx, dz, len, wid, y) { var px = -dz, pz = dx, l = len / 2, w = wid / 2; addQuad(P, I, [cx - dx * l + px * w, cz - dz * l + pz * w], [cx - dx * l - px * w, cz - dz * l - pz * w], [cx + dx * l + px * w, cz + dz * l + pz * w], [cx + dx * l - px * w, cz + dz * l - pz * w], y); }
   var DS = RW.spb ? 10 : 20;
   function disc(P, I, cx, cz, r, y) { var o = P.length / 3; P.push(cx, y, cz); for (var a = 0; a <= DS; a++) { var t = a / DS * Math.PI * 2; P.push(cx + Math.cos(t) * r, y, cz + Math.sin(t) * r); if (a) I.push(o, o + a + 1, o + a); } }
+  /* 9.6: «зебры» и стоп-линии - до продольной разметки (она их обходит). От узла идём по улице, пока точка лежит на поперечной
+     улице, - «зебра» сразу за перекрёстком, по ширине своей улицы; рядом с уже поставленной (другой узел того же перекрёстка) - не ставим. */
+  RW.xwalks = []; RW.xgrid = {};
+  if (!RW.spb) RW.gv.forEach(function (J) { // старая карта - как было
+    if (!J.j || J.round || J.x > 14 || J.x < -270) return;
+    J.n.forEach(function (ni) {
+      var N = RW.gv[ni], dx = N.x - J.x, dz = N.z - J.z, l = Math.hypot(dx, dz); dx /= l; dz /= l;
+      var cx = J.x + dx * (J.w / 2 + 2.4), cz = J.z + dz * (J.w / 2 + 2.4), w = Math.min(J.w, N.w);
+      if (rwInWater(cx, cz)) return;
+      for (var s = -w / 2 + 1; s <= w / 2 - 1; s += 1.1) rect(mk, mi, cx - dz * s, cz + dx * s, dx, dz, 2.8, 0.55, 0.036);
+    });
+  });
+  if (RW.spb) RW.gv.forEach(function (J) {
+    if (!J.j || J.round || J.w < 9 || rwHash(Math.round(J.x), Math.round(J.z)) < 0.12) return; // 9.6: «зебры» почти на всех перекрёстках (было - треть пропускали, и только от 11 м)
+    J.n.forEach(function (ni) {
+      var N = RW.gv[ni], dx = N.x - J.x, dz = N.z - J.z, l = Math.hypot(dx, dz); if (l < 1) return; dx /= l; dz /= l;
+      var sg0 = rwSegAlong(J.x + dx * 3, J.z + dz * 3, dx, dz); if (!sg0 || sg0.r.minor || sg0.w < 7) return;
+      var self = sg0.r, s0 = 0;
+      while (s0 < 40 && rwCrossAt(J.x + dx * s0, J.z + dz * s0, dx, dz, 0.6, self)) s0 += 0.5;
+      if (s0 >= 40) return;
+      var cx = J.x + dx * (s0 + 1.8), cz = J.z + dz * (s0 + 1.8), sx = J.x + dx * (s0 + 4.6), sz = J.z + dz * (s0 + 4.6);
+      var sg = rwSegAlong(cx, cz, dx, dz) || sg0, w = sg.w;
+      if (rwInWater(cx, cz) || !spbOnRoad(RW, cx, cz) || !spbOnRoad(RW, sx, sz) || rwCrossAt(sx, sz, dx, dz, 0.3, self) || rwJuncNear(sx, sz, -2)) return;
+      // за «зеброй» улица идёт дальше (не перемычка между двумя проезжими частями внутри перекрёстка)
+      for (var e2 = 9; e2 <= 15; e2 += 3) { var fx = J.x + dx * (s0 + e2), fz = J.z + dz * (s0 + e2); if (!spbOnRoad(RW, fx, fz) || rwCrossAt(fx, fz, dx, dz, 0.3, self) || !rwSegAlong(fx, fz, dx, dz)) return; }
+      if (RW.xwalks.some(function (X) { return Math.hypot(X.x - cx, X.z - cz) < 9 || (Math.abs(X.dx * dx + X.dz * dz) > 0.7 && Math.abs((cx - X.x) * X.dx + (cz - X.z) * X.dz) < 9 && Math.abs(-(cx - X.x) * X.dz + (cz - X.z) * X.dx) < (X.w + w) / 2 + 1); })) return;
+      // «зебра» ложится по оси сегмента своей улицы (узел может стоять сбоку от оси)
+      var ex = sg.bx - sg.ax, ez = sg.bz - sg.az, el = Math.hypot(ex, ez) || 1, t = ((cx - sg.ax) * ex + (cz - sg.az) * ez) / (el * el);
+      if (t > 0 && t < 1) { var ox = sg.ax + ex * t, oz = sg.az + ez * t; sx += ox - cx; sz += oz - cz; cx = ox; cz = oz; }
+      for (var s = -w / 2 + 0.9; s <= w / 2 - 0.9; s += 1.1) rect(mk, mi, cx - dz * s, cz + dx * s, dx, dz, 2.8, 0.55, 0.036);
+      // стоп-линия - на полосах, которые едут к перекрёстку (правостороннее движение: справа от направления к J)
+      for (var q = 0.3; q < w / 2 - 0.5; q += 0.5) rect(mk, mi, sx + dz * (q + 0.25), sz - dx * (q + 0.25), dx, dz, 0.4, 0.52, 0.036);
+      var X = { x: cx, z: cz, dx: dx, dz: dz, w: w }; RW.xwalks.push(X);
+      var k = Math.floor(cx / 32) + ',' + Math.floor(cz / 32); (RW.xgrid[k] = RW.xgrid[k] || []).push(X);
+    });
+  });
   RW.roads.concat(extra || []).forEach(function (r) {
     var P = r.pts, n = P.length, hw = r.w / 2, L = [], R = [], i;
     for (i = 0; i < n; i++) {
@@ -3953,38 +4024,23 @@ function rwRoadMeshes(sc, whiteM, extra) {
         var run0 = -1, flush = function (a, b) { if (b - a < 0.5) return; var mx0 = A[0] + dx * (a + b) / 2, mz0 = A[1] + dz * (a + b) / 2;
           rect(mk, mi, mx0 + dz * 0.13, mz0 - dx * 0.13, dx, dz, b - a, 0.12, 0.035); rect(mk, mi, mx0 - dz * 0.13, mz0 + dx * 0.13, dx, dz, b - a, 0.12, 0.035); };
         for (var s0 = 0; s0 <= len; s0 += 1.5) { // двойная сплошная - отрезками (обрывается у перекрёстков, вне проезжей части, над водой)
-          var qx = A[0] + dx * Math.min(s0, len), qz = A[1] + dz * Math.min(s0, len), good = !(rwJuncNear(qx, qz, 6) || (RW.spb && !spbOnRoad(RW, qx, qz)) || rwInWater(qx, qz));
+          var qx = A[0] + dx * Math.min(s0, len), qz = A[1] + dz * Math.min(s0, len), good = !(rwJuncNear(qx, qz, 2) || rwCrossAt(qx, qz, dx, dz, 4, r) || rwXwalkNear(qx, qz, 6) || (RW.spb && !spbOnRoad(RW, qx, qz)) || rwInWater(qx, qz));
           if (good && run0 < 0) run0 = s0; if ((!good || s0 + 1.5 > len) && run0 >= 0) { flush(run0, good ? len : s0); run0 = -1; }
         }
         for (var ln = 1; ln < lanes; ln++) for (var sg = -1; sg <= 1; sg += 2) {
           var off = ln * (hw / lanes) * sg;
-          for (var s = 2; s < len - 1.5; s += 12) { var cx = A[0] + dx * s + dz * off, cz = A[1] + dz * s - dx * off; if (rwJuncNear(cx, cz, 6) || !spbOnRoad(RW, cx, cz) || rwInWater(cx, cz)) continue; rect(mk, mi, cx, cz, dx, dz, 3, 0.12, 0.035); }
+          for (var s = 2; s < len - 1.5; s += 12) { var cx = A[0] + dx * s + dz * off, cz = A[1] + dz * s - dx * off; if (rwJuncNear(cx, cz, 2) || rwCrossAt(cx, cz, dx, dz, 4, r) || rwXwalkNear(cx, cz, 6) || !spbOnRoad(RW, cx, cz) || !spbOnRoad(RW, cx - dx * 1.6, cz - dz * 1.6) || !spbOnRoad(RW, cx + dx * 1.6, cz + dz * 1.6) || rwInWater(cx, cz)) continue; rect(mk, mi, cx, cz, dx, dz, 3, 0.12, 0.035); }
         }
         continue;
       }
       for (var s = 3; s < len - 1.5; s += 6.5) {
         var cx = A[0] + dx * s, cz = A[1] + dz * s;
-        if (rwJuncNear(cx, cz, 4)) continue;
-        if ((rwInWater(cx, cz) && r.kind !== 'pier') || (RW.spb && !spbOnRoad(RW, cx, cz))) continue;
+        if (rwJuncNear(cx, cz, RW.spb ? 1 : 4) || (RW.spb && (rwCrossAt(cx, cz, dx, dz, 5, r) || rwXwalkNear(cx, cz, 6)))) continue;
+        if ((rwInWater(cx, cz) && r.kind !== 'pier') || (RW.spb && (!spbOnRoad(RW, cx, cz) || !spbOnRoad(RW, cx - dx * 1.6, cz - dz * 1.6) || !spbOnRoad(RW, cx + dx * 1.6, cz + dz * 1.6)))) continue;
         rect(mk, mi, cx, cz, dx, dz, 3, 0.2, 0.035);
         if (r.w >= 20) { rect(mk, mi, cx + dz * (hw - 1.2), cz - dx * (hw - 1.2), dx, dz, 6.5, 0.16, 0.035); rect(mk, mi, cx - dz * (hw - 1.2), cz + dx * (hw - 1.2), dx, dz, 6.5, 0.16, 0.035); }
       }
     }
-  });
-  /* зебры в центре */
-  RW.xwalks = [];
-  RW.gv.forEach(function (J) {
-    if (!J.j || J.round || (RW.spb ? J.w < 11 || rwHash(Math.round(J.x), Math.round(J.z)) < 0.35 : (J.x > 14 || J.x < -270))) return;
-    J.n.forEach(function (ni) {
-      var N = RW.gv[ni], dx = N.x - J.x, dz = N.z - J.z, l = Math.hypot(dx, dz); dx /= l; dz /= l;
-      var cx = J.x + dx * (J.w / 2 + 2.4), cz = J.z + dz * (J.w / 2 + 2.4), w = Math.min(J.w, N.w);
-      if (rwInWater(cx, cz) || (RW.spb && !spbOnRoad(RW, cx, cz))) return;
-      for (var s = -w / 2 + 1; s <= w / 2 - 1; s += 1.1) rect(mk, mi, cx - dz * s, cz + dx * s, dx, dz, 2.8, 0.55, 0.036);
-      // 7.16: стоп-линия перед «зеброй» - на полосах, которые едут к перекрёстку (правостороннее движение: справа от направления к J)
-      var sx = J.x + dx * (J.w / 2 + 5.2), sz = J.z + dz * (J.w / 2 + 5.2);
-      if (RW.spb && spbOnRoad(RW, sx, sz)) for (var q = 0.3; q < w / 2 - 0.5; q += 0.5) rect(mk, mi, sx + dz * (q + 0.25), sz - dx * (q + 0.25), dx, dz, 0.4, 0.52, 0.036);
-      if (RW.spb) RW.xwalks.push({ x: cx, z: cz, dx: dx, dz: dz, w: w });
-    });
   });
   function geo(P, I) { var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g; }
   var roadM = (RW.gm && RW.gm.road) || (PBR ? groundMat('#3e414b', 1, 0.62) : mat('#3b3e48'));
@@ -4226,7 +4282,7 @@ function rwLampsAndSigns() {
       if (rwSignOK(x, z, 0.5)) RW.props.push({ x: x, z: z, kind: 'sign4', ry: Math.atan2(dx, dz) + (sg > 0 ? 0 : Math.PI) });
     });
     var tx = X.x + dz * (hw + 0.8) + dx * 1.8, tz = X.z - dx * (hw + 0.8) + dz * 1.8;
-    if (ok(tx, tz)) RW.props.push({ x: tx, z: tz, kind: 'tlight', ry: Math.atan2(dx, dz) });
+    if (ok(tx, tz)) { RW.props.push({ x: tx, z: tz, kind: 'tlight', ry: Math.atan2(dx, dz) }); X.tl = true; } // 9.6: у этой «зебры» светофор - машины стоят на красный, люди идут на зелёный
     if (X.w >= 13) [-1, 1].forEach(function (sg) { for (var k = 0; k < 5; k++) {
       var a = 3.2 + k * 2.5, fx = X.x + dx * a - dz * (hw + 0.45) * sg, fz = X.z + dz * a + dx * (hw + 0.45) * sg;
       if (!ok(fx, fz)) break; RW.props.push({ x: fx, z: fz, kind: 'ifence', ry: Math.atan2(-dz, dx) });
@@ -4376,7 +4432,7 @@ function propCull(R, cam) {
   var C = R.pcull, moved = C.force || cam.position.distanceToSquared(C.last) > 2 || cam.quaternion.angleTo(C.lq) > 0.02 || Math.abs(cam.fov - C.fov) > 0.5;
   if (moved) {
     cam.updateMatrixWorld(); C.pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); C.fr.setFromProjectionMatrix(C.pm);
-    var px = cam.position.x, pz = cam.position.z, rmax = cam.far + C.cell, h = C.cell / 2 + 6; C.vis.length = 0;
+    var px = cam.position.x, pz = cam.position.z, rmax = Math.min(cam.far, 560) + C.cell, h = C.cell / 2 + 6; C.vis.length = 0; // 9.6: мелочь не дальше 560 м, даже если дальность больше
     for (var i = 0; i < C.list.length; i++) {
       var e = C.list[i], dx = e.cx - px, dz = e.cz - pz, d2 = dx * dx + dz * dz; if (d2 > rmax * rmax) continue;
       C.box.min.set(e.cx - h, -2, e.cz - h); C.box.max.set(e.cx + h, 16, e.cz + h);
@@ -5344,20 +5400,27 @@ var RACE = {
     if (RW.vgrid && RW.spawnG) { var near = rwVertsNear(RW.spawnG[0], RW.spawnG[1], 420).filter(function (i) { return ok(i) && V[i].n.length === 2; }); if (near.length > 20) starts = near; }
     this.traffic.forEach(function (T) {
       self.trafRoute(T, starts[Math.floor(rr() * starts.length)], rr);
-      T.stolen = false; T.m.visible = true; T.sp = T.sp0 && T.sp0.big ? 7 + rr() * 3 : 9 + rr() * 5; T.s0 = rr() * 30; T.ci = 0; T.x = T.pts[0][0]; T.z = T.pts[0][1]; T.vx = 0; T.vz = 0; T.honk = 0; T.hp = 60; T.wreck = 0; T.rc = Math.random() * 1.5;
+      T.stolen = false; T.m.visible = true; T.sp = T.sp0 && T.sp0.big ? 7 + rr() * 3 : 9 + rr() * 5; T.s0 = rr() * 30; T.v = T.sp; T.hx = undefined; T.ci = 0; T.x = T.pts[0][0]; T.z = T.pts[0][1]; T.vx = 0; T.vz = 0; T.honk = 0; T.hp = 60; T.wreck = 0; T.rc = Math.random() * 1.5;
       setBurnt(T.m, false); T.m.scale.set(1, 1, 1);
     });
   },
   trafRoute: function (T, cur, rr) {
     var V = RW.gv, ok = this.tOk, prev = -1, route = [cur], s;
+    if (T.ln === undefined) T.ln = rr() < 0.6 ? 0 : 1; // 9.6: полоса (0 - крайняя правая)
     for (s = 0; s < 160; s++) {
-      var opts = V[cur].n.filter(function (b) { return ok(b) && b !== prev; });
+      var c0 = cur, opts = V[cur].n.filter(function (b) { return ok(b) && b !== prev && rwEdgeOk(c0, b); }); // 9.6: по односторонним - только по ходу
       if (!opts.length) opts = prev >= 0 ? [prev] : [cur];
       var nx = opts[Math.floor(rr() * opts.length)]; prev = cur; cur = nx; route.push(cur);
     }
     var pts = [], L = [0];
     for (s = 0; s < route.length - 1; s++) {
-      var A = V[route[s]], B = V[route[s + 1]], len = Math.hypot(B.x - A.x, B.z - A.z) || 1, dx = (B.x - A.x) / len, dz = (B.z - A.z) / len, o = Math.min(A.w, B.w) / 4 + 0.6, ox = -dz * o, oz = dx * o, e = Math.min(3, len / 3);
+      var A = V[route[s]], B = V[route[s + 1]], len = Math.hypot(B.x - A.x, B.z - A.z) || 1, dx = (B.x - A.x) / len, dz = (B.z - A.z) / len, o;
+      /* 9.6: своя полоса по ширине ребра: двусторонняя - справа от оси (полос в сторону - как в разметке), односторонняя - на всю ширину */
+      var w = RW.spb ? rwEdgeW(route[s], route[s + 1]) : Math.min(A.w, B.w), k;
+      if (!RW.spb) o = Math.min(A.w, B.w) / 4 + 0.6;
+      else if (rwEdgeOw(route[s], route[s + 1])) { var nl = Math.max(1, Math.floor((w - 0.6) / 3.4)); k = Math.min(T.ln, nl - 1); o = -w / 2 + (nl - k - 0.5) * w / nl; }
+      else { var ns = Math.max(1, Math.floor((w / 2 - 0.3) / 3.4)); k = Math.min(T.ln, ns - 1); o = (ns - k - 0.5) * (w / 2) / ns; }
+      var ox = -dz * o, oz = dx * o, e = Math.min(A.j || B.j ? 5 : 3, len / 3);
       pts.push([A.x + ox + dx * e, A.z + oz + dz * e], [B.x + ox - dx * e, B.z + oz - dz * e]);
     }
     for (s = 1; s < pts.length; s++) L.push(L[s - 1] + Math.hypot(pts[s][0] - pts[s - 1][0], pts[s][1] - pts[s - 1][1]));
@@ -5369,7 +5432,7 @@ var RACE = {
     var cand = rwVertsNear(me.x, me.z, 300).filter(function (i) { var v = V[i], dx = v.x - me.x, dz = v.z - me.z, d = Math.hypot(dx, dz); return ok(i) && v.n.length === 2 && d > 150 && dx * fx + dz * fz < d * 0.2; });
     if (!cand.length) return;
     this.trafRoute(T, cand[Math.floor(Math.random() * cand.length)], Math.random);
-    T.s0 = -T.sp * this.t; T.x = T.pts[0][0]; T.z = T.pts[0][1]; T.vx = T.vz = 0;
+    T.s0 = -T.sp * this.t; T.v = T.sp; T.hx = undefined; T.x = T.pts[0][0]; T.z = T.pts[0][1]; T.vx = T.vz = 0;
   },
   tSample: function (T, s) {
     var L = T.L, P = T.pts; s = clamp(s, 0, L[L.length - 1] - 0.01);
@@ -5387,15 +5450,39 @@ var RACE = {
         if (Math.random() < (T.wreck > 6 ? 0.22 : 0.4)) this.fx.emit('dark', T.x, 2.2, T.z, '#3a3431', 1, 0.6, 3, 1.8, 0, 0, { size: 1.6, spread: 1.2 });
         if (T.wreck <= 0) { setBurnt(T.m, false); T.hp = 60; T.m.scale.set(1, 1, 1); } else continue;
       }
-      if (RW.vgrid && this.me && (T.rc -= dt) <= 0) { T.rc = 1.2 + Math.random(); if (Math.hypot(T.x - this.me.x, T.z - this.me.z) > Math.max(260, this.cam.far - 60)) this.trafRespawn(T, this.me); }
-      if (RW.spanOn) { var ah = this.tSample(T, T.s0 + T.sp * this.t + 8), spH = spanAt(RW.spans, ah[0], ah[1], 4); if (spH && spH.st !== 'closed' && !spanAt(RW.spans, T.x, T.z, 0)) T.s0 -= T.sp * dt; } // этап 5.4: ждёт, пока мост сведут
+      if (RW.vgrid && this.me && (T.rc -= dt) <= 0) { T.rc = 1.2 + Math.random(); if (Math.hypot(T.x - this.me.x, T.z - this.me.z) > Math.max(260, Math.min(this.cam.far, 560) - 60)) this.trafRespawn(T, this.me); }
+      var want = T.sp;
+      if (RW.spanOn) { var ah = this.tSample(T, T.s0 + T.sp * this.t + 8), spH = spanAt(RW.spans, ah[0], ah[1], 4); if (spH && spH.st !== 'closed' && !spanAt(RW.spans, T.x, T.z, 0)) want = 0; } // этап 5.4: ждёт, пока мост сведут
+      if (RW.spb && dt > 0) want = Math.min(want, this.trafWant(T, n)); // 9.6: держит дистанцию, стоит на красный и перед людьми на «зебре»
+      if (T.v === undefined) T.v = T.sp;
+      T.v += clamp(want - T.v, -9 * dt, 3.5 * dt); T.s0 -= (T.sp - T.v) * dt;
       var s = T.s0 + T.sp * this.t, p = this.tSample(T, s), q = this.tSample(T, s + 2.5), r = this.tSample(T, s - 2.5);
       var x = (p[0] * 2 + q[0] + r[0]) / 4, z = (p[1] * 2 + q[1] + r[1]) / 4;
       T.vx = dt > 0 ? (x - T.x) / dt : 0; T.vz = dt > 0 ? (z - T.z) / dt : 0; T.x = x; T.z = z;
       if (Math.hypot(T.vx, T.vz) > 40) T.vx = T.vz = 0;
-      T.m.position.set(x, 0, z); T.m.rotation.y = Math.atan2(-(q[0] - r[0]), -(q[1] - r[1]));
+      T.m.position.set(x, 0, z); T.m.rotation.y = Math.atan2(-(q[0] - r[0]), -(q[1] - r[1])); var hl = Math.hypot(q[0] - r[0], q[1] - r[1]); if (hl > 0.1) { T.hx = (q[0] - r[0]) / hl; T.hz = (q[1] - r[1]) / hl; }
       if (T.honk > 0) T.honk -= dt;
     }
+  },
+  /* 9.6: желаемая скорость машины потока: машина впереди в своей полосе (та же сторона), игрок/полиция на пути, красный свет, люди на «зебре» */
+  trafWant: function (T, idx) {
+    var hx = T.hx, hz = T.hz, want = 99; if (hx === undefined) return want;
+    for (var i = 0; i < this.traffic.length; i++) { if (i === idx) continue; var U = this.traffic[i]; if (U.stolen) continue;
+      var ox = U.x - T.x, oz = U.z - T.z; if (Math.abs(ox) > 16 || Math.abs(oz) > 16) continue;
+      var al = ox * hx + oz * hz, lat = Math.abs(-ox * hz + oz * hx); if (al <= 0.5 || al > 16 || lat > 1.9) continue;
+      if (U.wreck <= 0 && U.hx !== undefined && U.hx * hx + U.hz * hz < 0.5) continue; // поперёк - не ждём (иначе встречные на перекрёстке ждут друг друга)
+      want = Math.min(want, Math.max(0, (al - 5.2) * 1.1)); }
+    for (var j = 0; j < this.list.length; j++) { var c = this.list[j]; if (c.foot || c.wreck > 0) continue;
+      var px = c.x - T.x, pz = c.z - T.z, pa = px * hx + pz * hz, pl = Math.abs(-px * hz + pz * hx); if (pa > 0.5 && pa < 14 && pl < 2.2) want = Math.min(want, Math.max(0, (pa - 5.5) * 1.1)); }
+    var G = RW.xgrid; if (!G) return want;
+    var ax = T.x + hx * 14, az = T.z + hz * 14, gx = Math.floor(ax / 32), gz = Math.floor(az / 32), ph = tlPhase(), now = tlNow();
+    for (var a = gx - 1; a <= gx + 1; a++) for (var b = gz - 1; b <= gz + 1; b++) { var L = G[a + ',' + b]; if (L) for (var q = 0; q < L.length; q++) { var X = L[q];
+      if (hx * X.dx + hz * X.dz > -0.7) continue; // едет не к перекрёстку через эту «зебру»
+      var dx = T.x - X.x, dz = T.z - X.z, al2 = dx * X.dx + dz * X.dz, lt = Math.abs(-dx * X.dz + dz * X.dx);
+      if (al2 < 4.4 || al2 > 34 || lt > X.w / 2 + 0.5) continue;
+      if ((X.tl && (ph >= 18 || (ph >= 15 && al2 > 11))) || (X.busy || 0) > now) want = Math.min(want, Math.max(0, (al2 - 5.4) * 1.1));
+    } }
+    return want;
   },
   trafficHit: function (T, dmg, by) {
     if (T.wreck > 0) return; T.hp -= dmg;
@@ -6076,7 +6163,7 @@ var RACE = {
     grassTick(this.cam, this.scene);
     if (RW.fkit) RW.fkit.update(this.cam.position.x, this.cam.position.z, performance.now() / 1000); // 7.15
     if (RW.ckit) RW.ckit.update(this.cam.position.x, this.cam.position.z);
-    tlightTick(performance.now() / 1000); // 7.16
+    tlightTick(tlNow()); // 7.16
     if (!this.dbgNoDraw) { renderFrame(renderer, this.scene, this.cam, rdt); RW.mirLast = renderer.info.render.calls; } // dbgNoDraw - тесты гоняют логику без кадров
     this.hud(rdt);
   },
@@ -7414,15 +7501,76 @@ function raceTracer(R, ax, ay, az, bx, by, bz) {
 }
 
 /* ---------- прохожие ---------- */
+/* 9.6: прохожие ходят по тротуарам и переходят улицу по «зебре» (со светофором - на зелёный, без него - когда машин рядом нет).
+   n.off - отступ тротуара от оси улицы (по ширине ребра, не на проезжей части), n.lead - угол квартала не доходя до перекрёстка,
+   n.cw: 0 - идёт, 3 - идёт к «зебре», 1 - ждёт, 2 - переходит (n.X - «зебра», n.ax/az, n.bx/bz - концы, n.nu - улица после перехода). */
+function pedOff(v, u, side) {
+  if (!RW.spb) return Math.min(v.w, u.w) / 2 + 2.3;
+  var w = rwEdgeW(v.i, u.i), off = w / 2 + 1.5, dx = u.x - v.x, dz = u.z - v.z, l = Math.hypot(dx, dz) || 1, px = -dz / l * side, pz = dx / l * side, mx = (v.x + u.x) / 2, mz = (v.z + u.z) / 2;
+  while (off < w / 2 + 3.5 && spbOnRoad(RW, mx + px * off, mz + pz * off)) off += 0.5;
+  if (spbOnRoad(RW, mx + px * off, mz + pz * off)) return -1; // тротуара с этой стороны нет (площадь, проезд)
+  if (rwInBuilding(mx + px * off, mz + pz * off, 0.4) && off > w / 2 + 1) off = Math.max(w / 2 + 0.9, off - 0.8);
+  return off;
+}
+/* сошёл на проезжую часть (улица шире, чем в OSM, или кривая) - отходит к ближнему краю тротуара поперёк улицы */
+function pedKeepWalk(n, px, pz, dt) {
+  for (var k = 1; k <= 8; k++) { var e = k * 0.5;
+    if (!spbOnRoad(RW, n.x + px * e, n.z + pz * e) && !rwInBuilding(n.x + px * e, n.z + pz * e, 0.4)) { var st = Math.min(e, 2.5 * dt + 0.05); n.x += px * st; n.z += pz * st; n.off = Math.min(n.off + st, 30); return; }
+    if (!spbOnRoad(RW, n.x - px * e, n.z - pz * e) && !rwInBuilding(n.x - px * e, n.z - pz * e, 0.4) && e < 2) { var st2 = Math.min(e, 2.5 * dt + 0.05); n.x -= px * st2; n.z -= pz * st2; n.off -= st2; return; } }
+}
+var PEDS = { turn: 0, cross: 0, nox: 0 };
+function pedLead(u, v) { if (!RW.spb || u.n.length < 3) return 0; var m = 0; u.n.forEach(function (q) { if (RW.gv[q] !== v) m = Math.max(m, rwEdgeW(u.i, q)); }); return m / 2 + 1.8; }
+function pedXwalk(u, ax, az) { // «зебра» на ребре от узла u в сторону (ax, az)
+  var G = RW.xgrid, b = null, bd = 30; if (!G) return null; var gx = Math.floor(u.x / 32), gz = Math.floor(u.z / 32);
+  for (var i = gx - 1; i <= gx + 1; i++) for (var j = gz - 1; j <= gz + 1; j++) { var L = G[i + ',' + j]; if (L) for (var q = 0; q < L.length; q++) { var X = L[q];
+    if (Math.abs(X.dx * ax + X.dz * az) < 0.85) continue; var ox = X.x - u.x, oz = X.z - u.z, al = ox * ax + oz * az, lt = Math.abs(-ox * az + oz * ax);
+    if (al > 0 && al < bd && lt < 7) { bd = al; b = X; } } }
+  return b;
+}
+function pedTurn(R, n) {
+  var V = RW.gv, v = n.v, u = n.u, dx = u.x - v.x, dz = u.z - v.z, l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+  var px = -dz * n.side, pz = dx * n.side, sideA = null, sv = 0.5, str = null, stv = 0.6, any = [];
+  u.n.forEach(function (q) { var N = V[q]; if (N === v || N.k === 'pier') return; var ex = N.x - u.x, ez = N.z - u.z, el = Math.hypot(ex, ez) || 1; ex /= el; ez /= el;
+    any.push(N); var a = ex * px + ez * pz, b = ex * dx + ez * dz; if (a > sv) { sv = a; sideA = N; } if (b > stv) { stv = b; str = N; } });
+  function go(N, sd) { var o = pedOff(u, N, sd); if (o < 0 && N !== v) { N = v; sd = -n.side; o = pedOff(u, N, sd); } n.v = u; n.u = N; n.side = sd; n.off = Math.abs(o); n.lead = pedLead(N, u); n.cw = 0; }
+  if (!any.length || Math.random() < 0.06) { go(v, -n.side); return; } // тупик или передумал - назад по своему тротуару
+  if (!sideA) { go(str || any[Math.floor(Math.random() * any.length)], n.side); return; } // с моей стороны улицы нет - переходить нечего
+  PEDS.turn++;
+  if (str && Math.random() < 0.55) { // прямо - через поперечную улицу с моей стороны, по «зебре»
+    var X = pedXwalk(u, (sideA.x - u.x) / (Math.hypot(sideA.x - u.x, sideA.z - u.z) || 1), (sideA.z - u.z) / (Math.hypot(sideA.x - u.x, sideA.z - u.z) || 1));
+    if (X) { var qx = -X.dz, qz = X.dx, e = X.w / 2 + 0.9, sg = ((n.x - X.x) * qx + (n.z - X.z) * qz) > 0 ? 1 : -1;
+      n.X = X; n.ax = X.x + qx * e * sg; n.az = X.z + qz * e * sg; n.bx = X.x - qx * e * sg; n.bz = X.z - qz * e * sg; n.nu = str; n.cw = 3; PEDS.cross++; return; }
+    PEDS.nox++;
+  }
+  go(sideA, n.side); // поворот за угол - без перехода
+}
+function pedCross(R, n, dt) {
+  var X = n.X, tx, tz, sp = n.spd;
+  if (n.cw === 3) { tx = n.ax; tz = n.az; }
+  else if (n.cw === 2) { tx = n.bx; tz = n.bz; sp = Math.max(1.5, n.spd); }
+  else { // ждёт: светофор - зелёный людям (красный машинам) и успеет перейти; без светофора - рядом нет машин
+    n.yaw = Math.atan2(-(n.bx - n.x), -(n.bz - n.z)); var ph = tlPhase(), need = (X.w + 1.8) / 1.5, okGo;
+    if (X.tl) okGo = ph >= 18.5 && ph < 32 - need * 0.6;
+    else { okGo = true; for (var i = 0; i < R.traffic.length && okGo; i++) { var T = R.traffic[i]; if (!T.stolen && T.wreck <= 0 && Math.hypot(T.x - X.x, T.z - X.z) < 20 && Math.hypot(T.vx, T.vz) > 2) okGo = false; }
+      for (var j = 0; j < R.list.length && okGo; j++) { var c = R.list[j]; if (!c.foot && Math.hypot(c.x - X.x, c.z - X.z) < 22 && Math.hypot(c.vx, c.vz) > 3) okGo = false; } }
+    if (okGo) { n.cw = 2; X.busy = Math.max(X.busy || 0, tlNow() + need + 1.5); }
+    n.y = rwGroundH(n.x, n.z, n.y); return 0;
+  }
+  var wx = tx - n.x, wz = tz - n.z, wl = Math.hypot(wx, wz);
+  if (wl < 0.5) { if (n.cw === 3) n.cw = 1; else { n.v = n.u; n.u = n.nu; n.off = Math.abs(pedOff(n.v, n.u, n.side)); n.lead = pedLead(n.u, n.v); n.cw = 0; n.X = null; } return 0; }
+  var st = Math.min(wl, sp * dt); n.x += wx / wl * st; n.z += wz / wl * st; n.yaw = Math.atan2(-wx, -wz);
+  if (n.cw === 2) X.busy = Math.max(X.busy || 0, tlNow() + 1);
+  n.y = rwGroundH(n.x, n.z, n.y); return sp;
+}
 function raceNpcPlace(R, n, near) {
   var V = RW.gv, me = R.me, near = RW.vgrid ? rwVertsNear(me.x, me.z, 170) : null;
   for (var tr = 0; tr < 25; tr++) {
     var v = near ? V[near[Math.floor(Math.random() * near.length)]] : V[Math.floor(Math.random() * V.length)]; if (!v || v.round || v.k === 'pier') continue;
     var d = Math.hypot(v.x - me.x, v.z - me.z); if (near ? (d > 140 || d < 25) : d > 170) continue;
-    var u = V[v.n[Math.floor(Math.random() * v.n.length)]], side = Math.random() < 0.5 ? -1 : 1, dx = u.x - v.x, dz = u.z - v.z, l = Math.hypot(dx, dz) || 1, off = Math.min(v.w, u.w) / 2 + 2.3, f = Math.random();
+    var u = V[v.n[Math.floor(Math.random() * v.n.length)]], side = Math.random() < 0.5 ? -1 : 1, dx = u.x - v.x, dz = u.z - v.z, l = Math.hypot(dx, dz) || 1, off = pedOff(v, u, side), f = Math.random(); if (off < 0) continue;
     var x = v.x + dx * f - dz / l * off * side, z = v.z + dz * f + dx / l * off * side;
-    if (rwInWater(x, z) || rwInBuilding(x, z, 0.5)) continue;
-    n.st = 'walk'; n.x = x; n.z = z; n.y = rwGroundH(x, z, 0); n.v = v; n.u = u; n.side = side; n.fall = 0; n.spd = 1.1 + Math.random() * 0.6; return true;
+    if (rwInWater(x, z) || rwInBuilding(x, z, 0.5) || (RW.spb && spbOnRoad(RW, x, z))) continue; // 9.6: только на тротуаре
+    n.st = 'walk'; n.x = x; n.z = z; n.y = rwGroundH(x, z, 0); n.v = v; n.u = u; n.side = side; n.off = off; n.lead = pedLead(u, v); n.cw = 0; n.fall = 0; n.spd = 1.1 + Math.random() * 0.6; return true;
   }
   n.st = 'off'; return false;
 }
@@ -7466,11 +7614,15 @@ function raceNpcs(R, dt) {
       n.t -= dt; n.x += n.vx * dt; n.z += n.vz * dt; spd = 5; n.yaw = Math.atan2(-n.vx, -n.vz);
       if (rwInBuilding(n.x, n.z, 0.5) || rwInWater(n.x, n.z)) { n.x -= n.vx * dt; n.z -= n.vz * dt; n.vx = -n.vx; n.vz = -n.vz; }
       if (n.t <= 0) { n.st = 'walk'; if (!n.v) raceNpcPlace(R, n, true); }
-    } else {
-      var dx = n.u.x - n.v.x, dz = n.u.z - n.v.z, l = Math.hypot(dx, dz) || 1, off = Math.min(n.v.w, n.u.w) / 2 + 2.3, tx = n.u.x - dz / l * off * n.side - dx / l * (off + 1), tz = n.u.z + dx / l * off * n.side - dz / l * (off + 1);
+    } else if (RW.spb && n.cw) { spd = pedCross(R, n, dt); }
+    else {
+      if (n.off === undefined) { n.off = Math.abs(pedOff(n.v, n.u, n.side)); n.lead = pedLead(n.u, n.v); n.cw = 0; }
+      var dx = n.u.x - n.v.x, dz = n.u.z - n.v.z, l = Math.hypot(dx, dz) || 1, off = RW.spb ? n.off : Math.min(n.v.w, n.u.w) / 2 + 2.3, ld = RW.spb ? n.lead : off + 1, tx = n.u.x - dz / l * off * n.side - dx / l * ld, tz = n.u.z + dx / l * off * n.side - dz / l * ld;
       var wx = tx - n.x, wz = tz - n.z, wl = Math.hypot(wx, wz);
-      if (wl < 1) { var nxt = n.u.n.filter(function (q) { return RW.gv[q] !== n.v; }), ni = nxt.length ? nxt[Math.floor(Math.random() * nxt.length)] : n.u.n[0]; n.v = n.u; n.u = RW.gv[ni]; if (R.crowd && Math.random() < 0.22) { n.st = 'stand'; n.t = 3 + Math.random() * 6; pplNpcClip(n, pick(['phone', 'phone', 'talk', 'look', 'idle'])); } }
-      else { var nx2 = n.x + wx / wl * n.spd * dt, nz2 = n.z + wz / wl * n.spd * dt; if (rwInBuilding(nx2, nz2, 0.5) || rwInWater(nx2, nz2)) n.side = -n.side; else { n.x = nx2; n.z = nz2; } spd = n.spd; n.yaw = Math.atan2(-wx, -wz); }
+      if (wl < 1) { if (RW.spb) pedTurn(R, n); else { var nxt = n.u.n.filter(function (q) { return RW.gv[q] !== n.v; }), ni = nxt.length ? nxt[Math.floor(Math.random() * nxt.length)] : n.u.n[0]; n.v = n.u; n.u = RW.gv[ni]; } if (n.st === 'walk' && !n.cw && R.crowd && Math.random() < 0.22) { n.st = 'stand'; n.t = 3 + Math.random() * 6; pplNpcClip(n, pick(['phone', 'phone', 'talk', 'look', 'idle'])); } }
+      else { var nx2 = n.x + wx / wl * n.spd * dt, nz2 = n.z + wz / wl * n.spd * dt;
+        if (rwInBuilding(nx2, nz2, 0.5) || rwInWater(nx2, nz2)) { if (RW.spb) { var t0 = n.v; n.v = n.u; n.u = t0; n.side = -n.side; n.off = Math.abs(pedOff(n.v, n.u, n.side)); n.lead = pedLead(n.u, n.v); } else n.side = -n.side; } // 9.6: упёрся - разворачивается по своему тротуару, а не бежит через дорогу
+        else { n.x = nx2; n.z = nz2; if (RW.spb && spbOnRoad(RW, n.x, n.z)) { pedKeepWalk(n, -dz / l * n.side, dx / l * n.side, dt); n.roadT = (n.roadT || 0) + dt; if (n.roadT > 3 && Math.hypot(n.x - me.x, n.z - me.z) > 45) { n.roadT = 0; raceNpcPlace(R, n, true); } } else n.roadT = 0; } spd = n.spd; n.yaw = Math.atan2(-wx, -wz); }
       n.y = rwGroundH(n.x, n.z, n.y);
       if (n.sayCd <= 0 && !me.foot && Math.hypot(me.x - n.x, me.z - n.z) < 11 && Math.hypot(me.vx, me.vz) < 7 && Math.random() < dt * 0.8) { n.sayCd = 25; raceNpcSay(R, n, pick(NPC_LINES)); }
       if (n.sayCd <= 0 && me.foot && Math.hypot(me.x - n.x, me.z - n.z) < 4 && Math.random() < dt) { n.sayCd = 25; raceNpcSay(R, n, pick(NPC_LINES)); }
@@ -7506,7 +7658,7 @@ function pplNpcAnim(n, dt, spd) {
 }
 /** клип прохожего по состоянию (ходьба/бег/полёт); стоящие и упавшие выбирают клип сами */
 function pplNpcState(n) {
-  if (n.st === 'walk') pplNpcClip(n, 'walk');
+  if (n.st === 'walk') pplNpcClip(n, n.cw === 1 ? 'idle' : 'walk'); // 9.6: у «зебры» ждёт стоя
   else if (n.st === 'flee') pplNpcClip(n, 'sprint');
   else if (n.st === 'fly') pplNpcClip(n, 'airfall');
 }
@@ -8739,7 +8891,7 @@ var SKYL = { // этап 7.3: дальние кварталы (окна, дым�
 var WEATHER = {
   // 9.5: пасмурный день (как GTA 5 с модом Network Graphics) - теперь основная погода: небо-панорама облаков, рассеянный свет неба,
   // солнце сквозь облака (мягкие тени), сухой матовый асфальт, фонари и вывески выключены, светлая холодная дымка
-  day: { day: 1, fog: '#c8d0d8', near: 25, far: 430, exp: 1.05, hemiC: ['#dde4ec', '#2b2d30', 0.75], sunC: ['#f4f1ea', 1.7], envK: 0.6, lit: 0.04, streak: 0, dry: 1, say: '' },
+  day: { day: 1, fog: '#c8d0d8', near: 40, far: 900, exp: 1.05, hemiC: ['#dde4ec', '#2b2d30', 0.75], sunC: ['#f4f1ea', 1.7], envK: 0.6, lit: 0.04, streak: 0, dry: 1, say: '' },
   night: { sky: null, fog: null, near: 80, far: 430, exp: 1, hemi: 1, moon: 1, lit: 1, streak: 1 },
   white: { sky: ['#5f74a8', '#a8afc8', '#e9cdb2'], fog: '#9da3b6', near: 110, far: 470, exp: 1.45, hemi: 2.4, moon: 1.8, lit: 0.45, streak: 0.5, say: 'БЕЛЫЕ НОЧИ: светло почти как днём' },
   rain: { sky: ['#06080f', '#1a2030', '#33302c'], fog: '#1c2029', near: 50, far: 330, exp: 1, hemi: 0.85, moon: 0.6, lit: 1.15, streak: 1.7, rain: 1, say: 'ДОЖДЬ: мокро, заносит сильнее' },
@@ -9098,7 +9250,7 @@ loadMissions();
 Game.init();
 renderMissions();
 // отладочный доступ для тестового стенда: открыть игру с #debug в адресе
-if (/debug/.test(location.hash)) window.__G = { MIR: MIR, POST: POST, RW: RW, PPL: PPL, PMODELS: PMODELS, raceSandbox: raceSandbox, get SBX() { return SBX; }, WEAPONS: WEAPONS, sbxSelect: sbxSelect, sbxFoeSpawn: sbxFoeSpawn, sbxSpot: sbxSpot, sbxExplode: sbxExplode, sbxHurt: sbxHurt, rwLOS: rwLOS, rwGroundH: rwGroundH,  rwInWater: rwInWater, rwInBuilding: rwInBuilding, bqCands: bqCands, bqDrive: function (car) { // этап 7.5: «идеальный» водитель к Вале (тот же, что у полиции и гонщиков) - проверить срок свежести
+if (/debug/.test(location.hash)) window.__G = { spbOnRoad: spbOnRoad, rwCrossAt: rwCrossAt, tlPhase: tlPhase, TL: TL, PEDS: PEDS, raceNpcs: raceNpcs, MIR: MIR, POST: POST, RW: RW, PPL: PPL, PMODELS: PMODELS, raceSandbox: raceSandbox, get SBX() { return SBX; }, WEAPONS: WEAPONS, sbxSelect: sbxSelect, sbxFoeSpawn: sbxFoeSpawn, sbxSpot: sbxSpot, sbxExplode: sbxExplode, sbxHurt: sbxHurt, rwLOS: rwLOS, rwGroundH: rwGroundH,  rwInWater: rwInWater, rwInBuilding: rwInBuilding, bqCands: bqCands, bqDrive: function (car) { // этап 7.5: «идеальный» водитель к Вале (тот же, что у полиции и гонщиков) - проверить срок свежести
   var S = RACE.bq; if (!S || !S.s) return { gas: 0, brake: 1, steer: 0 }; if (!car.srU) car.srU = unitState(); var f = S.s, d = Math.hypot(f.x - car.x, f.z - car.z);
   var inp = policeDrive(car, car.srU, 'chase', { net: cityNet(), fChase: S.Ff, fIcpt: null, iD: 0, fZone: null, P: { x: f.x, z: f.z, vx: 0, vz: 0, a: 0 }, zone: { x: f.x, z: f.z, r: 10 }, t: RACE.t, dt: 1 / 30, clear: rwClear, vK: 1 });
   inp.nitro = d > 70 && Math.abs(inp.steer || 0) < 0.25 && Math.hypot(car.vx, car.vz) > 12; inp.ram = false; return inp; }, srDrive: function (car, vK) { if (!car.srU) car.srU = unitState(); car.srVK = vK || 1; var sv = RACE.sr.car; RACE.sr.car = car; var inp = streetAI(RACE, car, 1 / 30); RACE.sr.car = sv; return inp; }, CLOUD: CLOUD, cloudTick: cloudTick, netKeyId: function () { return NET.K ? keyId(NET.K) : null; }, THREE: THREE, playEvent: playEvent, playOrder: playOrder, playTick: playTick, raceCity: raceCity, cityHud: cityHud, cityOffense: cityOffense, carRepaint: carRepaint, renderer: renderer, RACE: RACE, RW: RW, MAP: function () { return MAPID; }, spbRoofH: spbRoofH, NET: NET, Game: Game, raceSolo: raceSolo, raceCountdown: raceCountdown, QL: QL, BENCH: BENCH, applyQualityRuntime: applyQualityRuntime, Notify: Notify, HUD: HUD, PROFILE: PROFILE, PREF: PREF, UI: UI, pauseOpen: pauseOpen, menuRefresh: menuRefresh, POST: POST, LOOK: LOOK, FMAT: FMAT, BATCH_MATS: BATCH_MATS, raceDoor: raceDoor, VSPEC: VSPEC, GAR3D: GAR3D, carImpact: carImpact, carRepair: carRepair, rwGroundH: rwGroundH, carGround: carGround, Snd: Snd, RA: RA, CAMW: CAMW, raceNuke: raceNuke, rwLOS: rwLOS, garModel: garModel, carPrep: carPrep, raceRally: raceRally, rallyRecs: rallyRecs, voiceList: voiceList, voiceFiles: voiceFiles, voiceLast: voiceLast, voiceState: voiceState, voiceBuf: voiceBuf, voiceChain: voiceChain, rSay: rSay };

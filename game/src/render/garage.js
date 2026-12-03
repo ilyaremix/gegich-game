@@ -50,7 +50,7 @@ function signsTex() {
   x.fillStyle = '#f4efdc'; x.fillRect(620, 190, 400, 310); x.fillStyle = '#1d2a55'; x.font = F(700, 40, 'Caveat, "PT Mono", Arial');
   x.textAlign = 'left'; ['ПЛАН ПРОКАЧКИ:', '1. мотор', '2. шины', '3. броню!!', '4. ёлку на крышу'].forEach(function (t, i) { x.fillText(t, 640, 232 + i * 58, 370); });
   x.strokeStyle = '#c4161c'; x.lineWidth = 4; x.beginPath(); x.moveTo(640, 346); x.lineTo(760, 340); x.stroke();
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = THREE.Texture.DEFAULT_ANISOTROPY; return t;
 }
 
 /**

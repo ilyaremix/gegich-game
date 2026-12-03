@@ -67,19 +67,19 @@ export function setupPost(renderer, p) {
 
   // 9.3: глубина резкости (Высоко/Ультра) - отдельным проходом до основного (в HDR, до bloom и ACES), выключается целиком,
   // когда не нужна (меню, прицел); фокус и сила - POST.focus() из игры каждый кадр
-  if (p.post >= 2 && !/nodof/.test(location.hash)) {
+  if (p.post >= 2 && /[#&]dof\b/.test(location.hash)) { // 9.6: автор - «мылит»: выключена, включить можно только #dof
     const dof = new DepthOfFieldEffect(null, { focusDistance: 4, focusRange: 8, bokehScale: 0, resolutionScale: p.post >= 3 ? 0.5 : 0.4 });
     const dp = new EffectPass(null, dof); dp.enabled = false; composer.addPass(dp);
     POST.dof = dof; POST.dp = dp; POST.dofMax = p.post >= 3 ? 2.2 : 1.7;
   } else { POST.dof = POST.dp = null; }
   const bloom = new BloomEffect({
-    mipmapBlur: true, intensity: p.bloomK || 1.1, radius: 0.72, levels: p.post >= 3 ? 8 : (p.post >= 2 ? 7 : 6),
-    luminanceThreshold: POST.hdr ? 1.0 : 0.72, luminanceSmoothing: 0.25, resolutionScale: p.bloomRes || 0.5,
+    mipmapBlur: true, intensity: p.bloomK ? 0.22 : 1.1, radius: 0.25, /* 9.6: светятся только яркие огни (было 1,1-1,2 и 0,72) */ levels: p.post >= 3 ? 8 : (p.post >= 2 ? 7 : 6),
+    luminanceThreshold: POST.hdr ? 1.15 : 0.92, luminanceSmoothing: 0.08, resolutionScale: p.bloomRes || 0.5,
   });
   const vig = new VignetteEffect({ offset: 0.32, darkness: 0.42 });
   const tm = new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC });
   // этап 9: резкость (до bloom, в HDR) и зерно (после ACES); на Средне - мягче
-  const sharp = new SharpenEffect(p.post >= 2 ? 0.62 : 0.4), grain = new GrainEffect(p.post >= 2 ? 0.05 : 0.04); // 9.5: резче, зерно мягче (день)
+  const sharp = new SharpenEffect(p.post >= 2 ? 0.62 : 0.4), grain = new GrainEffect(0.015); // 9.6: зерно почти незаметно - картинка чище
   POST.sharp = sharp; POST.grain = grain;
   // 9.5: цветокоррекция как в GTA 5 + Network Graphics - насыщенность -25% (натуральный бетон, штукатурка, листва), лёгкий контраст
   const sat = new HueSaturationEffect({ saturation: -0.25 }), bc = new BrightnessContrastEffect({ brightness: 0.0, contrast: 0.08 });

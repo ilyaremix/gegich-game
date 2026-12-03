@@ -128,7 +128,7 @@ function farAtlas() {
   x.fillStyle = lg; x.beginPath(); x.moveTo(6, 512); x.quadraticCurveTo(14, 200, 32, 4); x.quadraticCurveTo(50, 200, 58, 512); x.closePath(); x.fill();
   x.strokeStyle = 'rgba(20,30,70,0.55)'; x.lineWidth = 1.5; for (let y = 470; y > 40; y -= 18) { const t = (512 - y) / 508, hw = 26 * (1 - t * t * 0.95); x.beginPath(); x.moveTo(32 - hw, y); x.lineTo(32 + hw, y - 9); x.stroke(); }
   x.restore();
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = THREE.Texture.DEFAULT_ANISOTROPY; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter;
   return t;
 }
 const FAR_UV = { isaac: [0, 0, 300 / 512, 300 / 512], tv: [320 / 512, 0, 64 / 512, 1], lakhta: [400 / 512, 0, 64 / 512, 1] };

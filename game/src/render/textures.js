@@ -15,7 +15,7 @@ export const TEX = {};
 
 /** keys - имена наборов (asphalt, tiles, ...), size - '1k' | '512'; done() - когда всё загружено (или с ошибками). */
 export function loadTextures(renderer, size, keys, done) {
-  const loader = new THREE.TextureLoader(), aniso = Math.min(16, renderer.capabilities.getMaxAnisotropy()); // 7.18: анизотропия - максимум видеокарты (до 16)
+  const loader = new THREE.TextureLoader(), aniso = renderer.capabilities.getMaxAnisotropy(); // 7.18: анизотропия - максимум видеокарты (до 16)
   loader.setCrossOrigin('anonymous');
   let left = keys.length * 2;
   const fin = () => { if (--left === 0 && done) done(TEX); };

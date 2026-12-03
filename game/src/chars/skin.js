@@ -67,7 +67,7 @@ export function skinDetail(renderer, size) {
     generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter,
     wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, depthBuffer: false,
   });
-  rt.texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  rt.texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
   const mat = new THREE.ShaderMaterial({
     uniforms: { uPx: { value: 1 / size } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',

@@ -32,7 +32,7 @@ export function neonAtlas() {
     const u0 = (cx - tw / 2 - PAD) / AW, du = (tw + 2 * PAD) / AW, v0 = 1 - (row + 1) * CH / AH, dv = CH / AH;
     rects.push({ uv: [u0, v0, du, dv], asp: (tw + 2 * PAD) / CH, col: w[2] });
   });
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = THREE.Texture.DEFAULT_ANISOTROPY; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true;
   return { tex: t, rects: rects };
 }
 

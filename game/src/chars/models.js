@@ -103,7 +103,7 @@ function decodeImage(blob, i) {
   return new Promise((res, rej) => {
     const url = URL.createObjectURL(blob), im = new Image();
     im.onload = () => { URL.revokeObjectURL(url); const t = new THREE.Texture(im); t.flipY = false; t.colorSpace = i === 0 ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-      t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = 4; t.needsUpdate = true; res(t); };
+      t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = THREE.Texture.DEFAULT_ANISOTROPY; t.needsUpdate = true; res(t); };
     im.onerror = () => { URL.revokeObjectURL(url); rej(new Error('текстура ' + i + ' не декодировалась (' + blob.type + ')')); };
     im.src = url;
   });
