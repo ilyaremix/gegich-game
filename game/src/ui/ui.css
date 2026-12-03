@@ -678,3 +678,19 @@ body.sbx-on.onfoot #pDoor { bottom: calc(var(--sb) + 164px); }
 
 /* 9.9: пассажир - прицел и выбор оружия не нужны */
 body.sbpass #sbCross, body.sbpass #sbSel, body.sbpass #sbWp { display: none !important; }
+
+/* 10.1: колесо танцев */
+#dWheel { position: fixed; inset: 0; z-index: 40; display: none; background: radial-gradient(circle at 50% 50%, rgba(10,10,20,.55) 0, rgba(10,10,20,.25) calc(170px * var(--k)), transparent calc(260px * var(--k))); }
+#dWheel.on { display: block; }
+#dWheel .dw-c { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: calc(108px * var(--k)); height: calc(108px * var(--k)); border-radius: 50%;
+  background: var(--yel); color: var(--ink); border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: calc(20px * var(--k)); }
+#dWheel .dw-c small { font: 400 calc(9px * var(--k)) var(--f-mono, monospace); margin-top: calc(3px * var(--k)); }
+#dWheel .dw-b { position: absolute; transform: translate(-50%, -50%); width: calc(92px * var(--k)); height: calc(58px * var(--k)); border-radius: calc(12px * var(--k));
+  border: 2px solid var(--ink); background: var(--paper); color: var(--ink); box-shadow: 2px 2px 0 var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 0; cursor: pointer; font: 400 calc(7px * var(--k)) var(--f-hd); line-height: 1.05; text-align: center; }
+#dWheel .dw-b i { font-style: normal; font-size: calc(22px * var(--k)); line-height: 1; }
+#dWheel .dw-b b { font-weight: 400; margin-top: calc(2px * var(--k)); max-width: 92%; }
+#dWheel .dw-b u { position: absolute; right: calc(4px * var(--k)); top: calc(2px * var(--k)); text-decoration: none; font: 400 calc(8px * var(--k)) monospace; opacity: .55; }
+#dWheel .dw-b:hover, #dWheel .dw-b:active { background: var(--yel); transform: translate(-50%, -50%) scale(1.08); }
+#pDance { right: calc(var(--sr) + 8px); bottom: calc(var(--sb) + 208px); }
+body.sbx-on.dancing #sbCross, body.sbx-on.dancing #rCross { display: none !important; }

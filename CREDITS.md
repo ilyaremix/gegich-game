@@ -94,3 +94,20 @@ https://github.com/tilakpatell/tilakverse-assets - Universal Animation Library 1
 | venice_dawn_2 (HDRI) | Poly Haven | CC0 | окружение в белые ночи и в меню (`game/src/assets/hdr/dawn.hdr`) |
 
 Скачиваются и переводятся в формат игры скриптом `tools/assets/polyhaven.py` (API Poly Haven и ambientCG).
+
+## Этап 10.1: танцы и песни
+
+| Ассет | Источник | Лицензия | Где в игре |
+|---|---|---|---|
+| Мокап танцев: 143_35 Macarena, 90_30 russian dance, 90_32 moonwalk, 90_28 breakdance, 143_34 chicken dance, 120_21 Robot, 93_08 charleston, 55_02 lambada, 55_12 dancing bear, 55_20 hippo ballerina, 141_12 twist | CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu), BVH - конвертация Bruce Hahne (cgspeed), копия github.com/una-dinosauria/cmu-mocap | свободно для любого использования, в том числе коммерческого («The data is free for all uses») | клипы танцев `dmac`...`dtwist` в `kit.bin` (пересадка - `tools/assets/chars/bvh.py`) |
+| Technomania101 - 2000's europop electronic dance music | OpenGameArt, Fupi | CC0 | Макарена, Дискач (`dance/techno.mp3`) |
+| Party Sector | OpenGameArt, Joth | CC0 | Брейк (`dance/party.mp3`) |
+| Funky House | OpenGameArt, Of Far Different Nature | CC0 | Лунная походка, Твист (`dance/funky.mp3`) |
+| Bouncy Hamster Dancing (Menu Music?) | OpenGameArt, cynicmusic | CC0 | Утята (`dance/hamster.mp3`) |
+| Hella Bumps (menu music) | OpenGameArt, cynicmusic | CC0 | Робот (`dance/bumps.mp3`) |
+| Dance field | OpenGameArt, Centurion_of_war | CC0 | Ламбада (`dance/field.mp3`) |
+| Winning the Race | OpenGameArt, section31 | CC0 | Чарльстон (`dance/race.mp3`) |
+| Dance Of The Little Swans / "You Need Bashers This Time" | OpenGameArt, Spring Spring | CC0 | Бегемот-балерина (`dance/swans.mp3`) |
+| «Коробейники» (народная песня, мелодия - общественное достояние) | свой синтез `tools/assets/music/folk.py` | - | Присядка, Медведь (`dance/korob.mp3`) |
+
+Песни обрезаны до 75 с с затуханием в конце (ffmpeg), mp3 80 кбит/с; грузятся, только когда кто-то танцует.

@@ -1,6 +1,19 @@
 import * as THREE from 'three';
 import { Peer } from 'peerjs';
 import trackUrl from '../assets/track.mp3?url';
+import { DANCES, SONG_LOOP, WATCH_CLIPS, WATCH_LINES, DANCE_TOASTS, danceIdx, watchChance } from '../play/dances.js'; // 10.1: танцы
+import { DanceMusic } from '../audio/dance.js';
+import { DanceWheel } from '../ui/dancewheel.js';
+import dsong_techno from '../assets/dance/techno.mp3?url';
+import dsong_party from '../assets/dance/party.mp3?url';
+import dsong_funky from '../assets/dance/funky.mp3?url';
+import dsong_hamster from '../assets/dance/hamster.mp3?url';
+import dsong_bumps from '../assets/dance/bumps.mp3?url';
+import dsong_field from '../assets/dance/field.mp3?url';
+import dsong_race from '../assets/dance/race.mp3?url';
+import dsong_swans from '../assets/dance/swans.mp3?url';
+import dsong_korob from '../assets/dance/korob.mp3?url';
+const DANCE_SONGS = { 'techno.mp3': dsong_techno, 'party.mp3': dsong_party, 'funky.mp3': dsong_funky, 'hamster.mp3': dsong_hamster, 'bumps.mp3': dsong_bumps, 'field.mp3': dsong_field, 'race.mp3': dsong_race, 'swans.mp3': dsong_swans, 'korob.mp3': dsong_korob };
 import * as QL from '../core/quality.js';
 import { setupPost, renderFrame, resizePost, punch as postPunch, bloomTune, precompile, POST, slowLook, focus as postFocus, sunLook, gradeLook } from '../render/post.js';
 import { ChaseRig, FootRig, Shaker, Cine, smooth01, FOOT_SBX as SBX_RIG } from '../render/camera.js';
@@ -6475,7 +6488,7 @@ var RA = {
     var nit = !!me.nOn && !end; this.hiss.update(t, nit ? 0.035 : 0, nit ? 0.03 : 0.12); if (nit && !this.nWas) Snd.whoosh(); this.nWas = nit;
     // музыка тише в напряжённые моменты: полиция вплотную, идёт задержание, кузов при смерти
     var dc = 999; if (R.role === 'guard') { if (R.geg) dc = Math.hypot(R.geg.x - me.x, R.geg.z - me.z); } else if (cops[0]) dc = cops[0].d;
-    var tense = clamp(Math.max((R.ar || 0) * 1.4, clamp(1 - dc / 45, 0, 1) * 0.7, me.hp < 30 ? 0.35 : 0), 0, 1), mg = (raceTrack.playing ? 0.03 : 0.28) * (1 - 0.55 * tense);
+    var tense = clamp(Math.max((R.ar || 0) * 1.4, clamp(1 - dc / 45, 0, 1) * 0.7, me.hp < 30 ? 0.35 : 0), 0, 1), mg = (raceTrack.playing ? 0.03 : 0.28) * (1 - 0.55 * tense) * (1 - 0.94 * (R.dnK || 0)); // 10.1: песня танца глушит фон
     if (Math.abs(mg - this.music) > 0.004) { this.music = mg; Snd.music.gain.setTargetAtTime(mg, t, 0.5); }
   },
   /* бордюр, яма: глухой удар подвески */
@@ -7386,6 +7399,7 @@ function raceLook(dx, dy) {
 
 /* ---------- выйти / сесть / угнать ---------- */
 function raceDoor(R) {
+  if (R.me && R.me.dance) danceStop(R); // 10.1
   var me = R.me; if (!R.active || R.frozen || R.ended || me.wreck > 0 || me.sunk) return;
   if (me.pass) { sbxUnboard(R); return; } // 9.9: пассажир выходит
   if (me.foot && R.sbx && R.coop) { var pal = sbxPalCar(R, 5.5); if (pal) { sbxBoard(R, pal); return; } } // 9.9: к другу в машину - пассажиром
@@ -7431,6 +7445,7 @@ function race3RemoteModel(R, o, vm) {
 function raceFootStep(R, p, inp, dt) {
   var yaw = p.local ? R.footYaw : p.a, fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
   var mx = inp.mx || 0, mz = inp.mz || 0, l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; }
+  if (p.local && p.dance && (l > 0.2 || inp.jump)) danceStop(R); // 10.1: пошёл - танец кончился
   if (p.down > 0) { p.down -= dt; mx = mz = 0; }
   if (p.door > 0) mx = mz = 0;
   var sp = 7;
@@ -7622,6 +7637,7 @@ function raceNpcs(R, dt) {
   if (shareGuest(R)) { shareGuestPeds(R, dt); return; } // 9.9: онлайн прохожих ведёт хост
   var shH = shareHost(R), shP = shH ? sharePlayers(R) : null;
   var movers = R.list.filter(function (c) { return !c.foot && c.wreck <= 0; }).concat(R.traffic.filter(function (T) { return !T.stolen && T.wreck <= 0; }));
+  var dancers = R.sbx ? R.list.filter(function (c) { return c.foot && c.dance && !c.wasted; }) : []; // 10.1: на танцора смотрят
   R.npcs.forEach(function (n, i) {
     var own = shP ? shP[i % shP.length] : me; // 9.9: онлайн у каждого прохожего свой игрок - люди поровну около всех
     if (n.st === 'off' || Math.hypot(n.x - own.x, n.z - own.z) > 200) raceNpcPlace(R, n, n.st !== 'off' || R.t > 1, own);
@@ -7638,7 +7654,8 @@ function raceNpcs(R, dt) {
       n.t -= dt; n.x += n.vx * dt; n.z += n.vz * dt; spd = 5; n.yaw = Math.atan2(-n.vx, -n.vz);
       if (rwInBuilding(n.x, n.z, 0.5) || rwInWater(n.x, n.z)) { n.x -= n.vx * dt; n.z -= n.vz * dt; n.vx = -n.vx; n.vz = -n.vz; }
       if (n.t <= 0) { n.st = 'walk'; if (!n.v) raceNpcPlace(R, n, true); }
-    } else if (RW.spb && n.cw) { spd = pedCross(R, n, dt); }
+    } else if (dancers.length && n.st === 'walk' && !n.cw && danceWatch(R, n, dancers, dt)) { spd = 0; }
+    else if (RW.spb && n.cw) { spd = pedCross(R, n, dt); }
     else {
       if (n.off === undefined) { n.off = Math.abs(pedOff(n.v, n.u, n.side)); n.lead = pedLead(n.u, n.v); n.cw = 0; }
       var dx = n.u.x - n.v.x, dz = n.u.z - n.v.z, l = Math.hypot(dx, dz) || 1, off = RW.spb ? n.off : Math.min(n.v.w, n.u.w) / 2 + 2.3, ld = RW.spb ? n.lead : off + 1, tx = n.u.x - dz / l * off * n.side - dx / l * ld, tz = n.u.z + dx / l * off * n.side - dz / l * ld;
@@ -7740,7 +7757,8 @@ function racePersonTick(R, c, dt) {
   // и поворачивается лишь голова - и только если взгляд впереди (бежишь на камеру - голова прямо, без «выкручивания» назад)
   var sbTw = 0, sbTk = 0;
   if (R.sbx && c.foot) { if (c.sbAim) { sbTw = clamp(sbT, -0.8, 0.8); sbTk = 1; } else if (Math.abs(sbT) < 1.2) { sbTw = sbT * 0.45; sbP *= 0.5; sbTk = 0.6; } else sbP = 0; }
-  var busy = P.rider.update(dt, { x: c.x, y: c.y, z: c.z, a: c.a, vx: c.vx, vz: c.vz, aim: aim, pitch: R.sbx ? clamp(sbP / 0.8, -1, 1) : (c === me ? clamp((R.footPitch || 0) / 0.8, -1, 1) : 0), down: c.down, dead: c.wasted, gun: true, wid: R.sbx ? (c.sbW || 'ak') : null, twY: sbTw, twP: sbP, tw: sbTk }, function (x, z) { return rwGroundH(x, z, c.y); });
+  var dnc = R.sbx && danceHero(R, c, P); if (dnc) { aim = 0; sbTw = 0; sbP = 0; sbTk = 0; }
+  var busy = P.rider.update(dt, { x: c.x, y: c.y, z: c.z, a: c.a, vx: dnc ? 0 : c.vx, vz: dnc ? 0 : c.vz, aim: aim, pitch: R.sbx ? clamp(sbP / 0.8, -1, 1) : (c === me ? clamp((R.footPitch || 0) / 0.8, -1, 1) : 0), down: c.down, dead: c.wasted, gun: true, wid: R.sbx ? (dnc ? 'fist' : (c.sbW || 'ak')) : null, twY: sbTw, twP: sbP, tw: sbTk }, function (x, z) { return rwGroundH(x, z, c.y); });
   P.root.visible = (c.foot || busy) && !(c === me && R.camMode === 2) && P.rider.mode !== 'car';
   if (c.foot) P.last = { x: c.x, y: c.y, z: c.z, a: c.a };
   if (c.remote && c.M && c.pv && c.foot) { c.M.root.visible = true; c.M.root.position.set(c.pv[0], rwGroundH(c.pv[0], c.pv[1], 0), c.pv[1]); c.M.root.rotation.y = c.pv[2]; }
@@ -9303,7 +9321,7 @@ loadMissions();
 Game.init();
 renderMissions();
 // отладочный доступ для тестового стенда: открыть игру с #debug в адресе
-if (/debug/.test(location.hash)) window.__G = { makeCarModel: makeCarModel, raceDoor: raceDoor, sbxPalCar: sbxPalCar, shareOn: shareOn, spbOnRoad: spbOnRoad, rwCrossAt: rwCrossAt, tlPhase: tlPhase, TL: TL, PEDS: PEDS, raceNpcs: raceNpcs, MIR: MIR, POST: POST, RW: RW, PPL: PPL, PMODELS: PMODELS, raceSandbox: raceSandbox, get SBX() { return SBX; }, WEAPONS: WEAPONS, sbxSelect: sbxSelect, sbxFoeSpawn: sbxFoeSpawn, sbxSpot: sbxSpot, sbxExplode: sbxExplode, sbxHurt: sbxHurt, rwLOS: rwLOS, rwGroundH: rwGroundH,  rwInWater: rwInWater, rwInBuilding: rwInBuilding, bqCands: bqCands, bqDrive: function (car) { // этап 7.5: «идеальный» водитель к Вале (тот же, что у полиции и гонщиков) - проверить срок свежести
+if (/debug/.test(location.hash)) window.__G = { danceStart: danceStart, danceStop: danceStop, danceWheel: danceWheel, DANCES: DANCES, get DNC() { return DNC; }, makeCarModel: makeCarModel, raceDoor: raceDoor, sbxPalCar: sbxPalCar, shareOn: shareOn, spbOnRoad: spbOnRoad, rwCrossAt: rwCrossAt, tlPhase: tlPhase, TL: TL, PEDS: PEDS, raceNpcs: raceNpcs, MIR: MIR, POST: POST, RW: RW, PPL: PPL, PMODELS: PMODELS, raceSandbox: raceSandbox, get SBX() { return SBX; }, WEAPONS: WEAPONS, sbxSelect: sbxSelect, sbxFoeSpawn: sbxFoeSpawn, sbxSpot: sbxSpot, sbxExplode: sbxExplode, sbxHurt: sbxHurt, rwLOS: rwLOS, rwGroundH: rwGroundH,  rwInWater: rwInWater, rwInBuilding: rwInBuilding, bqCands: bqCands, bqDrive: function (car) { // этап 7.5: «идеальный» водитель к Вале (тот же, что у полиции и гонщиков) - проверить срок свежести
   var S = RACE.bq; if (!S || !S.s) return { gas: 0, brake: 1, steer: 0 }; if (!car.srU) car.srU = unitState(); var f = S.s, d = Math.hypot(f.x - car.x, f.z - car.z);
   var inp = policeDrive(car, car.srU, 'chase', { net: cityNet(), fChase: S.Ff, fIcpt: null, iD: 0, fZone: null, P: { x: f.x, z: f.z, vx: 0, vz: 0, a: 0 }, zone: { x: f.x, z: f.z, r: 10 }, t: RACE.t, dt: 1 / 30, clear: rwClear, vK: 1 });
   inp.nitro = d > 70 && Math.abs(inp.steer || 0) < 0.25 && Math.hypot(car.vx, car.vz) > 12; inp.ram = false; return inp; }, srDrive: function (car, vK) { if (!car.srU) car.srU = unitState(); car.srVK = vK || 1; var sv = RACE.sr.car; RACE.sr.car = car; var inp = streetAI(RACE, car, 1 / 30); RACE.sr.car = sv; return inp; }, CLOUD: CLOUD, cloudTick: cloudTick, netKeyId: function () { return NET.K ? keyId(NET.K) : null; }, THREE: THREE, playEvent: playEvent, playOrder: playOrder, playTick: playTick, raceCity: raceCity, cityHud: cityHud, cityOffense: cityOffense, carRepaint: carRepaint, renderer: renderer, RACE: RACE, RW: RW, MAP: function () { return MAPID; }, spbRoofH: spbRoofH, NET: NET, Game: Game, raceSolo: raceSolo, raceCountdown: raceCountdown, QL: QL, BENCH: BENCH, applyQualityRuntime: applyQualityRuntime, Notify: Notify, HUD: HUD, PROFILE: PROFILE, PREF: PREF, UI: UI, pauseOpen: pauseOpen, menuRefresh: menuRefresh, POST: POST, LOOK: LOOK, FMAT: FMAT, BATCH_MATS: BATCH_MATS, raceDoor: raceDoor, VSPEC: VSPEC, GAR3D: GAR3D, carImpact: carImpact, carRepair: carRepair, rwGroundH: rwGroundH, carGround: carGround, Snd: Snd, RA: RA, CAMW: CAMW, raceNuke: raceNuke, rwLOS: rwLOS, garModel: garModel, carPrep: carPrep, raceRally: raceRally, rallyRecs: rallyRecs, voiceList: voiceList, voiceFiles: voiceFiles, voiceLast: voiceLast, voiceState: voiceState, voiceBuf: voiceBuf, voiceChain: voiceChain, rSay: rSay };
@@ -9364,11 +9382,13 @@ function sbxStop(R) {
   if (SBX.hud) { SBX.hud.show(false); SBX.hud.clear(); }
   if (SBX.vm) SBX.vm.root.visible = false;
   if (R.crM) R.crM.visible = true;
-  document.body.classList.remove('sbx', 'melee', 'sbpass'); if (RACE.me) RACE.me.pass = null;
+  document.body.classList.remove('sbx', 'melee', 'sbpass', 'dancing'); if (RACE.me) { RACE.me.pass = null; RACE.me.dance = null; } if (DNC.wheel) DNC.wheel.close(); if (DNC.mus) DNC.mus.stop(); R.dnK = 0;
 }
 
 /* ---------- ввод ---------- */
 function sbxKey(R, c) {
+  if (DNC.wheel && DNC.wheel.key(c)) return true; // 10.1: колесо танцев открыто
+  if (c === 'KeyB') { danceWheel(R); return true; }
   if (/^Digit[1-6]$/.test(c)) { sbxSelect(R, +c.slice(5) - 1); return true; }
   if (c === 'KeyR') { if (R.me.foot && R.ars && R.ars.reload()) sbxOnEvents(R, [{ e: 'reload', w: R.ars.w, t: R.ars.w.reload }]); return true; }
   if (c === 'KeyF') { if (!R.me.foot || R.me.pass) raceDoor(R); return true; }
@@ -9399,6 +9419,8 @@ function sbxTick(R, dt) {
   R.aimHeld = !!(R.rmb || R.tc.aim) && !melee && me.foot;
   var heavy = melee && !!(R.rmb || R.tc.heavy || R.keys.heavyK);
   if (R.tc.reload && !R.tcRel0) sbxKey(R, 'KeyR'); R.tcRel0 = !!R.tc.reload;
+  if (me.dance && (R.keys.fire || R.tc.fire || R.mouseFire || R.rmb || R.tc.aim || !me.foot || me.wasted || me.down > 0)) { danceStop(R); R.mouseFire = false; R.keys.fire = false; } // 10.1
+  danceTick(R, dt);
   var trig = !!(R.keys.fire || R.tc.fire || R.mouseFire) && me.foot && !me.pass && !me.wasted && !(me.down > 0) && !R.frozen && !R.ended && !(R.jail > 0) && !(me.door > 0);
   var moving = Math.hypot(me.vx, me.vz) > 1.2 || me.jmp;
   if (me.foot) { var ev = A.update(dt, trig, heavy, moving, R.aimHeld || R.camMode === 2); sbxOnEvents(R, ev); }
@@ -9667,6 +9689,7 @@ function sbxPanic(R, x, z, r) {
 /* ---------- урон игроку: броня берёт 60%, смерть - больница ---------- */
 function sbxHurt(R, p, amt, why, src) {
   if (!p.local || p.wasted || R.jail > 0) return;
+  if (p.dance) danceStop(R); // 10.1
   var a = p.armorF || 0, ab = Math.min(a, amt * 0.6); p.armorF = a - ab; amt -= ab;
   p.hp -= amt; p.lastDmg = R.t; $('rDmg').classList.add('on'); setTimeout(function () { $('rDmg').classList.remove('on'); }, 160);
   if (SBX.hud) SBX.hud.hurt(amt + ab); R.shk.kick(Math.random() - 0.5, 0, Math.random() - 0.5, 0.02, { rp: 0.01, f: 8, d: 12, dur: 0.25 }); hap('light');
@@ -9860,6 +9883,7 @@ function sbxBots(R, dt) {
       b.los = !!b.tgt && rwLOS(b.x, b.y + 1.5, b.z, b.tgt.x, b.tgt.y + 1.3, b.tgt.z);
     }
     var mx = 0, mz = 0, sp = 0, A = b.ars, ev = [], t = b.tgt;
+    if (danceBot(R, b, dt, t && b.los)) { b.rider.update(dt, { x: b.x, y: b.y, z: b.z, a: b.a, vx: 0, vz: 0, aim: 0, wid: 'fist', twY: 0, twP: 0, tw: 0, dead: false }, function (x, z) { return rwGroundH(x, z, b.y); }); return; } // 10.1
     if (t && b.los) {
       var d = Math.hypot(t.x - b.x, t.z - b.z), ux = (t.x - b.x) / (d || 1), uz = (t.z - b.z) / (d || 1), want = A.w.id === 'shotgun' ? 9 : 18;
       var fw = d > want + 5 ? 1 : d < want - 6 ? -0.7 : 0, side = Math.sin(b.t * 0.9) > 0 ? 1 : -1;
@@ -9952,11 +9976,11 @@ function sbxAimCache(R, d) {
 }
 
 /* ---------- сеть: оружие и прицел в 'rs', действия 'rsx', враги друзей 'rfo' (4 раза в секунду), попадания 'rfh' ---------- */
-function sbxNetKey(R) { var me = R.me; return me.foot && R.ars ? R.ars.cur + (me.sbAim ? 'A' : '') + Math.round((R.footPitch || 0) * 8) + '|' + Math.round(sbxNorm(R.footYaw - me.a) * 6) + (me.wasted ? 'W' : '') : ''; }
-function sbxNetFields(R, p) { var me = R.me; if (!me.foot || !R.ars) return; p.sw = [R.ars.cur, me.sbAim ? 1 : 0, Math.round((R.footPitch || 0) * 100), Math.round((R.footYaw || 0) * 100)]; if (me.wasted) p.dd = 1; if (me.armorF) p.af = Math.round(me.armorF); }
+function sbxNetKey(R) { var me = R.me; return me.foot && R.ars ? R.ars.cur + (me.sbAim ? 'A' : '') + Math.round((R.footPitch || 0) * 8) + '|' + Math.round(sbxNorm(R.footYaw - me.a) * 6) + (me.wasted ? 'W' : '') + (me.dance ? 'D' + me.dance : '') : ''; }
+function sbxNetFields(R, p) { var me = R.me; if (!me.foot || !R.ars) return; p.sw = [R.ars.cur, me.sbAim ? 1 : 0, Math.round((R.footPitch || 0) * 100), Math.round((R.footYaw || 0) * 100)]; if (me.wasted) p.dd = 1; if (me.armorF) p.af = Math.round(me.armorF); if (me.dance) p.dn = danceIdx(me.dance) + 1; } // 10.1: dn - танец
 function sbxNetIn(R, o, m) { // из 'rs' друга
   if (!m.sw || !Array.isArray(m.sw)) { o.sbW = 'ak'; return; }
-  var w = WEAPONS[m.sw[0] | 0]; o.sbW = w ? w.id : 'ak'; o.sbAim = !!m.sw[1]; o.sbPit = (m.sw[2] || 0) / 100; o.sbYaw = (m.sw[3] || 0) / 100; o.wasted = !!m.dd;
+  var w = WEAPONS[m.sw[0] | 0]; o.sbW = w ? w.id : 'ak'; o.sbAim = !!m.sw[1]; o.sbPit = (m.sw[2] || 0) / 100; o.sbYaw = (m.sw[3] || 0) / 100; o.wasted = !!m.dd; o.dance = m.dn && DANCES[m.dn - 1] ? DANCES[m.dn - 1].id : null;
 }
 function sbxNet(R, m) {
   var o = R.byId[m._f];
@@ -10048,7 +10072,7 @@ function sbxLand(R, p, vy) {
    камера - за машиной друга, G/F - выйти. Хост сменился - поток ведёт новый (те же маршруты). */
 var SHARE = { qEvery: 0.5, fEvery: 5, pEvery: 0.33, near: 180, lag: 0.08 };
 var PED_ST = { walk: 1, stand: 2, flee: 3, fly: 4, down: 5, up: 6 }, PED_STN = ['off', 'walk', 'stand', 'flee', 'fly', 'down', 'up'];
-var PED_CL = ['walk', 'idle', 'sprint', 'phone', 'talk', 'look', 'impact', 'getup', 'airfall', 'knock', 'scared', 'no', 'arms'];
+var PED_CL = ['walk', 'idle', 'sprint', 'phone', 'talk', 'look', 'impact', 'getup', 'airfall', 'knock', 'scared', 'no', 'arms', 'cheer', 'dance', 'dmac', 'dduck']; // 10.1: + зрители танцев (в конце - старые версии читают как ходьбу)
 function shareOn(R) { return !!(R && R.sbx && R.coop && !R.solo && R.list.some(function (c) { return c.remote && !c.bot; })); }
 function shareGuest(R) { return shareOn(R) && !NET.host; }
 function shareHost(R) { return shareOn(R) && !!NET.host; }
@@ -10199,5 +10223,99 @@ function sbxSeat(R, c, P, pc, dt) {
   h.root.rotation.set(0, a, 0); h.root.position.set(_seatV.x - hx, _seatV.y - P.hoff.y - 0.1, _seatV.z - hz);
   P.root.visible = !(c === R.me && R.camMode === 2) && M.root.visible !== false;
 }
+
+
+/* ---------- этап 10.1: танцы (эмоции как в Fortnite) - колесо B / «ТАНЕЦ», песня, зрители, боты подхватывают ---------- */
+var DNC = { wheel: null, mus: null, urls: {} }, DANCE_SET = {};
+DANCES.forEach(function (d) { DANCE_SET[d.id] = 1; });
+Object.keys(DANCE_SONGS).forEach(function (k) { var m = /([a-z0-9_]+)\.mp3$/.exec(k); if (m) DNC.urls[m[1]] = DANCE_SONGS[k]; });
+var _dnV = new THREE.Vector3();
+function danceWheel(R) {
+  if (!R.active || !R.sbx) return;
+  if (!DNC.wheel) DNC.wheel = new DanceWheel(function (i) { if (RACE.active && RACE.sbx) danceStart(RACE, i); });
+  if (!DNC.wheel.open && (!R.me.foot || R.me.pass)) { R.toast('ТАНЦЕВАТЬ - ТОЛЬКО ПЕШКОМ', '#ff7a1a'); return; }
+  DNC.wheel.toggle();
+  if (DNC.wheel.open && Snd.ok()) danceMusic(); // заранее: пока выбираешь, песни начинают грузиться
+}
+function danceMusic() {
+  if (!DNC.mus && Snd.ctx && Snd.uMusic) DNC.mus = new DanceMusic(Snd.ctx, Snd.uMusic, DNC.urls, SONG_LOOP);
+  return DNC.mus;
+}
+function danceStart(R, i) {
+  var me = R.me, d = DANCES[i]; if (!d) return;
+  if (!me.foot || me.pass || me.wasted || me.down > 0 || me.jmp || R.jail > 0 || me.door > 0) { R.toast('ТАНЦЕВАТЬ - ТОЛЬКО ПЕШКОМ', '#ff7a1a'); return; }
+  if (R.camMode === 2) { R.camMode = 0; R.camPos = null; if (R.frig) R.frig.reset(); }
+  var first = !me.dance;
+  me.dance = d.id; me.danceT = 0; me.vx = me.vz = 0; R.rmb = false; R.mouseFire = false;
+  if (first) me.a = R.footYaw + Math.PI; // лицом к камере
+  document.body.classList.add('dancing');
+  var m = danceMusic(); if (m) m.load(d.song);
+  R.toast(d.icon + ' ' + d.name + ' · ' + pick(DANCE_TOASTS), '#ff5fd2');
+  R.sbDances = (R.sbDances || 0) + 1; hap('light');
+}
+function danceStop(R) {
+  var me = R.me; if (!me || !me.dance) return;
+  me.dance = null; document.body.classList.remove('dancing');
+}
+/** герой (я, друг): танцевальный клип по c.dance; true - танцует (руки без оружия, без прицела) */
+function danceHero(R, c, P) {
+  var h = P.hero, want = c.foot && c.dance && !c.wasted && !(c.down > 0) && !c.pass && P.rider.mode === 'foot' ? c.dance : null;
+  if (want) { if (h.fullName !== want || h.fullOut) h.play(want, { fade: 0.35 }); P.danced = 1; return true; }
+  if (P.danced) { P.danced = 0; if (DANCE_SET[h.fullName] && !h.fullOut) h.release(0.3); }
+  return false;
+}
+/** прохожий рядом с танцором: снимает на телефон, хлопает, подтанцовывает или в ужасе */
+function danceWatch(R, n, D, dt) {
+  for (var k = 0; k < D.length; k++) {
+    var c = D[k], dx = c.x - n.x, dz = c.z - n.z, d = Math.hypot(dx, dz);
+    if (Math.random() < watchChance(d, dt)) {
+      n.st = 'stand'; n.t = 6 + Math.random() * 9; n.yaw = Math.atan2(-dx, -dz);
+      pplNpcClip(n, d < 5 && Math.random() < 0.3 ? 'scared' : pick(WATCH_CLIPS));
+      if (n.sayCd <= 0 && Math.random() < 0.35) { n.sayCd = 12; raceNpcSay(R, n, pick(WATCH_LINES)); }
+      return true;
+    }
+  }
+  return false;
+}
+/** боты-игроки: подхватывают мой танец, иногда танцуют сами; бой важнее */
+function danceBot(R, b, dt, fight) {
+  var me = R.me, h = b.h;
+  if (b.dance) {
+    b.danceT -= dt;
+    if (fight || b.danceT <= 0 || (b.jy !== undefined && b.jy !== false)) { b.dance = null; if (DANCE_SET[h.fullName] && !h.fullOut) h.release(0.3); return false; }
+    if (h.fullName !== b.dance || h.fullOut) h.play(b.dance, { fade: 0.35 });
+    b.vx = b.vz = 0;
+    if (Math.hypot(me.x - b.x, me.z - b.z) < 40) b.a += sbxNorm(Math.atan2(-(me.x - b.x), -(me.z - b.z)) - b.a) * Math.min(1, dt * 3);
+    return true;
+  }
+  if (fight) return false;
+  var dm = Math.hypot(me.x - b.x, me.z - b.z);
+  if ((me.dance && dm < 35 && Math.random() < dt * 0.5) || Math.random() < dt * 0.002) {
+    b.dance = me.dance && Math.random() < 0.5 ? me.dance : pick(DANCES).id; b.danceT = 7 + Math.random() * 9;
+    if (dm < 70) R.toast(b.nick + ' ' + pick(['ПОДХВАТЫВАЕТ', 'ТОЖЕ УМЕЕТ', 'ВРЫВАЕТСЯ В ТАНЕЦ', 'НЕ ВЫДЕРЖАЛ']), '#ff5fd2');
+    return true;
+  }
+  return false;
+}
+/** кадр: свой танец, песня (своя - громко, друг или бот рядом - тише и в панораме), приглушение фона */
+function danceTick(R, dt) {
+  var me = R.me, key = null, vol = 0, pan = 0;
+  if (me.dance) { me.danceT = (me.danceT || 0) + dt; var dd = DANCES[danceIdx(me.dance)]; if (dd) { key = dd.song; vol = 1; } }
+  else {
+    var best = 32, who = null, cp = R.cam.position;
+    R.list.forEach(function (c) { if (c === me || !c.foot || !c.dance) return; var d = Math.hypot(c.x - cp.x, c.z - cp.z); if (d < best) { best = d; who = c; } });
+    (R.sbBots || []).forEach(function (b) { if (!b.dance || b.dead) return; var d = Math.hypot(b.x - cp.x, b.z - cp.z); if (d < best) { best = d; who = b; } });
+    if (who) {
+      var w = DANCES[danceIdx(who.dance)]; key = w ? w.song : null; vol = clamp(1 - best / 32, 0, 1) * 0.75;
+      _dnV.set(1, 0, 0).applyQuaternion(R.cam.quaternion); var dx = who.x - cp.x, dz = who.z - cp.z, l = Math.hypot(dx, dz) || 1; pan = clamp((dx * _dnV.x + dz * _dnV.z) / l, -1, 1) * 0.7;
+    }
+  }
+  R.dnK = (R.dnK || 0) + ((key ? vol : 0) - (R.dnK || 0)) * Math.min(1, dt * 2.5);
+  if (Snd.ok() && (key || DNC.mus)) { var m = danceMusic(); if (m) m.update(key, vol * 0.9, pan); }
+}
+(function () {
+  var b = document.getElementById('pDance'); if (!b) return;
+  b.addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); danceWheel(RACE); });
+})();
 
 })();

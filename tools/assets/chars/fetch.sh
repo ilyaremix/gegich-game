@@ -32,4 +32,9 @@ cp "$D"/ubc/T_Hair_*.png "$D/ubc/hair/"
 # этап 9: модели Mixamo из примеров three.js (Soldier - герои и руки от 1-го лица, Xbot - мужчины толпы, Michelle - женщины)
 mkdir -p "$D/mixamo"
 for f in Soldier.glb Xbot.glb Michelle.glb; do curl -fsS -o "$D/mixamo/$f" "$R/mrdoob/three.js/dev/examples/models/gltf/$f"; done
+# этап 10.1: танцы - CMU Graphics Lab Motion Capture Database (BVH Bruce Hahne / cgspeed, копия una-dinosauria/cmu-mocap; любое использование)
+mkdir -p "$D/cmu"
+for t in 143/143_35 090/90_30 090/90_32 090/90_28 143/143_34 120/120_21 093/93_08 055/55_02 055/55_12 055/55_20 141/141_12; do
+  curl -fsS -o "$D/cmu/$(basename $t).bvh" "$R/una-dinosauria/cmu-mocap/master/data/$t.bvh"
+done
 echo "готово: $D"

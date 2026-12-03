@@ -113,6 +113,16 @@ try:
         guest.screenshot(path=str(OUT / '02_guest_rides.png'))
         guest.evaluate("() => __G.raceDoor(__G.RACE)"); guest.wait_for_timeout(1500)
         res['unboard'] = guest.evaluate("() => { const R = __G.RACE, m = R.me; return { pass: m.pass || null, foot: m.foot }; }")
+        # 10.1: хост выходит и танцует - гость видит танец (клип) и слышит песню
+        host.evaluate("() => { const m = __G.RACE.me; if (!m.foot) __G.raceDoor(__G.RACE); }"); host.wait_for_timeout(2500)
+        hp = host.evaluate("() => [__G.RACE.me.x, __G.RACE.me.z, __G.RACE.me.id]")
+        guest.evaluate("([x, z]) => { const R = __G.RACE, m = R.me; m.x = x + 5; m.z = z + 2; m.y = __G.rwGroundH(m.x, m.z, 2); }", hp[:2])
+        guest.mouse.click(5, 5); host.evaluate("() => __G.danceStart(__G.RACE, 1)"); host.wait_for_timeout(5000)
+        res['dance'] = {'host': host.evaluate("() => __G.RACE.me.dance"), 'guest_sees': guest.evaluate("(id) => { const R = __G.RACE, o = R.byId[id], P = R.person[id]; return { dance: o && o.dance, clip: P && P.hero.fullName, mus: __G.DNC.mus ? __G.DNC.mus.key : null, ctx: __G.DNC.mus ? __G.DNC.mus.ctx.state : null }; }", hp[2])}
+        guest.evaluate("(id) => { const R = __G.RACE, o = R.byId[id]; if (o) R.dbgCam = [o.x + 4 * Math.sin(o.a + 3.14), o.y + 1.6, o.z + 4 * Math.cos(o.a + 3.14), o.x, o.y + 1, o.z, 50]; }", hp[2]); guest.wait_for_timeout(1200)
+        guest.screenshot(path=str(OUT / '03_guest_sees_dance.png')); guest.evaluate("() => { __G.RACE.dbgCam = null; }")
+        host.evaluate("() => __G.danceStop(__G.RACE)"); host.wait_for_timeout(2500)
+        res['dance']['after'] = guest.evaluate("(id) => { const o = __G.RACE.byId[id]; return o && o.dance; }", hp[2])
         # гость угоняет машину из потока - у хоста она пропадает
         ti = guest.evaluate("() => { const R = __G.RACE, m = R.me; let bi = -1, bd = 1e9; R.traffic.forEach((T, i) => { if (T.stolen || !T.sAt) return; const d = Math.hypot(T.x - m.x, T.z - m.z); if (d < bd) { bd = d; bi = i; } }); if (bi >= 0) { const T = R.traffic[bi]; m.x = T.x + 1; m.z = T.z; } return bi; }")
         guest.evaluate("() => __G.raceDoor(__G.RACE)"); guest.wait_for_timeout(2500)

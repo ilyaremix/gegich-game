@@ -11,6 +11,7 @@
 Microsoft Rocketbox, пересаженные на этот скелет: tools/assets/people/rocketbox.py -> game/public/people/v1/*.glb.
 """
 import json, math, struct, subprocess, sys, tempfile
+sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parent))
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
@@ -189,6 +190,18 @@ CLIPS = {
     'jumpS': ('UAL1', 'Jump_Start', 30, 0), 'jumpL': ('UAL1', 'Jump_Loop', 20, 1), 'land': ('UAL1', 'Jump_Land', 30, 0),
     'roll': ('UAL1', 'Roll', 30, 0), 'crouch': ('UAL1', 'Crouch_Idle_Loop', 15, 1), 'hithead': ('UAL1', 'Hit_Head', 30, 0),
     'death2': ('UAL1', 'Death02', 30, 0),
+    # этап 10.1: танцы (CMU mocap, BVH Bruce Hahne): (CMU, проба, fps, петля, {t0, t1, loop=(мин, макс) с, yaw, drift})
+    'dmac': ('CMU', '143_35', 30, 1, dict(loop=(5, 9))),       # Макарена
+    'dpris': ('CMU', '90_30', 30, 1, dict(loop=(4, 8))),       # Русская присядка
+    'dmoon': ('CMU', '90_32', 30, 1, dict(loop=(3, 6), drift=0.6)),  # Лунная походка
+    'dbreak': ('CMU', '90_28', 30, 1, dict(loop=(3, 6))),      # Брейк
+    'dduck': ('CMU', '143_34', 30, 1, dict(loop=(4, 6.5))),    # Танец маленьких утят
+    'drobot': ('CMU', '120_21', 30, 1, dict(t0=9, t1=22, loop=(5, 10))),  # Робот
+    'dcharl': ('CMU', '93_08', 30, 1, dict(loop=(2.5, 4.5))),  # Чарльстон
+    'dlamb': ('CMU', '55_02', 30, 1, dict(loop=(5, 10))),      # Ламбада
+    'dbear': ('CMU', '55_12', 30, 1, dict(loop=(5, 10))),      # Медведь
+    'dhippo': ('CMU', '55_20', 30, 1, dict(loop=(5, 10))),     # Бегемот-балерина
+    'dtwist': ('CMU', '141_12', 30, 1, dict(loop=(2.5, 4.5))), # Твист
 }
 
 
@@ -209,15 +222,29 @@ def build_clips(male):
     assert names == male.names, 'скелет UAL отличается от тела'
     for i in J: ualrest[g.nodes[i]['name']] = g.trs(i)
     out = []; qb = []; tb = []; qo = 0; to = 0
-    for key, (fk, cname, fps, loop) in CLIPS.items():
-        ch = anims[fk][cname]; dur = max(c[2][-1] for c in ch)
-        nf = max(2, int(round(dur * fps)) + 1); ts = np.linspace(0, dur, nf)
-        rot = np.zeros((65, nf, 4)); rot[..., 3] = 1; tra = None
-        for node, path, t, v in ch:
-            if node not in male.idx: continue
-            b = male.idx[node]
-            if path == 'rotation': rot[b] = sample_track(t, v, ts, True)
-            elif path == 'translation' and node == 'pelvis': tra = sample_track(t, v, ts, False) - ualrest['pelvis'][0]
+    # пальцы для танцев CMU - из спокойного клипа
+    idle = np.zeros((65, 4)); idle[:, 3] = 1
+    for node, path, t, v in anims['UAL1']['Idle_Loop']:
+        if path == 'rotation' and node in male.idx: idle[male.idx[node]] = v[0]
+    for key, spec in CLIPS.items():
+        fk, cname, fps, loop = spec[:4]
+        if fk == 'CMU':
+            import bvh as BV
+            o = dict(spec[4]) if len(spec) > 4 else {}
+            rot, tra, nf, dur, win = BV.retarget(BV.load_bvh(SRC / 'cmu' / (cname + '.bvh')), male, fps=fps, idle=idle, **o)
+            tra = tra.astype(np.float64)
+            print('   CMU', cname, 'окно', win)
+        else:
+            rot = tra = None
+        if rot is None:
+            ch = anims[fk][cname]; dur = max(c[2][-1] for c in ch)
+            nf = max(2, int(round(dur * fps)) + 1); ts = np.linspace(0, dur, nf)
+            rot = np.zeros((65, nf, 4)); rot[..., 3] = 1; tra = None
+            for node, path, t, v in ch:
+                if node not in male.idx: continue
+                b = male.idx[node]
+                if path == 'rotation': rot[b] = sample_track(t, v, ts, True)
+                elif path == 'translation' and node == 'pelvis': tra = sample_track(t, v, ts, False) - ualrest['pelvis'][0]
         tracks = []
         for b in range(65):
             q = rot[b].copy()

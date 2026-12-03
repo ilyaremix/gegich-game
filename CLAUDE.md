@@ -637,6 +637,17 @@
     голова к зеркальному `V.seat`), камера - стрела за его машиной; G/F - выйти (`sbxUnboard`, рядом с дверью). Класс `sbpass` прячет прицел и оружие.
     Угнанная гостем машина потока - `T.mine`, хост видит её угнанной. Тест - `tools/test/share99.py next/index.html /tmp/share low`
     (два браузера: совпадение машин и прохожих, далёкий гость, посадка, поездка, выход, угон).
+  - Танцы (этап 10.1, как эмоции Fortnite): клипы - настоящий мокап CMU (BVH, `tools/assets/chars/bvh.py`: пересадка по направлениям
+    костей - опорная поза цели повёрнута вдоль костей CMU в их позе покоя, таз и грудь по двум осям, пальцы из Idle_Loop, высота таза - по
+    длине ног, уход по земле убран, петля - окно с похожими началом и концом и большим движением, сшивка 0,35 с); список - `CLIPS` в build.py
+    (`'CMU'`, проба, fps, петля, {t0, t1, loop, yaw, drift}), BVH - `fetch.sh` (папка `cmu/`). Данные - `src/play/dances.js` (`DANCES`: id клипа,
+    имя, песня, значок; зрители `WATCH_CLIPS/LINES`), песни - `src/assets/dance/*.mp3` (CC0 OpenGameArt + «Коробейники» `tools/assets/music/folk.py`
+    с разгоном, петля `SONG_LOOP`), плеер `src/audio/dance.js` (`DanceMusic`: грузит по требованию, одна песня - самого громкого танцора, панорама),
+    колесо `src/ui/dancewheel.js` (B / кнопка `#pDance` «ТАНЕЦ»; 1-9, 0, -, =). В game.js блок «ТАНЦЫ» в конце: `danceStart/Stop` (`me.dance`,
+    лицом к камере), `danceHero` (клип по `c.dance`, руки без оружия), `danceWatch` (прохожие снимают на телефон, хлопают, подтанцовывают -
+    клипы толпы `dmac`/`dduck` добавлены в `CROWD_CLIPS`, `PED_CL`), `danceBot` (боты подхватывают), `danceTick` (песня, `R.dnK` глушит фон).
+    Шаг, прыжок, огонь, прицел, удар, дверь - конец танца. Сеть: поле `dn` в 'rs' (номер в `DANCES` + 1), `sbxNetKey` + 'D'. Тест -
+    `tools/test/dance.py next/index.html /tmp/dt high` (+ share99.py: друг видит танец и слышит песню).
   - `src/core/prefs.js` - настройки игрока (подсказки, автогаз, наклон, вибрация, громкость, кино-камера, тряска).
   - `src/ui/` - интерфейс «Протокол» (этап 1, вариант B из макетов): `ui.css` - все экраны и HUD,
     `hud.js` - HUD гонки (читает объект RACE, пишет в DOM), `notify.js` - надписи во время игры,
@@ -705,6 +716,7 @@ python3 -I tools/test/sbx.py next/index.html /tmp/sbx high [webkit] [nobots] [mo
 python3 -I tools/test/sbxnet.py next/index.html /tmp/sbxnet low [old=index.html] [webkit]  # 8: песочница онлайн в двух браузерах
 python3 -I tools/test/pose98.py next/index.html /tmp/p98 high [drivers,poses]  # 9.8б: позы героя с оружием, водители в машинах
 python3 -I tools/test/share99.py next/index.html /tmp/share low  # 9.9: общий мир онлайн (машины, прохожие) и пассажир в машине друга
+python3 -I tools/test/dance.py next/index.html /tmp/dt high  # 10.1: танцы - колесо, клипы, песня, зрители, боты, отмена
 python3 -I tools/test/street96.py next/index.html /tmp/s96 high [shots]  # 9.6: «зебры», машины по своим полосам, прохожие по тротуарам и на зелёный
 sh tools/assets/chars/fetch.sh /tmp/chars_src && python3 -I tools/assets/chars/build.py /tmp/chars_src game/src/assets/chars  # скелет и клипы UAL (kit.bin)
 python3 -I tools/assets/people/rocketbox.py /tmp/rbsrc game/public/people/v2 [gegich,cop]  # люди Rocketbox -> .glb (нужен /tmp/bpyenv с bpy)
