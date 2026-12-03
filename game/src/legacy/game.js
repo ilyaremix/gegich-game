@@ -7649,12 +7649,13 @@ function raceNpcs(R, dt) {
       if (rwInWater(n.x, n.z) && n.y < -0.5) { n.st = 'off'; }
     } else if (n.st === 'down') { n.t -= dt; n.fall = 1.5; if (n.t <= 0) { n.fall = 0; if (R.crowd) { n.st = 'up'; n.t = 1.3; pplNpcClip(n, 'getup'); } else { n.st = 'walk'; if (!n.v) raceNpcPlace(R, n, true); } } }
     else if (n.st === 'up') { n.t -= dt; if (n.t <= 0) { n.st = 'walk'; if (!n.v) raceNpcPlace(R, n, true); } }
-    else if (n.st === 'stand') { n.t -= dt; n.y = rwGroundH(n.x, n.z, n.y); if (n.t <= 0) n.st = 'walk'; }
+    else if (n.st === 'stand') { n.t -= dt; n.y = rwGroundH(n.x, n.z, n.y); if (n.t <= 0) { var nx0 = n.next; n.next = null; if (nx0) { n.st = nx0.st; n.t = nx0.t; n.vx = nx0.vx; n.vz = nx0.vz; n.call = nx0.call; } else n.st = 'walk'; } } // 10.2: присел - потом бежать
     else if (n.st === 'flee') {
       n.t -= dt; n.x += n.vx * dt; n.z += n.vz * dt; spd = 5; n.yaw = Math.atan2(-n.vx, -n.vz);
       if (rwInBuilding(n.x, n.z, 0.5) || rwInWater(n.x, n.z)) { n.x -= n.vx * dt; n.z -= n.vz * dt; n.vx = -n.vx; n.vz = -n.vz; }
-      if (n.t <= 0) { n.st = 'walk'; if (!n.v) raceNpcPlace(R, n, true); }
-    } else if (dancers.length && n.st === 'walk' && !n.cw && danceWatch(R, n, dancers, dt)) { spd = 0; }
+      if (n.t <= 0 && !sbxPedCalm(R, n)) { n.st = 'walk'; if (!n.v) raceNpcPlace(R, n, true); }
+    } else if (R.sbx && n.st === 'walk' && sbxPedSense(R, n, dt)) { spd = 5; }
+    else if (dancers.length && n.st === 'walk' && !n.cw && danceWatch(R, n, dancers, dt)) { spd = 0; }
     else if (RW.spb && n.cw) { spd = pedCross(R, n, dt); }
     else {
       if (n.off === undefined) { n.off = Math.abs(pedOff(n.v, n.u, n.side)); n.lead = pedLead(n.u, n.v); n.cw = 0; }
@@ -9321,7 +9322,7 @@ loadMissions();
 Game.init();
 renderMissions();
 // отладочный доступ для тестового стенда: открыть игру с #debug в адресе
-if (/debug/.test(location.hash)) window.__G = { danceStart: danceStart, danceStop: danceStop, danceWheel: danceWheel, DANCES: DANCES, get DNC() { return DNC; }, makeCarModel: makeCarModel, raceDoor: raceDoor, sbxPalCar: sbxPalCar, shareOn: shareOn, spbOnRoad: spbOnRoad, rwCrossAt: rwCrossAt, tlPhase: tlPhase, TL: TL, PEDS: PEDS, raceNpcs: raceNpcs, MIR: MIR, POST: POST, RW: RW, PPL: PPL, PMODELS: PMODELS, raceSandbox: raceSandbox, get SBX() { return SBX; }, WEAPONS: WEAPONS, sbxSelect: sbxSelect, sbxFoeSpawn: sbxFoeSpawn, sbxSpot: sbxSpot, sbxExplode: sbxExplode, sbxHurt: sbxHurt, rwLOS: rwLOS, rwGroundH: rwGroundH,  rwInWater: rwInWater, rwInBuilding: rwInBuilding, bqCands: bqCands, bqDrive: function (car) { // этап 7.5: «идеальный» водитель к Вале (тот же, что у полиции и гонщиков) - проверить срок свежести
+if (/debug/.test(location.hash)) window.__G = { danceStart: danceStart, danceStop: danceStop, danceWheel: danceWheel, DANCES: DANCES, get DNC() { return DNC; }, makeCarModel: makeCarModel, raceDoor: raceDoor, sbxPalCar: sbxPalCar, shareOn: shareOn, spbOnRoad: spbOnRoad, rwCrossAt: rwCrossAt, tlPhase: tlPhase, TL: TL, PEDS: PEDS, raceNpcs: raceNpcs, MIR: MIR, POST: POST, RW: RW, PPL: PPL, PMODELS: PMODELS, raceSandbox: raceSandbox, get SBX() { return SBX; }, WEAPONS: WEAPONS, sbxSelect: sbxSelect, sbxTrace: sbxTrace, sbxFoeSpawn: sbxFoeSpawn, sbxSpot: sbxSpot, sbxExplode: sbxExplode, sbxHurt: sbxHurt, rwLOS: rwLOS, rwGroundH: rwGroundH,  rwInWater: rwInWater, rwInBuilding: rwInBuilding, bqCands: bqCands, bqDrive: function (car) { // этап 7.5: «идеальный» водитель к Вале (тот же, что у полиции и гонщиков) - проверить срок свежести
   var S = RACE.bq; if (!S || !S.s) return { gas: 0, brake: 1, steer: 0 }; if (!car.srU) car.srU = unitState(); var f = S.s, d = Math.hypot(f.x - car.x, f.z - car.z);
   var inp = policeDrive(car, car.srU, 'chase', { net: cityNet(), fChase: S.Ff, fIcpt: null, iD: 0, fZone: null, P: { x: f.x, z: f.z, vx: 0, vz: 0, a: 0 }, zone: { x: f.x, z: f.z, r: 10 }, t: RACE.t, dt: 1 / 30, clear: rwClear, vK: 1 });
   inp.nitro = d > 70 && Math.abs(inp.steer || 0) < 0.25 && Math.hypot(car.vx, car.vz) > 12; inp.ram = false; return inp; }, srDrive: function (car, vK) { if (!car.srU) car.srU = unitState(); car.srVK = vK || 1; var sv = RACE.sr.car; RACE.sr.car = car; var inp = streetAI(RACE, car, 1 / 30); RACE.sr.car = sv; return inp; }, CLOUD: CLOUD, cloudTick: cloudTick, netKeyId: function () { return NET.K ? keyId(NET.K) : null; }, THREE: THREE, playEvent: playEvent, playOrder: playOrder, playTick: playTick, raceCity: raceCity, cityHud: cityHud, cityOffense: cityOffense, carRepaint: carRepaint, renderer: renderer, RACE: RACE, RW: RW, MAP: function () { return MAPID; }, spbRoofH: spbRoofH, NET: NET, Game: Game, raceSolo: raceSolo, raceCountdown: raceCountdown, QL: QL, BENCH: BENCH, applyQualityRuntime: applyQualityRuntime, Notify: Notify, HUD: HUD, PROFILE: PROFILE, PREF: PREF, UI: UI, pauseOpen: pauseOpen, menuRefresh: menuRefresh, POST: POST, LOOK: LOOK, FMAT: FMAT, BATCH_MATS: BATCH_MATS, raceDoor: raceDoor, VSPEC: VSPEC, GAR3D: GAR3D, carImpact: carImpact, carRepair: carRepair, rwGroundH: rwGroundH, carGround: carGround, Snd: Snd, RA: RA, CAMW: CAMW, raceNuke: raceNuke, rwLOS: rwLOS, garModel: garModel, carPrep: carPrep, raceRally: raceRally, rallyRecs: rallyRecs, voiceList: voiceList, voiceFiles: voiceFiles, voiceLast: voiceLast, voiceState: voiceState, voiceBuf: voiceBuf, voiceChain: voiceChain, rSay: rSay };
@@ -9420,7 +9421,7 @@ function sbxTick(R, dt) {
   var heavy = melee && !!(R.rmb || R.tc.heavy || R.keys.heavyK);
   if (R.tc.reload && !R.tcRel0) sbxKey(R, 'KeyR'); R.tcRel0 = !!R.tc.reload;
   if (me.dance && (R.keys.fire || R.tc.fire || R.mouseFire || R.rmb || R.tc.aim || !me.foot || me.wasted || me.down > 0)) { danceStop(R); R.mouseFire = false; R.keys.fire = false; } // 10.1
-  danceTick(R, dt);
+  danceTick(R, dt); sbxAimSense(R, dt); // 10.1, 10.2
   var trig = !!(R.keys.fire || R.tc.fire || R.mouseFire) && me.foot && !me.pass && !me.wasted && !(me.down > 0) && !R.frozen && !R.ended && !(R.jail > 0) && !(me.door > 0);
   var moving = Math.hypot(me.vx, me.vz) > 1.2 || me.jmp;
   if (me.foot) { var ev = A.update(dt, trig, heavy, moving, R.aimHeld || R.camMode === 2); sbxOnEvents(R, ev); }
@@ -9441,7 +9442,7 @@ function sbxOnEvents(R, ev) {
   var me = R.me, ga = sbxAudio(), vm = SBX.vm;
   for (var i = 0; i < ev.length; i++) {
     var e = ev[i], w = e.w;
-    if (e.e === 'fire') { R.sbCombatT = 1.6; if (w.kind === 'rocket') sbxRocketFire(R, e); else sbxShoot(R, e); }
+    if (e.e === 'fire') { R.sbCombatT = 1.6; R.sbFired = R.t; if (w.kind === 'rocket') sbxRocketFire(R, e); else sbxShoot(R, e); }
     else if (e.e === 'swing') {
       R.sbCombatT = 1.2; sbxMeleeAssist(R, e.s);
       var spd = Math.hypot(me.vx, me.vz), up = !e.heavy && spd > 1.2;
@@ -9678,12 +9679,69 @@ function sbxExplode(R, x, y, z, own) {
 }
 
 /* ---------- прохожие разбегаются от стрельбы ---------- */
+// 10.2: рядом - сначала пригибаются (присед 0,6-1,4 с), потом бегут прочь от выстрела; дальние оглядываются и уходят;
+// кто убежал - часть звонит в полицию (стоит с телефоном)
 function sbxPanic(R, x, z, r) {
   R.npcs.forEach(function (n) {
-    if (n.st !== 'walk' && n.st !== 'stand') return; var dx = n.x - x, dz = n.z - z, d = Math.hypot(dx, dz); if (d > r) return;
-    n.st = 'flee'; n.t = 3 + Math.random() * 2; var l = d || 1, a = Math.atan2(dx, dz) + (Math.random() - 0.5) * 0.8; n.vx = Math.sin(a) * 5.6; n.vz = Math.cos(a) * 5.6; void l;
-    if (Math.random() < 0.15) raceNpcSay(R, n, pick(['Стреляют!', 'Мама!', 'Полиция!', 'Ложись!', 'Ну нафиг', 'Это Гегич опять!']), true);
+    if (n.st !== 'walk' && n.st !== 'stand' && n.st !== 'flee') return; var dx = n.x - x, dz = n.z - z, d = Math.hypot(dx, dz); if (d > r) return;
+    var a = Math.atan2(dx, dz) + (Math.random() - 0.5) * 0.7, v = 5.4 + Math.random() * 0.8, run = { st: 'flee', vx: Math.sin(a) * v, vz: Math.cos(a) * v, t: 4 + Math.random() * 3, call: Math.random() < 0.3 };
+    if (n.st === 'flee') { n.vx = run.vx; n.vz = run.vz; n.t = Math.max(n.t, 2.5); return; }
+    if (d < 25 && Math.random() < 0.55) { n.st = 'stand'; n.t = 0.6 + Math.random() * 0.8; n.next = run; pplNpcClip(n, 'crouch'); }
+    else { n.st = 'flee'; n.t = run.t; n.vx = run.vx; n.vz = run.vz; n.call = run.call; }
+    if (n.sayCd <= 0 && Math.random() < 0.18) { n.sayCd = 8; raceNpcSay(R, n, pick(['Стреляют!', 'Мама!', 'Полиция!', 'Ложись!', 'Ну нафиг', 'Это Гегич опять!', 'Только не в лицо!']), true); }
   });
+}
+/** 10.2: прохожий кончил бежать: иногда звонит в полицию */
+function sbxPedCalm(R, n) {
+  if (!n.call || !R.sbx) return false; n.call = false;
+  n.st = 'stand'; n.t = 5 + Math.random() * 3; pplNpcClip(n, 'phone');
+  if (n.sayCd <= 0) { n.sayCd = 10; raceNpcSay(R, n, pick(['Алло, полиция? Тут стреляют!', 'Алло! Тут какой-то псих с пушкой!', 'Скорее! Невский, стрельба!', 'Алло, 112? Гегич опять...'])); }
+  return true;
+}
+/** 10.2: куда смотрит прицел (раз в 0,15 с): враг под прицелом - R.sbAimAt (злятся или пугаются), прохожий - поднимает руки и пятится */
+function sbxAimSense(R, dt) {
+  R.sbAimS = (R.sbAimS || 0) - dt; if (R.sbAimS > 0) return; R.sbAimS = 0.15;
+  var me = R.me, A = R.ars; R.sbAimAt = null;
+  if (!me.foot || !A || A.w.kind === 'melee' || me.dance || !(R.aimHeld || R.camMode === 2 || R.firing)) return;
+  var cp = R.cam.position, d = R.cam.getWorldDirection(_saV), best = 0.996, bo = null;
+  (R.foes || []).forEach(function (f) { if (f.st === 'dead') return; var x = f.x - cp.x, y = f.y + 1.2 - cp.y, z = f.z - cp.z, l = Math.hypot(x, y, z); if (l > 45 || l < 0.5) return; var c = (x * d.x + y * d.y + z * d.z) / l; if (c > best) { best = c; bo = f; } });
+  if (bo) R.sbAimAt = bo.id;
+  R.npcs.forEach(function (n) {
+    if (n.st !== 'walk' && n.st !== 'stand') return; var x = n.x - cp.x, y = n.y + 1.1 - cp.y, z = n.z - cp.z, l = Math.hypot(x, y, z); if (l > 28 || l < 0.5) return;
+    if ((x * d.x + y * d.y + z * d.z) / l < 0.997 || n.clip === 'scared') return;
+    var a = Math.atan2(n.x - me.x, n.z - me.z), v = 5.6; n.st = 'stand'; n.t = 1.2 + Math.random() * 0.8; n.yaw = Math.atan2(me.x - n.x, me.z - n.z); pplNpcClip(n, 'scared');
+    n.next = { st: 'flee', vx: Math.sin(a) * v, vz: Math.cos(a) * v, t: 4 + Math.random() * 2, call: Math.random() < 0.5 };
+    if (n.sayCd <= 0) { n.sayCd = 8; raceNpcSay(R, n, pick(['Не стреляйте!', 'Всё отдам!', 'У меня дети!', 'Я просто мимо шёл!', 'Только не в лицо!']), true); }
+  });
+}
+var _saV = new THREE.Vector3();
+/** 10.2: банда друг за друга - одного задели, вся банда рядом заступается; полиция - так же; двое обходят с флангов */
+function sbxGangUp(R, f, A) {
+  var tid = A.tgt && A.tgt.id; if (tid === undefined || !f.gang) return;
+  var mates = (R.foes || []).filter(function (g) { return g.gang === f.gang && g.st !== 'dead' && Math.hypot(g.x - f.x, g.z - f.z) < (f.T.law ? 60 : 45); });
+  var k = 0;
+  mates.forEach(function (g) {
+    if (g !== f && (!g.hostile || g.tgtId === undefined)) { g.hostile = true; g.alertT = 25; g.mood = 1; g.tgtId = tid; if (g.T.law && (A.why === 'hit' || A.why === 'aim')) g.angry = tid; /* в розыск - задерживают, напал/целился - стреляют */ if (g.st === 'idle' || g.st === 'patrol' || g.st === 'mug') { g.st = 'alert'; g.stT = 0; } g.lastSeen = { x: A.tgt.x === undefined ? f.x : A.tgt.x, z: A.tgt.z === undefined ? f.z : A.tgt.z }; }
+    if (g.T.gun) { g.flank = k % 3 === 1 ? 1 : k % 3 === 2 ? -1 : 0; k++; }
+  });
+  if (!f.T.law && mates.length > 1 && f.gang !== R.gangSaid) { R.gangSaid = f.gang; raceNpcSay(R, f, pick(['Пацаны, наших бьют!', 'Все сюда!', 'Обходи его!']), true); }
+}
+/** 10.2: прохожий рядом с телом - кричит и убегает; игрок пешком вплотную - отходит в сторону */
+function sbxPedSense(R, n, dt) {
+  var me = R.me;
+  if (me.foot && n.st === 'walk') {
+    var bx = n.x - me.x, bz = n.z - me.z, bd = Math.hypot(bx, bz);
+    if (bd < 1.1 && bd > 0.01) { n.x += bx / bd * dt * 2.2; n.z += bz / bd * dt * 2.2; if (n.sayCd <= 0 && Math.random() < 0.4) { n.sayCd = 12; raceNpcSay(R, n, pick(['Аккуратнее!', 'Смотри куда прёшь', 'Извините...', 'Э, полегче'])); } }
+  }
+  n.bodyT = (n.bodyT || 0) - dt; if (n.bodyT > 0 || n.st !== 'walk') return false; n.bodyT = 0.6;
+  var F = R.foes || [];
+  for (var i = 0; i < F.length; i++) {
+    var f = F[i]; if (f.st !== 'dead' || f.deadT > 20) continue; var dx = n.x - f.x, dz = n.z - f.z, d = Math.hypot(dx, dz); if (d > 7) continue;
+    var a = Math.atan2(dx, dz), v = 5.2; n.st = 'flee'; n.t = 4; n.vx = Math.sin(a) * v; n.vz = Math.cos(a) * v; n.call = Math.random() < 0.6;
+    if (n.sayCd <= 0) { n.sayCd = 8; raceNpcSay(R, n, pick(['А-а-а! Труп!', 'Он не дышит!', 'Скорую! Нет, полицию!', 'Я ничего не видел!']), true); }
+    return true;
+  }
+  return false;
 }
 
 /* ---------- урон игроку: броня берёт 60%, смерть - больница ---------- */
@@ -9728,8 +9786,8 @@ function sbxSpot(R, dmin, dmax, hidden) {
 }
 
 /* ---------- враги: режиссёр (сколько и кого), ИИ, действия, отрисовка ---------- */
-function sbxFoeSpawn(R, type, x, z, home) {
-  var f = makeFoe(type, x, rwGroundH(x, z, rwBaseY(x, z) + 1), z, Math.random, ++R.foeId);
+function sbxFoeSpawn(R, type, x, z, home, gang) {
+  var f = makeFoe(type, x, rwGroundH(x, z, rwBaseY(x, z) + 1), z, Math.random, ++R.foeId, gang || (FOE_TYPES[type].law ? -1 : 0));
   if (home) f.home = home;
   var L = type === 'thug' ? { sx: 'm', mdl: 'thug', top: pick([0x23262e, 0x1d3a6e, 0x7a1f2b, 0x2a6f6f, 0x3c4a3a]), bot: pick([0x1d1f26, 0x2b3448]), shoe: 0xe8e8e8, hair: 0x16100c, skin: Math.random() * 0.12, style: 2, flags: Math.random() < 0.5 ? PFLAG.hat : 0 }
     : type === 'bandit' ? { sx: 'm', mdl: Math.random() < 0.5 ? 'bandit' : 'bandit2', top: 0x16171c, bot: 0x16171c, shoe: 0xe8e8e8, hair: 0x111111, skin: Math.random() * 0.1, style: 2, flags: PFLAG.gun | (Math.random() < 0.6 ? PFLAG.mask : 0) }
@@ -9744,8 +9802,16 @@ function sbxFoeW(R) {
     free: function (x, z) { return !rwInWater(x, z) && !rwInBuilding(x, z, rwBaseY(x, z) + 0.6); }, move: sbxMove });
   W.t = R.t; W.coverCalls = 2; var T = W.targets; T.length = 0;
   var law = sbxLaw(R);
-  if (!me.wasted && !(R.jail > 0)) T.push({ id: me.id, x: me.x, y: me.y, z: me.z, vx: me.vx, vz: me.vz, alive: true, law: law, me: true, car: !me.foot });
-  (R.sbBots || []).forEach(function (b) { if (!b.dead) T.push({ id: b.id, x: b.x, y: b.y, z: b.z, vx: b.vx, vz: b.vz, alive: true, law: !!b.wanted, bot: b }); });
+  var stars = R.city ? R.city.W.stars : 0;
+  if (!me.wasted && !(R.jail > 0)) T.push({ id: me.id, x: me.x, y: me.y, z: me.z, vx: me.vx, vz: me.vz, alive: true, law: law, me: true, car: !me.foot, armed: !!(me.foot && R.ars && R.ars.w.kind !== 'melee'), aimAt: R.sbAimAt || null, fired: R.sbFired === undefined ? -99 : R.sbFired, stars: stars, dancing: !!me.dance });
+  (R.sbBots || []).forEach(function (b) { if (!b.dead) T.push({ id: b.id, x: b.x, y: b.y, z: b.z, vx: b.vx, vz: b.vz, alive: true, law: !!b.wanted, bot: b, armed: true, fired: b.fired || -99 }); });
+  // 10.2: враги друг другу - полицейские (бандиты бьют их только в ответ) и стреляющие бандиты (их берёт полиция)
+  var loss = W.gangLoss || (W.gangLoss = {}); for (var gk in loss) loss[gk] = 0;
+  (R.foes || []).forEach(function (f) {
+    if (f.st === 'dead') { if (f.gang > 0) loss[f.gang] = (loss[f.gang] || 0) + 1; return; }
+    if (f.T.law) T.push({ id: 'f' + f.id, x: f.x, y: f.y, z: f.z, vx: f.vx, vz: f.vz, alive: true, law: false, cop: true, foe: f });
+    else if (f.hostile && R.t - (f.fired || -99) < 4) T.push({ id: 'f' + f.id, x: f.x, y: f.y, z: f.z, vx: f.vx, vz: f.vz, alive: true, law: true, foe: f });
+  });
   return W;
 }
 /** движение пешехода с упором в дома и столбы (как raceFootStep); вернёт true, если упёрся */
@@ -9781,8 +9847,8 @@ function sbxFoes(R, dt) {
     if (gang < wantG && D.gangT <= 0 && alive.length < cap) {
       D.gangT = 7 + Math.random() * 7;
       var s = sbxSpot(R, 45, 115, true);
-      if (s) { var n = 2 + Math.floor(Math.random() * (mins > 3 ? 3 : 2)), home = { x: s[0], z: s[1] };
-        for (var k = 0; k < n && alive.length + k < cap; k++) { var r = Math.random(), t = r < 0.5 - Math.min(0.2, mins * 0.03) ? 'thug' : r < 0.85 ? 'bandit' : 'gunner'; sbxFoeSpawn(R, t, s[0] + (Math.random() - 0.5) * 4, s[1] + (Math.random() - 0.5) * 4, home); } }
+      if (s) { var n = 2 + Math.floor(Math.random() * (mins > 3 ? 3 : 2)), home = { x: s[0], z: s[1] }, gid = R.gangN = (R.gangN || 0) + 1; // 10.2: своя банда - друг за друга
+        for (var k = 0; k < n && alive.length + k < cap; k++) { var r = Math.random(), t = r < 0.5 - Math.min(0.2, mins * 0.03) ? 'thug' : r < 0.85 ? 'bandit' : 'gunner'; sbxFoeSpawn(R, t, s[0] + (Math.random() - 0.5) * 4, s[1] + (Math.random() - 0.5) * 4, home, gid); } }
     }
     // пешая полиция: спокойный патруль без розыска, по звёздам - ППС и ОМОН
     var wantL = [1, 2, 3, 4, 6, 7][stars] || 0;
@@ -9821,6 +9887,7 @@ function sbxFoeAct(R, f, A, ga, cpos) {
     if (A.hit) {
       if (t.me) { if (me.foot) sbxHurt(R, me, A.dmg, 'shot', f); else { R.damage(me, A.dmg * 0.35, 'bullet'); RA.ping(); } }
       else if (t.bot) sbxBotHurt(R, t.bot, A.dmg, f, 0, 0);
+      else if (t.foe && t.foe.st !== 'dead') { var rr = foeDamage(t.foe, A.dmg * 1.3, 0, { id: 'f' + f.id }); if (rr.dead) { t.foe.deathClip = 'death2'; if (f.T.law && !t.foe.T.law) R.toast(f.name + ' ЗАДЕРЖАЛ БАНДИТА НАВСЕГДА', '#7bdff2'); } } // 10.2: полиция против банды
     } else if (t.me && ga) {
       // пролёт пули рядом: «вжик»
       var px = me.x - mx, pz = me.z - mz, tp = px * dx + pz * dz, qx = px - dx * tp, qz = pz - dz * tp; if (tp > 0 && Math.hypot(qx, qz) < 3) ga.whiz(0.8);
@@ -9829,7 +9896,10 @@ function sbxFoeAct(R, f, A, ga, cpos) {
     var t2 = A.tgt;
     if (t2.me && me.foot) { sbxHurt(R, me, A.dmg, 'melee', f); var nx = me.x - f.x, nz = me.z - f.z, nl = Math.hypot(nx, nz) || 1; me.vx += nx / nl * A.push; me.vz += nz / nl * A.push; if (A.clip === 'kick') me.down = 0.9; if (ga) ga.swing(A.clip === 'kick' ? 'kick' : 'punch', true, vol); }
     else if (t2.bot) sbxBotHurt(R, t2.bot, A.dmg, f, 0, 0);
-  } else if (A.a === 'say') { if (dc < 45) raceNpcSay(R, f, A.text, true); }
+    else if (t2.foe) foeDamage(t2.foe, A.dmg, 0, { id: 'f' + f.id });
+  } else if (A.a === 'hostile') sbxGangUp(R, f, A);
+  else if (A.a === 'arrest') { if (A.tgt && A.tgt.me && me.foot && !(R.jail > 0) && !me.wasted) { raceNpcSay(R, f, pick(['Попался!', 'Всё, отбегался', 'Поехали в отдел']), true); coopBust(R, 'arrest'); } }
+  else if (A.a === 'say') { if (dc < 45) raceNpcSay(R, f, A.text, true); }
   else if (A.a === 'die') { f.deathClip = f.deathClip || (Math.random() < 0.5 ? 'death' : 'death2'); if (ga) ga.flesh(vol); }
   else if (A.a === 'land') { R.fx.emit('dust', f.x, f.y + 0.2, f.z, '#857b70', 4, 1.5, 0.6, 1); }
 }

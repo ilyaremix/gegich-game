@@ -648,6 +648,17 @@
     клипы толпы `dmac`/`dduck` добавлены в `CROWD_CLIPS`, `PED_CL`), `danceBot` (боты подхватывают), `danceTick` (песня, `R.dnK` глушит фон).
     Шаг, прыжок, огонь, прицел, удар, дверь - конец танца. Сеть: поле `dn` в 'rs' (номер в `DANCES` + 1), `sbxNetKey` + 'D'. Тест -
     `tools/test/dance.py next/index.html /tmp/dt high` (+ share99.py: друг видит танец и слышит песню).
+  - ИИ умнее (этап 10.2), foes.js: враги не нападают с порога - раздражение `f.mood` (0..1, `sense`): подошёл вплотную, целишься в него
+    (`t.armed` и `t.aimAt` = id врага под прицелом - `sbxAimSense` в game.js, конус 5° раз в 0,15 с), стреляешь рядом (`t.fired`, `R.sbFired`) -
+    растёт, сначала предупреждения (`T.warn`), на 1 - `foeProvoke` (act 'hostile' -> game.js `sbxGangUp`: вся банда `f.gang` в 45 м в бой, стрелки
+    обходят с флангов `f.flank`). Гопник - гоп-стоп (`st 'mug'`, `T.mug`): подходит к безоружному, ушёл дальше 15 м - отстал, достал ствол - убегает,
+    остался 7 с - бьёт. Выстрел вдали (`foeHear`) - только настороже, рядом (< 18 м) - раздражение. Точность в первые секунды вражды ниже (`f.hostT`).
+    Укрытие недостижимо - воюет так. Банда теряет двоих - раненые бегут (`W.gangLoss`). Полиция: в розыске с одной звездой и без оружия в руках
+    на неё - задерживает (`soft`: подбегает, act 'arrest' -> `coopBust`, бежишь - бьёт), стреляет при 2+ звёздах, в машине, если целишься/напал
+    (`f.angry`, только why 'hit'/'aim'); стреляющие бандиты - цели полиции (в `W.targets` враги с `foe`, полицейские - `cop`; бандит отвечает по
+    `tgtId` 'f'+id). Прохожие (game.js): от выстрела рядом пригибаются (`crouch`, `n.next` - потом бежать) и бегут прочь, после - часть звонит
+    в полицию (`sbxPedCalm`, клип phone); под прицелом - «Не стреляйте!» (scared) и убегают; у тела - кричат и бегут; игрок вплотную - отходят
+    (`sbxPedSense`). Тест - `tools/test/ai102.py next/index.html /tmp/ai high` (+ `node tools/test/arsenal.mjs` - 58 проверок).
   - `src/core/prefs.js` - настройки игрока (подсказки, автогаз, наклон, вибрация, громкость, кино-камера, тряска).
   - `src/ui/` - интерфейс «Протокол» (этап 1, вариант B из макетов): `ui.css` - все экраны и HUD,
     `hud.js` - HUD гонки (читает объект RACE, пишет в DOM), `notify.js` - надписи во время игры,
@@ -717,6 +728,7 @@ python3 -I tools/test/sbxnet.py next/index.html /tmp/sbxnet low [old=index.html]
 python3 -I tools/test/pose98.py next/index.html /tmp/p98 high [drivers,poses]  # 9.8б: позы героя с оружием, водители в машинах
 python3 -I tools/test/share99.py next/index.html /tmp/share low  # 9.9: общий мир онлайн (машины, прохожие) и пассажир в машине друга
 python3 -I tools/test/dance.py next/index.html /tmp/dt high  # 10.1: танцы - колесо, клипы, песня, зрители, боты, отмена
+python3 -I tools/test/ai102.py next/index.html /tmp/ai high  # 10.2: банда не нападает с порога, гоп-стоп, предупреждения, банда в бой, арест при 1 звезде, полиция против банды, прохожие
 python3 -I tools/test/street96.py next/index.html /tmp/s96 high [shots]  # 9.6: «зебры», машины по своим полосам, прохожие по тротуарам и на зелёный
 sh tools/assets/chars/fetch.sh /tmp/chars_src && python3 -I tools/assets/chars/build.py /tmp/chars_src game/src/assets/chars  # скелет и клипы UAL (kit.bin)
 python3 -I tools/assets/people/rocketbox.py /tmp/rbsrc game/public/people/v2 [gegich,cop]  # люди Rocketbox -> .glb (нужен /tmp/bpyenv с bpy)
