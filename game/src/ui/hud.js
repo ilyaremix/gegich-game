@@ -108,7 +108,8 @@ function updAbil(R) {
 /* ---------- рядом машина? (для кнопки «угнать») ---------- */
 function nearCar(R) {
   const me = R.me; let bd = 5.2, own = false, hit = false;
-  if (me.pass) return 'out'; // 9.9: пассажир
+  if (me.pass || me.mv) return 'out'; // 9.9: пассажир; 10.3: в технике
+  if (R.milNear) return 'steal'; // 10.3: танк, вертолёт, самолёт рядом
   if (R.sbx && R.coop && (R.list || []).some(function (c) { return c.remote && !c.bot && !c.foot && !c.pass && !(c.wreck > 0) && Math.hypot(c.x - me.x, c.z - me.z) < 5.5; })) return 'pal'; // 9.9: к другу в машину
   (R.parked || []).forEach(function (P) { const d = Math.hypot(P.x - me.x, P.z - me.z); if (d < bd) { bd = d; hit = true; own = !!P.own; } });
   (R.traffic || []).forEach(function (T) { if (T.stolen || T.wreck > 0) return; const d = Math.hypot(T.x - me.x, T.z - me.z); if (d < bd) { bd = d; hit = true; own = false; } });

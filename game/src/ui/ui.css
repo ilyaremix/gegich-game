@@ -694,3 +694,15 @@ body.sbpass #sbCross, body.sbpass #sbSel, body.sbpass #sbWp { display: none !imp
 #dWheel .dw-b:hover, #dWheel .dw-b:active { background: var(--yel); transform: translate(-50%, -50%) scale(1.08); }
 #pDance { right: calc(var(--sr) + 8px); bottom: calc(var(--sb) + 208px); }
 body.sbx-on.dancing #sbCross, body.sbx-on.dancing #rCross { display: none !important; }
+
+/* ---------- 10.3: военная техника ---------- */
+#milHud { display: none; position: absolute; left: 50%; bottom: calc(var(--sb) + 14px * var(--k)); transform: translateX(-50%); padding: calc(6px * var(--k)) calc(12px * var(--k));
+  font-size: calc(11px * var(--k)); color: #1b1d22; text-align: center; white-space: nowrap; pointer-events: none; font-weight: 600; }
+body.milon #milHud { display: block; }
+#milHud .n { display: block; font-size: calc(12px * var(--k)); letter-spacing: .08em; color: #2f5d12; font-weight: 800; }
+#milHud .mlbar { display: block; height: calc(5px * var(--k)); width: calc(220px * var(--k)); margin: calc(4px * var(--k)) auto; background: rgba(0,0,0,.14); border-radius: 3px; overflow: hidden; }
+#milHud .mlbar i { display: block; height: 100%; background: #4f9a1d; transition: width .15s; }
+#milHud.low .mlbar i { background: #ff4d4d; }
+#milHud .s { display: block; opacity: .9; }
+#milHud .w { display: block; opacity: .8; font-size: calc(10px * var(--k)); }
+body.milon #sbWp, body.milon #sbSel, body.milon #pDance, body.milon #pJump.hide-mil { display: none !important; }

@@ -659,6 +659,21 @@
     `tgtId` 'f'+id). Прохожие (game.js): от выстрела рядом пригибаются (`crouch`, `n.next` - потом бежать) и бегут прочь, после - часть звонит
     в полицию (`sbxPedCalm`, клип phone); под прицелом - «Не стреляйте!» (scared) и убегают; у тела - кричат и бегут; игрок вплотную - отходят
     (`sbxPedSense`). Тест - `tools/test/ai102.py next/index.html /tmp/ai high` (+ `node tools/test/arsenal.mjs` - 58 проверок).
+  - Военная техника (этап 10.3-10.4): танк (Дворцовая), вертолёт (Марсово поле), штурмовик (Невский у Адмиралтейства - разбег по прямой
+    1,4 км без домов, `MIL_SPOTS`), по одному на город. Модели - `src/vehicles/mil.js` (`tankGeo/heliGeo/planeGeo`: кузов `loft` по сечениям
+    с гладкими нормалями, крылья `wing`, камуфляж, звёзды; узлы башни/пушки/винтов, точки дула, пилонов `pods`, сопел; материал - кузов машин `CM.body`),
+    витрина без игры - `/dev/milview.html#only=tank&cam=...` (`tools/test/milview.py`). Физика - `src/vehicles/milphys.js` (без зависимостей,
+    `node tools/test/mil.mjs`): `tankStep` (гусеницы, разворот на месте, башня и пушка догоняют прицел), `heliStep` (шаг-газ: пробел/Shift, наклон W/S,
+    мышь - курс, A/D - вбок; по вертикали аркадно), `planeStep` (газ W/S, летит, куда смотрит камера, крен в развороте, сваливание, отрыв ~130 км/ч),
+    `airMove` - дом/вода/жёсткая посадка = `crash`. В game.js блок в конце: сел - `me.mv` = id (герой остаётся `foot`, но шаг - `milStep` в `step`,
+    камера - `milCamera` в `race3Camera`, мотор - `milSound` (профили `MIL_ENG`) вместо своего, оружие героя молчит), G - `milEnter/milExit`
+    (вылезти - только стоя/на земле), угон - 2 звезды (`cityOffense('camera', 2)`). Оружие `MIL_W` [ЛКМ, ПКМ]: снаряды и ракеты - пул ракет РПГ
+    (`milProj`, пул 12, `k.kk` - сила взрыва в `sbxExplode(..., kk)`), очереди - `sbxTrace/sbxApply`; прицел `milAim` - точка под центром экрана (10 Гц).
+    Урон герою в технике идёт технике (`sbxHurt` -> `milHurt`; танк держит пули x0,12), 0 - взрыв `milDestroy` (сидел - «ПОТРАЧЕНО»), техника
+    возвращается через 40 с; брошенная далеко от всех - через 60 с (`milTick`). Танк, самолёт на разбеге и вертолёт у земли давят (`milCrush`).
+    HUD - `#milHud` (класс `milon`), на миникарте буквы Т/В/С. Сеть (сообщения те же, NV не менялся): в 'rs' поле `mv` [id, курс, тангаж, крен,
+    башня, пушка, обороты]x100, у друга его техника - `V.remoteBy`, человечек скрыт; 'rmv' - вылез (где стоит) или взорвал (`d`). Тест -
+    `tools/test/mil.py next/index.html /tmp/mil high [tank,heli,plane,crash]`, онлайн - share99.py (раздел mil).
   - `src/core/prefs.js` - настройки игрока (подсказки, автогаз, наклон, вибрация, громкость, кино-камера, тряска).
   - `src/ui/` - интерфейс «Протокол» (этап 1, вариант B из макетов): `ui.css` - все экраны и HUD,
     `hud.js` - HUD гонки (читает объект RACE, пишет в DOM), `notify.js` - надписи во время игры,
@@ -728,6 +743,7 @@ python3 -I tools/test/sbxnet.py next/index.html /tmp/sbxnet low [old=index.html]
 python3 -I tools/test/pose98.py next/index.html /tmp/p98 high [drivers,poses]  # 9.8б: позы героя с оружием, водители в машинах
 python3 -I tools/test/share99.py next/index.html /tmp/share low  # 9.9: общий мир онлайн (машины, прохожие) и пассажир в машине друга
 python3 -I tools/test/dance.py next/index.html /tmp/dt high  # 10.1: танцы - колесо, клипы, песня, зрители, боты, отмена
+node tools/test/mil.mjs && python3 -I tools/test/mil.py next/index.html /tmp/mil high  # 10.3-10.4: танк, вертолёт, самолёт - физика, места, езда/полёт, оружие, урон, авария
 python3 -I tools/test/ai102.py next/index.html /tmp/ai high  # 10.2: банда не нападает с порога, гоп-стоп, предупреждения, банда в бой, арест при 1 звезде, полиция против банды, прохожие
 python3 -I tools/test/street96.py next/index.html /tmp/s96 high [shots]  # 9.6: «зебры», машины по своим полосам, прохожие по тротуарам и на зелёный
 sh tools/assets/chars/fetch.sh /tmp/chars_src && python3 -I tools/assets/chars/build.py /tmp/chars_src game/src/assets/chars  # скелет и клипы UAL (kit.bin)

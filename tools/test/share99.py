@@ -123,6 +123,22 @@ try:
         guest.screenshot(path=str(OUT / '03_guest_sees_dance.png')); guest.evaluate("() => { __G.RACE.dbgCam = null; }")
         host.evaluate("() => __G.danceStop(__G.RACE)"); host.wait_for_timeout(2500)
         res['dance']['after'] = guest.evaluate("(id) => { const o = __G.RACE.byId[id]; return o && o.dance; }", hp[2])
+        # 10.3: хост взлетает на вертолёте - гость видит его вертолёт (а не человечка в воздухе); вылез - вертолёт стоит там же
+        host.evaluate("() => { const R = __G.RACE, m = R.me, V = R.milById.heli; if (!m.foot) __G.raceDoor(R); m.x = V.st.x + 5; m.z = V.st.z; m.y = V.st.y; __G.milEnter(R, V); }")
+        host.keyboard.down('Space')
+        for _ in range(40):
+            host.wait_for_timeout(1000)
+            if host.evaluate("() => __G.RACE.milById.heli.st.y > 12"): break
+        host.keyboard.up('Space'); host.keyboard.down('KeyW'); host.wait_for_timeout(2500); host.keyboard.up('KeyW'); host.wait_for_timeout(1500)
+        hv = host.evaluate("() => { const V = __G.RACE.milById.heli; return [V.st.x, V.st.y, V.st.z, V.st.a]; }")
+        res['mil_dbg'] = host.evaluate("() => { const R = __G.RACE, m = R.me; return { mv: m.mv, wasted: !!m.wasted, jail: R.jail || 0, frozen: !!R.frozen, ended: !!R.ended, keys: JSON.stringify(R.keys), by: R.milById.heli.by }; }")
+        print('mildbg', res['mil_dbg'], flush=True)
+        res['mil'] = {'host': [round(v, 1) for v in hv], 'guest': guest.evaluate("(hid) => { const R = __G.RACE, V = R.milById.heli, P = R.person[hid]; return { by: V.remoteBy === hid, x: +V.st.x.toFixed(1), y: +V.st.y.toFixed(1), z: +V.st.z.toFixed(1), rpm: +V.st.rpm.toFixed(2), personVis: P ? P.root.visible : null }; }", hid)}
+        guest.evaluate("() => { const R = __G.RACE, V = R.milById.heli, s = V.st; R.dbgCam = [s.x + 18, s.y + 6, s.z + 18, s.x, s.y + 1, s.z, 50]; }"); guest.wait_for_timeout(1200)
+        guest.screenshot(path=str(OUT / '04_guest_sees_heli.png')); guest.evaluate("() => { __G.RACE.dbgCam = null; }")
+        host.evaluate("() => __G.milExit(__G.RACE, true)"); host.wait_for_timeout(2500)
+        res['mil']['after'] = guest.evaluate("() => { const V = __G.RACE.milById.heli; return { by: V.remoteBy || null, x: +V.st.x.toFixed(1), z: +V.st.z.toFixed(1) }; }")
+        print('mil', json.dumps(res['mil'], ensure_ascii=False), flush=True)
         # гость угоняет машину из потока - у хоста она пропадает
         ti = guest.evaluate("() => { const R = __G.RACE, m = R.me; let bi = -1, bd = 1e9; R.traffic.forEach((T, i) => { if (T.stolen || !T.sAt) return; const d = Math.hypot(T.x - m.x, T.z - m.z); if (d < bd) { bd = d; bi = i; } }); if (bi >= 0) { const T = R.traffic[bi]; m.x = T.x + 1; m.z = T.z; } return bi; }")
         guest.evaluate("() => __G.raceDoor(__G.RACE)"); guest.wait_for_timeout(2500)
