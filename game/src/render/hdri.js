@@ -47,14 +47,19 @@ const SKY_SRC = { overcast: 'Poly Haven overcast_soil_puresky, CC0', gold: 'Poly
 /** направление на солнце в исходной панораме (до поворота сцены): найдено по самой яркой точке HDR (tools: журнал 9.7) */
 export const SKY_SUN = { gold: [0.769, 0.317, 0.556], gold_city: [0.168, 0.35, 0.922] };
 const SKY = {};
-export function loadSky(key = 'overcast') {
+export function loadSky(key = 'overcast', maxW = 0) {
   if (SKY[key]) return SKY[key];
   const t0 = performance.now(), url = SKY_URLS['../assets/hdr/' + key + '_sky.webp'];
   SKY[key] = new Promise((res) => {
     if (!url) { res(null); return; }
     new THREE.TextureLoader().load(url, (t) => {
+      // 11: телефон - панорама уменьшается до maxW (фон three переводит в куб со стороной в высоту картинки: 2048 -> ~130 МБ видеопамяти)
+      const im = t.image;
+      if (maxW && im && im.width > maxW) {
+        try { const c = document.createElement('canvas'); c.width = maxW; c.height = Math.round(maxW * im.height / im.width); const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, c.height); t.dispose(); t = new THREE.CanvasTexture(c); } catch (e) { /* как есть */ }
+      }
       t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = THREE.Texture.DEFAULT_ANISOTROPY;
-      assetLog('небо', key + '_sky', SKY_SRC[key], true, { ms: performance.now() - t0, url, note: '4096x2048 - scene.background' });
+      assetLog('небо', key + '_sky', SKY_SRC[key], true, { ms: performance.now() - t0, url, note: t.image.width + 'x' + t.image.height + ' - scene.background' });
       res(t);
     }, undefined, () => { assetLog('небо', key + '_sky', SKY_SRC[key], false, { url }); res(null); });
   });

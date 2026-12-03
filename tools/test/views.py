@@ -32,14 +32,16 @@ srv = socketserver.TCPServer(("127.0.0.1", 0), functools.partial(S, directory=st
 GL = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
 res = {}; errs = []
 with sync_playwright() as p:
-    if WK: b = p.webkit.launch(); ctx = b.new_context(viewport={"width": 915, "height": 412}, device_scale_factor=2)
-    else: b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=GL); ctx = b.new_context(viewport={"width": 915, "height": 412}, device_scale_factor=2)
+    VP = os.environ.get('VIEWS_VP', '915x412x2').split('x')  # 11: VIEWS_VP=640x300x1 - мелко (Ультра в программной эмуляции иначе рисует кадр минутами)
+    vp = {"width": int(VP[0]), "height": int(VP[1])}; dsf = float(VP[2]) if len(VP) > 2 else 1
+    if WK: b = p.webkit.launch(); ctx = b.new_context(viewport=vp, device_scale_factor=dsf)
+    else: b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=GL); ctx = b.new_context(viewport=vp, device_scale_factor=dsf)
     pg = ctx.new_page(); pg.add_init_script("try { localStorage.setItem('gegich_onb', '1'); } catch (e) {}")
     pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("console", lambda m: errs.append(m.text) if (m.type == "error" or 'NaN' in m.text) and "404" not in m.text and "telegram" not in m.text.lower() and "ERR_FAILED" not in m.text else None)
     pg.goto(f"http://127.0.0.1:{srv.server_address[1]}/{SRC.relative_to(ROOT)}#debug&q={Q}{os.environ.get('VHASH', '')}", wait_until="load", timeout=180000)
     pg.wait_for_function("document.getElementById('loading').classList.contains('hidden')", timeout=240000)
     pg.evaluate("window.__G.RACE.weatherForce = '" + WEA + "'"); pg.evaluate("document.getElementById('startBtn').click()")
-    pg.wait_for_function("(() => { const R = window.__G.RACE; return R.active && !R.frozen && R.t > 0.3; })()", timeout=60000)
+    pg.wait_for_function("(() => { const R = window.__G.RACE; return R.active && !R.frozen && R.t > 0.3; })()", timeout=int(os.environ.get('VTIMEOUT', '60')) * 1000)
     pg.evaluate("(() => { const G = window.__G; G.Game.hold = true; G.PREF.cine = false; })()")
     if SET == 'trees':  # этап 9: деревья, кусты, трава - точки ищем по карте (дерево рядом с кустами у спавна)
         VIEWS['trees'] = pg.evaluate("""(() => { const RW = window.__G.RW, P = RW.props, sp = RW.spawnG || [0, 0];

@@ -1,0 +1,83 @@
+{
+ "q": "high",
+ "rounds": [
+  {
+   "heap": 267.6,
+   "geo": 438,
+   "tex": 273,
+   "prog": 136,
+   "vram": 788,
+   "objs": 1654,
+   "audio": 0,
+   "listeners": 229,
+   "active": false
+  },
+  {
+   "heap": 273.5,
+   "geo": 438,
+   "tex": 275,
+   "prog": 186,
+   "vram": 788,
+   "objs": 1654,
+   "audio": 0,
+   "listeners": 264,
+   "active": false
+  },
+  {
+   "heap": 273.7,
+   "geo": 440,
+   "tex": 279,
+   "prog": 188,
+   "vram": 789,
+   "objs": 1654,
+   "audio": 0,
+   "listeners": 299,
+   "active": false
+  },
+  {
+   "heap": 274.1,
+   "geo": 442,
+   "tex": 281,
+   "prog": 188,
+   "vram": 789,
+   "objs": 1654,
+   "audio": 0,
+   "listeners": 334,
+   "active": false
+  },
+  {
+   "heap": 274.4,
+   "geo": 443,
+   "tex": 285,
+   "prog": 188,
+   "vram": 789,
+   "objs": 1654,
+   "audio": 0,
+   "listeners": 369,
+   "active": false
+  }
+ ],
+ "menu0": {
+  "heap": 252,
+  "geo": 269,
+  "tex": 139,
+  "prog": 119,
+  "vram": 386,
+  "objs": 1541,
+  "audio": 0,
+  "listeners": 189
+ },
+ "errors": [
+  "Failed to load resource: net::ERR_FAILED"
+ ],
+ "growth_per_round": {
+  "heap": 1.7,
+  "geo": 1.25,
+  "tex": 3.0,
+  "prog": 13.0,
+  "vram": 0.25,
+  "objs": 0.0,
+  "audio": 0.0,
+  "listeners": 35.0
+ }
+}

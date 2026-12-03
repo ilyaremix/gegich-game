@@ -175,7 +175,7 @@ export function setupPost(renderer, p) {
   const sat = new HueSaturationEffect({ saturation: -0.25 }), bc = new BrightnessContrastEffect({ brightness: 0.0, contrast: 0.08 });
   POST.sat = sat; POST.bc = bc;
   // 9.7: солнце (дымка к солнцу, лучи сквозь дома) - первым, в линейном HDR; цветокоррекция золотого часа - после ACES
-  const sun = new SunEffect(p.post >= 3 ? 40 : (p.post >= 2 ? 28 : 16)); POST.sunFx = sun;
+  const sun = new SunEffect(p.rays || (p.post >= 3 ? 40 : (p.post >= 2 ? 28 : 16))); POST.sunFx = sun; // 11: на телефоне выборок меньше (p.rays)
   const grade = new GradeEffect(); POST.grade = grade;
   const fx = [sun, sharp, bloom, vig, tm, sat, bc, grade, grain];
   if (p.aaMode === 'smaa') fx.push(new SMAAEffect({ preset: p.post >= 3 ? SMAAPreset.HIGH : SMAAPreset.MEDIUM }));
@@ -193,7 +193,7 @@ export function setupPost(renderer, p) {
   composer.autoRenderToScreen = false; // дальше флаг «на экран» ведём сами (см. renderFrame)
   // этап 2.3: затенение углов и контактов (N8AO, ISC) - тени под машинами, у стен и бордюров.
   // Только Высоко/Ультра, отдельным файлом (подгружается, когда нужен). Высоко - в половинном разрешении.
-  if (p.post >= 2 && !/noao/.test(location.hash)) {
+  if (p.post >= 2 && p.ao !== false && !/noao/.test(location.hash)) { // 11: на телефоне без N8AO (p.ao)
     import('n8ao').then(function (mod) {
       if (POST.composer !== composer) return;
       const sz = renderer.getDrawingBufferSize(new Vector2()), ao = new mod.N8AOPostPass(new Scene(), new PerspectiveCamera(), sz.x, sz.y);

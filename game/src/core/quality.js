@@ -12,6 +12,15 @@ export const PRESETS = {
   ultra: { peds: 72, name: 'Ультра', dpr: 2, aa: false, shadows: true, shadowMap: 4096, outline: false, fogFar: 900, traffic: 46, particles: 1, minScale: 1, pbr: true, post: 3, bloomRes: 0.75, bloomK: 1.2, aaMode: 'smaa', msaa: 4, clearcoat: true, envK: 1, detailShadows: true },
 };
 
+// 11 (оптимизация): поправки телефонных пресетов - телефон греется и подтормаживает, а на маленьком экране разница почти не видна.
+// Компьютер (и «Ультра», и «Высоко» на слабой Intel) их не получает. mirror - планарные отражения (вторая отрисовка сцены),
+// ao - затенение углов N8AO, rays - выборки лучей солнца, skin - карта пор кожи, aaMode - сглаживание (FXAA дешевле SMAA).
+const MOBILE = {
+  high: { mirror: false, ao: false, rays: 12, aaMode: 'fxaa', skin: 1024 },
+  medium: { rays: 10, skin: 1024 },
+  low: {},
+};
+
 const KEY = 'gegich_quality';
 
 /** Текущее состояние: выбранный пресет, авто ли он, масштаб разрешения, модель GPU. */
@@ -79,11 +88,12 @@ export function detect() {
 export function init() {
   const s = read();
   const auto = detect();
+  if (!Q.desktop) for (const k in MOBILE) Object.assign(PRESETS[k], MOBILE[k]); // 11: телефонные поправки
   if (s && s.auto === false && ORDER.includes(s.id)) { Q.id = s.id; Q.auto = false; }
   else {
     Q.auto = true; Q.id = auto;
     // если авто-режим раньше понизил пресет из-за FPS - помним это
-    if (!Q.desktop && s && ORDER.includes(s.id) && ORDER.indexOf(s.id) < ORDER.indexOf(auto)) Q.id = s.id; // на ПК каждый запуск - с максимума
+    if (!Q.desktop && s && ORDER.includes(s.id) && ORDER.indexOf(s.id) < ORDER.indexOf(auto) && !(s.t && Date.now() - s.t > 3 * 864e5)) Q.id = s.id; // на ПК каждый запуск - с максимума; 11: на телефоне понижение помним 3 дня (перегрев бывает разовым)
     if (Q.desktop && ORDER.indexOf(Q.id) < ORDER.indexOf('high')) Q.id = 'high'; // 9.4: на ПК старое понижение до «Средне»/«Низко» не держим
   }
   const m = location.hash.match(/[#&]q=(low|medium|high|ultra)/);
@@ -104,6 +114,12 @@ export function setPreset(id, auto) {
 /** Базовый devicePixelRatio для пресета (без динамического масштаба). */
 export function baseDpr() { return Math.min(window.devicePixelRatio || 1, Q.p.dpr); }
 
+/** 11: потолок кадров в секунду. Телефон - не выше 60 (экраны 90-120 Гц иначе рисуют вдвое больше и греются), с экономией
+ * батареи - 30 (ровно каждый второй кадр экрана). Компьютер - без потолка (экономия - только если включить вручную). */
+export function fpsCap(saver) { return saver ? 30 : (Q.desktop ? 0 : 60); }
+/** 11: нижний предел динамического разрешения: на телефоне ниже (мелкие пиксели - на маленьком экране почти незаметно) */
+function minScale() { return Q.desktop ? Q.p.minScale : Math.min(Q.p.minScale, 0.6); }
+
 /* ---------- динамическое разрешение и сторож FPS ---------- */
 const W = { acc: 0, n: 0, t: 0, slowT: 0, lowWin: 0, fpsAcc: 0, fpsN: 0, fpsT: 0, fps: 0 };
 
@@ -111,7 +127,8 @@ const W = { acc: 0, n: 0, t: 0, slowT: 0, lowWin: 0, fpsAcc: 0, fpsN: 0, fpsT: 0
  * Каждый кадр. dt - секунды, active - идёт ли гонка (менять разрешение только в ней).
  * onScale(newScale) - когда надо поменять разрешение, onLower(newId) - когда авто-режим понизил пресет.
  */
-export function watch(dt, active, onScale, onLower) {
+export function watch(dt, active, onScale, onLower, cap) {
+  const tf = cap || 60; // 11: пороги - от целевой частоты (с потолком 30 кадр в 33 мс - норма, а не тормоза)
   if (!(dt > 0) || dt > 2) return;
   W.fpsAcc += dt; W.fpsN++;
   if (W.fpsAcc >= 0.5) { W.fps = W.fpsN / W.fpsAcc; W.fpsAcc = 0; W.fpsN = 0; }
@@ -122,18 +139,19 @@ export function watch(dt, active, onScale, onLower) {
   W.since = (W.since || 0) + 1;
   let s = Q.scale;
   // смена разрешения пересоздаёт буфер кадра - не чаще раза в 3 секунды
-  if (avg > 1 / 50) { if (W.since >= 3) s = Math.max(Q.p.minScale, s - 0.1); W.slowT = 0; }
-  else if (avg < 1 / 58) { W.slowT += 1; if (W.slowT >= 4) { s = Math.min(1, s + 0.05); W.slowT = 0; } }
+  const ms = minScale();
+  if (avg > 1 / (tf * 0.833)) { if (W.since >= 3) s = Math.max(ms, s - 0.1); W.slowT = 0; }
+  else if (avg < 1 / (tf * 0.967)) { W.slowT += 1; if (W.slowT >= 4) { s = Math.min(1, s + 0.05); W.slowT = 0; } }
   if (s !== Q.scale) { Q.scale = s; W.since = 0; onScale(s); }
-  // упёрлись в минимум разрешения и всё равно < 40 FPS 6 секунд подряд - понижаем пресет
-  if (Q.auto && Q.scale <= Q.p.minScale + 1e-6 && avg > 1 / 40) {
+  // упёрлись в минимум разрешения и всё равно < 2/3 целевой частоты (40 из 60) 6 секунд подряд - понижаем пресет
+  if (Q.auto && Q.scale <= ms + 1e-6 && avg > 1 / (tf * 0.667)) {
     W.lowWin++;
     if (W.lowWin >= 6) {
       W.lowWin = 0;
       const i = ORDER.indexOf(Q.id);
       if (i > (Q.desktop ? ORDER.indexOf('high') : 0)) { // 9.4: на ПК ниже «Высоко» не опускаем
         Q.id = ORDER[i - 1]; Q.p = PRESETS[Q.id]; Q.scale = 1;
-        try { localStorage.setItem(KEY, JSON.stringify({ id: Q.id, auto: true, showFps: Q.showFps })); } catch (e) { /* */ }
+        try { localStorage.setItem(KEY, JSON.stringify({ id: Q.id, auto: true, showFps: Q.showFps, t: Date.now() })); } catch (e) { /* */ }
         onLower(Q.id);
       }
     }

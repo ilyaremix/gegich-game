@@ -674,6 +674,27 @@
     HUD - `#milHud` (класс `milon`), на миникарте буквы Т/В/С. Сеть (сообщения те же, NV не менялся): в 'rs' поле `mv` [id, курс, тангаж, крен,
     башня, пушка, обороты]x100, у друга его техника - `V.remoteBy`, человечек скрыт; 'rmv' - вылез (где стоит) или взорвал (`d`). Тест -
     `tools/test/mil.py next/index.html /tmp/mil high [tank,heli,plane,crash]`, онлайн - share99.py (раздел mil).
+  - Оптимизация (этап 11): замеры - `tools/perf/profile.py` (сцены пешком/бой/машина/погоня/техника, фризы, сборка мусора, видеопамять,
+    компиляция шейдеров, `prof` - JS по функциям и места выделения памяти), `restart.py` (5 смен подряд), `netprof.py` (онлайн вдвоём),
+    `startprof.py` (от ИГРАТЬ до первого кадра), `table.py` (было/стало); исходный замер - `docs/audit/2026-12-03-perf-baseline`.
+    Загрузка (`gpuSettle` в game.js, после `prepGpu`): на экране загрузки - небо в куб (`skyCube`: свой куб без буферов глубины, панорама
+    после перевода освобождается), все текстуры сцены - в видеокарту (`gpuSceneTex` + `renderer.initTexture`), ожидание сборки шейдеров
+    (`isReady` - KHR_parallel_shader_compile) и их «первое использование» (`getUniforms`), один невидимый кадр с места старта (`warmFrame`:
+    геометрия, тени, техника - временные `milMesh` у камеры). Не собравшиеся программы не трогаем (пустые заготовки деталей). Трава создаётся
+    в `prepGpu`. Окружение мира сразу золотого часа (`prepWorld`). Фара-прожектор игрока - свет прямо в сцене, на машине только точки
+    крепления `M.spotA` (`spotSync` каждый кадр; машина скрыта - яркость 0): скрытый свет менял число источников и пересобирал шейдеры.
+    `perfMatFix` (раз в 2 с): прозрачным двусторонним ПЛОСКИМ материалам - `forceSinglePass` (иначе два прохода и новый подбор шейдера
+    каждый кадр), теням экземпляров/пачек/скелетных - свои `customDepthMaterial` по виду объекта. `staticFreeze` (конец `prepWorld`): у
+    объектов города (кроме `userData.dyn`, костей, света, камер) выключен `matrixAutoUpdate`, `staticCheck` перед отрисовкой сравнивает
+    10 чисел положения/поворота/масштаба и пересчитывает матрицу сдвинутых - в этом же кадре (если двигаете объект мира и тут же
+    читаете его `matrixWorld` до отрисовки - вызовите `updateMatrix()` сами). Сетка столкновений - числовые ключи (`RW.gridN`, `rwGK`),
+    частые проверки дом/земля - общие списки (`rwQuery(..., into)`); сетка «зебр» - `xgN()`; `tSample(T, s, out)`; `trafRoute` без filter;
+    `facadeKit` - сетка рёбер 64 м; `gunpose` - рабочие векторы модуля; `milCrush` - мелочь по `pgrid`.
+    Телефон (`Q.desktop` = false): поправки пресетов `MOBILE` в quality.js (Высоко: без планарных отражений и N8AO, FXAA, лучей солнца 12,
+    кожа 1024; Средне: лучей 10, кожа 1024), небо 2048x1024 (`loadSky(key, maxW)`), без пасмурного неба и HDRI ночи/пасмурного города,
+    миникарта не чаще 30 раз в секунду, потолок кадров 60 (`QL.fpsCap`; экраны 90-120 Гц), «экономия батареи» (`PREF.saver`, по умолчанию
+    на телефоне вкл) - 30 кадров/с; сторож FPS считает от потолка (`watch(..., cap)`), нижний предел разрешения на телефоне 0,6, понижение
+    пресета помнит 3 дня. Карта теней меню освобождается на старте смены (создастся снова в меню).
   - `src/core/prefs.js` - настройки игрока (подсказки, автогаз, наклон, вибрация, громкость, кино-камера, тряска).
   - `src/ui/` - интерфейс «Протокол» (этап 1, вариант B из макетов): `ui.css` - все экраны и HUD,
     `hud.js` - HUD гонки (читает объект RACE, пишет в DOM), `notify.js` - надписи во время игры,
@@ -746,6 +767,12 @@ python3 -I tools/test/dance.py next/index.html /tmp/dt high  # 10.1: танцы 
 node tools/test/mil.mjs && python3 -I tools/test/mil.py next/index.html /tmp/mil high  # 10.3-10.4: танк, вертолёт, самолёт - физика, места, езда/полёт, оружие, урон, авария
 python3 -I tools/test/ai102.py next/index.html /tmp/ai high  # 10.2: банда не нападает с порога, гоп-стоп, предупреждения, банда в бой, арест при 1 звезде, полиция против банды, прохожие
 python3 -I tools/test/street96.py next/index.html /tmp/s96 high [shots]  # 9.6: «зебры», машины по своим полосам, прохожие по тротуарам и на зелёный
+python3 -I tools/perf/profile.py next/index.html /tmp/pf high [foot,fight,car,chase,tank,heli,plane,firsts] [prof] [cpu=4]  # 11: профиль кадра, фризы, мусор, видеопамять
+python3 -I tools/perf/restart.py next/index.html high 5 /tmp/r.json   # 11: память и шейдеры после 5 смен подряд
+python3 -I tools/perf/netprof.py next/index.html /tmp/net.json low     # 11: онлайн вдвоём - кадр и разбор сообщений
+python3 -I tools/perf/startprof.py /tmp/nm/index.html high            # 11: что делает главный поток от ИГРАТЬ до первого кадра (сборка --minify false)
+python3 -I tools/perf/table.py <папка было> <папка стало>              # 11: таблица было/стало по json profile.py
+VIEWS_VP=640x300x1 VTIMEOUT=900 python3 -I tools/test/views.py next/index.html /tmp/v ultra sun  # Ультра в эмуляции - мелко и с долгим ожиданием
 sh tools/assets/chars/fetch.sh /tmp/chars_src && python3 -I tools/assets/chars/build.py /tmp/chars_src game/src/assets/chars  # скелет и клипы UAL (kit.bin)
 python3 -I tools/assets/people/rocketbox.py /tmp/rbsrc game/public/people/v2 [gegich,cop]  # люди Rocketbox -> .glb (нужен /tmp/bpyenv с bpy)
 /tmp/bpyenv/bin/python tools/assets/people/hands_bpy.py <right.glb> /tmp/h2.glb 2 && npx gltfpack -i /tmp/h2.glb -o game/src/assets/chars/hand_r.glb -cc -kn -vpf  # кисть 1-го лица

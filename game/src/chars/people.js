@@ -14,12 +14,12 @@ export const PPL = { kit: null, ready: false, err: null, mats: {}, maps: {}, pbr
 const MEN = ['man1', 'man2', 'man3'], WOMEN = ['woman1', 'woman2', 'woman3'];
 
 /** Загрузка: kit.bin (скелет, клипы), потом модели .glb по важности. Готово, когда пришли все (или не пришли) - но Гегич обязателен */
-export function pplLoad(renderer, preset, pbr) {
+export function pplLoad(renderer, preset, pbr, skinSize) {
   PPL.pbr = pbr;
   // 9.4: на «Ультра» (ПК) - чёткие текстуры и полные сетки толпы вблизи; атлас полицейских 6 плиток x 1024 - нужна текстура до 6144
   PPL.full = preset === 'ultra' && renderer.capabilities.maxTextureSize >= 8192;
   if (PPL.full) peopleDir(PEOPLE_PC);
-  if (pbr) skinDetail(renderer, preset === 'high' || preset === 'ultra' ? 2048 : 1024); // 9.3: микрорельеф кожи (поры, складки)
+  if (pbr) skinDetail(renderer, skinSize || (preset === 'high' || preset === 'ultra' ? 2048 : 1024)); // 9.3: микрорельеф кожи (поры, складки); 11: на телефоне 1024
   const low = preset === 'low', keys = Object.keys(ROSTER).sort((a, b) => ROSTER[a].prio - ROSTER[b].prio)
     .filter((k) => !(low && /^(man3|woman3|bandit2)$/.test(k))); // на Низко - меньше разных прохожих (память, загрузка)
   loadHand().catch(() => { /* без кистей 1-го лица - останутся рукава (ошибка видна в индикаторе) */ });

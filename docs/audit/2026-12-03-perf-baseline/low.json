@@ -1,0 +1,766 @@
+{
+ "q": "low",
+ "cpu": 1.0,
+ "src": "/tmp/base_prod/index.html",
+ "scenes": {
+  "load": {
+   "load_s": 8.0,
+   "start_s": 8.1,
+   "longtasks_load": 40,
+   "longest_load": 1429,
+   "longtasks_start": 102,
+   "longest_start": 3021,
+   "lt_over100": 18,
+   "programs": 89,
+   "compiles_load": 20,
+   "compile_ms_load": 0,
+   "compiles_start": [
+    [
+     0,
+     "CubemapFromEquirect 2209 4816"
+    ],
+    [
+     0,
+     "BackgroundCubeMaterial 4685 3000"
+    ],
+    [
+     0,
+     "ShaderMaterial 1764 7663"
+    ],
+    [
+     0,
+     "ShaderMaterial 2069 6072"
+    ],
+    [
+     0,
+     "MeshLambertMaterial [instancing,map] 20726 [map] 48242"
+    ],
+    [
+     0,
+     "MeshLambertMaterial [instancing,map] 21168 [map,alphatest] 48363"
+    ],
+    [
+     0,
+     "MeshLambertMaterial [instancing,map] 21161 [map,alphatest] 48363"
+    ],
+    [
+     0,
+     "MeshLambertMaterial [instancing] 20692 48226"
+    ],
+    [
+     0,
+     "MeshLambertMaterial 20669 48226"
+    ],
+    [
+     0,
+     "MeshLambertMaterial [batching] 20748 48244"
+    ],
+    [
+     0,
+     "MeshLambertMaterial [batching,map] 20832 [map] 48284"
+    ],
+    [
+     0,
+     "MeshLambertMaterial [batching,map] 20814 [map] 48266"
+    ],
+    [
+     0,
+     "MeshBasicMaterial [batching,map] 18194 [map] 17314"
+    ],
+    [
+     0,
+     "MeshBasicMaterial [batching,map] 18215 [map] 17335"
+    ],
+    [
+     0,
+     "MeshLambertMaterial [batching] 20757 48250"
+    ],
+    [
+     1,
+     "MeshLambertMaterial 20848 48244"
+    ],
+    [
+     0,
+     "MeshLambertMaterial [instancing] 20871 48244"
+    ],
+    [
+     0,
+     "MeshLambertMaterial 21941 48250"
+    ],
+    [
+     0,
+     "MeshLambertMaterial [batching] 20936 48268"
+    ],
+    [
+     0,
+     "MeshLambertMaterial [batching] 20827 48361"
+    ],
+    [
+     0,
+     "MeshLambertMaterial [batching,map] 20791 [map,alphatest] 48288"
+    ],
+    [
+     0,
+     "MeshBasicMaterial [instancing,map] 18156 [map] 13744"
+    ],
+    [
+     0,
+     "MeshLambertMaterial [instancing,map] 22124 [map,alphatest] 48005"
+    ],
+    [
+     0,
+     "MeshLambertMaterial [skinning,map] 20921 [map,alphatest] 48397"
+    ],
+    [
+     1,
+     "MeshLambertMaterial [instancing,map] 21161 [map,alphatest] 48363"
+    ],
+    [
+     0,
+     "MeshBasicMaterial [map] 18117 [map] 17283"
+    ],
+    [
+     3,
+     "MeshLambertMaterial [instancing,map] 20745 [map,alphatest] 48268"
+    ],
+    [
+     0,
+     "MeshLambertMaterial [instancing,map] 20726 [map,alphatest] 48249"
+    ],
+    [
+     0,
+     "LineBasicMaterial 18080 17283"
+    ],
+    [
+     0,
+     "MeshBasicMaterial [instancing] 18122 17283"
+    ],
+    [
+     0,
+     "PointsMaterial [map] 8096 [map] 12387"
+    ],
+    [
+     0,
+     "MeshBasicMaterial [instancing,map] 18156 [map] 17299"
+    ],
+    [
+     0,
+     "MeshPhongMaterial 20665 48669"
+    ],
+    [
+     0,
+     "ShaderMaterial 2446 6150"
+    ],
+    [
+     0,
+     "ShaderMaterial 6456 10822"
+    ],
+    [
+     0,
+     "ShaderMaterial 6470 10836"
+    ],
+    [
+     0,
+     "ShaderMaterial 1842 5812"
+    ]
+   ],
+   "vram_top": [
+    [
+     128,
+     "2048x2048",
+     "8c43",
+     ""
+    ],
+    [
+     42.7,
+     "4096x2048",
+     "8c43",
+     ""
+    ],
+    [
+     21.3,
+     "2048x2048",
+     "8c43",
+     ""
+    ],
+    [
+     8,
+     "3072x512",
+     "8c43",
+     ""
+    ],
+    [
+     7,
+     "690x1325",
+     "881a",
+     ""
+    ],
+    [
+     5.3,
+     "2048x512",
+     "8c43",
+     ""
+    ],
+    [
+     5.3,
+     "2048x512",
+     "8c43",
+     ""
+    ],
+    [
+     5.3,
+     "1024x1024",
+     "8c43",
+     ""
+    ],
+    [
+     5.3,
+     "1024x1024",
+     "8c43",
+     ""
+    ],
+    [
+     4,
+     "1536x512",
+     "8c43",
+     ""
+    ],
+    [
+     4,
+     "1536x512",
+     "8c43",
+     ""
+    ],
+    [
+     4,
+     "1536x512",
+     "8c43",
+     ""
+    ],
+    [
+     4,
+     "1536x512",
+     "8c43",
+     ""
+    ],
+    [
+     4,
+     "1536x512",
+     "8c43",
+     ""
+    ],
+    [
+     2.7,
+     "1024x512",
+     "8c43",
+     ""
+    ],
+    [
+     2.7,
+     "1024x512",
+     "8c43",
+     ""
+    ],
+    [
+     1.3,
+     "512x512",
+     "8c43",
+     ""
+    ],
+    [
+     1.3,
+     "512x512",
+     "8c43",
+     ""
+    ],
+    [
+     1.3,
+     "512x512",
+     "8c43",
+     ""
+    ],
+    [
+     0.7,
+     "256x512",
+     "8c43",
+     ""
+    ],
+    [
+     0.5,
+     "512x200",
+     "8c43",
+     ""
+    ],
+    [
+     0.4,
+     "512x160",
+     "8c43",
+     ""
+    ],
+    [
+     0.4,
+     "512x160",
+     "8c43",
+     ""
+    ],
+    [
+     0.4,
+     "512x160",
+     "8c43",
+     ""
+    ],
+    [
+     0.4,
+     "512x160",
+     "8c43",
+     ""
+    ],
+    [
+     0.4,
+     "512x160",
+     "8c43",
+     ""
+    ],
+    [
+     0.4,
+     "512x160",
+     "8c43",
+     ""
+    ],
+    [
+     0.4,
+     "512x160",
+     "8c43",
+     ""
+    ],
+    [
+     0.4,
+     "512x160",
+     "8c43",
+     ""
+    ],
+    [
+     0.4,
+     "512x160",
+     "8c43",
+     ""
+    ],
+    [
+     0.3,
+     "256x256",
+     "8c43",
+     ""
+    ],
+    [
+     0.3,
+     "256x256",
+     "8c43",
+     ""
+    ],
+    [
+     0.3,
+     "256x256",
+     "8c43",
+     ""
+    ],
+    [
+     0.3,
+     "256x256",
+     "8c43",
+     ""
+    ],
+    [
+     0.3,
+     "256x256",
+     "8c43",
+     ""
+    ],
+    [
+     0.3,
+     "256x256",
+     "8c43",
+     ""
+    ],
+    [
+     0.3,
+     "256x256",
+     "8c43",
+     ""
+    ],
+    [
+     0.3,
+     "256x256",
+     "8c43",
+     ""
+    ],
+    [
+     0.3,
+     "256x256",
+     "8c43",
+     ""
+    ],
+    [
+     0.3,
+     "256x256",
+     "8c43",
+     ""
+    ]
+   ],
+   "vram_mb": [
+    274,
+    43,
+    96
+   ]
+  },
+  "foot": {
+   "n": 150,
+   "avg": 7.4,
+   "p50": 6.9,
+   "p95": 11.2,
+   "p99": 18,
+   "max": 27.6,
+   "f33": 0,
+   "f50": 0,
+   "f100": 0,
+   "calls": 56,
+   "calls_max": 78,
+   "tris_k": 428,
+   "alloc_kb_f": 275.6,
+   "gc_drops": 1,
+   "prog_new": 1,
+   "gc_n": 1,
+   "gc_minor": 1,
+   "gc_major": 0,
+   "gc_ms": 2.6,
+   "gc_max": 2.6,
+   "heap_mb": 227.2,
+   "vram_mb": 416,
+   "vram_tex": 275,
+   "geo": 368,
+   "tex": 137,
+   "programs": 90,
+   "compiles": [
+    [
+     0,
+     "MeshPhongMaterial [map] 20699 [map] 48685",
+     "foot"
+    ],
+    [
+     0,
+     "MeshLambertMaterial 20739 48337",
+     "foot"
+    ],
+    [
+     0,
+     "MeshBasicMaterial [instancing] 18151 17301",
+     "foot"
+    ],
+    [
+     0,
+     "MeshBasicMaterial [map] 18133 [map] 17299",
+     "foot"
+    ],
+    [
+     0,
+     "MeshLambertMaterial [map] 20703 [map,alphatest] 48264",
+     "foot"
+    ],
+    [
+     0,
+     "MeshLambertMaterial 20703 48970",
+     "foot"
+    ],
+    [
+     0,
+     "MeshStandardMaterial 19927 83467",
+     "foot"
+    ],
+    [
+     0,
+     "MeshLambertMaterial 20669 48211",
+     "foot"
+    ]
+   ],
+   "state": {
+    "foot": true,
+    "mv": "",
+    "stars": 0,
+    "cops": 2,
+    "kmh": 26,
+    "foes": 0,
+    "peds": 12,
+    "traffic": 10
+   }
+  },
+  "fight": {
+   "n": 150,
+   "avg": 8.4,
+   "p50": 7.9,
+   "p95": 12.3,
+   "p99": 16.4,
+   "max": 19.2,
+   "f33": 0,
+   "f50": 0,
+   "f100": 0,
+   "calls": 75,
+   "calls_max": 78,
+   "tris_k": 440,
+   "alloc_kb_f": 290.1,
+   "gc_drops": 26,
+   "prog_new": 0,
+   "gc_n": 26,
+   "gc_minor": 26,
+   "gc_major": 0,
+   "gc_ms": 25.0,
+   "gc_max": 4.7,
+   "heap_mb": 213.9,
+   "vram_mb": 417,
+   "vram_tex": 275,
+   "geo": 394,
+   "tex": 138,
+   "programs": 90,
+   "compiles": [
+    [
+     0,
+     "SpriteMaterial [map] 10671 [map] 13574",
+     "fight:setup"
+    ]
+   ],
+   "state": {
+    "foot": true,
+    "mv": "",
+    "stars": 0,
+    "cops": 2,
+    "kmh": 0,
+    "foes": 8,
+    "peds": 12,
+    "traffic": 10
+   }
+  },
+  "car": {
+   "n": 150,
+   "avg": 7.2,
+   "p50": 6.9,
+   "p95": 11.2,
+   "p99": 13.4,
+   "max": 14.5,
+   "f33": 0,
+   "f50": 0,
+   "f100": 0,
+   "calls": 62,
+   "calls_max": 67,
+   "tris_k": 441,
+   "alloc_kb_f": 225.5,
+   "gc_drops": 18,
+   "prog_new": 0,
+   "gc_n": 18,
+   "gc_minor": 18,
+   "gc_major": 0,
+   "gc_ms": 15.6,
+   "gc_max": 1.4,
+   "heap_mb": 213.3,
+   "vram_mb": 420,
+   "vram_tex": 275,
+   "geo": 401,
+   "tex": 140,
+   "programs": 90,
+   "compiles": [],
+   "state": {
+    "foot": false,
+    "mv": "",
+    "stars": 0,
+    "cops": 2,
+    "kmh": 108,
+    "foes": 1,
+    "peds": 12,
+    "traffic": 10
+   }
+  },
+  "chase": {
+   "n": 150,
+   "avg": 8.2,
+   "p50": 7.5,
+   "p95": 12,
+   "p99": 18.6,
+   "max": 42.2,
+   "f33": 1,
+   "f50": 0,
+   "f100": 0,
+   "calls": 76,
+   "calls_max": 91,
+   "tris_k": 361,
+   "alloc_kb_f": 306.7,
+   "gc_drops": 12,
+   "prog_new": 0,
+   "gc_n": 12,
+   "gc_minor": 12,
+   "gc_major": 0,
+   "gc_ms": 15.3,
+   "gc_max": 3.0,
+   "heap_mb": 214.7,
+   "vram_mb": 421,
+   "vram_tex": 275,
+   "geo": 428,
+   "tex": 141,
+   "programs": 91,
+   "compiles": [
+    [
+     0,
+     "MeshLambertMaterial 20687 48244",
+     "chase:setup"
+    ]
+   ],
+   "state": {
+    "foot": false,
+    "mv": "",
+    "stars": 5,
+    "cops": 3,
+    "kmh": 97,
+    "foes": 6,
+    "peds": 12,
+    "traffic": 10
+   }
+  },
+  "tank": {
+   "n": 150,
+   "avg": 8.3,
+   "p50": 7.9,
+   "p95": 13,
+   "p99": 14.7,
+   "max": 30.2,
+   "f33": 0,
+   "f50": 0,
+   "f100": 0,
+   "calls": 61,
+   "calls_max": 70,
+   "tris_k": 200,
+   "alloc_kb_f": 628.0,
+   "gc_drops": 22,
+   "prog_new": 1,
+   "gc_n": 22,
+   "gc_minor": 22,
+   "gc_major": 0,
+   "gc_ms": 18.2,
+   "gc_max": 1.3,
+   "heap_mb": 216.5,
+   "vram_mb": 421,
+   "vram_tex": 275,
+   "geo": 428,
+   "tex": 143,
+   "programs": 92,
+   "compiles": [
+    [
+     0,
+     "MeshBasicMaterial 18099 17298",
+     "tank"
+    ],
+    [
+     0,
+     "MeshBasicMaterial 18099 17283",
+     "tank"
+    ],
+    [
+     0,
+     "MeshBasicMaterial 18120 17319",
+     "tank"
+    ],
+    [
+     0,
+     "MeshLambertMaterial [batching] 20730 48226",
+     "tank"
+    ]
+   ],
+   "state": {
+    "foot": true,
+    "mv": "tank",
+    "stars": 2,
+    "cops": 2,
+    "kmh": 5,
+    "foes": 3,
+    "peds": 12,
+    "traffic": 10
+   }
+  },
+  "heli": {
+   "n": 150,
+   "avg": 6.9,
+   "p50": 6.5,
+   "p95": 10,
+   "p99": 12.2,
+   "max": 16.7,
+   "f33": 0,
+   "f50": 0,
+   "f100": 0,
+   "calls": 55,
+   "calls_max": 58,
+   "tris_k": 178,
+   "alloc_kb_f": 350.5,
+   "gc_drops": 6,
+   "prog_new": 0,
+   "gc_n": 6,
+   "gc_minor": 6,
+   "gc_major": 0,
+   "gc_ms": 5.6,
+   "gc_max": 1.2,
+   "heap_mb": 220.2,
+   "vram_mb": 421,
+   "vram_tex": 275,
+   "geo": 435,
+   "tex": 143,
+   "programs": 92,
+   "compiles": [],
+   "state": {
+    "foot": true,
+    "mv": "heli",
+    "stars": 4,
+    "cops": 0,
+    "kmh": 71,
+    "foes": 5,
+    "peds": 12,
+    "traffic": 10
+   }
+  },
+  "plane": {
+   "n": 150,
+   "avg": 6.9,
+   "p50": 6.6,
+   "p95": 10.9,
+   "p99": 14.1,
+   "max": 18,
+   "f33": 0,
+   "f50": 0,
+   "f100": 0,
+   "calls": 57,
+   "calls_max": 64,
+   "tris_k": 215,
+   "alloc_kb_f": 396.1,
+   "gc_drops": 7,
+   "prog_new": 0,
+   "gc_n": 7,
+   "gc_minor": 7,
+   "gc_major": 0,
+   "gc_ms": 6.8,
+   "gc_max": 1.8,
+   "heap_mb": 219.6,
+   "vram_mb": 421,
+   "vram_tex": 275,
+   "geo": 437,
+   "tex": 145,
+   "programs": 92,
+   "compiles": [],
+   "state": {
+    "foot": true,
+    "mv": "plane",
+    "stars": 5,
+    "cops": 2,
+    "kmh": 393,
+    "foes": 3,
+    "peds": 12,
+    "traffic": 10
+   }
+  }
+ },
+ "errors": [
+  "Failed to load resource: net::ERR_FAILED"
+ ]
+}

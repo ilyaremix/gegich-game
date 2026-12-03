@@ -84,20 +84,31 @@ export function makeFacadeKit(E, mat, o) {
   const ids = []; for (let i = 0; i < MAX; i++) { ids.push(bm.addInstance(GID.box)); bm.setVisibleAt(ids[i], false); }
   const n = E.length / FE, M = new THREE.Matrix4(), C = new THREE.Color(), seedC = new Map();
   let used = 0, lx = 1e9, lz = 1e9, lastT = -1e9, R = o.r || 90;
+  // 11 (оптимизация): сетка рёбер 64 м - при пересборке смотрим только клетки у камеры, а не все стены города
+  const GC = 64, grid = new Map(), stamp = new Int32Array(n); let stampN = 0;
+  for (let e = 0; e < n; e++) {
+    const k = e * FE, x0 = Math.min(E[k], E[k + 2]), x1 = Math.max(E[k], E[k + 2]), z0 = Math.min(E[k + 1], E[k + 3]), z1 = Math.max(E[k + 1], E[k + 3]);
+    for (let i = Math.floor(x0 / GC); i <= Math.floor(x1 / GC); i++) for (let j = Math.floor(z0 / GC); j <= Math.floor(z1 / GC); j++) { const gk = (i + 2048) * 4096 + (j + 2048); let a = grid.get(gk); if (!a) grid.set(gk, a = []); a.push(e); }
+  }
+  const list = [], KW = ['w0', 'w1', 'w2', 'w3'], KB = ['b0', 'b1', 'b2', 'b3'], KD = ['d0', 'd1', 'd2', 'd3'], vU = new THREE.Vector3(), vV = new THREE.Vector3(), vN = new THREE.Vector3();
+  const byDist = function (p, q) { return p[0] - q[0] || p[1] - q[1]; };
   const put = function (g, m, r, gg, b) { if (used >= MAX) return; const id = ids[used++]; bm.setGeometryIdAt(id, GID[g]); bm.setMatrixAt(id, m); C.setRGB(r, gg, b); bm.setColorAt(id, C); bm.setVisibleAt(id, true); };
   function update(cx, cz, now, force) {
     if (!force && (cx - lx) * (cx - lx) + (cz - lz) * (cz - lz) < 900 && now - lastT < 6) return false;
     lx = cx; lz = cz; lastT = now;
-    const list = [];
-    for (let e = 0; e < n; e++) {
+    list.length = 0; stampN++;
+    for (let gi = Math.floor((cx - R) / GC), gi1 = Math.floor((cx + R) / GC); gi <= gi1; gi++) for (let gj = Math.floor((cz - R) / GC), gj1 = Math.floor((cz + R) / GC); gj <= gj1; gj++) {
+    const cellE = grid.get((gi + 2048) * 4096 + (gj + 2048)); if (!cellE) continue;
+    for (let ci = 0; ci < cellE.length; ci++) {
+      const e = cellE[ci]; if (stamp[e] === stampN) continue; stamp[e] = stampN;
       const k = e * FE, ax = E[k], az = E[k + 1], bx = E[k + 2], bz = E[k + 3], nx = E[k + 4], nz = E[k + 5];
       const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz; let t = ((cx - ax) * dx + (cz - az) * dz) / L2; t = t < 0 ? 0 : (t > 1 ? 1 : t);
       const qx = ax + dx * t - cx, qz = az + dz * t - cz, d2 = qx * qx + qz * qz;
       if (d2 > R * R) continue;
       if ((cx - (ax + bx) / 2) * nx + (cz - (az + bz) / 2) * nz < -3) continue; // стена смотрит от камеры
       list.push([d2, e]);
-    }
-    list.sort(function (p, q) { return p[0] - q[0]; });
+    } }
+    list.sort(byDist); // при равном расстоянии - по номеру стены, как при прежнем полном переборе
     const prev = used; used = 0;
     for (let li = 0; li < list.length && used < MAX; li++) {
       const k = list[li][1] * FE, ax = E[k], az = E[k + 1], bx = E[k + 2], bz = E[k + 3], nx = E[k + 4], nz = E[k + 5];
@@ -111,9 +122,9 @@ export function makeFacadeKit(E, mat, o) {
       for (let j = 0; j < fl && used < MAX; j++) for (let i = 0; i < nb && used < MAX; i++) {
         const row = facRow(sd, i, j), ox = ax + ux * cw * i, oz = az + uz * cw * i, oy = y0 + ch * j, sx = cw / CW, sy = ch / CH;
         M.set(ux * sx, 0, nx, ox, 0, sy, 0, oy, uz * sx, 0, nz, oz, 0, 0, 0, 1);
-        if (row === 1) put('w' + st, M, tr, tg, tb);
-        else if (row === 2) { if (o.bal !== false && near) put('b' + st, M, tr, tg, tb); else put('w' + st, M, tr, tg, tb); }
-        else if (row === 3) put('d' + st, M, tr, tg, tb);
+        if (row === 1) put(KW[st], M, tr, tg, tb);
+        else if (row === 2) { if (o.bal !== false && near) put(KB[st], M, tr, tg, tb); else put(KW[st], M, tr, tg, tb); }
+        else if (row === 3) put(KD[st], M, tr, tg, tb);
         else put('shop', M, 1, 1, 1);
       }
       // по всей длине стены: межэтажные тяги, венчающий карниз, цоколь, трубы
@@ -123,8 +134,8 @@ export function makeFacadeKit(E, mat, o) {
       bar(h - 0.62, h - 0.42, 0, 0.14, 0.1, tr, tg, tb); bar(h - 0.42, h - 0.14, 0, 0.3, 0.3, tr, tg, tb); bar(h - 0.14, h + 0.02, 0, 0.5, 0.6, tr * 0.92, tg * 0.92, tb * 0.92);
       if (y0 < 0.5) bar(y0 - 0.2, y0 + 0.45, 0, 0.09, 0.05, 0.36, 0.34, 0.33);
       if (L > 9 && near) { const sx = L - 0.35, ox = ax + ux * sx, oz = az + uz * sx, top = h - 0.5;
-        M.makeBasis(new THREE.Vector3(ux, 0, uz), new THREE.Vector3(0, top - y0, 0), new THREE.Vector3(nx, 0, nz)); M.setPosition(ox, y0, oz); put('pipe', M, 0.42, 0.44, 0.45);
-        M.makeBasis(new THREE.Vector3(ux, 0, uz), new THREE.Vector3(0, 1, 0), new THREE.Vector3(nx, 0, nz)); M.setPosition(ox, top - 0.1, oz); put('fun', M, 0.42, 0.44, 0.45); }
+        M.makeBasis(vU.set(ux, 0, uz), vV.set(0, top - y0, 0), vN.set(nx, 0, nz)); M.setPosition(ox, y0, oz); put('pipe', M, 0.42, 0.44, 0.45);
+        M.makeBasis(vU.set(ux, 0, uz), vV.set(0, 1, 0), vN.set(nx, 0, nz)); M.setPosition(ox, top - 0.1, oz); put('fun', M, 0.42, 0.44, 0.45); }
     }
     for (let i = used; i < prev; i++) bm.setVisibleAt(ids[i], false);
     return true;

@@ -1,0 +1,872 @@
+{
+ "q": "medium",
+ "cpu": 1.0,
+ "src": "/tmp/base_prod/index.html",
+ "scenes": {
+  "load": {
+   "load_s": 17.9,
+   "start_s": 12.0,
+   "longtasks_load": 49,
+   "longest_load": 2066,
+   "longtasks_start": 34,
+   "longest_start": 5553,
+   "lt_over100": 77,
+   "programs": 121,
+   "compiles_load": 44,
+   "compile_ms_load": 2,
+   "compiles_start": [
+    [
+     0,
+     "CubemapFromEquirect 2209 4816"
+    ],
+    [
+     0,
+     "MeshDepthMaterial [batching] 15165 [depth_packing] 12658"
+    ],
+    [
+     0,
+     "MeshDepthMaterial [batching,map] 15226 [depth_packing,map] 12698"
+    ],
+    [
+     0,
+     "MeshDepthMaterial [batching] 15192 [depth_packing] 12682"
+    ],
+    [
+     0,
+     "MeshDepthMaterial [instancing] 15127 [depth_packing] 12658"
+    ],
+    [
+     0,
+     "MeshDepthMaterial [batching,map] 15226 [depth_packing,map,alphatest] 12720"
+    ],
+    [
+     0,
+     "MeshDepthMaterial 15104 [depth_packing] 12658"
+    ],
+    [
+     0,
+     "MeshDepthMaterial [skinning,map] 15161 [depth_packing,map,alphatest] 12698"
+    ],
+    [
+     0,
+     "BackgroundCubeMaterial 4734 3051"
+    ],
+    [
+     0,
+     "ShaderMaterial 1813 4144"
+    ],
+    [
+     0,
+     "ShaderMaterial 2118 2553"
+    ],
+    [
+     0,
+     "MeshStandardMaterial [instancing,map] 20083 [map] 80122"
+    ],
+    [
+     0,
+     "MeshStandardMaterial [instancing,map] 20525 [map,alphatest] 80243"
+    ],
+    [
+     0,
+     "MeshStandardMaterial [instancing,map] 20518 [map,alphatest] 80243"
+    ],
+    [
+     0,
+     "MeshStandardMaterial [instancing] 20049 80106"
+    ],
+    [
+     0,
+     "MeshStandardMaterial [instancing,map] 20216 [map,alphatest] 80226"
+    ],
+    [
+     0,
+     "MeshStandardMaterial [batching] 20351 81459"
+    ],
+    [
+     0,
+     "MeshStandardMaterial [instancing] 20297 81435"
+    ],
+    [
+     0,
+     "MeshStandardMaterial 20275 90823"
+    ],
+    [
+     0,
+     "MeshStandardMaterial [batching] 20336 90823"
+    ],
+    [
+     0,
+     "MeshStandardMaterial [batching] 20105 80124"
+    ],
+    [
+     0,
+     "MeshStandardMaterial [batching,map] 20898 [map] 94831"
+    ],
+    [
+     0,
+     "MeshStandardMaterial [batching,map] 20889 [map] 94819"
+    ],
+    [
+     0,
+     "MeshBasicMaterial [batching,map] 18243 [map] 13795"
+    ],
+    [
+     0,
+     "MeshBasicMaterial [batching,map] 18264 [map] 13816"
+    ],
+    [
+     0,
+     "MeshStandardMaterial [batching] 20333 81441"
+    ],
+    [
+     0,
+     "MeshStandardMaterial [batching] 20114 80130"
+    ],
+    [
+     0,
+     "MeshStandardMaterial [batching] 20412 86527"
+    ],
+    [
+     0,
+     "MeshStandardMaterial [batching] 20087 80106"
+    ],
+    [
+     0,
+     "MeshStandardMaterial [batching] 20385 86503"
+    ],
+    [
+     0,
+     "MeshStandardMaterial 20205 82528"
+    ],
+    [
+     0,
+     "MeshStandardMaterial [instancing] 20228 82528"
+    ],
+    [
+     0,
+     "MeshStandardMaterial 21298 80130"
+    ],
+    [
+     0,
+     "MeshStandardMaterial [batching] 20293 82552"
+    ],
+    [
+     0,
+     "MeshStandardMaterial [batching] 20184 80241"
+    ],
+    [
+     0,
+     "MeshStandardMaterial [batching,map] 20148 [map,alphatest] 80168"
+    ],
+    [
+     0,
+     "MeshBasicMaterial [instancing,map] 18205 [map] 13795"
+    ],
+    [
+     0,
+     "MeshStandardMaterial [instancing,map] 21481 [map,alphatest] 81107"
+    ],
+    [
+     0,
+     "MeshPhysicalMaterial [skinning,map] 20449 [map,alphatest] 83194"
+    ],
+    [
+     0,
+     "MeshStandardMaterial [instancing,map] 20518 [map,alphatest] 80243"
+    ],
+    [
+     0,
+     "MeshStandardMaterial 20326 81088"
+    ],
+    [
+     0,
+     "MeshBasicMaterial [map] 18166 [map] 13764"
+    ],
+    [
+     0,
+     "MeshStandardMaterial [instancing,map] 20102 [map,alphatest] 80148"
+    ],
+    [
+     0,
+     "MeshStandardMaterial [instancing,map] 20083 [map,alphatest] 80129"
+    ],
+    [
+     0,
+     "LineBasicMaterial 18129 13764"
+    ],
+    [
+     0,
+     "MeshBasicMaterial [instancing] 18171 13764"
+    ],
+    [
+     0,
+     "PointsMaterial [map] 8145 [map] 8868"
+    ],
+    [
+     0,
+     "MeshStandardMaterial [batching] 20087 80091"
+    ],
+    [
+     0,
+     "MeshBasicMaterial [instancing,map] 18205 [map] 13780"
+    ],
+    [
+     1,
+     "MeshBasicMaterial 18211 13804"
+    ],
+    [
+     0,
+     "MeshBasicMaterial 18192 13785"
+    ],
+    [
+     0,
+     "MeshStandardMaterial 20287 80727"
+    ],
+    [
+     0,
+     "ShaderMaterial 2495 2631"
+    ],
+    [
+     0,
+     "ShaderMaterial 6505 7303"
+    ],
+    [
+     0,
+     "ShaderMaterial [instancing] 2859 2932"
+    ],
+    [
+     0,
+     "ShaderMaterial 6519 7317"
+    ],
+    [
+     0,
+     "ShaderMaterial 1891 2293"
+    ]
+   ],
+   "vram_top": [
+    [
+     128,
+     "2048x2048",
+     "8c43",
+     ""
+    ],
+    [
+     42.7,
+     "4096x2048",
+     "8c43",
+     ""
+    ],
+    [
+     21.3,
+     "2048x2048",
+     "8c43",
+     ""
+    ],
+    [
+     21.3,
+     "2048x2048",
+     "8058",
+     ""
+    ],
+    [
+     9.1,
+     "897x1325",
+     "881a",
+     ""
+    ],
+    [
+     8,
+     "3072x512",
+     "8c43",
+     ""
+    ],
+    [
+     8,
+     "3072x512",
+     "8058",
+     ""
+    ],
+    [
+     5.3,
+     "1024x1024",
+     "8058",
+     ""
+    ],
+    [
+     5.3,
+     "2048x512",
+     "8c43",
+     ""
+    ],
+    [
+     5.3,
+     "2048x512",
+     "8c43",
+     ""
+    ],
+    [
+     5.3,
+     "2048x512",
+     "8058",
+     ""
+    ],
+    [
+     5.3,
+     "1024x1024",
+     "8c43",
+     ""
+    ],
+    [
+     5.3,
+     "1024x1024",
+     "8c43",
+     ""
+    ],
+    [
+     5.3,
+     "1024x1024",
+     "8058",
+     ""
+    ],
+    [
+     4,
+     "1024x1024",
+     "8058",
+     ""
+    ],
+    [
+     4,
+     "1024x1024",
+     "81a6",
+     ""
+    ],
+    [
+     4,
+     "1024x1024",
+     "8058",
+     ""
+    ],
+    [
+     4,
+     "1024x1024",
+     "81a6",
+     ""
+    ],
+    [
+     4,
+     "256x256",
+     "881a",
+     ""
+    ],
+    [
+     4,
+     "256x256",
+     "881a",
+     ""
+    ],
+    [
+     4,
+     "256x256",
+     "881a",
+     ""
+    ],
+    [
+     4,
+     "256x256",
+     "881a",
+     ""
+    ],
+    [
+     4,
+     "256x256",
+     "881a",
+     ""
+    ],
+    [
+     4,
+     "1536x512",
+     "8c43",
+     ""
+    ],
+    [
+     4,
+     "1536x512",
+     "8058",
+     ""
+    ],
+    [
+     4,
+     "1536x512",
+     "8c43",
+     ""
+    ],
+    [
+     4,
+     "1536x512",
+     "8058",
+     ""
+    ],
+    [
+     4,
+     "1536x512",
+     "8c43",
+     ""
+    ],
+    [
+     4,
+     "1536x512",
+     "8058",
+     ""
+    ],
+    [
+     4,
+     "1536x512",
+     "8c43",
+     ""
+    ],
+    [
+     4,
+     "1536x512",
+     "8058",
+     ""
+    ],
+    [
+     4,
+     "1536x512",
+     "8c43",
+     ""
+    ],
+    [
+     4,
+     "1536x512",
+     "8058",
+     ""
+    ],
+    [
+     4,
+     "1536x512",
+     "8c43",
+     ""
+    ],
+    [
+     4,
+     "1536x512",
+     "8058",
+     ""
+    ],
+    [
+     2.7,
+     "1024x512",
+     "8c43",
+     ""
+    ],
+    [
+     2.7,
+     "1024x512",
+     "8058",
+     ""
+    ],
+    [
+     2.7,
+     "1024x512",
+     "8c43",
+     ""
+    ],
+    [
+     2.7,
+     "1024x512",
+     "8058",
+     ""
+    ],
+    [
+     2.7,
+     "1024x512",
+     "8c43",
+     ""
+    ]
+   ],
+   "vram_mb": [
+    435,
+    55,
+    96
+   ]
+  },
+  "foot": {
+   "n": 150,
+   "avg": 12.2,
+   "p50": 11.2,
+   "p95": 20.5,
+   "p99": 25.4,
+   "max": 35.9,
+   "f33": 1,
+   "f50": 0,
+   "f100": 0,
+   "calls": 129,
+   "calls_max": 145,
+   "tris_k": 1175,
+   "alloc_kb_f": 372.7,
+   "gc_drops": 30,
+   "prog_new": 1,
+   "gc_n": 31,
+   "gc_minor": 31,
+   "gc_major": 0,
+   "gc_ms": 30.9,
+   "gc_max": 1.8,
+   "heap_mb": 252.9,
+   "vram_mb": 588,
+   "vram_tex": 435,
+   "geo": 396,
+   "tex": 236,
+   "programs": 122,
+   "compiles": [
+    [
+     0,
+     "MeshPhongMaterial [map] 20798 [map] 45328",
+     "foot:setup"
+    ],
+    [
+     0,
+     "MeshStandardMaterial [batching] 20306 81417",
+     "foot"
+    ],
+    [
+     0,
+     "MeshStandardMaterial 20096 80217",
+     "foot"
+    ],
+    [
+     0,
+     "MeshPhysicalMaterial 20044 80109",
+     "foot"
+    ],
+    [
+     0,
+     "MeshBasicMaterial [instancing] 18200 13782",
+     "foot"
+    ],
+    [
+     0,
+     "MeshBasicMaterial [map] 18203 [map] 13816",
+     "foot"
+    ],
+    [
+     0,
+     "MeshBasicMaterial 18167 13783",
+     "foot"
+    ],
+    [
+     0,
+     "MeshBasicMaterial 18148 13764",
+     "foot"
+    ],
+    [
+     0,
+     "MeshPhongMaterial 20784 45347",
+     "foot"
+    ]
+   ],
+   "state": {
+    "foot": true,
+    "mv": "",
+    "stars": 0,
+    "cops": 2,
+    "kmh": 26,
+    "foes": 0,
+    "peds": 22,
+    "traffic": 20
+   }
+  },
+  "fight": {
+   "n": 150,
+   "avg": 11.1,
+   "p50": 9.9,
+   "p95": 19,
+   "p99": 22.9,
+   "max": 23.3,
+   "f33": 0,
+   "f50": 0,
+   "f100": 0,
+   "calls": 128,
+   "calls_max": 132,
+   "tris_k": 1171,
+   "alloc_kb_f": 412.2,
+   "gc_drops": 25,
+   "prog_new": 0,
+   "gc_n": 26,
+   "gc_minor": 26,
+   "gc_major": 0,
+   "gc_ms": 22.3,
+   "gc_max": 1.8,
+   "heap_mb": 253.9,
+   "vram_mb": 590,
+   "vram_tex": 435,
+   "geo": 423,
+   "tex": 236,
+   "programs": 123,
+   "compiles": [
+    [
+     0,
+     "MeshDepthMaterial [instancing,map] 16450 [depth_packing,map,alphatest] 12698",
+     "fight:setup"
+    ],
+    [
+     0,
+     "MeshStandardMaterial [instancing,map] 21562 [map,alphatest] 81164",
+     "fight:setup"
+    ]
+   ],
+   "state": {
+    "foot": true,
+    "mv": "",
+    "stars": 0,
+    "cops": 2,
+    "kmh": 0,
+    "foes": 8,
+    "peds": 22,
+    "traffic": 20
+   }
+  },
+  "car": {
+   "n": 150,
+   "avg": 11.7,
+   "p50": 10.2,
+   "p95": 19.8,
+   "p99": 24.4,
+   "max": 26.2,
+   "f33": 0,
+   "f50": 0,
+   "f100": 0,
+   "calls": 138,
+   "calls_max": 142,
+   "tris_k": 1265,
+   "alloc_kb_f": 347.1,
+   "gc_drops": 34,
+   "prog_new": 0,
+   "gc_n": 34,
+   "gc_minor": 34,
+   "gc_major": 0,
+   "gc_ms": 26.5,
+   "gc_max": 1.6,
+   "heap_mb": 254.1,
+   "vram_mb": 594,
+   "vram_tex": 435,
+   "geo": 437,
+   "tex": 238,
+   "programs": 123,
+   "compiles": [],
+   "state": {
+    "foot": false,
+    "mv": "",
+    "stars": 0,
+    "cops": 2,
+    "kmh": 108,
+    "foes": 1,
+    "peds": 22,
+    "traffic": 20
+   }
+  },
+  "chase": {
+   "n": 150,
+   "avg": 13.3,
+   "p50": 12.3,
+   "p95": 20.4,
+   "p99": 31.4,
+   "max": 34.9,
+   "f33": 1,
+   "f50": 0,
+   "f100": 0,
+   "calls": 171,
+   "calls_max": 179,
+   "tris_k": 1226,
+   "alloc_kb_f": 468.6,
+   "gc_drops": 20,
+   "prog_new": 0,
+   "gc_n": 20,
+   "gc_minor": 20,
+   "gc_major": 0,
+   "gc_ms": 21.6,
+   "gc_max": 2.3,
+   "heap_mb": 256,
+   "vram_mb": 596,
+   "vram_tex": 435,
+   "geo": 463,
+   "tex": 241,
+   "programs": 125,
+   "compiles": [
+    [
+     0,
+     "MeshDepthMaterial [map] 15138 [depth_packing,map,alphatest] 12696",
+     "chase:setup"
+    ],
+    [
+     0,
+     "MeshStandardMaterial 20026 80106",
+     "chase:setup"
+    ],
+    [
+     0,
+     "MeshStandardMaterial 20095 80195",
+     "chase:setup"
+    ]
+   ],
+   "state": {
+    "foot": false,
+    "mv": "",
+    "stars": 5,
+    "cops": 4,
+    "kmh": 114,
+    "foes": 8,
+    "peds": 22,
+    "traffic": 20
+   }
+  },
+  "tank": {
+   "n": 150,
+   "avg": 13.4,
+   "p50": 12.5,
+   "p95": 22,
+   "p99": 28.2,
+   "max": 35.5,
+   "f33": 1,
+   "f50": 0,
+   "f100": 0,
+   "calls": 137,
+   "calls_max": 150,
+   "tris_k": 799,
+   "alloc_kb_f": 818.1,
+   "gc_drops": 17,
+   "prog_new": 1,
+   "gc_n": 17,
+   "gc_minor": 17,
+   "gc_major": 0,
+   "gc_ms": 20.6,
+   "gc_max": 2.9,
+   "heap_mb": 256.6,
+   "vram_mb": 599,
+   "vram_tex": 435,
+   "geo": 485,
+   "tex": 243,
+   "programs": 126,
+   "compiles": [
+    [
+     0,
+     "MeshBasicMaterial 18148 13779",
+     "tank"
+    ],
+    [
+     0,
+     "MeshBasicMaterial 18169 13800",
+     "tank"
+    ],
+    [
+     0,
+     "MeshStandardMaterial [batching] 20385 86503",
+     "tank"
+    ]
+   ],
+   "state": {
+    "foot": true,
+    "mv": "tank",
+    "stars": 2,
+    "cops": 2,
+    "kmh": 5,
+    "foes": 3,
+    "peds": 22,
+    "traffic": 20
+   }
+  },
+  "heli": {
+   "n": 150,
+   "avg": 11.2,
+   "p50": 10.4,
+   "p95": 17,
+   "p99": 19.5,
+   "max": 20.7,
+   "f33": 0,
+   "f50": 0,
+   "f100": 0,
+   "calls": 116,
+   "calls_max": 124,
+   "tris_k": 719,
+   "alloc_kb_f": 513.1,
+   "gc_drops": 10,
+   "prog_new": 0,
+   "gc_n": 10,
+   "gc_minor": 10,
+   "gc_major": 0,
+   "gc_ms": 10.7,
+   "gc_max": 1.9,
+   "heap_mb": 260.1,
+   "vram_mb": 600,
+   "vram_tex": 435,
+   "geo": 496,
+   "tex": 245,
+   "programs": 126,
+   "compiles": [],
+   "state": {
+    "foot": true,
+    "mv": "heli",
+    "stars": 4,
+    "cops": 1,
+    "kmh": 71,
+    "foes": 6,
+    "peds": 22,
+    "traffic": 20
+   }
+  },
+  "plane": {
+   "n": 150,
+   "avg": 12.1,
+   "p50": 11.2,
+   "p95": 19.1,
+   "p99": 25.6,
+   "max": 53.6,
+   "f33": 1,
+   "f50": 1,
+   "f100": 0,
+   "calls": 121,
+   "calls_max": 136,
+   "tris_k": 768,
+   "alloc_kb_f": 570.4,
+   "gc_drops": 12,
+   "prog_new": 0,
+   "gc_n": 12,
+   "gc_minor": 12,
+   "gc_major": 0,
+   "gc_ms": 12.0,
+   "gc_max": 1.5,
+   "heap_mb": 257.5,
+   "vram_mb": 603,
+   "vram_tex": 438,
+   "geo": 510,
+   "tex": 256,
+   "programs": 126,
+   "compiles": [
+    [
+     0,
+     "MeshStandardMaterial [map] 20412 [map] 81657",
+     "plane"
+    ],
+    [
+     0,
+     "MeshStandardMaterial [map] 20412 [map] 80595",
+     "plane"
+    ]
+   ],
+   "state": {
+    "foot": true,
+    "mv": "plane",
+    "stars": 5,
+    "cops": 2,
+    "kmh": 393,
+    "foes": 0,
+    "peds": 22,
+    "traffic": 20
+   }
+  }
+ },
+ "errors": [
+  "Failed to load resource: net::ERR_FAILED"
+ ]
+}

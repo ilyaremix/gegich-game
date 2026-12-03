@@ -28,7 +28,11 @@ const CAR_MAT = `
     diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.5, 0.5, 0.52 ), grm * smoothstep( 0.004, 0.01, length( vec2( gy, gz ) ) ) );
     diffuseColor.rgb *= mix( 1.0, ( 0.82 + 0.18 * sqrt( rib ) ) * mix( 1.0, 0.55, dirt ), fab * ( 1.0 - grm ) * ( 1.0 - rope ) ) * mix( 1.0, 0.7 + 0.3 * blk * ( 1.0 - grv ), rub );
     if ( vPbr.z > 0.1 && vPbr.z < 0.2 ) { // оружейная сталь (7.17): потёртые до блеска кромки и продольные царапины
+      #ifdef FLAT_SHADED
+      float ew = 0.0; // 11: вариант без нормалей (пустая заготовка детали) - vNormal нет; такой меш ничего не рисует
+      #else
       float ew = smoothstep( 0.3, 1.0, length( fwidth( vNormal ) ) );
+      #endif
       float sc = step( 0.965, fract( sin( dot( floor( vObj * vec3( 700.0, 700.0, 30.0 ) ), vec3( 12.9898, 78.233, 37.719 ) ) ) * 43758.5453 ) );
       cW = max( ew, sc * 0.7 ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.6, 0.61, 0.63 ), cW ); } }`;
 function pbrFrag(sh) {

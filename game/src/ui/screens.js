@@ -251,6 +251,7 @@ export function settingsBind(hooks) {
   $('cCine').addEventListener('change', function () { setPref('cine', $('cCine').checked); });
   $('cShake').addEventListener('change', function () { setPref('shake', $('cShake').checked); });
   $('cGlitch').addEventListener('change', function () { setPref('glitch', $('cGlitch').checked); }); // этап 5.5
+  $('cSaver').addEventListener('change', function () { setPref('saver', $('cSaver').checked); }); // 11: экономия батареи - 30 кадров/с
   $('cTilt').addEventListener('change', function () {
     const on = $('cTilt').checked;
     if (!on) { setPref('tilt', false); return; }
@@ -264,6 +265,7 @@ export function settingsBind(hooks) {
 export function settingsRender() {
   [['vMusic', 'music'], ['vSfx', 'sfx'], ['vVoice', 'voice']].forEach(function (a) { const v = Math.round(P[a[1]] * 100); $(a[0]).value = v; $(a[0] + 'N').textContent = v + '%'; });
   $('cAutogas').checked = !!P.autogas; $('cVibro').checked = !!P.vibro; $('cTilt').checked = !!P.tilt; $('cCine').checked = P.cine !== false; $('cShake').checked = P.shake !== false; $('cGlitch').checked = P.glitch !== false;
+  $('cSaver').checked = P.saver === null || P.saver === undefined ? !!setHooks.saverDef : !!P.saver; // 11: по умолчанию - на телефоне
   const touch = document.body.classList.contains('touch');
   $('cAutogas').parentNode.classList.toggle('off', !touch); $('cTilt').parentNode.classList.toggle('off', !touch);
   Array.prototype.forEach.call($('hintBtns').querySelectorAll('[data-h]'), function (b) { b.classList.toggle('on', b.getAttribute('data-h') === P.hints); });
