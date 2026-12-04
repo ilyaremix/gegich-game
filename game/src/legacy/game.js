@@ -79,33 +79,24 @@ import trackUrl from '../assets/track.mp3?url';
 import { DANCES, danceIdx, SONG_LOOP, DANCE_TOASTS, watchChance, WATCH_CLIPS, WATCH_LINES } from '../play/dances.js';
 import { DanceMusic } from '../audio/dance.js';
 import { DanceWheel } from '../ui/dancewheel.js';
-import dsong_techno from '../assets/dance/techno.mp3?url';
-import dsong_party from '../assets/dance/party.mp3?url';
-import dsong_funky from '../assets/dance/funky.mp3?url';
-import dsong_hamster from '../assets/dance/hamster.mp3?url';
-import dsong_bumps from '../assets/dance/bumps.mp3?url';
-import dsong_field from '../assets/dance/field.mp3?url';
-import dsong_race from '../assets/dance/race.mp3?url';
-import dsong_swans from '../assets/dance/swans.mp3?url';
-import dsong_korob from '../assets/dance/korob.mp3?url';
 import * as QL from '../core/quality.js';
-import { setupPost, POST, resizePost, renderFrame, precompile, slowLook, bloomTune, punch as postPunch, focus as postFocus, sunLook, gradeLook } from '../render/post.js';
+import { renderFrame, POST, precompile, slowLook, bloomTune, punch as postPunch, focus as postFocus, resizePost, setupPost, sunLook, gradeLook } from '../render/post.js';
 import { ChaseRig, FootRig, Shaker, Cine, smooth01, FOOT_SBX as SBX_RIG } from '../render/camera.js';
 import { GpuFx } from '../render/particles.js';
 import { NukeFx } from '../render/nuke.js';
 import { bakeEnv } from '../render/env.js';
 import { makeFacadeKit } from '../world/facadeKit.js';
 import { makeCurbKit } from '../world/curbKit.js';
-import { GU, noiseTex, applyPhoto, stoneTexture, FAC_U, facadeTexture, groundTexture, isGroundLike, facadePatch, copyPatch, SKY_STARS, stoneMat, interiorMat, groundMat, waterMat, grimeMat, photoMat, makeStreaks, STONE_FL } from '../render/ground.js';
-import { loadSky, loadHdri, SKY_SUN } from '../render/hdri.js';
-import { NOMIR, MIR, GroundMirror } from '../render/mirror.js';
-import { TEX, loadTextures } from '../render/textures.js';
-import { loadSpb, spbRoofH, spbInWater, spbBase, spbLayout, spbBuild, spbSpawns, spbFindPlace, spbOnRoad, spbWetMask, spbMinimap, SW as SPB_SW } from '../world/spb.js';
+import { facadePatch, GU, copyPatch, SKY_STARS, stoneMat, interiorMat, groundMat, waterMat, grimeMat, photoMat, noiseTex, makeStreaks, STONE_FL } from '../render/ground.js';
+import { SKY_SUN } from '../render/hdri.js';
+import { GroundMirror, NOMIR, MIR } from '../render/mirror.js';
+import { TEX } from '../render/textures.js';
+import { spbRoofH, spbInWater, spbBase, spbLayout, spbBuild, spbSpawns, spbFindPlace, spbOnRoad, spbWetMask, spbMinimap, SW as SPB_SW } from '../world/spb.js';
 import { P as PREF } from '../core/prefs.js';
 import * as Notify from '../ui/notify.js';
 import * as HUD from '../ui/hud.js';
 import * as PROFILE from '../ui/profile.js';
-import { Load, share, BOT_URL, resultsFill, menuRefresh, settingsRender, settingsBind, rallyRender, garageSel, garageTab, garageRender, garageOpen, tasksRender, seasonRender } from '../ui/screens.js';
+import { share, BOT_URL, resultsFill, Load, menuRefresh, settingsRender, settingsBind, rallyRender, garageSel, garageTab, garageRender, garageOpen, tasksRender, seasonRender } from '../ui/screens.js';
 import { VERDICT, reasonLine, CASE_LINES } from '../ui/flavor.js';
 import { decalAtlas, buildVehicle } from '../vehicles/models.js';
 import { carMats, cloneMat, crackPatch } from '../vehicles/mats.js';
@@ -113,8 +104,7 @@ import { PART_NAME, PART, MB, mt as vmt, box as vbox, cyl as vcyl, T as vT, tor 
 import { vehType, vehCol, VEH } from '../vehicles/specs.js';
 import { driveAir, driveGround, bodyMotion, GEARS } from '../vehicles/drive.js';
 import { EngineVoice, SirenVoice, SquealVoice, NoiseVoice, starter, engineInput, engineProfile, spatial } from '../audio/cars.js';
-import { MODELS as PMODELS, pplLoad, PPL, pplHero, pplRifle, pplCrowd, banditLook, npcLook, Rider, FLAG as PFLAG, PAL_MODELS } from '../chars/people.js';
-import { modelStatusInit } from '../ui/modelstatus.js';
+import { PPL, pplHero, pplRifle, pplCrowd, banditLook, npcLook, Rider, FLAG as PFLAG, PAL_MODELS, MODELS as PMODELS } from '../chars/people.js';
 import { playStart, playSlots, playEvent, playHit, playDeliver, playResult, playTick, playInit, playOrder } from '../play/race.js';
 import { cityStop, cityStart, starsTxt, cityOffense, cityAI, cityResult, cityBust, cityTick, cityHud, cityWash, cityNet, cityInit, cityRoadCut, cityBridgeJump } from '../play/city.js';
 import { makeSkyline, makeFarMarks, skylineUpdate } from '../render/skyline.js';
@@ -145,32 +135,13 @@ import { milModel, milWheels, milLod } from '../vehicles/mil.js';
 import { milMats } from '../vehicles/milmat.js';
 import { milState, MIL, tankStep, heliStep, planeStep } from '../vehicles/milphys.js';
 import { bundle as cloudBundle, cloudMeta, decide as cloudDecide, cloudPull, applyBundle, cloudPush } from '../core/cloud.js';
+import { CLEARCOAT, DANCE_SONGS, GRASSF, LIGHT_K, LOOK, MAPID, PBR, POINT_K, SPB, TREE_TEX, set_MAPID, sunAt, sunDirSet } from '../game/boot/pre.js';
+import { $, BH, BL, CapG, ConeG, CylG, DAY, DRONE_Y, GLOW, GLOWM, GRAV, HDRI, JUMP_V, LAMP_BULB, LANE, MATS, MENU_HERO, NSEG, NVAR, PFX, PPL_T0, RAMP, RBox, ROAD, SEG, SPAWN_Z, SUPER_V, SphG, TEX_READY, TorG, WALK, applyTextures, cachedTex, cam, camera, canvasTex, clamp, emis, fmt, freeOnUpload, glow, grp, hap, hash, mat, mesh, perfMatFix, photoReg, pick, rbox, renderer, resize, rnd, scene, set_LAMP_BULB, set_MENU_HERO, shadowsOn, spotSync, staticCheck, staticFreeze, textTex } from '../game/state.js';
+import { init as pre_init } from '../game/boot/pre.js';
+import { init as state_init } from '../game/state.js';
 
-var SUN_OFF, SUN_Z, SUN_X, SUN_Y, SUN_T, MAPID, SPB, LIGHT_K, POINT_K, PBR, CLEARCOAT, MOBILE, renderer, PPL_T0, MENU_HERO, PFX, HDRI, scene, FOG, camera, GLOW, BUILDERS, SPB_COLS, TOON_GRAD, TODC, TC, NET, IS_TOUCH, BOOT_ROOM, menuEl, overEl, hudEl, sndBtn, carBtn, downPt, lastTap, tapTimer, glc, BATCH_MATS, BATCH_GEO, CB_SV, CB_EMPTY, CB_M, CB_DARK, CB_DARKP, CB_WHITE, GB_V, GB_M, GB_C, PSH_M, PSH_S, QL_BOOT, fpsEl, fpsT, RACE_PREP, BQ_ZINA, BQV, BR_M, BR_Q, BR_P, BR_S, BR_X, BR_Y, BR_Z, BR_F, BR_L, GAR_SPEC, SBX_V, SBX_V2, SBX_V3, _saV, SBX_P, _dnV, _mlV, _mlV2, _mlM, MILC;
-const DANCE_SONGS = { 'techno.mp3': dsong_techno, 'party.mp3': dsong_party, 'funky.mp3': dsong_funky, 'hamster.mp3': dsong_hamster, 'bumps.mp3': dsong_bumps, 'field.mp3': dsong_field, 'race.mp3': dsong_race, 'swans.mp3': dsong_swans, 'korob.mp3': dsong_korob };
-/* 9.7: направление солнца (на солнце) и область теней: низкое солнце золотого часа - тени длинные, поэтому камера теней дальше и шире
-   (ширина - по пресету: Ультра ±100 м при карте 4096, Высоко ±75, Средне ±55; вдоль солнца на земле она и так растянута в 1/sin(высоты) раз) */
-function sunDirSet(sun, dir, ext) {
-  SUN_Z.copy(dir).normalize(); SUN_X.crossVectors(new THREE.Vector3(0, 1, 0), SUN_Z).normalize(); SUN_Y.crossVectors(SUN_Z, SUN_X);
-  var L = ext > 60 ? 260 : 90; SUN_OFF.copy(SUN_Z).multiplyScalar(L);
-  if (!sun) return; var c = sun.shadow.camera; c.left = c.bottom = -ext; c.right = c.top = ext; c.near = 1; c.far = L + ext * 1.6 + 60; c.updateProjectionMatrix();
-}
-function sunAt(sun, x, y, z) {
-  var c = sun.shadow.camera, tex = (c.right - c.left) / Math.max(1, sun.shadow.mapSize.x);
-  SUN_T.set(x, y, z);
-  var a = Math.round(SUN_T.dot(SUN_X) / tex) * tex, b = Math.round(SUN_T.dot(SUN_Y) / tex) * tex, d = SUN_T.dot(SUN_Z);
-  SUN_T.copy(SUN_X).multiplyScalar(a).addScaledVector(SUN_Y, b).addScaledVector(SUN_Z, d);
-  sun.target.position.copy(SUN_T); sun.position.copy(SUN_T).add(SUN_OFF);
-}
-var LOOK = {
-  menuK: 2.2, menuEnv: { top: '#2a2b5e', mid: '#c8705e', bot: '#2a2228', glow: '#ff9a6a', lights: 50, lightK: 2.2, city: { n: 34, lit: 0.3, k: 1.5 }, seed: 7 },
-  raceEnv: { top: '#05070f', mid: '#18203a', bot: '#0c0c10', glow: '#b8743a', lights: 80, lightK: 4, city: { n: 40, lit: 0.42, k: 2.2 }, moon: [-160, 120, -340], moonK: 5, seed: 2104 },
-  raceSky: ['#04060d', '#121a30', '#3b2c24'], raceFog: '#161a27', raceExp: 0.97, raceEnvK: 0.85, hdriK: 0.6, hdriMenu: 1.0, /* 7.18: яркость HDRI-окружения в гонке и в меню */ /* 7.16: ночь без розового - холодное небо, тёплое зарево натрия у горизонта */
-  hemi: ['#6a7cb0', '#151311', 1.05], moon: ['#aebde8', 1.45], winK: 2.4, signK: 2.2,
-  streak: ['#ffa858', 1.0], carStreak: 0.45, glowK: 0.75, hlSpot: ['#fff0d8', 160], hlPool: '#a89a86', menuLit: 0.34, raceLit: 0.5,
-};
-var TREE_TEX = { bark: null, leaves: null }; // материалы деревьев, кустов, травы (этап 9: объявлены до меню - там тоже деревья)
-var GRASSF = { f: null }; // этап 9: трава у камеры (world/trees.js GrassField)
+export var BATCH_MATS;
+var BUILDERS, SPB_COLS, TOON_GRAD, TODC, TC, NET, IS_TOUCH, BOOT_ROOM, menuEl, overEl, hudEl, sndBtn, carBtn, downPt, lastTap, tapTimer, glc, BATCH_GEO, CB_SV, CB_EMPTY, CB_M, CB_DARK, CB_DARKP, CB_WHITE, GB_V, GB_M, GB_C, PSH_M, PSH_S, QL_BOOT, fpsEl, fpsT, RACE_PREP, BQ_ZINA, BQV, BR_M, BR_Q, BR_P, BR_S, BR_X, BR_Y, BR_Z, BR_F, BR_L, GAR_SPEC, SBX_V, SBX_V2, SBX_V3, _saV, SBX_P, _dnV, _mlV, _mlV2, _mlM, MILC;
 /* ================= МУЗЫКА И ЗВУКИ (всё генерируется) ================= */
 var STEP = 60 / 132 / 4;
 function mf(m) { return 440 * Math.pow(2, (m - 69) / 12); }
@@ -325,182 +296,6 @@ var Snd = {
   }
 };
 
-/* ================= 3D: ОБЩЕЕ ================= */
-var LANE = 2.0, ROAD = 3.3, WALK = 4.7, SPAWN_Z = 104, SEG = 7, NSEG = 18, NVAR = 30;
-var GRAV = 32, JUMP_V = 11.5, SUPER_V = 16, DRONE_Y = 4.6, BH = 3.3, RAMP = 3.6, BL = 7.2;
-function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
-function rnd(a, b) { return a + Math.random() * (b - a); }
-function fmt(t) { var m = Math.floor(t / 60), s = Math.floor(t % 60); return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s; }
-function hash(i, s) { var x = Math.sin(i * 127.1 + s * 311.7) * 43758.5453; return x - Math.floor(x); }
-/* этап 2.3: фото-текстуры поверхностей (Poly Haven, CC0): Высоко/Ультра - 1024, Средне - 512, Низко - без них */
-var TEX_READY = false;
-var TEXSET = { road: ['asphalt', { ts: 0.25, ns: 1.0, rk: 0.8, tint: '#d7dbe3' }], walk: ['slab', { ts: 0.286, ns: 1.3, rk: 1.0, tint: '#ece8e2' }], /* 7.18: плиты 0,7 м - фото Poly Haven granite_tile_04 */
-  cobble: ['cobble', { ts: 0.5, ns: 1.2, rk: 0.95, tint: '#e0d6c8' }], grass: ['grass', { ts: 0.33, ns: 0.9, rk: 1.0, tint: '#a9c48e' }],
-  conc: ['concrete', { ts: 0.2, ns: 0.8, rk: 0.95, tint: '#e2e2e6' }], paved: ['concrete', { ts: 0.2, ns: 0.8, rk: 0.95, tint: '#cfcfd4' }],
-  granite: ['granite', { ts: 0.45, ns: 1.0, rk: 0.95, tint: '#d8ccc4' }], curb: ['granite', { ts: 0.9, ns: 1.0, rk: 0.95, tint: '#d6d2ce' }], path: ['granite', { ts: 1.1, ns: 0.7, rk: 1.0, tint: '#c99a84' }] }; // дорожки садов - красная гранитная крошка
-/* 7.18: фото-материалы (камень Пассажа, ливнёвки, люки): карты ставятся, когда загрузились текстуры */
-var PHOTO = [];
-function photoReg(m, key, rep) { PHOTO.push([m, key, rep]); if (TEX_READY) applyPhoto(m, TEX[key], rep); }
-function applyTextures() {
-  if (!TEX_READY) return;
-  PHOTO.forEach(function (p) { applyPhoto(p[0], TEX[p[1]], p[2]); });
-  var facs = FMAT.concat(FAC_RACE ? [FAC_RACE] : [], FAC_SPB && PBR ? [FAC_SPB] : []);
-  if (TEX.facade && TEX.facade.a && TEX.facade.n) {
-    FAC_U.uFD.value = TEX.facade.n;
-    if (TEX.peel && TEX.peel.a) FAC_U.uPL.value = TEX.peel.a; // 7.18
-    facs.forEach(function (m) { m.map = TEX.facade.a; var c = BATCH_MATS.get(m); if (c) c.map = TEX.facade.a; });
-  }
-  facs.forEach(function (m) { facadeTexture(m, TEX.plaster); });
-  stoneTexture(TEX.plaster, TEX.granite); // этап 7.12: камень знаковых зданий
-  applyTreeTex();
-  if (!RW.gm) return;
-  for (var k in TEXSET) { var m = RW.gm[k], d = TEXSET[k]; if (!m) continue; groundTexture(m, TEX[d[0]], d[1]); var c = BATCH_MATS.get(m); if (c) c.color.copy(m.color); }
-}
-function perfMatFix(sc) {
-  if (!sc || !PFX.done) return;
-  if (!PFX.dInst) { PFX.dInst = new THREE.MeshDepthMaterial(); PFX.dInstC = new THREE.MeshDepthMaterial(); PFX.dBatch = new THREE.MeshDepthMaterial(); PFX.dBatchC = new THREE.MeshDepthMaterial(); PFX.dSkin = new THREE.MeshDepthMaterial(); }
-  var box = PFX.box || (PFX.box = new THREE.Box3()), sz = PFX.sz || (PFX.sz = new THREE.Vector3());
-  sc.traverse(function (o) {
-    if (!o.isMesh || PFX.done.has(o)) return;
-    PFX.done.add(o);
-    var m = o.material, g = o.geometry;
-    if (m && !Array.isArray(m) && m.transparent && m.side === THREE.DoubleSide && PFX.mat.get(m) !== 0 && g && g.attributes && g.attributes.position) {
-      var flat = false;
-      if (!o.isSkinnedMesh && (g.boundingBox || g.attributes.position.array)) { if (!g.boundingBox) g.computeBoundingBox(); box.copy(g.boundingBox).getSize(sz); var mx = Math.max(sz.x, sz.y, sz.z), mn = Math.min(sz.x, sz.y, sz.z); flat = mx > 0 && mn <= mx * 0.02; }
-      if (flat) { if (!m.forceSinglePass && !PFX.mat.has(m)) { m.forceSinglePass = true; PFX.mat.set(m, 1); PFX.n1++; } } // плоское - один проход
-      else { if (PFX.mat.get(m) === 1) m.forceSinglePass = false; PFX.mat.set(m, 0); } // материал есть и у объёмного - как было
-    }
-    if (o.castShadow && o.customDepthMaterial === undefined && m && !Array.isArray(m) && !(m.alphaTest > 0) && !m.alphaMap && !m.displacementMap && !m.alphaToCoverage && !(m.clippingPlanes && m.clippingPlanes.length)) {
-      var d = o.isInstancedMesh ? (o.instanceColor ? PFX.dInstC : o.morphTexture ? null : PFX.dInst) : o.isBatchedMesh ? (o._colorsTexture ? PFX.dBatchC : PFX.dBatch) : o.isSkinnedMesh ? (g && g.morphAttributes && g.morphAttributes.position ? null : PFX.dSkin) : null; // с цветом экземпляров - своя программа
-      if (d) { o.customDepthMaterial = d; PFX.n2++; }
-    }
-  });
-}
-/* 11 (оптимизация): город (всё, что построено до машин и людей) - тысячи объектов, three каждый кадр заново собирал им матрицы
-   из положения/поворота/масштаба и перемножал с родителем. Здесь им выключается автообновление матрицы, а раз в кадр (перед отрисовкой)
-   сравниваются 10 чисел положения/поворота/масштаба со снимком: сдвинули (мост, небо за камерой, фонарь) - матрица пересчитывается
-   в этом же кадре, как раньше. Подвижное (userData.dyn) и кости не трогаем. */
-var SFZ = { list: [], snap: null };
-function spotSync(R) {
-  var M = R.G, sp = M && M.spot, A = M && M.spotA; if (!sp || !A) return;
-  var vis = true, o = A[0]; for (; o; o = o.parent) { if (!o.visible) { vis = false; break; } if (!o.parent) break; }
-  if (!vis || o !== R.scene) { sp.intensity = 0; return; } // машина скрыта - яркость 0 (свет не выключаем)
-  A[0].updateWorldMatrix(true, false); A[1].updateWorldMatrix(true, false);
-  sp.position.setFromMatrixPosition(A[0].matrixWorld); sp.target.position.setFromMatrixPosition(A[1].matrixWorld); sp.target.updateMatrixWorld();
-}
-/* 11 (оптимизация): у пачек (BatchedMesh: дома, знаковые места, поток машин, детали фасадов) геометрия после сборки не меняется -
-   после загрузки в видеокарту массивы вершин в памяти JS не нужны (~40 МБ). Только телефон (Telegram на iPhone выгружает тяжёлую
-   страницу). Потерю контекста WebGL страница с освобождёнными массивами пережить не может - тогда перезагрузка (онлайн вернёт в комнату, 6.4). */
-function freeOnUpload(sc) {
-  var drop = function () { this.array = null; }, n = 0;
-  sc.traverse(function (o) {
-    if (!o.isBatchedMesh || !o.geometry) return;
-    var GI = o._geometryInfo || [], bb = new THREE.Box3(), bs = new THREE.Sphere(); // рамки частей пачки three считает лениво по вершинам - считаем сейчас, пока вершины есть
-    for (var i = 0; i < GI.length; i++) if (GI[i] && GI[i].active !== false && GI[i].count > 0) { o.getBoundingBoxAt(i, bb); o.getBoundingSphereAt(i, bs); }
-    var g = o.geometry; for (var k in g.attributes) { g.attributes[k].onUpload(drop); n++; } // индекс не трогаем: BatchedMesh читает его тип каждый кадр
-  });
-  if (n && !RW.ctxReload) { RW.ctxReload = true; renderer.domElement.addEventListener('webglcontextrestored', function () { try { if (RACE.active && !RACE.solo) netSessSave(); } catch (e) { /* */ } location.reload(); }); }
-}
-function staticFreeze(sc) {
-  var L = [];
-  (function walk(o, dyn) {
-    for (var i = 0; i < o.children.length; i++) { var c = o.children[i], d = dyn || !!(c.userData && c.userData.dyn) || c.isBone || c.isCamera || c.isLight;
-      if (!d && c.matrixAutoUpdate) L.push(c);
-      walk(c, d); }
-  })(sc, false);
-  var S = new Float32Array(L.length * 10);
-  for (var k = 0; k < L.length; k++) { var o = L[k]; o.updateMatrix(); o.matrixAutoUpdate = false; sfzPut(S, k * 10, o); }
-  SFZ.list = L; SFZ.snap = S;
-}
-function sfzPut(S, j, o) { var p = o.position, q = o.quaternion, z = o.scale; S[j] = p.x; S[j + 1] = p.y; S[j + 2] = p.z; S[j + 3] = q.x; S[j + 4] = q.y; S[j + 5] = q.z; S[j + 6] = q.w; S[j + 7] = z.x; S[j + 8] = z.y; S[j + 9] = z.z; }
-function staticCheck() {
-  var L = SFZ.list, S = SFZ.snap, f = Math.fround;
-  for (var k = 0, j = 0; k < L.length; k++, j += 10) {
-    var o = L[k], p = o.position, q = o.quaternion, z = o.scale;
-    if (S[j] !== f(p.x) || S[j + 1] !== f(p.y) || S[j + 2] !== f(p.z) || S[j + 3] !== f(q.x) || S[j + 4] !== f(q.y) || S[j + 5] !== f(q.z) || S[j + 6] !== f(q.w) || S[j + 7] !== f(z.x) || S[j + 8] !== f(z.y) || S[j + 9] !== f(z.z)) { o.updateMatrix(); sfzPut(S, j, o); }
-  }
-}
-/* 7.18: планарные отражения - перед основным проходом (post.js POST.pre); раз в 3 с метим землю, тени-пятна, полосы бликов и дождь слоем NOMIR */
-function mirrorTag(sc) {
-  // в зеркальный проход - только крупное: дома и потоки машин (пачки), кузова, небо, неон, дымка фонарей, дальние кварталы, стена Пассажа;
-  // земля и всё мелкое (детали патрульных, мигалки, колёса, фонари, деревья, знаки, люди) - в слое NOMIR: в лужах не разглядеть, а вызовов - десятки
-  sc.traverse(function (o) {
-    if (!o.isMesh && !o.isLine && !o.isPoints && !o.isSprite) return;
-    if (o.isSprite && o.layers.mask === 2) return; // одиночные ореолы слоя 1 - их рисует GlowBatch, зеркальная камера слой 1 не видит
-    var m = o.material, keep = !o.userData.nomir && !isGroundLike(m) && !(CM && m === CM.sh) && !(m && m.uniforms && m.uniforms.uMask) && RACE.rain !== o
-      && (o.isBatchedMesh || o.isPoints || (m && m.isShaderMaterial) || (m && m.isMeshPhysicalMaterial && !o.isInstancedMesh) || /^passage-(wall|orn)$/.test(o.name));
-    if (!keep) o.layers.set(NOMIR);
-  });
-}
-/* 7.18: HDRI-окружение (Poly Haven) - ночь и рассвет белых ночей; мир гонки ждёт ночное до 8 с, иначе процедурное (bakeEnv) */
-var LAMP_BULB = null; // 9.5: лампа фонаря - днём не горит
-var DAY = { on: false, glow: 1 }; // 9.5: днём ореолы фар и мигалок слабее, пятно фар на асфальте не видно
-var cam = { x: 0, y: 3.9, shake: 0 };
-function resize() {
-  var w = window.innerWidth, h = window.innerHeight;
-  if (POST.composer) resizePost(w, h); else renderer.setSize(w, h, false);
-  camera.aspect = w / h; camera.userData.baseFov = w / h < 1 ? 80 : 62; camera.updateProjectionMatrix();
-}
-
-var MATS = {};
-function mat(color, o) {
-  return toon(color, o);
-}
-function emis(color, k) { return mat(color, { emissive: color, emissiveIntensity: k || 1.2 }); }
-function canvasTex(w, h, draw) {
-  var c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
-  var t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = THREE.Texture.DEFAULT_ANISOTROPY; return t;
-}
-var TEXCACHE = {};
-function cachedTex(key, fn) { if (!TEXCACHE[key]) TEXCACHE[key] = fn(); return TEXCACHE[key]; }
-function textTex(lines, bg, fg, w, h, font) {
-  var key = JSON.stringify([lines, bg, fg, w, h, font]); if (TEXCACHE[key]) return TEXCACHE[key];
-  return TEXCACHE[key] = canvasTex(w || 256, h || 128, function (c, W, H) {
-    if (bg) { c.fillStyle = bg; c.fillRect(0, 0, W, H); }
-    c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle';
-    for (var i = 0; i < lines.length; i++) { c.font = (i === 0 ? '800 ' : '700 ') + (font || 44) / (i ? 1.6 : 1) + 'px Unbounded, Inter, sans-serif'; c.fillText(lines[i], W / 2, H / 2 + (i - (lines.length - 1) / 2) * (font || 44) * 0.95); }
-  });
-}
-
-/* --- скруглённая геометрия --- */
-var GC = {};
-function RBox(w, h, d, r, s) {
-  s = s || 3; r = Math.max(0.002, Math.min(r, w / 2 - 0.001, h / 2 - 0.001, d / 2 - 0.001));
-  var key = 'rb' + [w, h, d, r, s].join('_'); if (GC[key]) return GC[key];
-  var n = 2 * s + 1, geo = new THREE.BoxGeometry(1, 1, 1, n, n, n);
-  var pos = geo.attributes.position, nor = geo.attributes.normal, hs = [w / 2, h / 2, d / 2], v = [0, 0, 0], p = [0, 0, 0], dl = [0, 0, 0];
-  for (var i = 0; i < pos.count; i++) {
-    v[0] = pos.getX(i); v[1] = pos.getY(i); v[2] = pos.getZ(i);
-    var len = 0;
-    for (var a = 0; a < 3; a++) {
-      var j = Math.round((v[a] + 0.5) * n), H = hs[a];
-      var c = j <= s ? -H + r * j / s : H - r + r * (j - s - 1) / s;
-      var inner = clamp(c, -(H - r), H - r); p[a] = inner; dl[a] = c - inner; len += dl[a] * dl[a];
-    }
-    len = Math.sqrt(len);
-    if (len > 1e-6) { for (a = 0; a < 3; a++) p[a] += dl[a] / len * r; nor.setXYZ(i, dl[0] / len, dl[1] / len, dl[2] / len); }
-    pos.setXYZ(i, p[0], p[1], p[2]);
-  }
-  pos.needsUpdate = true; nor.needsUpdate = true; geo.computeBoundingSphere(); geo.computeBoundingBox();
-  geo.userData.shared = true; return GC[key] = geo;
-}
-function CapG(r, l) { var k = 'cap' + r + '_' + l; if (!GC[k]) { GC[k] = new THREE.CapsuleGeometry(r, l, 8, 16); GC[k].userData.shared = true; } return GC[k]; }
-function SphG(r, w, h, ts, tl) { var k = 'sph' + [r, w, h, ts, tl].join('_'); if (!GC[k]) { GC[k] = new THREE.SphereGeometry(r, w || 24, h || 16, 0, Math.PI * 2, ts || 0, tl || Math.PI); GC[k].userData.shared = true; } return GC[k]; }
-function CylG(rt, rb, h, s) { var k = 'cyl' + [rt, rb, h, s].join('_'); if (!GC[k]) { GC[k] = new THREE.CylinderGeometry(rt, rb, h, s || 20); GC[k].userData.shared = true; } return GC[k]; }
-function TorG(R, t, a) { var k = 'tor' + [R, t, a].join('_'); if (!GC[k]) { GC[k] = new THREE.TorusGeometry(R, t, 12, 32, a || Math.PI * 2); GC[k].userData.shared = true; } return GC[k]; }
-function ConeG(r, h) { var k = 'cone' + r + '_' + h; if (!GC[k]) { GC[k] = new THREE.ConeGeometry(r, h, 20); GC[k].userData.shared = true; } return GC[k]; }
-function mesh(geo, m, x, y, z, parent, name) { var o = new THREE.Mesh(geo, m); o.position.set(x || 0, y || 0, z || 0); o.castShadow = true; o.receiveShadow = true; if (name) o.name = name; if (parent) parent.add(o); return o; }
-function rbox(w, h, d, r, m, x, y, z, parent, name) { return mesh(RBox(w, h, d, r), m, x, y, z, parent, name); }
-function grp(parent, x, y, z, name) { var g = new THREE.Group(); g.position.set(x || 0, y || 0, z || 0); if (name) g.name = name; if (parent) parent.add(g); return g; }
-var GLOWM = {};
-function glow(color, size, parent, op, name, own) {
-  var key = color + '_' + (op || 0.8), m;
-  if (own) m = new THREE.SpriteMaterial({ map: GLOW, color: color, transparent: true, opacity: op || 0.8, blending: THREE.AdditiveBlending, depthWrite: false });
-  else { if (!GLOWM[key]) { GLOWM[key] = new THREE.SpriteMaterial({ map: GLOW, color: color, transparent: true, opacity: op || 0.8, blending: THREE.AdditiveBlending, depthWrite: false }); GLOWM[key].userData.cached = true; } m = GLOWM[key]; }
-  var s = new THREE.Sprite(m); s.scale.set(size, size, 1); if (name) s.name = name; if (parent) parent.add(s); return s;
-}
-function shadowsOn(g) { g.traverse(function (o) { if (o.isMesh && !(o.material && o.material.transparent)) { o.castShadow = true; } }); return g; }
-
 /* ================= ЛЮДИ ================= */
 /* 9.2: людей из цилиндров, сфер и капсул больше нет. personSlot - место под человека: в него садится настоящая модель (.glb,
    Microsoft Rocketbox, chars/models.js) в позе клипа, как только модели загрузятся (personSlotsFill). До этого - пусто. */
@@ -525,7 +320,7 @@ function personSlotFill(sl) {
     }
   } catch (e) { if (window.console) console.error('personSlot', e); }
 }
-function personSlotsFill() { PSLOTS.forEach(personSlotFill); }
+export function personSlotsFill() { PSLOTS.forEach(personSlotFill); }
 function buildPerson(o) { return personSlot(o && o.model); }
 
 /* ================= ВАЗ-2104 ================= */
@@ -830,10 +625,10 @@ function prewarm() {
 
 /* ================= ГОРОД (все кварталы собираются заранее) ================= */
 var FACADES = ['#e8c26a', '#d9a6a0', '#a9c2d4', '#c9d6b0', '#e6d3b3', '#b9a7c9', '#e0b48a', '#9fb8a8'];
-var FAC_RACE = null, ROOF_M = [], FAC_SPB = null, ROOF_SPB = null; // SPB: дома Петербурга кусками, цвет - в вершинах
+export var FAC_RACE = null, ROOF_M = [], FAC_SPB = null, ROOF_SPB = null; // SPB: дома Петербурга кусками, цвет - в вершинах
 function facCol(a, b) { return SPB_COLS[Math.floor(rwHash(a * 3 + 1, b * 7 + 2) * SPB_COLS.length)]; }
 var SIGNS = [['ПЫШКИ', '#ff4f8b'], ['ШАВЕРМА', '#ffd23f'], ['24 ЧАСА', '#3bd1ff'], ['ПРОДУКТЫ', '#7CFF4F'], ['КОФЕ', '#ff9a3c'], ['АПТЕКА', '#38f28b'], ['ПАКЕТЫ', '#ffd23f'], ['ЧЕБУРЕЧНАЯ', '#ff6a3d']];
-var FMAT = [], SIGNM = [];
+export var FMAT = [], SIGNM = [];
 var FAC_PLACE = null; // 1x1 штукатурка до загрузки атласа фасадов
 function makeFacadeMat(col, seed) {
   if (PBR) {
@@ -1059,7 +854,7 @@ function buildNetMesh() {
   glow('#c8b6ff', 2.2, g, 0.5);
   scene.add(g); return g;
 }
-function toon(color, o) {
+export function toon(color, o) {
   o = Object.assign({}, o || {});
   var key = 'm' + color + JSON.stringify(o);
   if (!MATS[key]) { MATS[key] = litMat(Object.assign({ color: color }, o)); MATS[key].userData.cached = true; }
@@ -1569,7 +1364,7 @@ function netKeyedNow(f) { // хост: подпись игрока верна - 
    комнаты, номер сообщений и своя машина сохраняются; игра открылась в течение 30 с - тот же игрок возвращается в ту же гонку
    (остальные ждут его 16 с, как при обрыве сети) или в лобби комнаты. Сетевые сообщения те же - работает и со старыми версиями. */
 var RJ_KEY = 'gegich_rj';
-function netSessSave() {
+export function netSessSave() {
   if (!NET.code || !(NET.inRoom || NET.host) || !NET.id || !NET.timers.length) return; // комната работает (её таймеры идут; вышли - netReset их снял)
   var o = { v: 1, at: Date.now(), code: NET.code, id: NET.id, nick: NET.nick, host: !!NET.host, hostId: NET.hostId, ep: NET.ep, rk: NET.rk, hrk: NET.hrk, hlv: NET.hlv,
     mode: NET.mode, roster: NET.roster, seq: NET.seq, K: NET.K ? b64(NET.K) : null, race: null, coop: NET.coop ? 1 : 0 };
@@ -1983,7 +1778,7 @@ function layoutMode() {
   if (c !== CMP) { CMP = c; document.body.classList.toggle('cmp', c); var ab = document.getElementById('abil'); if (ab) Array.prototype.forEach.call(ab.children, function (b) { b.innerHTML = ''; }); }
   document.body.classList.toggle('fs', !!(document.fullscreenElement || document.webkitFullscreenElement || (TGA && TGA.isFullscreen)));
 }
-var TGA = null;
+export var TGA = null;
 function tgSafe() {
   if (!TGA) return;
   var a = TGA.safeAreaInset || {}, c = TGA.contentSafeAreaInset || {}, st = document.documentElement.style;
@@ -2005,7 +1800,6 @@ function tgInit() {
     tgSafe();
   } catch (e) {}
 }
-function hap(k) { if (!PREF.vibro) return; try { if (TGA && TGA.HapticFeedback) TGA.HapticFeedback.impactOccurred(k || 'light'); else if (navigator.vibrate) navigator.vibrate(k === 'heavy' ? 40 : 18); } catch (e) {} }
 function goFullscreen() {
   if (TGA) { try { if (TGA.isVersionAtLeast && TGA.isVersionAtLeast('8.0') && !TGA.isFullscreen) TGA.requestFullscreen(); } catch (e) {} return; }
   if (!IS_TOUCH) return;
@@ -2030,7 +1824,6 @@ var REASONS = {
   barrier: 'Врезался в ограждение. Надо было прыгать.',
   arch: 'Не сделал подкат под ремонтом.'
 };
-var $ = function (id) { return document.getElementById(id); };
 
 var GEG, CAR, LIGHT, HEMI, GUARD;
 var Game = {
@@ -3135,7 +2928,7 @@ function updSnd() { sndBtn.classList.toggle('off', !Snd.on); }
    ГОНКА v3: БОЛЬШАЯ ОТКРЫТАЯ КАРТА - порт с причалами, центр с кольцами,
    бульвар, огромный парк с озёрами в кольцевой, окраины. Всё мелкое - ломается.
    ===================================================================== */
-var RW = {
+export var RW = {
   W: 18, CW: 9, built: false, LIMX: 430, LIMZ: 268, LIM: 430, canalEnd: -141,
   GX: [-268, -200, -130, -60, 10], GZ: [-245, -165, -85, -20, 20, 85, 165, 245],
   PC: [225, 0], PR: 165, PIERS: [-205, -125, 60, 140, 215],
@@ -3817,7 +3610,7 @@ function rwBuild(sc) {
   var water = PBR ? waterMat(3000 / 16) : new THREE.MeshPhongMaterial({ color: '#2b5f86', emissive: '#0d2236', shininess: 90, specular: '#9fd0ff', transparent: true, opacity: 0.92 });
   var whiteM = mat('#eeeeee', { emissive: '#777777', emissiveIntensity: 0.25 });
   RW.mats = { roof: mat('#4a4458'), trim: mat('#f4e8c8'), white: whiteM };
-  if (MAPID === 'spb' && !SPB.data) MAPID = 'old'; // карта не загрузилась - играем на старой (и в старых комнатах)
+  if (MAPID === 'spb' && !SPB.data) set_MAPID('old'); // карта не загрузилась - играем на старой (и в старых комнатах)
   if (MAPID === 'spb') rwBuildSpb(sc, bt, whiteM);
   else {
   rwLayout(); rwBuildGraph();
@@ -4373,7 +4166,7 @@ function grassTick(cam, sc) {
   }
   GRASSF.f.update(cam);
 }
-function applyTreeTex() {
+export function applyTreeTex() {
   var tw = TEX.twig && TEX.twig.a, bk = TEX.bark && TEX.bark.a;
   if (TREE_TEX.barkM && bk) { bk.repeat.set(1, 1); TREE_TEX.barkM.map = bk; TREE_TEX.barkM.needsUpdate = true; }
   if (TREE_TEX.leafM && tw) { tw.wrapS = tw.wrapT = THREE.ClampToEdgeWrapping; tw.needsUpdate = true; [TREE_TEX.leafM, TREE_TEX.bushM, TREE_TEX.grassM].forEach(function (m) { if (m) { m.map = tw; m.needsUpdate = true; } }); if (GRASSF.f) GRASSF.f.setMap(tw); }
@@ -4449,7 +4242,7 @@ function racePropKinds() {
     { id: 'fence', r: 1.3, y: 0.6, slow: 0.93, parts: [[G([{ geo: boxG(3, 0.08, 0.06), y: 0.25 }, { geo: boxG(3, 0.08, 0.06), y: -0.25 }, { geo: boxG(0.1, 1.2, 0.1), x: -1.45 }, { geo: boxG(0.1, 1.2, 0.1), x: 1.45 }, { geo: boxG(0.08, 1.1, 0.04), x: -0.75 }, { geo: boxG(0.08, 1.1, 0.04) }, { geo: boxG(0.08, 1.1, 0.04), x: 0.75 }]), mat('#e8e2d0')]] },
     { id: 'barrier', r: 1.1, y: 0.45, slow: 0.84, dmg: 3, parts: [[boxG(2.2, 0.9, 0.6), mat('#c9c3bb')], [G([{ geo: boxG(2.22, 0.16, 0.62), y: 0.18 }]), mat('#e63946')]] },
     { id: 'pump', r: 0.6, y: 0.8, slow: 0.86, dmg: 2, parts: [[RBox(0.8, 1.6, 0.6, 0.08), mat('#e63946')]] },
-    { id: 'lamp', r: 0.4, top: 1, slow: 0.88, dmg: 2, lines: ['МИНУС ФОНАРЬ!', 'СВЕТ ВЫРУБИЛ!', 'ЖКХ ЗАПЛАЧЕТ!'], parts: [[G([{ geo: CylG(0.08, 0.12, 5.2, 8), y: 2.6 }, { geo: boxG(0.08, 0.08, 1.05), y: 5.12, z: 0.5 }]), dark], [G([{ geo: SphG(0.22, 10, 8), y: 5.12, z: 1.0 }]), (LAMP_BULB = emis('#ffc890', 2.6), LAMP_BULB.userData.bulb = 1, LAMP_BULB)]] },
+    { id: 'lamp', r: 0.4, top: 1, slow: 0.88, dmg: 2, lines: ['МИНУС ФОНАРЬ!', 'СВЕТ ВЫРУБИЛ!', 'ЖКХ ЗАПЛАЧЕТ!'], parts: [[G([{ geo: CylG(0.08, 0.12, 5.2, 8), y: 2.6 }, { geo: boxG(0.08, 0.08, 1.05), y: 5.12, z: 0.5 }]), dark], [G([{ geo: SphG(0.22, 10, 8), y: 5.12, z: 1.0 }]), (set_LAMP_BULB(emis('#ffc890', 2.6)), LAMP_BULB.userData.bulb = 1, LAMP_BULB)]] },
     // 7.16: светофор (секции горят по циклу - TLM в game.js) и чугунное пешеходное ограждение (секция 2,5 м)
     { id: 'tlight', r: 0.35, top: 1, slow: 0.9, dmg: 2, lines: ['СВЕТОФОР СНЕСЁН!', 'ЗЕЛЁНЫЙ НАВСЕГДА!', 'ГИБДД ЗАПЛАЧЕТ!'], parts: [[G([{ geo: CylG(0.07, 0.085, 3.5, 8), y: 1.75 }, { geo: boxG(0.36, 1.02, 0.26), y: 3.0, z: 0.05 }, { geo: boxG(0.52, 1.2, 0.03), y: 3.0, z: -0.09 },
       { geo: boxG(0.3, 0.05, 0.16), y: 3.36, z: 0.24 }, { geo: boxG(0.3, 0.05, 0.16), y: 3.05, z: 0.24 }, { geo: boxG(0.3, 0.05, 0.16), y: 2.74, z: 0.24 }]), mat('#23262a', { roughness: 0.55, metalness: 0.4 })],
@@ -4481,7 +4274,6 @@ var RABIL = {
 // [порог здоровья для чужой машины, деталь, порог для своей и бота] - у своих детали отлетают по месту удара (carImpact), это запасной путь (пули, взрывы)
 var DETACH = [[88, 'mirror', 50], [84, 'mirrorR', 46], [72, 'bumpF', 40], [62, 'hood', 32], [52, 'doorL', 28], [48, 'glass', 26], [40, 'bumpR', 22], [36, 'rack', 18], [28, 'trunk', 14], [18, 'doorR', 10], [10, 'packet', 9], [30, 'hlL', 16], [30, 'hlR', 12], [26, 'tlL', 15], [26, 'tlR', 11]];
 var DETACH_SET = { mirror: 1, bumpF: 1, bumpR: 1, rack: 1, packet: 1, hood: 1, trunk: 1, doorL: 1, doorR: 1 };
-function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
 
 /* ---------- модели ---------- */
 function mergeModel(root, keepFn) {
@@ -4650,7 +4442,7 @@ function hlConeTex() { // 7.16: мягкое пятно фар на асфаль
    Кузов машины игрока и полиции - один меш (детали отрываются схлопыванием своих вершин, вмятины продавливают
    их же), огни - второй (стоп-сигналы ярче при торможении), стёкла - третий, номера и надписи - четвёртый,
    колёса - один InstancedMesh. Было 20-35 вызовов отрисовки на машину, стало 6-8. */
-var CM = null;
+export var CM = null;
 function carM() {
   if (CM) return CM;
   CM = carMats(PBR, CLEARCOAT, 1); CM.dec.map = decalAtlas(); pplRifle(CM.body); // 7.17: автомат героев - кузовной материал
@@ -4999,7 +4791,7 @@ function pruneShadowCasters(root) {
   return n;
 }
 /* ---------- сам режим ---------- */
-var RACE = {
+export var RACE = {
   active: false, built: false, keys: {}, tc: {}, camMode: 0, camYaw: 0, camPitch: 0, camZoom: 1, camIdle: 0,
   prepare: function () { while (!this.built) this.prepNext(); },
   prepNext: function () {
@@ -5099,7 +4891,7 @@ var RACE = {
       var tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTex(['ВАСЯ НАРКОМАН'], 'rgba(20,20,30,0.75)', '#ffd23f', 512, 96, 44), depthTest: false })); tag.scale.set(3.2, 0.6, 1); tag.position.y = 2.45; vh.root.add(tag);
       vh.root.refs = { wbag: bag }; ['armL', 'armR', 'legL', 'legR', 'head', 'upper', 'pelvis'].forEach(function (k) { vh.root.refs[k] = new THREE.Object3D(); }); V.m = vh.root; V.h = vh;
       // меню: новый Гегич вместо большеголового
-      if (!MENU_HERO) { MENU_HERO = pplHero('gegich'); MENU_HERO.root.scale.setScalar(1.32); MENU_HERO.gun = false; MENU_HERO.menuI = -1; MENU_HERO.menuT = 0; scene.add(MENU_HERO.root); MENU_HERO.root.visible = false; heroLook(MENU_HERO, PROFILE.PROF.gar.look); }
+      if (!MENU_HERO) { set_MENU_HERO(pplHero('gegich')); MENU_HERO.root.scale.setScalar(1.32); MENU_HERO.gun = false; MENU_HERO.menuI = -1; MENU_HERO.menuT = 0; scene.add(MENU_HERO.root); MENU_HERO.root.visible = false; heroLook(MENU_HERO, PROFILE.PROF.gar.look); }
       // прогрев шейдеров: герои и толпа видимы на время prepGpu
       this.warmP = [pplHero('gegich'), pplHero('cop')];
       this.warmP.forEach(function (h, i) { h.root.position.set(i * 2, -50, 0); h.gun = true; h.update(0.01); sc.add(h.root); });
@@ -10582,76 +10374,12 @@ function milShot(R, V, dmg, boom) {
 }
 
 /* запуск: исполняемый код всех модулей строго в исходном порядке */
-/* 7.19: антиалиасинг бликов (Kaplanyan/Tokuyoshi): если нормаль (с картой рельефа) быстро меняется от пикселя к пикселю - на мокром
-   асфальте, плитке, камне, лаке вдали - шероховатость поднимается на дисперсию нормали в пикселе. Иначе узкие блики фонарей «искрят» и мерцают при движении. */
-THREE.ShaderChunk.lights_physical_fragment = THREE.ShaderChunk.lights_physical_fragment.replace('material.roughness = min( material.roughness, 1.0 );',
-  '{ vec3 sdu = dFdx( normal ), sdv = dFdy( normal ); float sk = min( 0.5 * ( dot( sdu, sdu ) + dot( sdv, sdv ) ), 0.18 ); material.roughness = sqrt( min( material.roughness * material.roughness + sk, 1.0 ) ); }\nmaterial.roughness = min( material.roughness, 1.0 );');
-/* 7.19: камера теней луны ходит за машиной шагами в один тексель карты теней (в осях света) - иначе края теней «плывут» и мерцают при движении */
-SUN_OFF = new THREE.Vector3(-35, 70, 28); SUN_Z = SUN_OFF.clone().normalize(); SUN_X = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), SUN_Z).normalize(); SUN_Y = new THREE.Vector3().crossVectors(SUN_Z, SUN_X); SUN_T = new THREE.Vector3();
-/* 7.18: рассеянный свет HDRI-окружения слабее отражённого (ночью стены освещают фонари, а не небо), блики и отражения - в полную силу */
-/* 9.5: днём небо светит в полную силу - ослабление рассеянного света окружения убрано (ночь теперь только по R.weatherForce) */
-/* 9.5: дымка перспективы как FogExp2 (плотнее к горизонту, мягкое начало), но на прежних fogNear/fogFar - свои шейдеры
-   (дальние кварталы, неон, частицы) и культинг по дальности продолжают работать с near/far */
-THREE.ShaderChunk.fog_fragment = THREE.ShaderChunk.fog_fragment.replace('float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );',
-  'float fogD = max( vFogDepth - fogNear, 0.0 ) / max( fogFar - fogNear, 1.0 ); float fogFactor = max( 1.0 - exp( - fogD * fogD * 1.4 ), smoothstep( 0.8, 1.0, fogD ) );');
-Load.set('code', 'ok'); Load.set('city', 'run'); Load.tip();
-/* этап 2.5: карта - центр Петербурга по OpenStreetMap (1:1); старая выдуманная карта - #map=old */
-MAPID = /[#&]map=old\b/.test(location.hash) ? 'old' : 'spb'; SPB = { data: null, err: null };
-if (MAPID === 'spb') {
-  loadSpb().then(function (d) { SPB.data = d; }).catch(function (e) { SPB.err = e; if (window.console) console.error(e); });
-  (function () { var wl = document.querySelector('.ld-ln[data-s="world"] span'); if (wl) wl.textContent = 'Невский, дома и дворы'; })();
-}
-QL.init(); // пресет качества выбираем до создания рендера: от него зависит сглаживание
-/* этап 2: управление цветом включено, свет в физических единицах; множители - для перевода старых значений */
-LIGHT_K = 1; POINT_K = 4 * Math.PI; PBR = QL.Q.p.pbr; CLEARCOAT = !!QL.Q.p.clearcoat;
-GU.uLit.value = LOOK.menuLit;
+pre_init();
 document.addEventListener('visibilitychange', function () {
   if (!Snd.ctx) return;
   if (document.hidden) Snd.ctx.suspend(); else Snd.ctx.resume();
 });
-MOBILE = Math.min(window.innerWidth, window.innerHeight) < 600;
-
-renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('gl'), antialias: QL.Q.p.aa, powerPreference: 'high-performance', stencil: false });
-/* этап 4: персонажи Quaternius - грузятся параллельно с городом; не загрузились - остаются старые фигурки */
-PPL_T0 = performance.now(); MENU_HERO = null; modelStatusInit(PMODELS); pplLoad(renderer, QL.Q.id, PBR, QL.Q.p.skin).then(function () { if (PPL.ready) personSlotsFill(); }); // 9.2: модели людей .glb + индикатор загрузки
-renderer.setPixelRatio(QL.baseDpr());
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
-setupPost(renderer, QL.Q.p);
-THREE.Texture.DEFAULT_ANISOTROPY = renderer.capabilities.getMaxAnisotropy(); // 9.6: все текстуры - максимальная анизотропия видеокарты
-if (PBR) noiseTex(renderer.capabilities.getMaxAnisotropy());
-/* 11 (оптимизация): материалы, из-за которых three каждый кадр заново подбирал шейдер (getParameters + ключ программы ~3-4 КБ мусора
-   на вызов, ~40 вызовов в кадр). 1) прозрачные двусторонние плоские (пятна, колея, отметки): three рисует их двумя проходами - задняя
-   сторона, потом передняя, и каждый раз помечает материал изменённым. У плоской фигуры передняя и задняя стороны не перекрываются -
-   один проход даёт ту же картинку и на вызов отрисовки меньше. 2) тени: у всех теней один общий материал глубины, а объекты разного
-   вида (экземпляры, пачки, скелетные) переключают ему программу туда-обратно - даём каждому виду свой (те же программы, что и были). */
-PFX = { done: typeof WeakSet !== 'undefined' ? new WeakSet() : null, mat: typeof WeakMap !== 'undefined' ? new WeakMap() : null, dInst: null, dBatch: null, dSkin: null, t: -9, n1: 0, n2: 0 };
-POST.pre = function (sc, cam) {
-  if (!RW.mirror || sc !== RACE.scene || QL.Q.p.post < 2) { MIR.on.value = 0; return; } // пресет понизился - без отражений
-  var t = performance.now(); if (t - RW.mirT > 3000) { RW.mirT = t; mirrorTag(sc); }
-  // бюджет вызовов: кадры тяжёлые (погоня на 4-5 звёздах - много машин) больше секунды - отражения плавно гаснут, лёгкие две секунды - возвращаются
-  var heavy = (RW.mirLast || 0) - (MIR.k.value > 0.02 ? RW.mirror.calls : 0) > 230;
-  var dt = Math.min(0.25, (t - (RW.mirT0 || t)) / 1000); RW.mirT0 = t;
-  RW.mirH = Math.max(-2, Math.min(1, (RW.mirH || 0) + (heavy ? dt : -dt))); // секунды: тяжело 1 с - гасим, легко 2 с - включаем
-  MIR.k.value = Math.max(0, Math.min(1, MIR.k.value + (RW.mirH >= 1 ? -dt * 2 : (RW.mirH <= -2 ? dt * 1.5 : 0))));
-  if (MIR.k.value < 0.02) { MIR.on.value = 0; return; }
-  RW.mirror.update(sc, cam);
-};
-HDRI = { night: null, dawn: null, overcast_city: null, gold_city: null, sky: null, skyGold: null, pend: 0, t0: performance.now() };
-// 11: на телефоне пасмурное небо и HDRI ночи/пасмурного города не грузим (в игре всегда золотой час; это ~40 МБ памяти и секунды разбора),
-// а небо золотого часа - 2048x1024 вместо 4096x2048 (куб фона 1024 вместо 2048: ~130 МБ видеопамяти меньше)
-if (QL.Q.desktop) loadSky('overcast').then(function (t) { HDRI.sky = t; }); // 9.5: небо пасмурного дня
-loadSky('gold', QL.Q.desktop ? 0 : 2048).then(function (t) { HDRI.skyGold = t; }); // 9.7: ясное небо золотого часа (как в трейлерах GTA 6)
-if (PBR) (QL.Q.desktop ? ['gold_city', 'overcast_city', 'night', 'dawn'] : ['gold_city', 'dawn']).forEach(function (k) { HDRI.pend++; loadHdri(renderer, k).then(function (t) { HDRI[k] = t; HDRI.pend--; if (k === 'dawn' && t && scene.environment && !HDRI.menu) { HDRI.menu = 1; scene.environment = t; scene.environmentIntensity = LOOK.hdriMenu; } }); });
-if (!PBR) loadTextures(renderer, '512', ['twig', 'bark'], function () { applyTreeTex(); }); // этап 9: листва и кора нужны и на Низко
-if (PBR) loadTextures(renderer, QL.Q.p.post >= 2 ? '1k' : '512', ['asphalt', 'cobble', 'grass', 'concrete', 'granite', 'plaster', 'facade', 'bark', 'twig', 'slab', 'sandst', 'peel', 'grate', 'manhole'], function () { TEX_READY = true; applyTextures(); });
-renderer.shadowMap.enabled = QL.Q.p.shadows; renderer.shadowMap.type = THREE.PCFShadowMap;
-scene = new THREE.Scene();
-FOG = new THREE.Color('#8f6c88');
-scene.fog = new THREE.Fog(FOG, 32, 100);
-camera = new THREE.PerspectiveCamera(62, 16 / 9, 0.1, 500);
-window.addEventListener('resize', resize);
-GLOW = canvasTex(128, 128, function (c) { var g = c.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.3, 'rgba(255,255,255,0.45)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); });
+state_init();
 BUILDERS = {
   coin_coin: function () { return buildCoin('coin'); }, coin_gold: function () { return buildCoin('gold'); }, coin_neest: function () { return buildCoin('neest'); },
   belaz_00: function () { return buildBelaz(false, 0); }, belaz_01: function () { return buildBelaz(false, 1); }, belaz_10: function () { return buildBelaz(true, 0); }, belaz_11: function () { return buildBelaz(true, 1); },
