@@ -1,0 +1,736 @@
+{
+ "srcRev": "67f4f32",
+ "entry": "legacy/game.js",
+ "modules": [
+  {
+   "file": "game/boot/pre.js",
+   "about": "до игры: правки шейдеров three, солнце, карта, пресет качества, LOOK",
+   "ranges": [
+    [
+     1,
+     121
+    ]
+   ],
+   "stage": 1
+  },
+  {
+   "file": "game/audio/snd.js",
+   "about": "Snd - музыка меню и звуки (синтез)",
+   "ranges": [
+    [
+     122,
+     279
+    ]
+   ],
+   "stage": 6
+  },
+  {
+   "file": "game/state.js",
+   "about": "общие объекты: рендер, сцена, камера, материалы, текстуры, помощники геометрии",
+   "ranges": [
+    [
+     280,
+     498
+    ]
+   ],
+   "stage": 1,
+   "names": [
+    "pick",
+    "hap",
+    "$"
+   ]
+  },
+  {
+   "file": "game/oldmodes/runnermodels.js",
+   "about": "старый раннер: модели (Жига, БелАЗ, препятствия, арка, монеты), пул",
+   "ranges": [
+    [
+     526,
+     833
+    ],
+    [
+     1101,
+     1125
+    ]
+   ],
+   "stage": 7
+  },
+  {
+   "file": "game/world/facades.js",
+   "about": "фасады: палитра, материалы фасадов",
+   "ranges": [
+    [
+     834,
+     894
+    ]
+   ],
+   "stage": 5
+  },
+  {
+   "file": "game/oldmodes/runnercity.js",
+   "about": "старый раннер: кварталы, частицы, сетки",
+   "ranges": [
+    [
+     895,
+     1066
+    ]
+   ],
+   "stage": 7
+  },
+  {
+   "file": "game/render/toon.js",
+   "about": "материалы: litMat, paintMat, контур",
+   "ranges": [
+    [
+     1067,
+     1100
+    ]
+   ],
+   "stage": 6
+  },
+  {
+   "file": "game/render/sky.js",
+   "about": "небо и время суток",
+   "ranges": [
+    [
+     1126,
+     1170
+    ]
+   ],
+   "stage": 6
+  },
+  {
+   "file": "game/oldmodes/runnerdeaths.js",
+   "about": "старый раннер: надписи, смерти",
+   "ranges": [
+    [
+     1171,
+     1374
+    ]
+   ],
+   "stage": 7
+  },
+  {
+   "file": "game/net/transport.js",
+   "about": "онлайн: брокеры MQTT, отправка/приём, подпись, возврат после перезапуска",
+   "ranges": [
+    [
+     1375,
+     1640
+    ]
+   ],
+   "stage": 4
+  },
+  {
+   "file": "game/net/lobby.js",
+   "about": "онлайн: комната, состав, хост, лобби",
+   "ranges": [
+    [
+     1641,
+     2048
+    ]
+   ],
+   "stage": 4
+  },
+  {
+   "file": "game/net/racenet.js",
+   "about": "сеть в смене: состояние 'rs', досчёт, боты, приём сообщений (методы RACE)",
+   "ranges": [],
+   "stage": 4
+  },
+  {
+   "file": "game/core/game.js",
+   "about": "Game - экраны, главный цикл, меню; задания раннера",
+   "ranges": [
+    [
+     2049,
+     3150
+    ]
+   ],
+   "stage": 8
+  },
+  {
+   "file": "game/ui/input.js",
+   "about": "управление: клавиши, касания, кнопки",
+   "ranges": [
+    [
+     3151,
+     3244
+    ]
+   ],
+   "stage": 8
+  },
+  {
+   "file": "game/world/rw.js",
+   "about": "мир RW: склейка геометрии, пачки, столкновения, видимость",
+   "ranges": [
+    [
+     3245,
+     3618
+    ]
+   ],
+   "stage": 5
+  },
+  {
+   "file": "game/world/rwgraph.js",
+   "about": "мир: вода и земля, дорожный граф, светофоры, статичные пачки",
+   "ranges": [
+    [
+     3619,
+     3834
+    ]
+   ],
+   "stage": 5
+  },
+  {
+   "file": "game/world/rwbuild.js",
+   "about": "мир: сборка Петербурга, парковки, разметка, колея, отбойники",
+   "ranges": [
+    [
+     3835,
+     4224
+    ]
+   ],
+   "stage": 5
+  },
+  {
+   "file": "game/world/rwextras.js",
+   "about": "мир: старая карта (порт, парк, окраины), фонари и знаки, лужи, точки, мини-карта, мокрые места",
+   "ranges": [
+    [
+     4225,
+     4479
+    ]
+   ],
+   "stage": 5
+  },
+  {
+   "file": "game/world/props.js",
+   "about": "деревья, трава, ломаемые мелочи",
+   "ranges": [
+    [
+     4480,
+     4607
+    ]
+   ],
+   "names": [
+    "TLM",
+    "tlightTick",
+    "LAMP_BULB"
+   ],
+   "stage": 5
+  },
+  {
+   "file": "game/vehicles/vcmodel.js",
+   "about": "склейка моделей с цветами вершин, PBR из вершин",
+   "ranges": [
+    [
+     4608,
+     4788
+    ]
+   ],
+   "stage": 6
+  },
+  {
+   "file": "game/vehicles/carmodel.js",
+   "about": "машины: модели игрока, полиции, потока, отрыв деталей",
+   "ranges": [
+    [
+     4789,
+     4960
+    ]
+   ],
+   "stage": 6
+  },
+  {
+   "file": "game/vehicles/cardamage.js",
+   "about": "повреждения машин, пачки потока CarBatch, ореолы GlowBatch",
+   "ranges": [
+    [
+     4961,
+     5204
+    ]
+   ],
+   "stage": 6
+  },
+  {
+   "file": "game/render/rfx.js",
+   "about": "частицы, следы, обломки (обёртка GpuFx)",
+   "ranges": [
+    [
+     5205,
+     5270
+    ]
+   ],
+   "stage": 6
+  },
+  {
+   "file": "game/core/race.js",
+   "about": "RACE - смена: подготовка, старт, кадр, конец",
+   "ranges": [
+    [
+     5271,
+     6519
+    ]
+   ],
+   "stage": 8
+  },
+  {
+   "file": "game/world/traffic.js",
+   "about": "поток машин: маршруты, возрождение у игрока, скорость (методы RACE)",
+   "ranges": [],
+   "stage": 5
+  },
+  {
+   "file": "game/core/racectl.js",
+   "about": "звук машин в смене, отсчёт, запуск режимов, клавиши",
+   "ranges": [
+    [
+     6520,
+     6691
+    ]
+   ],
+   "stage": 8
+  },
+  {
+   "file": "game/oldmodes/extras.js",
+   "about": "старая погоня: Вася, бандиты, капсулы, задания, глюки",
+   "ranges": [
+    [
+     6692,
+     7312
+    ]
+   ],
+   "stage": 7
+  },
+  {
+   "file": "game/play/race3.js",
+   "about": "смена в городе: модели, подготовка, ввод, двери, пешком, стрельба (старая)",
+   "ranges": [
+    [
+     7313,
+     7643
+    ],
+    [
+     8018,
+     8095
+    ]
+   ],
+   "stage": 8
+  },
+  {
+   "file": "game/world/peds.js",
+   "about": "прохожие: тротуары, переходы, реакция",
+   "ranges": [
+    [
+     7644,
+     7798
+    ]
+   ],
+   "stage": 5
+  },
+  {
+   "file": "game/chars/peopleglue.js",
+   "about": "люди в игре: клипы прохожих, отрисовка толпы, игроки пешком, места водителей",
+   "ranges": [
+    [
+     499,
+     525
+    ],
+    [
+     7799,
+     7905
+    ]
+   ],
+   "stage": 6
+  },
+  {
+   "file": "game/oldmodes/ults.js",
+   "about": "старая погоня: ядерка, ульты",
+   "ranges": [
+    [
+     7906,
+     8017
+    ]
+   ],
+   "stage": 7
+  },
+  {
+   "file": "game/render/frame.js",
+   "about": "кадр смены: логика кадра, камера, HUD, фокус",
+   "ranges": [
+    [
+     8096,
+     8181
+    ]
+   ],
+   "stage": 6
+  },
+  {
+   "file": "game/ui/quality.js",
+   "about": "качество: настройки, FPS, тест",
+   "ranges": [
+    [
+     8182,
+     8286
+    ]
+   ],
+   "stage": 6
+  },
+  {
+   "file": "game/play/citycops.js",
+   "about": "клей с city.js: улицы, машины полиции",
+   "ranges": [
+    [
+     8287,
+     8312
+    ]
+   ],
+   "stage": 5
+  },
+  {
+   "file": "game/net/coop.js",
+   "about": "«Город вместе»: машины и полиция друзей, события, отсидка",
+   "ranges": [
+    [
+     8313,
+     8704
+    ]
+   ],
+   "stage": 4
+  },
+  {
+   "file": "game/oldmodes/babushka.js",
+   "about": "бабушка с корюшкой",
+   "ranges": [
+    [
+     8705,
+     8900
+    ]
+   ],
+   "stage": 7
+  },
+  {
+   "file": "game/boot/boot.js",
+   "about": "загрузка, прогрев видеокарты, облако, меню, пауза",
+   "ranges": [
+    [
+     8901,
+     9085
+    ]
+   ],
+   "stage": 8
+  },
+  {
+   "file": "game/render/weather.js",
+   "about": "погода, небо в куб, дождь, солнце",
+   "ranges": [
+    [
+     9086,
+     9195
+    ]
+   ],
+   "stage": 6
+  },
+  {
+   "file": "game/world/rwbridges.js",
+   "about": "разводные мосты в игре",
+   "ranges": [
+    [
+     9196,
+     9273
+    ]
+   ],
+   "stage": 5
+  },
+  {
+   "file": "game/oldmodes/rally.js",
+   "about": "пакетное ралли",
+   "ranges": [
+    [
+     9274,
+     9336
+    ]
+   ],
+   "stage": 7
+  },
+  {
+   "file": "game/garage/glue.js",
+   "about": "онбординг, шаверма, машина Гегича из гаража, гараж",
+   "ranges": [
+    [
+     9337,
+     9505
+    ]
+   ],
+   "stage": 6
+  },
+  {
+   "file": "game/sbx/core.js",
+   "about": "песочница: старт, ввод, кадр",
+   "ranges": [
+    [
+     9506,
+     9668
+    ]
+   ],
+   "stage": 3
+  },
+  {
+   "file": "game/sbx/shoot.js",
+   "about": "песочница: стрельба, РПГ, паника, урон игроку",
+   "ranges": [
+    [
+     9669,
+     9968
+    ]
+   ],
+   "stage": 3
+  },
+  {
+   "file": "game/sbx/foes.js",
+   "about": "песочница: враги",
+   "ranges": [
+    [
+     9969,
+     10097
+    ]
+   ],
+   "stage": 3
+  },
+  {
+   "file": "game/sbx/bots.js",
+   "about": "песочница: боты-игроки",
+   "ranges": [
+    [
+     10098,
+     10184
+    ]
+   ],
+   "stage": 3
+  },
+  {
+   "file": "game/sbx/hud.js",
+   "about": "песочница: HUD боя",
+   "ranges": [
+    [
+     10185,
+     10230
+    ]
+   ],
+   "stage": 3
+  },
+  {
+   "file": "game/sbx/net.js",
+   "about": "песочница: сеть",
+   "ranges": [
+    [
+     10231,
+     10322
+    ]
+   ],
+   "stage": 3
+  },
+  {
+   "file": "game/net/share.js",
+   "about": "общий мир онлайн и пассажир",
+   "ranges": [
+    [
+     10323,
+     10483
+    ]
+   ],
+   "stage": 2
+  },
+  {
+   "file": "game/sbx/dance.js",
+   "about": "танцы",
+   "ranges": [
+    [
+     10484,
+     10577
+    ]
+   ],
+   "stage": 2
+  },
+  {
+   "file": "game/sbx/mil.js",
+   "about": "военная техника",
+   "ranges": [
+    [
+     10578,
+     10904
+    ]
+   ],
+   "stage": 2
+  },
+  {
+   "file": "game/sbx/milbots.js",
+   "about": "техника: боты-стрелки, кадр, HUD, камера, звук, сеть",
+   "ranges": [
+    [
+     10905,
+     11054
+    ]
+   ],
+   "stage": 2
+  },
+  {
+   "file": "game/oldmodes/runner.js",
+   "about": "старый раннер: методы Game (бег, прыжки, препятствия, смерть, HUD)",
+   "ranges": [],
+   "stage": 7
+  },
+  {
+   "file": "game/oldmodes/versus.js",
+   "about": "старый раннер онлайн «Гегич против охраны»: методы Game",
+   "ranges": [],
+   "stage": 7
+  },
+  {
+   "file": "game/oldmodes/chase.js",
+   "about": "старая погоня: бот-водитель и способности (методы RACE)",
+   "ranges": [],
+   "stage": 7
+  }
+ ],
+ "methods": [
+  {
+   "obj": "RACE",
+   "holder": "RTRAF",
+   "file": "game/world/traffic.js",
+   "props": [
+    "buildTraffic",
+    "trafRoute",
+    "trafRespawn",
+    "tSample",
+    "updTraffic",
+    "trafWant",
+    "trafficHit"
+   ]
+  },
+  {
+   "obj": "RACE",
+   "holder": "RNET",
+   "file": "game/net/racenet.js",
+   "props": [
+    "netKey",
+    "sendDue",
+    "netGd",
+    "send",
+    "sendBots",
+    "netGdOf",
+    "botContact",
+    "onNet",
+    "netFollow"
+   ]
+  },
+  {
+   "obj": "RACE",
+   "holder": "RPROPS",
+   "file": "game/world/props.js",
+   "props": [
+    "buildProps",
+    "lampLight",
+    "resetProps",
+    "propMat",
+    "propHit",
+    "propTry",
+    "knock",
+    "updProps"
+   ]
+  },
+  {
+   "obj": "RACE",
+   "holder": "RCHASE",
+   "file": "game/oldmodes/chase.js",
+   "props": [
+    "nearNode",
+    "nodePos",
+    "bfs",
+    "aiInput",
+    "ability"
+   ]
+  },
+  {
+   "obj": "RACE",
+   "holder": "RHAZ",
+   "file": "game/play/citycops.js",
+   "props": [
+    "blockSpot",
+    "addHaz",
+    "updHaz",
+    "hazHit"
+   ]
+  },
+  {
+   "obj": "Game",
+   "holder": "GRUN",
+   "file": "game/oldmodes/runner.js",
+   "props": [
+    "clearItems",
+    "startGame",
+    "showHint",
+    "move",
+    "doJump",
+    "jump",
+    "down",
+    "useCar",
+    "enemyKind",
+    "announce",
+    "add",
+    "dropMesh",
+    "makeEnemy",
+    "makeBelaz",
+    "pickPower",
+    "placePickups",
+    "coinTrail",
+    "spawnSegment",
+    "spawnTrains",
+    "spawnRow",
+    "grant",
+    "collect",
+    "smashing",
+    "knock",
+    "hit",
+    "toRoof",
+    "stumble",
+    "die",
+    "finishDeath",
+    "revive",
+    "savePysh",
+    "surf",
+    "place",
+    "checkMissions",
+    "animDeath",
+    "animPlayer",
+    "bubbleAt",
+    "updHud"
+   ]
+  },
+  {
+   "obj": "Game",
+   "holder": "GVS",
+   "file": "game/oldmodes/versus.js",
+   "props": [
+    "startVersus",
+    "vsGap",
+    "vsAbilityDefs",
+    "vsAbility",
+    "vsHitConfirm",
+    "vsNets",
+    "vsChallenges",
+    "vsChScore",
+    "vsResolveChallenge",
+    "vsTick",
+    "vsEnd",
+    "vsShowResult",
+    "animRemoteGuard",
+    "animLocalGuard",
+    "poseGuard",
+    "animRemoteGegich",
+    "animGuard"
+   ]
+  }
+ ]
+}
