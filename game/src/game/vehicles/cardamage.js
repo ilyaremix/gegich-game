@@ -165,6 +165,12 @@ export function buildBeacon() {
   g.userData = { bag: bag, ring: ring };
   return g;
 }
+/* перекраска своей машины: основная краска - вершины с признаком pbr.z = 1 (мойка в «Свободном городе», позже - гараж) */
+export function carRepaint(M, hex) {
+  if (!M || !M.bodyMesh) return; var g = M.bodyMesh.geometry, col = g.attributes.color, pb = g.attributes.pbr; if (!col || !pb) return;
+  var c = new THREE.Color(hex); for (var i = 0; i < pb.count; i++) if (pb.getZ(i) > 0.75) col.setXYZ(i, c.r, c.g, c.b);
+  col.needsUpdate = true; M.paint = hex;
+}
 
 /* исполняемый код (по порядку исходного game.js; зовёт точка сборки) */
 export function init() {

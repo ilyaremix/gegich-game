@@ -1,26 +1,92 @@
 // загрузка, прогрев видеокарты, облако, меню, пауза
 // Этап 13: перенесено из game.js без изменений логики (tools/modules/split.mjs). Описание системы - docs/modules/.
+import * as THREE from 'three';
 import * as QL from '../../core/quality.js';
+import { renderFrame } from '../../render/post.js';
 import { TEX } from '../../render/textures.js';
+import { spbRoofH } from '../../world/spb.js';
 import { P as PREF } from '../../core/prefs.js';
+import * as HUD from '../../ui/hud.js';
 import * as PROFILE from '../../ui/profile.js';
 import { Load, menuRefresh, settingsRender, settingsBind } from '../../ui/screens.js';
 import { PPL, pplHero, PAL_MODELS } from '../../chars/people.js';
+import { playEvent, playInit, playOrder } from '../../play/race.js';
+import { cityInit, cityHud } from '../../play/city.js';
 import { cosItem, SHOP_BY, modelOpts } from '../../play/garage.js';
 import { buildGarage } from '../../render/garage.js';
 import { bundle as cloudBundle, cloudMeta, decide as cloudDecide, cloudPull, applyBundle, cloudPush } from '../../core/cloud.js';
-import { MAPID, PBR, SPB } from './pre.js';
+import { MAPID, PBR, SPB, sunAt } from './pre.js';
 import { Snd } from '../audio/snd.js';
-import { $, GLOW, HDRI, PPL_T0, TEX_READY, camera, clamp, scene } from '../state.js';
+import { $, GLOW, HDRI, PPL_T0, TEX_READY, camera, clamp, fmt, hap, renderer, scene, staticCheck } from '../state.js';
 import { netSessLoad, raceRejoin } from '../net/transport.js';
-import { BOOT_ROOM, TGA, lobbyJoin, netReset, set_BOOT_ROOM } from '../net/lobby.js';
+import { BOOT_ROOM, IS_TOUCH, TGA, lobbyJoin, netReset, set_BOOT_ROOM } from '../net/lobby.js';
 import { Game, loadMissions } from '../core/game.js';
+import { RW, rwLOS } from '../world/rw.js';
+import { rwClear, rwInWater, rwRoadDist } from '../world/rwgraph.js';
+import { propCull } from '../world/props.js';
+import { RABIL, RACE_LIMIT, RACE_PK, TASKS_WIN, ULT_COST } from '../vehicles/vcmodel.js';
 import { makeCarModel } from '../vehicles/carmodel.js';
+import { carRepaint } from '../vehicles/cardamage.js';
 import { RACE } from '../core/race.js';
+import { RA } from '../core/racectl.js';
+import { TASKDEF, raceTaskProg, raceUltMenu, raceUseItem } from '../oldmodes/extras.js';
 import { BENCH, renderSettings } from '../ui/quality.js';
-import { RACE_PREP, UI } from '../play/citycops.js';
-import { gpuSettle } from '../oldmodes/babushka.js';
+import { RACE_PREP, UI, cityUnitAdd, cityUnitDrop, raceStreetAt } from '../play/citycops.js';
+import { coopCap, coopEv } from '../net/coop.js';
+import { skyCube } from '../render/weather.js';
+import { milMesh } from '../sbx/mil.js';
 
+
+/* загрузка: мир гонки строим по шагам, чтобы было видно прогресс */
+/* 11 (оптимизация): шейдеры, заказанные на загрузке (precompile), видеокарта собирает в фоне, а three проверяет их только при первом
+   кадре с ними - раньше это и был фриз на секунды при нажатии ИГРАТЬ. Здесь, ещё на экране загрузки, ждём готовности каждой программы
+   (KHR_parallel_shader_compile - без блокировки) и сразу делаем её «первое использование» (проверка, адреса uniform) - по нескольку за раз,
+   чтобы экран загрузки не замирал. Дольше 20 с не ждём. */
+function gpuSceneTex(sc) {
+  var set = new Set(), add = function (v) { if (v && v.isTexture && !v.isRenderTargetTexture && v.image && (v.image.width || (v.image.data && v.image.data.length) || v.image.length)) set.add(v); };
+  sc.traverse(function (o) {
+    var ms = o.material; if (!ms) return; ms = Array.isArray(ms) ? ms : [ms];
+    for (var i = 0; i < ms.length; i++) { var m = ms[i]; for (var k in m) { var v = m[k]; if (v && v.isTexture) add(v); } if (m.uniforms) for (var u in m.uniforms) { var uu = m.uniforms[u]; if (uu && uu.value && uu.value.isTexture) add(uu.value); } }
+  });
+  return Array.from(set);
+}
+function gpuSettle(cb) {
+  var t0 = performance.now(), done = false, texQ = null;
+  function fin() { if (!done) { done = true; cb(); } }
+  // небо золотого часа: панорама -> куб для фона (раньше - в первом кадре игры, на телефоне ~0,3 с и больше)
+  try { if (HDRI.skyGold && RACE.cam) { var bs = new THREE.Scene(), brt = new THREE.WebGLRenderTarget(4, 4); bs.background = skyCube(HDRI.skyGold); renderer.setRenderTarget(brt); renderer.render(bs, RACE.cam); renderer.setRenderTarget(null); brt.dispose(); } } catch (e) { /* в игре соберётся сам */ } // и программа фона
+  (function poll() {
+    try {
+      // текстуры мира - в видеокарту заранее (three грузит их при первом кадре, где они видны: фриз на старте); по 30 мс за шаг
+      if (!texQ) texQ = RACE.scene ? gpuSceneTex(RACE.scene) : [];
+      var tt = performance.now();
+      while (texQ.length && performance.now() - tt < 30) renderer.initTexture(texQ.pop());
+      if (texQ.length) { setTimeout(poll, 16); return; }
+      var P = renderer.info.programs || [], all = true, t1 = performance.now();
+      for (var i = 0; i < P.length; i++) {
+        var pr = P[i]; if (pr.__warm) continue;
+        if (!pr.isReady || pr.isReady() || performance.now() - t0 > 20000) { if (pr.getUniforms && renderer.getContext().getProgramParameter(pr.program, 0x8B82)) { pr.getUniforms(); pr.getAttributes(); } pr.__warm = 1; /* не собралась - не трогаем (её никто не рисует, а проверка пишет ошибку) */ if (performance.now() - t1 > 40) { all = false; break; } }
+        else all = false;
+      }
+      if (all) { warmFrame(); fin(); return; }
+    } catch (e) { fin(); return; }
+    setTimeout(poll, 16);
+  })();
+  // один невидимый кадр с места старта (под экраном загрузки): геометрия в видеокарту, шейдеры теней - не в первом кадре игры
+  function warmFrame() {
+    try {
+      var c = RACE.cam, sp = RW.spawnG; if (!c || !sp || !RACE.scene) return;
+      var a = sp[2] || 0; c.position.set(sp[0] + Math.sin(a) * 6, 3, sp[1] + Math.cos(a) * 6); c.lookAt(sp[0], 1.5, sp[1]); c.updateMatrixWorld();
+      if (RACE.pcull) propCull(RACE, c);
+      if (RACE.sun) sunAt(RACE.sun, sp[0], 0, sp[1]);
+      // техника (танк, вертолёт, самолёт) стоит далеко от старта - её геометрия уходила в видеокарту при первом взгляде (танк - ~0,2 с);
+      // ставим их на этот кадр перед камерой (геометрия общая - milGeo), потом убираем
+      var tmp = []; try { ['tank', 'heli', 'plane'].forEach(function (k, i) { var o = milMesh(k); o.root.position.set(sp[0] + (i - 1) * 6, -40, sp[1]); o.root.traverse(function (q) { q.frustumCulled = false; }); RACE.scene.add(o.root); tmp.push(o.root); }); } catch (e) { /* без техники */ }
+      staticCheck(); renderFrame(renderer, RACE.scene, c, 0.016);
+      tmp.forEach(function (r) { RACE.scene.remove(r); });
+    } catch (e) { /* не страшно - соберётся в игре */ }
+  }
+}
 export function bootRace() {
   Load.set('city', 'ok'); Load.set('world', 'run');
   var fl = (document.fonts && document.fonts.load) ? Promise.all(['800 40px Unbounded', '400 20px "Rubik Mono One"', '400 14px "PT Mono"', '700 20px Caveat'].map(function (f) { return document.fonts.load(f).catch(function () {}); })) : Promise.resolve();
@@ -188,6 +254,16 @@ export function carDispose(M) {
 
 /* исполняемый код (по порядку исходного game.js; зовёт точка сборки) */
 export function init() {
+cityInit({ RW: RW, los: function (x0, y0, z0, x1, y1, z1) { return rwLOS(x0, y0, z0, x1, y1, z1); }, roadDist: rwRoadDist, inWater: rwInWater, clear: rwClear,
+  unitAdd: cityUnitAdd, unitDrop: cityUnitDrop, haz: function (R, h) { h.o = 'police'; R.addHaz(h, false); },
+  cap: coopCap, ev: function (R, e) { if (!R.coop) return; if (e.e === 'evaded') coopEv(R, 'evade', e.bounty); else if (e.e === 'star' && e.stars >= 3) coopEv(R, 'star', e.stars); else if (e.e === 'spotted') coopEv(R, 'chase', 1); }, /* этап 7.20: события - друзьям */ nearWall: function (x, z) { if (!RW.spb) return false; for (var a = 0; a < 6; a++) if (spbRoofH(RW, x + Math.cos(a * 1.047) * 1.7, z + Math.sin(a * 1.047) * 1.7) > 3) return true; return false; }, /* этап 5.4: парадные */ prof: function () { return { lvl: PROFILE.level(PROFILE.PROF.xp).lvl, evaded: PROFILE.PROF.evaded || 0, busted: PROFILE.PROF.busted || 0 }; },
+  snd: { radio: function () { RA.radio(1); }, power: function () { Snd.power(); } }, hap: hap, repaint: carRepaint, style: function (R, k, p) { playEvent(R, k, p); } });
+playInit({ RW: RW, streetAt: raceStreetAt, hap: hap, snd: { coin: function () { Snd.coin(); }, power: function () { Snd.power(); }, whoosh: function () { Snd.whoosh(); }, ping: function () { RA.ping(); } } });
+HUD.init({
+  order: playOrder, cityHud: cityHud,
+  RACE_PK: RACE_PK, RACE_LIMIT: RACE_LIMIT, TASKS_WIN: TASKS_WIN, ULT_COST: ULT_COST, TASKDEF: TASKDEF, RABIL: RABIL, fmt: fmt, taskProg: raceTaskProg, isTouch: IS_TOUCH, hap: hap,
+  onAbility: function (i) { RACE.ability(RACE.me, i); }, onItem: function () { raceUseItem(RACE); }, onUlt: function () { raceUltMenu(RACE); }, onHorn: function () { RACE.horn(RACE.me); }
+});
 $('pResume').addEventListener('click', function () { pauseClose(); });
 $('pQuit').addEventListener('click', pauseQuit);
 $('hPause').addEventListener('pointerdown', function (e) { e.stopPropagation(); e.preventDefault(); pauseOpen(); });

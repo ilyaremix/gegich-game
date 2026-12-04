@@ -31,7 +31,7 @@ import { TL, rwClear, rwGroundH, rwInWater, tlPhase } from '../world/rwgraph.js'
 import { rwCrossAt } from '../world/rwbuild.js';
 import { RACE_PK } from '../vehicles/vcmodel.js';
 import { carGround, makeCarModel } from '../vehicles/carmodel.js';
-import { carImpact, carPrep, carRepair } from '../vehicles/cardamage.js';
+import { carImpact, carPrep, carRepaint, carRepair } from '../vehicles/cardamage.js';
 import { RACE } from '../core/race.js';
 import { RA, rSay, raceCity, raceCountdown, raceRally, raceSolo } from '../core/racectl.js';
 import { VSPEC, raceDoor } from '../play/race3.js';
@@ -40,7 +40,7 @@ import { raceNuke } from '../oldmodes/ults.js';
 import { BENCH, applyQualityRuntime } from '../ui/quality.js';
 import { UI } from '../play/citycops.js';
 import { streetAI } from '../oldmodes/street.js';
-import { bqCands, carRepaint } from '../oldmodes/babushka.js';
+import { bqCands } from '../oldmodes/babushka.js';
 import { CLOUD, GAR3D, carDispose, cloudTick, garModel, garRoom, heroLook, pauseOpen } from '../boot/boot.js';
 import { rallyOpen, rallyRecs } from '../oldmodes/rally.js';
 import { onbDone } from '../oldmodes/onb.js';
