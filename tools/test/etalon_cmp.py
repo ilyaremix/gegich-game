@@ -17,7 +17,7 @@ def tail_json(p):
     if not p.exists(): return None
     t = p.read_text(encoding='utf-8', errors='replace')
     # последний объект JSON верхнего уровня в логе
-    for i in [k for k in range(len(t)) if t.startswith('{\n', k) or (t[k] == '{' and (k == 0 or t[k - 1] == '\n'))][::-1]:
+    for i in [k for k in range(len(t)) if t[k] == '{' and (k == 0 or t[k - 1] == '\n')][::-1]:
         try:
             return json.JSONDecoder().raw_decode(t[i:])[0]
         except Exception:
@@ -46,7 +46,7 @@ def img_diff(a, b):
     ia, ib = Image.open(a).convert('RGB'), Image.open(b).convert('RGB')
     if ia.size != ib.size: return (1.0, 255.0)
     d = ImageChops.difference(ia, ib)
-    px = list(d.getdata()); n = len(px)
+    px = list(d.get_flattened_data() if hasattr(d, 'get_flattened_data') else d.getdata()); n = len(px)
     big = sum(1 for p in px if max(p) > 24)
     mean = sum(sum(p) for p in px) / (3 * n)
     return big / n, mean

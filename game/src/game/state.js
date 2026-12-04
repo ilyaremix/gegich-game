@@ -10,8 +10,10 @@ import { TEX, loadTextures } from '../render/textures.js';
 import { P as PREF } from '../core/prefs.js';
 import { MODELS as PMODELS, pplLoad, PPL } from '../chars/people.js';
 import { modelStatusInit } from '../ui/modelstatus.js';
-import { BATCH_MATS, CM, FAC_RACE, FAC_SPB, FMAT, RACE, RW, TGA, applyTreeTex, netSessSave, personSlotsFill, toon } from '../legacy/game.js';
+import { BATCH_MATS, CM, FAC_RACE, FAC_SPB, FMAT, RACE, RW, applyTreeTex, personSlotsFill, toon } from '../legacy/game.js';
 import { LOOK, PBR } from './boot/pre.js';
+import { netSessSave } from './net/transport.js';
+import { TGA } from './net/lobby.js';
 
 export var renderer, PPL_T0, MENU_HERO, PFX, HDRI, scene, camera, GLOW;
 var MOBILE, FOG;

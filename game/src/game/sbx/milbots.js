@@ -3,8 +3,10 @@
 import * as THREE from 'three';
 import { milLod } from '../../vehicles/mil.js';
 import { MIL } from '../../vehicles/milphys.js';
-import { IS_TOUCH, netSend, rwGroundH, rwInBuilding, rwInWater, rwLOS } from '../../legacy/game.js';
+import { rwGroundH, rwInBuilding, rwInWater, rwLOS } from '../../legacy/game.js';
 import { $, clamp, pick } from '../state.js';
+import { netSend } from '../net/transport.js';
+import { IS_TOUCH } from '../net/lobby.js';
 import { sbxHurt } from './shoot.js';
 import { MIL_ARM, MIL_COL, MIL_DIST, MIL_ENG, MIL_LTR, MIL_SEATS, _mlV2, milAim, milDestroy, milExit, milFire, milFreeSeat, milMountAim, milMountPose, milNearest, milOcc, milPt, milReset, milTracks } from './mil.js';
 
