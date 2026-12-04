@@ -3,11 +3,13 @@
 import * as THREE from 'three';
 import { spbOnRoad } from '../../world/spb.js';
 import { cityOffense } from '../../play/city.js';
-import { NPC_LINES, NPC_SCREAM, Snd, pplNpcAnim, pplNpcClip, rSay } from '../../legacy/game.js';
+import { NPC_LINES, NPC_SCREAM, rSay } from '../../legacy/game.js';
+import { Snd } from '../audio/snd.js';
 import { pick } from '../state.js';
 import { netSend } from '../net/transport.js';
 import { RW, rwGK, rwInBuilding, xgN } from './rw.js';
 import { rwEdgeW, rwGroundH, rwInWater, rwVertsNear, tlNow, tlPhase } from './rwgraph.js';
+import { pplNpcAnim, pplNpcClip } from '../chars/peopleglue.js';
 import { sbxPedCalm, sbxPedSense } from '../sbx/shoot.js';
 import { shareGuest, shareGuestPeds, shareHost, sharePlayers } from '../net/share.js';
 import { danceWatch } from '../sbx/dance.js';

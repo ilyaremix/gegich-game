@@ -4,10 +4,12 @@ import * as THREE from 'three';
 import { DANCES, SONG_LOOP, DANCE_TOASTS, watchChance, WATCH_CLIPS, WATCH_LINES, danceIdx } from '../../play/dances.js';
 import { DanceMusic } from '../../audio/dance.js';
 import { DanceWheel } from '../../ui/dancewheel.js';
-import { RACE, Snd, pplNpcClip } from '../../legacy/game.js';
+import { RACE } from '../../legacy/game.js';
 import { DANCE_SONGS } from '../boot/pre.js';
+import { Snd } from '../audio/snd.js';
 import { clamp, hap, pick } from '../state.js';
 import { raceNpcSay } from '../world/peds.js';
+import { pplNpcClip } from '../chars/peopleglue.js';
 import { sbxNorm } from './core.js';
 
 var _dnV;

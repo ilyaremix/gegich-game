@@ -9,12 +9,14 @@ import { playEvent } from '../../play/race.js';
 import { cityOffense } from '../../play/city.js';
 import { makeHaze } from '../../render/neon.js';
 import { foliagePatch, makeTree, makeBush, GrassField, makeTuft } from '../../world/trees.js';
-import { CAR_R, Snd, litMat } from '../../legacy/game.js';
 import { GRASSF, LOOK, PBR, TREE_TEX } from '../boot/pre.js';
+import { Snd } from '../audio/snd.js';
 import { ConeG, CylG, GLOW, RBox, SphG, cachedTex, canvasTex, emis, hash, mat, pick, rnd } from '../state.js';
+import { litMat } from '../render/toon.js';
 import { RW, boxG, geoMerge } from './rw.js';
 import { rwBaseY } from './rwgraph.js';
 import { rwWetMask } from './rwextras.js';
+import { CAR_R } from '../vehicles/vcmodel.js';
 
 /* 7.18: HDRI-окружение (Poly Haven) - ночь и рассвет белых ночей; мир гонки ждёт ночное до 8 с, иначе процедурное (bakeEnv) */
 var LAMP_BULB = null; // 9.5: лампа фонаря - днём не горит

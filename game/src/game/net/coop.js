@@ -11,12 +11,16 @@ import { shortStreet } from '../../play/orders.js';
 import { SR, srNextIn, lossOf, RACERS, pickRacer, pickFinish, pathTo as srPath, remain as srRemain, lead as srLead, band as srBand } from '../../play/street.js';
 import { unitState, policeDrive } from '../../play/police.js';
 import { SHOP_BY, lookUnpack, modelKey, modelOpts } from '../../play/garage.js';
-import { CAR_R, RA, RACE, Snd, VSPEC, bqBusy, buildCopCar, carDispose, carPrep, carRepair, garModel, heroLook, makeCarModel, questBeam, raceFreeModel } from '../../legacy/game.js';
+import { RA, RACE, VSPEC, bqBusy, carDispose, garModel, heroLook, questBeam, raceFreeModel } from '../../legacy/game.js';
 import { PBR } from '../boot/pre.js';
+import { Snd } from '../audio/snd.js';
 import { hap } from '../state.js';
 import { netSend, netStatePeers, netStateRoute } from './transport.js';
 import { RW, geoMerge, rwInBuilding, rwLOS } from '../world/rw.js';
 import { rwBaseY, rwClear, rwGroundH, rwInWater } from '../world/rwgraph.js';
+import { CAR_R } from '../vehicles/vcmodel.js';
+import { buildCopCar, makeCarModel } from '../vehicles/carmodel.js';
+import { carPrep, carRepair } from '../vehicles/cardamage.js';
 import { raceStreetAt } from '../play/citycops.js';
 
 

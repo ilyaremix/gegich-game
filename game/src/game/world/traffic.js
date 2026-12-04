@@ -3,11 +3,11 @@
 import { playEvent } from '../../play/race.js';
 import { cityOffense } from '../../play/city.js';
 import { spanAt } from '../../world/bridges.js';
-import { setBurnt } from '../../legacy/game.js';
 import { clamp, pick } from '../state.js';
 import { netSend, seededRand } from '../net/transport.js';
 import { RW, rwGK, xgN } from './rw.js';
 import { rwEdgeOk, rwEdgeOw, rwEdgeW, rwVertsNear, tlNow, tlPhase } from './rwgraph.js';
+import { setBurnt } from '../vehicles/carmodel.js';
 import { TR_OPTS } from './peds.js';
 import { shareGuest, shareGuestTraffic, shareHost, shareOn, sharePlayers, trafSeedRoute } from '../net/share.js';
 import { MILC } from '../sbx/mil.js';

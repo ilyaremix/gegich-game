@@ -2,9 +2,9 @@
 // Этап 13: перенесено из game.js без изменений логики (tools/modules/split.mjs). Описание системы - docs/modules/.
 import * as THREE from 'three';
 import { facadePatch } from '../../render/ground.js';
-import { litMat } from '../../legacy/game.js';
 import { PBR } from '../boot/pre.js';
 import { cachedTex, canvasTex, hash } from '../state.js';
+import { litMat } from '../render/toon.js';
 import { rwHash } from './rw.js';
 
 var SPB_COLS;

@@ -4,11 +4,12 @@ import * as THREE from 'three';
 import * as QL from '../../core/quality.js';
 import { copyPatch, SKY_STARS } from '../../render/ground.js';
 import { spbRoofH } from '../../world/spb.js';
-import { buildCar, mergeModel } from '../../legacy/game.js';
+import { buildCar } from '../../legacy/game.js';
 import { LOOK, PBR } from '../boot/pre.js';
 import { ConeG, CylG, RBox, SphG, TorG, cachedTex, canvasTex, glow, hash, mat, mesh, rbox, renderer, textTex } from '../state.js';
 import { FAC_RACE, FMAT, ROOF_M, SIGNM, SIGNS, facCol, facadeGeo } from './facades.js';
 import { rwGroundH, rwInWater, rwNearRound, rwRectHitsRound } from './rwgraph.js';
+import { mergeModel } from '../vehicles/vcmodel.js';
 
 export var BATCH_MATS, BATCH_GEO;
 

@@ -2,10 +2,11 @@
 // Этап 13: перенесено из game.js без изменений логики (tools/modules/split.mjs). Описание системы - docs/modules/.
 import * as THREE from 'three';
 import { spbRoofH, spbOnRoad, spbWetMask, spbMinimap } from '../../world/spb.js';
-import { buildCar, mergeModel } from '../../legacy/game.js';
+import { buildCar } from '../../legacy/game.js';
 import { CylG, cachedTex, canvasTex, glow, mat, textTex } from '../state.js';
 import { RW, boxG, rwBox, rwCircle, rwHash, rwHouse, rwInBuilding, rwQuery, rwRampMake, rwSegHit } from './rw.js';
 import { rwBaseY, rwCoast, rwInWater, rwJuncNear, rwMinorNear, rwRoadDist } from './rwgraph.js';
+import { mergeModel } from '../vehicles/vcmodel.js';
 
 /* портальный кран на причале */
 export function rwCrane(bt, x, z) {

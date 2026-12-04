@@ -2,13 +2,15 @@
 // Этап 13: перенесено из game.js без изменений логики (tools/modules/split.mjs). Описание системы - docs/modules/.
 import * as THREE from 'three';
 import { stateRoute, SVC } from '../../net/room.js';
-import { RA, pplNpcAnim, pplNpcClip, setBurnt } from '../../legacy/game.js';
+import { RA } from '../../legacy/game.js';
 import { clamp, hap } from '../state.js';
 import { NET, netPeerIds, netSend, seededRand } from './transport.js';
 import { IS_TOUCH } from './lobby.js';
 import { RW, rwInBuilding } from '../world/rw.js';
 import { rwGroundH, rwInWater, rwVertsNear } from '../world/rwgraph.js';
+import { setBurnt } from '../vehicles/carmodel.js';
 import { raceNpcHit } from '../world/peds.js';
+import { pplNpcAnim, pplNpcClip } from '../chars/peopleglue.js';
 import { SBX } from '../sbx/core.js';
 
 

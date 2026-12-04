@@ -3,8 +3,9 @@
 import { Peer } from 'peerjs';
 import * as PROFILE from '../../ui/profile.js';
 import { NV, liveCount, hostMoveOk, hostBeats, electPick, SVC, rosterAfterElect, bkCode } from '../../net/room.js';
-import { Game, RACE, Snd, raceCountdown, setLobbyMode } from '../../legacy/game.js';
+import { Game, RACE, raceCountdown, setLobbyMode } from '../../legacy/game.js';
 import { MAPID } from '../boot/pre.js';
+import { Snd } from '../audio/snd.js';
 import { $, LANE, clamp, resize } from '../state.js';
 import { BROKERS, ICE, MqttWS, NET, VS, bkMine, escH, genCode, lobbyStatus, netChannels, netHi, netKeysInit, netKw, netMax, netNick, netPeerId, netRecv, netSend, netSendSvc, netSessClear, netSessSave, netSlim, netSubPeers, netUnwrap, netWrapFor, otherRole, roleName, topicName } from './transport.js';
 import { coopAllOff } from './coop.js';
