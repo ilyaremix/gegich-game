@@ -3,6 +3,7 @@
 // не сильнее предела сцепления (latG). На скорости и с ручником машина уходит в занос; помощник дрифта не даёт
 // развернуться (тянет нос к направлению движения, если игрок не контрит сам). Ручник срывает зад, нитро разгоняет.
 // Крен, клевок и подвеска - пружины с затуханием от ускорений и от земли под колёсами (только вид).
+import { hyp } from '../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const GEARS = [0.27, 0.45, 0.63, 0.81, 1.0], GACC = [1.05, 0.74, 0.52, 0.36, 0.26];
 
@@ -62,7 +63,7 @@ export function driveGround(car, S, inp, dt, max, opt) {
   if (S.drive === 'rwd' && !S.big && inp.gas > 0 && spd < 22 && Math.abs(car.st) > 0.5) cap *= 0.78; // заднеприводные - заносит под газом
   let dv = nR * (1 - Math.exp(-rate * dt)); dv = clamp(dv, -cap * dt, cap * dt);
   // часть погашенного бокового скольжения уходит в скорость вперёд: в заносе машина не встаёт колом
-  const v0 = Math.hypot(nF, nR); nR -= dv; if (nF > 1) nF += (v0 - Math.hypot(nF, nR)) * (car.hb ? 0.75 : 0.5);
+  const v0 = hyp(nF, nR); nR -= dv; if (nF > 1) nF += (v0 - hyp(nF, nR)) * (car.hb ? 0.75 : 0.5);
   car.vF = nF; car.vR = nR; car.slip = Math.abs(nR); car.beta = spd > 3 ? Math.atan2(nR, spd) : 0;
   car.vx = fx * nF + rx * nR; car.vz = fz * nF + rz * nR;
   return dt > 0 ? (nF - vF0) / dt : 0;

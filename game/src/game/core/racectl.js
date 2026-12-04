@@ -18,6 +18,7 @@ import { VSPEC, race3Key } from '../play/race3.js';
 import { UI } from '../play/citycops.js';
 import { PAUSE, pauseClose, pauseToggle } from '../boot/boot.js';
 import { milSound } from '../sbx/milbots.js';
+import { hyp } from '../../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 
 
 /* ---------- звук гонки ---------- */
@@ -58,7 +59,7 @@ export var RA = {
   update: function (R) {
     if (!this.on || !Snd.ok()) return;
     var c = Snd.ctx, t = c.currentTime, dt = t - this.lastU; if (dt < 1 / 40) return; this.lastU = t;
-    var self = this, me = R.me, e = R.cam.matrixWorld.elements, rl = Math.hypot(e[0], e[2]) || 1, rx = e[0] / rl, rz = e[2] / rl;
+    var self = this, me = R.me, e = R.cam.matrixWorld.elements, rl = hyp(e[0], e[2]) || 1, rx = e[0] / rl, rz = e[2] / rl;
     var L = { x: me.x, z: me.z, vx: me.foot ? 0 : me.vx, vz: me.foot ? 0 : me.vz }, end = R.ended, i;
     // свой мотор (после заводки)
     if (this.ign && t >= this.ign) { this.ign = 0; this.eng[0].mute = false; this.eng[0].flare(0.5); }
@@ -69,14 +70,14 @@ export var RA = {
     var tb = null, td = 70; R.traffic.forEach(function (T) { if (T.stolen || T.wreck > 0) return; var d = Math.abs(T.x - me.x) + Math.abs(T.z - me.z); if (d < td) { td = d; tb = T; } });
     if (tb) {
       var tc = tb._snd || (tb._snd = { traf: true, thr: 0.35, hp: 100, spec: VSPEC[tb.m.userData.type] || VSPEC.zhiga });
-      tc.x = tb.x; tc.z = tb.z; tc.vx = tb.vx; tc.vz = tb.vz; tc.vF = Math.hypot(tb.vx, tb.vz); tc.thr = tc.vF > 1 ? 0.35 : 0;
+      tc.x = tb.x; tc.z = tb.z; tc.vx = tb.vx; tc.vz = tb.vz; tc.vF = hyp(tb.vx, tb.vz); tc.thr = tc.vF > 1 ? 0.35 : 0;
       var ts = spatial(L, tc, rx, rz); cand.push({ c: tc, sp: ts, v: 0.045 * ts.gain });
     }
     cand.sort(function (a, b) { return b.v - a.v; });
     for (i = 1; i < this.eng.length; i++) { var q = cand[i - 1]; if (q) this.drive(this.eng[i], q.c, t, dt, end ? 0 : q.v, q.sp.pan, q.sp.dop * this.pk); else this.eng[i].update(t, { rpm: 0, thr: 0, standing: true, vol: 0, hp: 100 }, dt); }
     // сирены: ближайшие патрульные; вой или быстрый «йелп» по экипажу, рядом - крякалка; после мегафона - «кря» как раньше
     var cops = [];
-    R.list.forEach(function (o) { if (o.role === 'guard' && !o.foot && !(o.wreck > 0) && !o.sunk && !o.calm) { var d = Math.hypot(o.x - me.x, o.z - me.z); cops.push({ c: o, d: d }); if (o !== me && R.role !== 'guard' && d < 30 && !(o._kry > 0) && Math.random() < dt * 0.12) o._kry = 1; if (o._kry > 0) o._kry -= dt; } });
+    R.list.forEach(function (o) { if (o.role === 'guard' && !o.foot && !(o.wreck > 0) && !o.sunk && !o.calm) { var d = hyp(o.x - me.x, o.z - me.z); cops.push({ c: o, d: d }); if (o !== me && R.role !== 'guard' && d < 30 && !(o._kry > 0) && Math.random() < dt * 0.12) o._kry = 1; if (o._kry > 0) o._kry -= dt; } });
     cops.sort(function (a, b) { return a.d - b.d; });
     for (i = 0; i < this.sir.length; i++) {
       var k = cops[i], S2 = this.sir[i];
@@ -86,13 +87,13 @@ export var RA = {
       S2.update(t, { mode: mode, ph: R.t + ci * 1.37, vol: own ? 0.03 : 0.11 / Math.pow(1 + k.d / 40, 1.2), pan: sp2.pan, dop: sp2.dop * this.pk, dist: sp2.d });
     }
     // шины: занос, ручник, торможение в пол; ветер на скорости; шипение нитро
-    var drv = !me.foot && !me.air && !(me.fly > 0) && !me.sunk && !end, vF = Math.abs(me.vF || 0), spd = Math.hypot(me.vx, me.vz);
+    var drv = !me.foot && !me.air && !(me.fly > 0) && !me.sunk && !end, vF = Math.abs(me.vF || 0), spd = hyp(me.vx, me.vz);
     var sk = drv ? Math.max(clamp((me.slip - 3) / 7, 0, 1), me.hb && vF > 6 ? 0.5 : 0, me.brake > 0.5 && me.vF > 14 ? 0.45 : 0) * clamp(vF / 8, 0, 1) : 0;
     this.sq.update(t, sk, clamp((me.slip || 0) / 12, 0, 1), 0.08, 0);
     this.wind.update(t, me.foot || end ? 0 : Math.min(1, Math.pow(spd / 45, 2)) * 0.05 + (me.fly > 0 ? 0.03 : 0));
     var nit = !!me.nOn && !end; this.hiss.update(t, nit ? 0.035 : 0, nit ? 0.03 : 0.12); if (nit && !this.nWas) Snd.whoosh(); this.nWas = nit;
     // музыка тише в напряжённые моменты: полиция вплотную, идёт задержание, кузов при смерти
-    var dc = 999; if (R.role === 'guard') { if (R.geg) dc = Math.hypot(R.geg.x - me.x, R.geg.z - me.z); } else if (cops[0]) dc = cops[0].d;
+    var dc = 999; if (R.role === 'guard') { if (R.geg) dc = hyp(R.geg.x - me.x, R.geg.z - me.z); } else if (cops[0]) dc = cops[0].d;
     var tense = clamp(Math.max((R.ar || 0) * 1.4, clamp(1 - dc / 45, 0, 1) * 0.7, me.hp < 30 ? 0.35 : 0), 0, 1), mg = (raceTrack.playing ? 0.03 : 0.28) * (1 - 0.55 * tense) * (1 - 0.94 * (R.dnK || 0)); // 10.1: песня танца глушит фон
     if (Math.abs(mg - this.music) > 0.004) { this.music = mg; Snd.music.gain.setTargetAtTime(mg, t, 0.5); }
   },

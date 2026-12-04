@@ -14,6 +14,7 @@ import { pplNpcAnim, pplNpcClip } from '../chars/peopleglue.js';
 import { sbxPedCalm, sbxPedSense } from '../sbx/shoot.js';
 import { shareGuest, shareGuestPeds, shareHost, sharePlayers } from '../net/share.js';
 import { danceWatch } from '../sbx/dance.js';
+import { hyp } from '../../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 
 
 /* ---------- прохожие ---------- */
@@ -22,7 +23,7 @@ import { danceWatch } from '../sbx/dance.js';
    n.cw: 0 - идёт, 3 - идёт к «зебре», 1 - ждёт, 2 - переходит (n.X - «зебра», n.ax/az, n.bx/bz - концы, n.nu - улица после перехода). */
 function pedOff(v, u, side) {
   if (!RW.spb) return Math.min(v.w, u.w) / 2 + 2.3;
-  var w = rwEdgeW(v.i, u.i), off = w / 2 + 1.5, dx = u.x - v.x, dz = u.z - v.z, l = Math.hypot(dx, dz) || 1, px = -dz / l * side, pz = dx / l * side, mx = (v.x + u.x) / 2, mz = (v.z + u.z) / 2;
+  var w = rwEdgeW(v.i, u.i), off = w / 2 + 1.5, dx = u.x - v.x, dz = u.z - v.z, l = hyp(dx, dz) || 1, px = -dz / l * side, pz = dx / l * side, mx = (v.x + u.x) / 2, mz = (v.z + u.z) / 2;
   while (off < w / 2 + 3.5 && spbOnRoad(RW, mx + px * off, mz + pz * off)) off += 0.5;
   if (spbOnRoad(RW, mx + px * off, mz + pz * off)) return -1; // тротуара с этой стороны нет (площадь, проезд)
   if (rwInBuilding(mx + px * off, mz + pz * off, 0.4) && off > w / 2 + 1) off = Math.max(w / 2 + 0.9, off - 0.8);
@@ -44,16 +45,16 @@ function pedXwalk(u, ax, az) { // «зебра» на ребре от узла u
   return b;
 }
 function pedTurn(R, n) {
-  var V = RW.gv, v = n.v, u = n.u, dx = u.x - v.x, dz = u.z - v.z, l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+  var V = RW.gv, v = n.v, u = n.u, dx = u.x - v.x, dz = u.z - v.z, l = hyp(dx, dz) || 1; dx /= l; dz /= l;
   var px = -dz * n.side, pz = dx * n.side, sideA = null, sv = 0.5, str = null, stv = 0.6, any = [];
-  u.n.forEach(function (q) { var N = V[q]; if (N === v || N.k === 'pier') return; var ex = N.x - u.x, ez = N.z - u.z, el = Math.hypot(ex, ez) || 1; ex /= el; ez /= el;
+  u.n.forEach(function (q) { var N = V[q]; if (N === v || N.k === 'pier') return; var ex = N.x - u.x, ez = N.z - u.z, el = hyp(ex, ez) || 1; ex /= el; ez /= el;
     any.push(N); var a = ex * px + ez * pz, b = ex * dx + ez * dz; if (a > sv) { sv = a; sideA = N; } if (b > stv) { stv = b; str = N; } });
   function go(N, sd) { var o = pedOff(u, N, sd); if (o < 0 && N !== v) { N = v; sd = -n.side; o = pedOff(u, N, sd); } n.v = u; n.u = N; n.side = sd; n.off = Math.abs(o); n.lead = pedLead(N, u); n.cw = 0; }
   if (!any.length || Math.random() < 0.06) { go(v, -n.side); return; } // тупик или передумал - назад по своему тротуару
   if (!sideA) { go(str || any[Math.floor(Math.random() * any.length)], n.side); return; } // с моей стороны улицы нет - переходить нечего
   PEDS.turn++;
   if (str && Math.random() < 0.55) { // прямо - через поперечную улицу с моей стороны, по «зебре»
-    var X = pedXwalk(u, (sideA.x - u.x) / (Math.hypot(sideA.x - u.x, sideA.z - u.z) || 1), (sideA.z - u.z) / (Math.hypot(sideA.x - u.x, sideA.z - u.z) || 1));
+    var X = pedXwalk(u, (sideA.x - u.x) / (hyp(sideA.x - u.x, sideA.z - u.z) || 1), (sideA.z - u.z) / (hyp(sideA.x - u.x, sideA.z - u.z) || 1));
     if (X) { var qx = -X.dz, qz = X.dx, e = X.w / 2 + 0.9, sg = ((n.x - X.x) * qx + (n.z - X.z) * qz) > 0 ? 1 : -1;
       n.X = X; n.ax = X.x + qx * e * sg; n.az = X.z + qz * e * sg; n.bx = X.x - qx * e * sg; n.bz = X.z - qz * e * sg; n.nu = str; n.cw = 3; PEDS.cross++; return; }
     PEDS.nox++;
@@ -67,12 +68,12 @@ function pedCross(R, n, dt) {
   else { // ждёт: светофор - зелёный людям (красный машинам) и успеет перейти; без светофора - рядом нет машин
     n.yaw = Math.atan2(-(n.bx - n.x), -(n.bz - n.z)); var ph = tlPhase(), need = (X.w + 1.8) / 1.5, okGo;
     if (X.tl) okGo = ph >= 18.5 && ph < 32 - need * 0.6;
-    else { okGo = true; for (var i = 0; i < R.traffic.length && okGo; i++) { var T = R.traffic[i]; if (!T.stolen && T.wreck <= 0 && Math.hypot(T.x - X.x, T.z - X.z) < 20 && Math.hypot(T.vx, T.vz) > 2) okGo = false; }
-      for (var j = 0; j < R.list.length && okGo; j++) { var c = R.list[j]; if (!c.foot && Math.hypot(c.x - X.x, c.z - X.z) < 22 && Math.hypot(c.vx, c.vz) > 3) okGo = false; } }
+    else { okGo = true; for (var i = 0; i < R.traffic.length && okGo; i++) { var T = R.traffic[i]; if (!T.stolen && T.wreck <= 0 && hyp(T.x - X.x, T.z - X.z) < 20 && hyp(T.vx, T.vz) > 2) okGo = false; }
+      for (var j = 0; j < R.list.length && okGo; j++) { var c = R.list[j]; if (!c.foot && hyp(c.x - X.x, c.z - X.z) < 22 && hyp(c.vx, c.vz) > 3) okGo = false; } }
     if (okGo) { n.cw = 2; X.busy = Math.max(X.busy || 0, tlNow() + need + 1.5); }
     n.y = rwGroundH(n.x, n.z, n.y); return 0;
   }
-  var wx = tx - n.x, wz = tz - n.z, wl = Math.hypot(wx, wz);
+  var wx = tx - n.x, wz = tz - n.z, wl = hyp(wx, wz);
   if (wl < 0.5) { if (n.cw === 3) n.cw = 1; else { n.v = n.u; n.u = n.nu; n.off = Math.abs(pedOff(n.v, n.u, n.side)); n.lead = pedLead(n.u, n.v); n.cw = 0; n.X = null; } return 0; }
   var st = Math.min(wl, sp * dt); n.x += wx / wl * st; n.z += wz / wl * st; n.yaw = Math.atan2(-wx, -wz);
   if (n.cw === 2) X.busy = Math.max(X.busy || 0, tlNow() + 1);
@@ -82,8 +83,8 @@ function raceNpcPlace(R, n, near, ctr) {
   var V = RW.gv, me = ctr || R.me, near = RW.vgrid ? rwVertsNear(me.x, me.z, 170) : null;
   for (var tr = 0; tr < 25; tr++) {
     var v = near ? V[near[Math.floor(Math.random() * near.length)]] : V[Math.floor(Math.random() * V.length)]; if (!v || v.round || v.k === 'pier') continue;
-    var d = Math.hypot(v.x - me.x, v.z - me.z); if (near ? (d > 140 || d < 25) : d > 170) continue;
-    var u = V[v.n[Math.floor(Math.random() * v.n.length)]], side = Math.random() < 0.5 ? -1 : 1, dx = u.x - v.x, dz = u.z - v.z, l = Math.hypot(dx, dz) || 1, off = pedOff(v, u, side), f = Math.random(); if (off < 0) continue;
+    var d = hyp(v.x - me.x, v.z - me.z); if (near ? (d > 140 || d < 25) : d > 170) continue;
+    var u = V[v.n[Math.floor(Math.random() * v.n.length)]], side = Math.random() < 0.5 ? -1 : 1, dx = u.x - v.x, dz = u.z - v.z, l = hyp(dx, dz) || 1, off = pedOff(v, u, side), f = Math.random(); if (off < 0) continue;
     var x = v.x + dx * f - dz / l * off * side, z = v.z + dz * f + dx / l * off * side;
     if (rwInWater(x, z) || rwInBuilding(x, z, 0.5) || (RW.spb && spbOnRoad(RW, x, z))) continue; // 9.6: только на тротуаре
     n.st = 'walk'; n.x = x; n.z = z; n.y = rwGroundH(x, z, 0); n.v = v; n.u = u; n.side = side; n.off = off; n.lead = pedLead(u, v); n.cw = 0; n.fall = 0; n.spd = 1.1 + Math.random() * 0.6; return true;
@@ -103,7 +104,7 @@ export function raceNpcSay(R, n, text, loud) {
   x.beginPath(); x.moveTo(240, 86); x.lineTo(256, 112); x.lineTo(272, 86); x.fill();
   x.fillStyle = loud ? '#fff' : '#1d1f26'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 256, 52, 480);
   if (R.say.material.map) R.say.material.map.dispose(); R.say.material.map = new THREE.CanvasTexture(c); R.say.material.needsUpdate = true; R.say.visible = true;
-  if (Math.hypot(n.x - R.me.x, n.z - R.me.z) < 40 && Math.random() < 0.55) rSay(text, 0.8 + Math.random() * 0.8, 1.1);
+  if (hyp(n.x - R.me.x, n.z - R.me.z) < 40 && Math.random() < 0.55) rSay(text, 0.8 + Math.random() * 0.8, 1.1);
 }
 export function raceNpcHit(R, n, vx, vz, shot, remote) {
   if (R.city && !remote) cityOffense(R, 'ped');
@@ -125,7 +126,7 @@ export function raceNpcs(R, dt) {
   for (mi = 0; mi < R.traffic.length; mi++) { var mt = R.traffic[mi]; if (!mt.stolen && mt.wreck <= 0) movers.push(mt); }
   R.npcs.forEach(function (n, i) {
     var own = shP ? shP[i % shP.length] : me; // 9.9: онлайн у каждого прохожего свой игрок - люди поровну около всех
-    if (n.st === 'off' || Math.hypot(n.x - own.x, n.z - own.z) > 200) raceNpcPlace(R, n, n.st !== 'off' || R.t > 1, own);
+    if (n.st === 'off' || hyp(n.x - own.x, n.z - own.z) > 200) raceNpcPlace(R, n, n.st !== 'off' || R.t > 1, own);
     if (n.st === 'off') { if (!R.crowd) { R.npcT.setMatrixAt(i, Z); R.npcH.setMatrixAt(i, Z); R.npcL.setMatrixAt(i * 2, Z); R.npcL.setMatrixAt(i * 2 + 1, Z); } return; }
     n.sayCd -= dt; var spd = 0;
     if (n.st === 'fly') {
@@ -144,20 +145,20 @@ export function raceNpcs(R, dt) {
     else if (RW.spb && n.cw) { spd = pedCross(R, n, dt); }
     else {
       if (n.off === undefined) { n.off = Math.abs(pedOff(n.v, n.u, n.side)); n.lead = pedLead(n.u, n.v); n.cw = 0; }
-      var dx = n.u.x - n.v.x, dz = n.u.z - n.v.z, l = Math.hypot(dx, dz) || 1, off = RW.spb ? n.off : Math.min(n.v.w, n.u.w) / 2 + 2.3, ld = RW.spb ? n.lead : off + 1, tx = n.u.x - dz / l * off * n.side - dx / l * ld, tz = n.u.z + dx / l * off * n.side - dz / l * ld;
-      var wx = tx - n.x, wz = tz - n.z, wl = Math.hypot(wx, wz);
+      var dx = n.u.x - n.v.x, dz = n.u.z - n.v.z, l = hyp(dx, dz) || 1, off = RW.spb ? n.off : Math.min(n.v.w, n.u.w) / 2 + 2.3, ld = RW.spb ? n.lead : off + 1, tx = n.u.x - dz / l * off * n.side - dx / l * ld, tz = n.u.z + dx / l * off * n.side - dz / l * ld;
+      var wx = tx - n.x, wz = tz - n.z, wl = hyp(wx, wz);
       if (wl < 1) { if (RW.spb) pedTurn(R, n); else { var nxt = n.u.n.filter(function (q) { return RW.gv[q] !== n.v; }), ni = nxt.length ? nxt[Math.floor(Math.random() * nxt.length)] : n.u.n[0]; n.v = n.u; n.u = RW.gv[ni]; } if (n.st === 'walk' && !n.cw && R.crowd && Math.random() < 0.22) { n.st = 'stand'; n.t = 3 + Math.random() * 6; pplNpcClip(n, pick(['phone', 'phone', 'talk', 'look', 'idle'])); } }
       else { var nx2 = n.x + wx / wl * n.spd * dt, nz2 = n.z + wz / wl * n.spd * dt;
         if (rwInBuilding(nx2, nz2, 0.5) || rwInWater(nx2, nz2)) { if (RW.spb) { var t0 = n.v; n.v = n.u; n.u = t0; n.side = -n.side; n.off = Math.abs(pedOff(n.v, n.u, n.side)); n.lead = pedLead(n.u, n.v); } else n.side = -n.side; } // 9.6: упёрся - разворачивается по своему тротуару, а не бежит через дорогу
-        else { n.x = nx2; n.z = nz2; if (RW.spb && spbOnRoad(RW, n.x, n.z)) { pedKeepWalk(n, -dz / l * n.side, dx / l * n.side, dt); n.roadT = (n.roadT || 0) + dt; if (n.roadT > 3 && Math.hypot(n.x - me.x, n.z - me.z) > 45) { n.roadT = 0; raceNpcPlace(R, n, true); } } else n.roadT = 0; } spd = n.spd; n.yaw = Math.atan2(-wx, -wz); }
+        else { n.x = nx2; n.z = nz2; if (RW.spb && spbOnRoad(RW, n.x, n.z)) { pedKeepWalk(n, -dz / l * n.side, dx / l * n.side, dt); n.roadT = (n.roadT || 0) + dt; if (n.roadT > 3 && hyp(n.x - me.x, n.z - me.z) > 45) { n.roadT = 0; raceNpcPlace(R, n, true); } } else n.roadT = 0; } spd = n.spd; n.yaw = Math.atan2(-wx, -wz); }
       n.y = rwGroundH(n.x, n.z, n.y);
-      if (n.sayCd <= 0 && !me.foot && Math.hypot(me.x - n.x, me.z - n.z) < 11 && Math.hypot(me.vx, me.vz) < 7 && Math.random() < dt * 0.8) { n.sayCd = 25; raceNpcSay(R, n, pick(NPC_LINES)); }
-      if (n.sayCd <= 0 && me.foot && Math.hypot(me.x - n.x, me.z - n.z) < 4 && Math.random() < dt) { n.sayCd = 25; raceNpcSay(R, n, pick(NPC_LINES)); }
+      if (n.sayCd <= 0 && !me.foot && hyp(me.x - n.x, me.z - n.z) < 11 && hyp(me.vx, me.vz) < 7 && Math.random() < dt * 0.8) { n.sayCd = 25; raceNpcSay(R, n, pick(NPC_LINES)); }
+      if (n.sayCd <= 0 && me.foot && hyp(me.x - n.x, me.z - n.z) < 4 && Math.random() < dt) { n.sayCd = 25; raceNpcSay(R, n, pick(NPC_LINES)); }
     }
     if (n.st === 'walk' || n.st === 'flee' || n.st === 'stand') {
       for (var k = 0; k < movers.length; k++) {
         var c = movers[k], cx = n.x - c.x, cz = n.z - c.z, cd = cx * cx + cz * cz; if (cd > 144) continue;
-        var cs = Math.hypot(c.vx, c.vz); if (cs < 4) continue;
+        var cs = hyp(c.vx, c.vz); if (cs < 4) continue;
         if (cd < 3.6 && (c.y || 0) < 2) { raceNpcHit(R, n, c.vx * 0.6 + cx, c.vz * 0.6 + cz, false); if (c === me) { R.stat('npc', 1); } break; }
         if ((n.st === 'walk' || n.st === 'stand') && cs > 9 && (cx * c.vx + cz * c.vz) > 0) { n.st = 'flee'; n.t = 1.2; var pr = (cx * -c.vz + cz * c.vx) > 0 ? 1 : -1; n.vx = -c.vz / cs * 5 * pr; n.vz = c.vx / cs * 5 * pr; if (n.sayCd <= 0 && Math.random() < 0.3) { n.sayCd = 10; raceNpcSay(R, n, pick(NPC_SCREAM), true); } break; }
       }

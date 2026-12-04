@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { assetLog, assetBytes } from '../core/assetlog.js';
 import mapUrl from '../assets/map/spb.json?url';
 import { buildLandmarks } from './landmarks.js';
+import { hyp } from '../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 
 export function loadSpb() {
   const t0 = performance.now();
@@ -29,7 +30,7 @@ function inRing(x, z, P) { let c = false; for (let i = 0, j = P.length - 1; i < 
 function inPoly(x, z, rings) { if (!inRing(x, z, rings[0])) return false; for (let k = 1; k < rings.length; k++) if (inRing(x, z, rings[k])) return false; return true; }
 function ringArea(P) { let A = 0; for (let i = 0, k = P.length - 1; i < P.length; k = i++) A += P[k][0] * P[i][1] - P[i][0] * P[k][1]; return A / 2; }
 function bbox(P) { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; P.forEach(function (p) { if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; if (p[1] < z0) z0 = p[1]; if (p[1] > z1) z1 = p[1]; }); return [x0, z0, x1, z1]; }
-function segDist(ax, az, bx, bz, x, z) { const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz, t = L2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)) : 0; return Math.hypot(x - ax - dx * t, z - az - dz * t); }
+function segDist(ax, az, bx, bz, x, z) { const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz, t = L2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)) : 0; return hyp(x - ax - dx * t, z - az - dz * t); }
 function h2(a, b) { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); }
 
 /** Заливка многоугольников (чёт-нечет) по клеткам: fill(ряд, первая клетка, последняя) для клеток, чей центр внутри.
@@ -74,7 +75,7 @@ function outEdges(rings) {
   rings.forEach(function (P, ri) {
     const s = (ringArea(P) > 0 ? 1 : -1) * (ri ? -1 : 1);
     for (let i = 0; i < P.length; i++) {
-      const a = P[i], b = P[(i + 1) % P.length], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz);
+      const a = P[i], b = P[(i + 1) % P.length], dx = b[0] - a[0], dz = b[1] - a[1], L = hyp(dx, dz);
       if (L < 0.2) continue;
       E.push({ ax: a[0], az: a[1], bx: b[0], bz: b[1], nx: s * dz / L, nz: -s * dx / L, L: L });
     }
@@ -174,9 +175,9 @@ function ribbonGeo(list, y) {
     const P = r.pts, n = P.length, hw = r.w / 2, L = [], Rr = [];
     for (let i = 0; i < n; i++) {
       const cur = P[i]; let d1 = null, d2 = null;
-      if (i > 0) { const pv = P[i - 1], l1 = Math.hypot(cur[0] - pv[0], cur[1] - pv[1]) || 1; d1 = [(cur[0] - pv[0]) / l1, (cur[1] - pv[1]) / l1]; }
-      if (i < n - 1) { const nx = P[i + 1], l2 = Math.hypot(nx[0] - cur[0], nx[1] - cur[1]) || 1; d2 = [(nx[0] - cur[0]) / l2, (nx[1] - cur[1]) / l2]; }
-      let t = d1 && d2 ? [d1[0] + d2[0], d1[1] + d2[1]] : (d1 || d2); const tl = Math.hypot(t[0], t[1]) || 1; t = [t[0] / tl, t[1] / tl];
+      if (i > 0) { const pv = P[i - 1], l1 = hyp(cur[0] - pv[0], cur[1] - pv[1]) || 1; d1 = [(cur[0] - pv[0]) / l1, (cur[1] - pv[1]) / l1]; }
+      if (i < n - 1) { const nx = P[i + 1], l2 = hyp(nx[0] - cur[0], nx[1] - cur[1]) || 1; d2 = [(nx[0] - cur[0]) / l2, (nx[1] - cur[1]) / l2]; }
+      let t = d1 && d2 ? [d1[0] + d2[0], d1[1] + d2[1]] : (d1 || d2); const tl = hyp(t[0], t[1]) || 1; t = [t[0] / tl, t[1] / tl];
       const px = -t[1], pz = t[0], mit = d1 && d2 ? 1 / Math.max(0.5, px * -d1[1] + pz * d1[0]) : 1;
       L.push([cur[0] + px * hw * mit, cur[1] + pz * hw * mit]); Rr.push([cur[0] - px * hw * mit, cur[1] - pz * hw * mit]);
     }
@@ -262,7 +263,7 @@ export function spbLayout(D, K) {
   S.bridges.forEach(function (r) {
     const hw = r.w / 2 + 1.5;
     for (let i = 0; i < r.pts.length - 1; i++) {
-      const a = r.pts[i], b = r.pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz); if (L < 1e-3) continue;
+      const a = r.pts[i], b = r.pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = hyp(dx, dz); if (L < 1e-3) continue;
       const ux = dx / L, uz = dz / L;
       for (let s = -hw; s <= L + hw; s += 1) for (let t = -hw; t <= hw; t += 1) {
         const ci = Math.floor((a[0] + ux * s - uz * t + R) / cell), cj = Math.floor((a[1] + uz * s + ux * t + R) / cell);
@@ -316,7 +317,7 @@ export function spbBuild(sc, K) {
   S.walk.forEach(function (p) {
     outEdges(p).forEach(function (e) {
       const mx = (e.ax + e.bx) / 2, mz = (e.az + e.bz) / 2, ox = mx + e.nx * 0.6, oz = mz + e.nz * 0.6;
-      if (Math.hypot(mx, mz) > R - 3 || spbInWater(RW, ox, oz)) return;
+      if (hyp(mx, mz) > R - 3 || spbInWater(RW, ox, oz)) return;
       CH.add('curb', MT.curb, curbGeo(e), mx, mz); // 7.16: поребрик - свой материал (блоки, стыки, грязь у основания)
       // 7.17: поребрик блоками у камеры (curbKit), грязь на тротуаре у края и мокрый лоток на асфальте вдоль поребрика
       { let ax = e.ax, az = e.az, bx = e.bx, bz = e.bz; if ((bx - ax) * e.nz - (bz - az) * e.nx < 0) { ax = e.bx; az = e.bz; bx = e.ax; bz = e.az; } CURBE.push(ax, az, bx, bz, e.nx, e.nz); }
@@ -340,7 +341,7 @@ export function spbBuild(sc, K) {
     let cur = [], st = offR(r.pts[0][0], r.pts[0][1]);
     if (!st) cur.push(r.pts[0]);
     for (let i = 0; i < r.pts.length - 1; i++) {
-      const a = r.pts[i], b = r.pts[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / 2));
+      const a = r.pts[i], b = r.pts[i + 1], L = hyp(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / 2));
       for (let k = 1; k <= n; k++) {
         const x = a[0] + (b[0] - a[0]) * k / n, z = a[1] + (b[1] - a[1]) * k / n, s2 = offR(x, z);
         if (s2 !== st) { if (st) cur = [[x, z]]; else { cur.push([x, z]); if (cur.length > 1) runs.push({ pts: cur, w: r.w }); cur = []; } st = s2; }
@@ -359,8 +360,8 @@ export function spbBuild(sc, K) {
   S.land.forEach(function (p) {
     p.forEach(function (ring) {
       for (let i = 0; i < ring.length; i++) {
-        const a = ring[i], b = ring[(i + 1) % ring.length], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz);
-        if (L < 0.3 || Math.hypot((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) > R - 4) continue;
+        const a = ring[i], b = ring[(i + 1) % ring.length], dx = b[0] - a[0], dz = b[1] - a[1], L = hyp(dx, dz);
+        if (L < 0.3 || hyp((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) > R - 4) continue;
         const np = Math.max(1, Math.ceil(L / 2)), ang = -Math.atan2(dz, dx);
         let r0 = -1;
         for (let k = 0; k <= np; k++) {
@@ -382,7 +383,7 @@ export function spbBuild(sc, K) {
   const otherBr = function (x, z, self) { for (let k = 0; k < S.bridges.length; k++) { const r = S.bridges[k]; if (r === self) continue; for (let i = 0; i < r.pts.length - 1; i++) if (segDist(r.pts[i][0], r.pts[i][1], r.pts[i + 1][0], r.pts[i + 1][1], x, z) < r.w / 2 + 1.2) return true; } return false; };
   S.bridges.forEach(function (r) {
     for (let i = 0; i < r.pts.length - 1; i++) {
-      const a = r.pts[i], b = r.pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz); if (L < 0.5) continue;
+      const a = r.pts[i], b = r.pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = hyp(dx, dz); if (L < 0.5) continue;
       const ang = -Math.atan2(dz, dx), mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, px = -dz / L, pz = dx / L, o = r.w / 2 + 0.45;
       // этап 5.4: на разводном пролёте настил и перила - у крыльев (game.js), здесь их пропускаем
       const spans = RW.spans || [], inSpan = function (x, z) { for (let q = 0; q < spans.length; q++) { const sp = spans[q], ddx = x - sp.x, ddz = z - sp.z; if (Math.abs(ddx * sp.nx + ddz * sp.nz) <= sp.hw + 1.2 && Math.abs(ddx * sp.ux + ddz * sp.uz) <= sp.L) return true; } return false; };
@@ -421,7 +422,7 @@ export function spbBuild(sc, K) {
     E.forEach(function (e, k) {
       if (e.L < 9 || h2(idx * 1.37 + k, 17.3) > 0.3) return;
       const t = 0.25 + h2(idx, k * 3.1) * 0.5, mx = e.ax + (e.bx - e.ax) * t, mz = e.az + (e.bz - e.az) * t;
-      if (Math.hypot(mx, mz) > R - 30) return;
+      if (hyp(mx, mz) > R - 30) return;
       let road = false; for (let d = 4; d <= 13 && !road; d += 3) { const qx = mx + e.nx * d, qz = mz + e.nz * d; road = spbOnRoad(RW, qx, qz) && !spbInWater(RW, qx, qz); }
       if (!road) return;
       const hh = 0.95 + h2(k, idx * 0.71) * 0.25, wi = Math.floor(h2(idx * 0.13, k + 5.5) * NWORDS) % NWORDS;
@@ -482,7 +483,7 @@ export function spbBuild(sc, K) {
     const keep = []; for (let k = 0; k < FACE.length; k += 14) {
       const mx = (FACE[k] + FACE[k + 2]) / 2, mz = (FACE[k + 1] + FACE[k + 3]) / 2;
       const bad = LME.some(function (e) { if (Math.abs(mx - (e.ax + e.bx) / 2) > e.L / 2 + 6 || Math.abs(mz - (e.az + e.bz) / 2) > e.L / 2 + 6) return false;
-        const dx = e.bx - e.ax, dz = e.bz - e.az; let t = ((mx - e.ax) * dx + (mz - e.az) * dz) / (dx * dx + dz * dz); t = Math.max(0, Math.min(1, t)); return Math.hypot(e.ax + dx * t - mx, e.az + dz * t - mz) < 4; });
+        const dx = e.bx - e.ax, dz = e.bz - e.az; let t = ((mx - e.ax) * dx + (mz - e.az) * dz) / (dx * dx + dz * dz); t = Math.max(0, Math.min(1, t)); return hyp(e.ax + dx * t - mx, e.az + dz * t - mz) < 4; });
       if (!bad) for (let q = 0; q < 14; q++) keep.push(FACE[k + q]);
     }
     RW.facE = new Float32Array(keep);
@@ -552,7 +553,7 @@ export function spbBuild(sc, K) {
     const A = Math.abs(ringArea(p[0])); if (A < 60) return;
     const ring = p[0], cw = ringArea(ring) > 0 ? 1 : -1;
     for (let k = 0; k < ring.length && nb < 6000; k++) {
-      const a = ring[k], c = ring[(k + 1) % ring.length], ex = c[0] - a[0], ez = c[1] - a[1], L = Math.hypot(ex, ez); if (L < 3) continue;
+      const a = ring[k], c = ring[(k + 1) % ring.length], ex = c[0] - a[0], ez = c[1] - a[1], L = hyp(ex, ez); if (L < 3) continue;
       const nx = -ez / L * cw, nz = ex / L * cw; // внутрь (знак по обходу кольца; проверяем точкой ниже)
       for (let d = 1.3; d < L - 1.3; d += 2.4 + rr() * 0.6) {
         let bx = a[0] + ex / L * d + nx * 1.1, bz = a[1] + ez / L * d + nz * 1.1;
@@ -577,7 +578,7 @@ export function spbBuild(sc, K) {
     const a0 = i / segN * Math.PI * 2, a1 = (i + 1) / segN * Math.PI * 2, rb = R - 0.6;
     const x0 = Math.cos(a0) * rb, z0 = Math.sin(a0) * rb, x1 = Math.cos(a1) * rb, z1 = Math.sin(a1) * rb, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
     K.rwSeg(x0, z0, x1, z1, 0.6, 'edge', 99); stat.segs++;
-    if (!spbInWater(RW, mx * 0.997, mz * 0.997)) CH.add('edge', MT.granite, K.unitBox, mx, mz, boxM(mx, SW + 0.6, mz, -Math.atan2(z1 - z0, x1 - x0), Math.hypot(x1 - x0, z1 - z0) + 0.2, 1.2, 0.8));
+    if (!spbInWater(RW, mx * 0.997, mz * 0.997)) CH.add('edge', MT.granite, K.unitBox, mx, mz, boxM(mx, SW + 0.6, mz, -Math.atan2(z1 - z0, x1 - x0), hyp(x1 - x0, z1 - z0) + 0.2, 1.2, 0.8));
   }
   // за краем - продолжение города (кварталы без коллизий), чтобы не было обрыва; где Нева - открытая вода
   const ringN = Math.ceil(2 * Math.PI * R / 30);

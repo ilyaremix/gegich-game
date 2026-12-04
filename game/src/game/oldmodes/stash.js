@@ -15,14 +15,15 @@ import { carRepair } from '../vehicles/cardamage.js';
 import { RA } from '../core/racectl.js';
 import { raceStreetAt } from '../play/citycops.js';
 import { coopEv } from '../net/coop.js';
+import { hyp } from '../../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 
 /* этап 7.4: заначки Гегича (play/stash.js) - 24 места в тупиках дворовых проездов и в садах, подальше от больших улиц; места считаются из
    карты одним способом (зерно), найденные - PROF.stash (облако). Пакет с заначкой - один вызов на все (экземпляры, найденные - нулевой масштаб),
    рядом искрит. Подсказка раз в ~2 мин (без погони и гонки): Вася - «где-то у <улица>», на миникарте жёлтый круг 70 м, на рулетке метка. */
 function stashCands() {
   var S = RW.spb, out = [], R0 = S.R - 70;
-  S.minor.forEach(function (r) { var P = r.pts; if (P.length < 2) return; [P[0], P[P.length - 1]].forEach(function (p) { if (Math.hypot(p[0], p[1]) < R0) out.push({ x: p[0], z: p[1], k: 'yard' }); }); });
-  (S.paths || []).forEach(function (poly) { (poly[0] || []).forEach(function (p, i) { if (i % 3 === 0 && Math.hypot(p[0], p[1]) < R0) out.push({ x: p[0], z: p[1], k: 'park' }); }); });
+  S.minor.forEach(function (r) { var P = r.pts; if (P.length < 2) return; [P[0], P[P.length - 1]].forEach(function (p) { if (hyp(p[0], p[1]) < R0) out.push({ x: p[0], z: p[1], k: 'yard' }); }); });
+  (S.paths || []).forEach(function (poly) { (poly[0] || []).forEach(function (p, i) { if (i % 3 === 0 && hyp(p[0], p[1]) < R0) out.push({ x: p[0], z: p[1], k: 'park' }); }); });
   return out;
 }
 function stashOk(x, z) { // не в воде и не в доме, до большой улицы дальше 16 м (во дворе или в саду)
@@ -64,7 +65,7 @@ export function stashTick(R, dt) {
   // нашёл: подъехал или подошёл ближе 4 м
   for (var i = 0; i < S.list.length; i++) {
     var s = S.list[i]; if (S.found.has(s.id)) continue;
-    var d = Math.hypot(me.x - s.x, me.z - s.z);
+    var d = hyp(me.x - s.x, me.z - s.z);
     if (d < 50 && (S.sparkT -= dt / S.list.length) <= 0) { S.sparkT = 0.5; R.fx.emit('spark', s.x, s.y + 1.1, s.z, '#ffe14a', 3, 1.4, 0.7, 1.5); }
     if (d < 4 && Math.abs(me.y - s.y) < 2.5 && !R.frozen) { stashGot(R, S, s); break; }
   }

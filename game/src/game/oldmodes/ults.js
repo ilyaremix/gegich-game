@@ -11,6 +11,7 @@ import { rwBaseY } from '../world/rwgraph.js';
 import { RA } from '../core/racectl.js';
 import { raceFootHurt } from '../play/race3.js';
 import { raceNpcHit } from '../world/peds.js';
+import { hyp } from '../../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 
 
 /* ---------- ядерка ---------- */
@@ -23,7 +24,7 @@ export function raceNuke(R, x, z, own) {
   var lb = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.5), new THREE.MeshBasicMaterial({ map: textTex(['☢ ГЕГИЧ'], '#ffd23f', '#111', 256, 80, 44), side: THREE.DoubleSide })); lb.position.set(0, 0.6, 0.92); bomb.add(lb);
   bomb.position.set(x, 170, z); g.add(bomb);
   R.nukes.push({ x: x, z: z, t: 0, own: own, g: g, ring: ring, disc: disc, bomb: bomb, boom: false, beep: 0 });
-  var d = Math.hypot(R.me.x - x, R.me.z - z);
+  var d = hyp(R.me.x - x, R.me.z - z);
   R.toast(d < 70 ? 'ЯДЕРКА! БЕГИ ИЗ КРУГА' : 'ЯДЕРКА ЧЕРЕЗ 4 С', '#D9261C', 'b'); hap('heavy');
 }
 export function raceNukes(R, dt) {
@@ -45,7 +46,7 @@ export function raceNukes(R, dt) {
   });
 }
 function raceNukeBoom(R, N) {
-  N.boom = true; N.g.remove(N.bomb); N.g.remove(N.ring); N.g.remove(N.disc); if (Math.hypot(R.me.x - N.x, R.me.z - N.z) < 220) postPunch(1);
+  N.boom = true; N.g.remove(N.bomb); N.g.remove(N.ring); N.g.remove(N.disc); if (hyp(R.me.x - N.x, R.me.z - N.z) < 220) postPunch(1);
   var x = N.x, z = N.z, me = R.me, gy = rwBaseY(x, z), F = R.fx, G = F.gpu; N.gy = gy;
   N.fxB = R.nukeFx.boom(x, gy, z);
   // пыльная стена: кольцо больших клубов несётся от центра и оседает
@@ -54,19 +55,19 @@ function raceNukeBoom(R, N) {
   G.burst('ember', x, gy + 10, z, '#ff8a2a', F.n(70), 9, 6.5, 9, 0, 0, { spread: 18 });
   G.debris(x, gy + 1, z, '#3b3a38', F.n(42), 26, 15, 0.32, 0, 0, 8);
   G.one('flash', x, gy + 14, z, 0, 0, 0, 0.55, '#fff3d0', 110);
-  var dm = Math.hypot(me.x - x, me.z - z); R.flashN = clamp(0.85 - dm / 600, 0.2, 0.75);
+  var dm = hyp(me.x - x, me.z - z); R.flashN = clamp(0.85 - dm / 600, 0.2, 0.75);
   R.shake = Math.max(R.shake, clamp(1.8 - dm / 250, 0.3, 1.8)); hap('heavy');
   // земля гудит несколько секунд, ударная волна доходит до камеры позже (120 м/с), общий план с грибом
   var nk = clamp(1 - dm / 400, 0.15, 1); R.shk.rumble(0.28 * nk, 3.4, { f: 6, rot: 0.028 * nk, att: 0.2 }); R.shk.kick(me.x - x, 0.35, me.z - z, 0.55 * nk, { f: 2.6, d: 3.5, rp: 0.045 * nk, delay: dm / 120, dur: 1.6 });
   R.cine.nuke(x, z, me);
   if (Snd.ok()) { RA.boom(3); setTimeout(function () { RA.boom(2); }, 250); setTimeout(function () { RA.boom(1.5); }, 600); }
   for (var i = 0; i < 60; i++) R.fx.emit(i % 2 ? 'fire' : 'dark', x + rnd(-15, 15), rnd(1, 12), z + rnd(-15, 15), '#ff7a1a', 2, 14, 2.5, 6);
-  R.props.forEach(function (P) { if (P.st) return; var dx = P.x - x, dz = P.z - z, d = Math.hypot(dx, dz); if (d > 65) return; var D = R.propK[P.k].D; R.knock(P, D, { x: x, z: z, vx: dx / (d || 1) * 30, vz: dz / (d || 1) * 30 }, 30, false); });
-  R.traffic.forEach(function (T) { if (!T.stolen && Math.hypot(T.x - x, T.z - z) < 65) R.trafficHit(T, 999); });
-  R.npcs.forEach(function (n) { if ((n.st === 'walk' || n.st === 'flee' || n.st === 'down' || n.st === 'stand' || n.st === 'up') && Math.hypot(n.x - x, n.z - z) < 75) { var dx = n.x - x, dz = n.z - z, d = Math.hypot(dx, dz) || 1; raceNpcHit(R, n, dx / d * 18, dz / d * 18, false); n.vy = 12; } });
-  R.sh.forEach(function (s) { if (s.st !== 'down' && Math.hypot(s.x - x, s.z - z) < 65) { s.st = 'down'; s.fall = 12; s.fly = 1; s.vy = 12; s.vx = (s.x - x) * 0.3; s.vz = (s.z - z) * 0.3; } });
+  R.props.forEach(function (P) { if (P.st) return; var dx = P.x - x, dz = P.z - z, d = hyp(dx, dz); if (d > 65) return; var D = R.propK[P.k].D; R.knock(P, D, { x: x, z: z, vx: dx / (d || 1) * 30, vz: dz / (d || 1) * 30 }, 30, false); });
+  R.traffic.forEach(function (T) { if (!T.stolen && hyp(T.x - x, T.z - z) < 65) R.trafficHit(T, 999); });
+  R.npcs.forEach(function (n) { if ((n.st === 'walk' || n.st === 'flee' || n.st === 'down' || n.st === 'stand' || n.st === 'up') && hyp(n.x - x, n.z - z) < 75) { var dx = n.x - x, dz = n.z - z, d = hyp(dx, dz) || 1; raceNpcHit(R, n, dx / d * 18, dz / d * 18, false); n.vy = 12; } });
+  R.sh.forEach(function (s) { if (s.st !== 'down' && hyp(s.x - x, s.z - z) < 65) { s.st = 'down'; s.fall = 12; s.fly = 1; s.vy = 12; s.vx = (s.x - x) * 0.3; s.vz = (s.z - z) * 0.3; } });
   R.locals().forEach(function (c) {
-    var dx = c.x - x, dz = c.z - z, d = Math.hypot(dx, dz); if (d > 60) return;
+    var dx = c.x - x, dz = c.z - z, d = hyp(dx, dz); if (d > 60) return;
     var k = 1 - d / 60, nx = dx / (d || 1), nz = dz / (d || 1);
     if (c.foot) raceFootHurt(R, c, 40 + 80 * k, 'nuke');
     else { c.vx += nx * 30 * k; c.vz += nz * 30 * k; c.air = true; c.airT = 0; c.vy = 6 + 10 * k; R.damage(c, 25 + 70 * k, 'nuke'); }
@@ -82,7 +83,7 @@ export function race3Ability(R, car, d) {
   var fx = -Math.sin(car.a), fz = -Math.cos(car.a);
   if (d.id === 'smoke') { R.cd[cdk] = d.cd; var h = { k: 'smoke', x: car.x - fx * 5, z: car.z - fz * 5 }; h.o = car.id; R.addHaz(h, car.local); if (car.local && !R.solo) netSend({ t: 'rhz', h: h }); if (car.local) R.toast('ДЫМОВАЯ ЗАВЕСА! 💨', '#d6d9e0'); Snd.whoosh(); }
   else if (d.id === 'taser') {
-    var g = R.geg; if (!g) return; var dd = Math.hypot(g.x - car.x, g.z - car.z);
+    var g = R.geg; if (!g) return; var dd = hyp(g.x - car.x, g.z - car.z);
     if (dd > 48 || !rwLOS(car.x, car.y + 1.5, car.z, g.x, g.y + 1, g.z)) { if (car.local) R.toast('ТАЗЕР НЕ ДОСТАЁТ (48 м И ВИДИМОСТЬ)', '#aab0bc'); R.cd[cdk] = 2; return; }
     R.cd[cdk] = d.cd; raceZap(R, car, g);
     if (g.remote) netSend({ t: 'rtaz', to: g.id, f: car.id }); else { g.stall = 2.5; g.emp = Math.max(g.emp || 0, 4); if (g.local) R.toast('ТАЗЕР! МОТОР ЗАГЛОХ', '#D9261C', 'b'); }
@@ -109,7 +110,7 @@ export function raceUlt4(R, u) {
   else if (u.id === 'cloud') { raceCloud(R, me.x, me.z); if (!R.solo) netSend({ t: 'rcloud', x: Math.round(me.x), z: Math.round(me.z) }); R.toast('ОБЛАКО ВАСИ! МЕНТЫ ПОПЛЫЛИ 🍄', '#c77dff'); }
   else if (u.id === 'heli') { R.heliT = 12; R.reveal = 12; if (!R.solo) netSend({ t: 'rheli' }); else if (R.geg && R.geg.bot) R.geg.heliSlow = 12; R.toast('ВЕРТОЛЁТ ДПС! ЖИГА ТЕПЕРЬ ЕДЕТ МЕДЛЕННЕЕ 🚁', '#7bdff2'); }
   else if (u.id === 'jam') {
-    var g = R.geg, d = g ? Math.hypot(g.x - me.x, g.z - me.z) : 999; raceWave(R, me.x, me.z, '#5cc8ff');
+    var g = R.geg, d = g ? hyp(g.x - me.x, g.z - me.z) : 999; raceWave(R, me.x, me.z, '#5cc8ff');
     if (d < 130) { if (g.remote) netSend({ t: 'rjam', to: g.id }); else { g.stall = 3.5; g.emp = 9; } R.toast('ГЛУШИЛКА! У ЖИГИ ВСЁ ЗАГЛОХЛО ⚡', '#7bdff2'); }
     else R.toast('ГЛУШИЛКА ВПУСТУЮ - ЖИГА ДАЛЬШЕ 130 м', '#aab0bc');
   }

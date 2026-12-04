@@ -6,6 +6,7 @@
 // пересобирается, когда камера ушла на 30 м. Без зависимостей от игры: данные стен - массив RW.facE (spb.js).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { hyp } from '../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 
 const F = Math.fround;
 function fr(x) { return x - Math.floor(x); }
@@ -113,7 +114,7 @@ export function makeFacadeKit(E, mat, o) {
     for (let li = 0; li < list.length && used < MAX; li++) {
       const k = list[li][1] * FE, ax = E[k], az = E[k + 1], bx = E[k + 2], bz = E[k + 3], nx = E[k + 4], nz = E[k + 5];
       const y0 = E[k + 6], h = E[k + 7], fl = E[k + 8], nb = E[k + 9], bid = E[k + 10];
-      const L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L, cw = L / nb, ch = (h - y0) / fl;
+      const L = hyp(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L, cw = L / nb, ch = (h - y0) / fl;
       let sd = seedC.get(bid); if (sd === undefined) { sd = facSeed(bid); seedC.set(bid, sd); }
       const st = facStyle(sd), hr = E[k + 11], hg = E[k + 12], hb = E[k + 13];
       const tr = hr + (0.95 - hr) * 0.6, tg = hg + (0.93 - hg) * 0.6, tb = hb + (0.88 - hb) * 0.6; // белёный декор с оттенком дома

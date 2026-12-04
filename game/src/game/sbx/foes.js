@@ -15,6 +15,7 @@ import { SBX, sbxAudio } from './core.js';
 import { sbxGangUp, sbxHurt, sbxLaw, sbxSpot, sbxTrace } from './shoot.js';
 import { sbxBotHurt } from './bots.js';
 import { MILC } from './mil.js';
+import { hyp, hyp3 } from '../../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 
 
 /* ---------- враги: режиссёр (сколько и кого), ИИ, действия, отрисовка ---------- */
@@ -53,14 +54,14 @@ export function sbxMove(p, vx, vz, dt) {
   var L = rwQuery(nx, nz, r + 1);
   for (var i = 0; i < L.length; i++) {
     var c = L[i]; if (p.y > (c.h || 99) - 0.4 || p.y + 1.7 < (c.y0 || 0) || c.plat && p.y >= c.h - 0.8) continue;
-    if (c.box) { var qx = clamp(nx, c.x0, c.x1), qz = clamp(nz, c.z0, c.z1), dx = nx - qx, dz = nz - qz, d = Math.hypot(dx, dz); if (d < r) { if (d < 1e-4) { nx = p.x; nz = p.z; } else { nx = qx + dx / d * r; nz = qz + dz / d * r; } } }
+    if (c.box) { var qx = clamp(nx, c.x0, c.x1), qz = clamp(nz, c.z0, c.z1), dx = nx - qx, dz = nz - qz, d = hyp(dx, dz); if (d < r) { if (d < 1e-4) { nx = p.x; nz = p.z; } else { nx = qx + dx / d * r; nz = qz + dz / d * r; } } }
     else if (c.seg) { var sh = rwSegHit(c, nx, nz, r); if (sh) { nx += sh.nx * sh.pen; nz += sh.nz * sh.pen; } }
-    else { var ex = nx - c.x, ez = nz - c.z, e = Math.hypot(ex, ez); if (e < c.r + r) { if (e < 1e-4) { ex = 1; e = 1; } nx = c.x + ex / e * (c.r + r); nz = c.z + ez / e * (c.r + r); } }
+    else { var ex = nx - c.x, ez = nz - c.z, e = hyp(ex, ez); if (e < c.r + r) { if (e < 1e-4) { ex = 1; e = 1; } nx = c.x + ex / e * (c.r + r); nz = c.z + ez / e * (c.r + r); } }
   }
-  for (var mq = 0; mq < MILC.length; mq++) { var MQ = MILC[mq]; if (p.y > MQ.h - 0.3 || p.y + 1.7 < MQ.y0) continue; var mqx = nx - MQ.x, mqz = nz - MQ.z, mqd = Math.hypot(mqx, mqz); if (mqd < MQ.r + r) { if (mqd < 1e-4) { mqx = 1; mqd = 1; } nx = MQ.x + mqx / mqd * (MQ.r + r); nz = MQ.z + mqz / mqd * (MQ.r + r); } } // 12: сквозь технику не пройти
+  for (var mq = 0; mq < MILC.length; mq++) { var MQ = MILC[mq]; if (p.y > MQ.h - 0.3 || p.y + 1.7 < MQ.y0) continue; var mqx = nx - MQ.x, mqz = nz - MQ.z, mqd = hyp(mqx, mqz); if (mqd < MQ.r + r) { if (mqd < 1e-4) { mqx = 1; mqd = 1; } nx = MQ.x + mqx / mqd * (MQ.r + r); nz = MQ.z + mqz / mqd * (MQ.r + r); } } // 12: сквозь технику не пройти
   var h = rwGroundH(nx, nz, p.y);
   if (h - p.y > 0.7) { nx = p.x; nz = p.z; h = rwGroundH(nx, nz, p.y); }
-  var moved = Math.hypot(nx - p.x, nz - p.z), want = Math.hypot(vx, vz) * dt;
+  var moved = hyp(nx - p.x, nz - p.z), want = hyp(vx, vz) * dt;
   p.x = nx; p.z = nz;
   if (!p.knock || !p.knock.air) { if (h < p.y - 0.05) { p.fy = (p.fy || 0) - 22 * dt; p.y = Math.max(h, p.y + p.fy * dt); } else { p.y = h; p.fy = 0; } }
   void ox; void oz;
@@ -72,7 +73,7 @@ export function sbxFoes(R, dt) {
   D.tick -= dt;
   if (D.tick <= 0 && !R.frozen) {
     D.tick = 1;
-    for (var i = foes.length - 1; i >= 0; i--) { var f = foes[i], d = Math.hypot(f.x - me.x, f.z - me.z); if ((f.st === 'dead' && f.deadT > 22) || d > 175 || (f.T.law && !sbxLaw(R) && !f.angry && d > 70 && f.hostile)) foes.splice(i, 1); }
+    for (var i = foes.length - 1; i >= 0; i--) { var f = foes[i], d = hyp(f.x - me.x, f.z - me.z); if ((f.st === 'dead' && f.deadT > 22) || d > 175 || (f.T.law && !sbxLaw(R) && !f.angry && d > 70 && f.hostile)) foes.splice(i, 1); }
     var alive = foes.filter(function (q) { return q.st !== 'dead'; }), gang = alive.filter(function (q) { return !q.T.law; }).length, law = alive.filter(function (q) { return q.T.law; }).length;
     var stars = R.city ? R.city.W.stars : 0, mins = R.t / 60;
     D.gangT -= 1;
@@ -97,21 +98,21 @@ export function sbxFoes(R, dt) {
   var ga = sbxAudio(), cpos = R.cam.position;
   for (var j = 0; j < foes.length; j++) {
     var f2 = foes[j];
-    if (Math.hypot(f2.x - me.x, f2.z - me.z) > 150 && f2.st !== 'dead') { f2.vx = f2.vz = 0; continue; }
+    if (hyp(f2.x - me.x, f2.z - me.z) > 150 && f2.st !== 'dead') { f2.vx = f2.vz = 0; continue; }
     foeTick(f2, dt, W);
     if (f2.T.law && f2.st !== 'dead' && f2.los && f2.tgt && f2.tgt.me && R.city) R.city.footSeen = 0.6;
     for (var a = 0; a < f2.act.length; a++) sbxFoeAct(R, f2, f2.act[a], ga, cpos);
-    pplNpcClip(f2, foeClip(f2)); pplNpcAnim(f2, dt, Math.hypot(f2.vx, f2.vz));
+    pplNpcClip(f2, foeClip(f2)); pplNpcAnim(f2, dt, hyp(f2.vx, f2.vz));
   }
 }
 function sbxFoeAct(R, f, A, ga, cpos) {
-  var me = R.me, dc = Math.hypot(f.x - cpos.x, f.z - cpos.z), vol = clamp(1 - dc / 140, 0, 1), pan = clamp(((f.x - cpos.x) * Math.cos(R.footYaw) - (f.z - cpos.z) * Math.sin(R.footYaw)) / (dc || 1), -1, 1);
+  var me = R.me, dc = hyp(f.x - cpos.x, f.z - cpos.z), vol = clamp(1 - dc / 140, 0, 1), pan = clamp(((f.x - cpos.x) * Math.cos(R.footYaw) - (f.z - cpos.z) * Math.sin(R.footYaw)) / (dc || 1), -1, 1);
   if (A.a === 'shoot') {
     var t = A.tgt, yw = f.yaw, mx = f.x + Math.sin(yw) * 0.55, my = f.y + (f.crouch ? 1.05 : 1.42), mz = f.z + Math.cos(yw) * 0.55;
     var tx = t.x, ty = t.y + (t.car ? 0.9 : 1.2), tz = t.z;
     if (!A.hit) { var ang = Math.random() * 6.28, off = 0.8 + Math.random() * 2.2; tx += Math.cos(ang) * off; tz += Math.sin(ang) * off; ty += (Math.random() - 0.3) * 1.2; }
     // пуля летит дальше цели, если промах - до стены
-    var dx = tx - mx, dy = ty - my, dz = tz - mz, l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l;
+    var dx = tx - mx, dy = ty - my, dz = tz - mz, l = hyp3(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l;
     var ex = tx, ey = ty, ez = tz;
     if (!A.hit) { var h = sbxTrace(R, mx, my, mz, dx, dy, dz, 0.5, l + 25, f); ex = mx + dx * h.t; ey = my + dy * h.t; ez = mz + dz * h.t; if (h.k === 'wall') R.fx.impact(ex, ey, ez); if (h.k === 'foe' && h.o !== f) { var rf = foeDamage(h.o, A.dmg * 0.7, 0, { id: 'ff' }); void rf; } }
     raceTracer(R, mx, my, mz, ex, ey, ez);
@@ -123,11 +124,11 @@ function sbxFoeAct(R, f, A, ga, cpos) {
       else if (t.foe && t.foe.st !== 'dead') { var rr = foeDamage(t.foe, A.dmg * 1.3, 0, { id: 'f' + f.id }); if (rr.dead) { t.foe.deathClip = 'death2'; if (f.T.law && !t.foe.T.law) R.toast(f.name + ' ЗАДЕРЖАЛ БАНДИТА НАВСЕГДА', '#7bdff2'); } } // 10.2: полиция против банды
     } else if (t.me && ga) {
       // пролёт пули рядом: «вжик»
-      var px = me.x - mx, pz = me.z - mz, tp = px * dx + pz * dz, qx = px - dx * tp, qz = pz - dz * tp; if (tp > 0 && Math.hypot(qx, qz) < 3) ga.whiz(0.8);
+      var px = me.x - mx, pz = me.z - mz, tp = px * dx + pz * dz, qx = px - dx * tp, qz = pz - dz * tp; if (tp > 0 && hyp(qx, qz) < 3) ga.whiz(0.8);
     }
   } else if (A.a === 'melee') {
     var t2 = A.tgt;
-    if (t2.me && me.foot) { sbxHurt(R, me, A.dmg, 'melee', f); var nx = me.x - f.x, nz = me.z - f.z, nl = Math.hypot(nx, nz) || 1; me.vx += nx / nl * A.push; me.vz += nz / nl * A.push; if (A.clip === 'kick') me.down = 0.9; if (ga) ga.swing(A.clip === 'kick' ? 'kick' : 'punch', true, vol); }
+    if (t2.me && me.foot) { sbxHurt(R, me, A.dmg, 'melee', f); var nx = me.x - f.x, nz = me.z - f.z, nl = hyp(nx, nz) || 1; me.vx += nx / nl * A.push; me.vz += nz / nl * A.push; if (A.clip === 'kick') me.down = 0.9; if (ga) ga.swing(A.clip === 'kick' ? 'kick' : 'punch', true, vol); }
     else if (t2.bot) sbxBotHurt(R, t2.bot, A.dmg, f, 0, 0);
     else if (t2.foe) foeDamage(t2.foe, A.dmg, 0, { id: 'f' + f.id });
   } else if (A.a === 'hostile') sbxGangUp(R, f, A);
@@ -139,7 +140,7 @@ function sbxFoeAct(R, f, A, ga, cpos) {
 /* в толпу: враги (свои и призраки друзей) */
 export function sbxFoesDraw(R, C) {
   (R.foes || []).forEach(function (f) {
-    if (Math.hypot(f.x - R.me.x, f.z - R.me.z) > 160) return;
+    if (hyp(f.x - R.me.x, f.z - R.me.z) > 160) return;
     if (f.st === 'dead' && f.deadT > 20) return;
     C.add({ x: f.x, y: f.y, z: f.z, yaw: f.yaw + Math.PI, look: f.look, clip: f.clip || 'look', t: f.at || 0, clip2: f.clip2, t2: f.t2, w2: f.w2 });
   });

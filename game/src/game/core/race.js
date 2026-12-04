@@ -2,7 +2,7 @@
 // Этап 13: перенесено из game.js без изменений логики (tools/modules/split.mjs). Описание системы - docs/modules/.
 import * as THREE from 'three';
 import * as QL from '../../core/quality.js';
-import { precompile, slowLook, bloomTune, renderFrame } from '../../render/post.js';
+import { precompile, slowLook, bloomTune } from '../../render/post.js';
 import { ChaseRig, FootRig, Shaker, Cine, smooth01 } from '../../render/camera.js';
 import { NukeFx } from '../../render/nuke.js';
 import { bakeEnv } from '../../render/env.js';
@@ -45,7 +45,7 @@ import { RA, rSay } from './racectl.js';
 import { GEG_HORN, MEGAPHONE, TRAFFIC_LINES, raceAddPts, raceExtrasPrepare, raceExtrasStart, raceExtrasStop, raceExtrasTick, raceHudSlow, raceMinimap, raceOnLand, raceStat, raceSurface, raceTrack } from '../oldmodes/extras.js';
 import { VSPEC, race3Prepare, race3Start, raceFootHurt, raceFootStep } from '../play/race3.js';
 import { racePeopleDraw } from '../chars/peopleglue.js';
-import { race3Camera, race3Hud, race3Tick, race3Visual, raceFocus } from '../render/frame.js';
+import { frameOnce, race3Camera, race3Hud, race3Tick, race3Visual, raceFocus } from '../render/frame.js';
 import { raceDrawDistance } from '../ui/quality.js';
 import { RACE_PREP, RHAZ } from '../play/citycops.js';
 import { carFarShadow, coopBust, coopEv, coopFree, coopPalDrop, coopPalModel, coopPhanContact, coopPhanDrop, coopPhanTick, coopReset, coopSendPhan, coopSpawn, coopUnitContact } from '../net/coop.js';
@@ -63,6 +63,7 @@ import { sbxDraw } from '../sbx/hud.js';
 import { sbxPassStep, shareTick } from '../net/share.js';
 import { milStep } from '../sbx/mil.js';
 import { RCHASE } from '../oldmodes/chase.js';
+import { hyp } from '../../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 
 export var RACE;
 
@@ -258,7 +259,7 @@ RACE = {
     var me = this.me;
     if (me.role === 'gegich') this.ot = this.copNear(me.x, me.z) || this.cops[0] || me; else this.ot = this.geg || me;
   },
-  copNear: function (x, z) { var best = null, bd = 1e9; this.cops.forEach(function (c) { var d = Math.hypot(c.x - x, c.z - z) + (c.wreck > 0 ? 500 : 0); if (d < bd) { bd = d; best = c; } }); return best; },
+  copNear: function (x, z) { var best = null, bd = 1e9; this.cops.forEach(function (c) { var d = hyp(c.x - x, c.z - z) + (c.wreck > 0 ? 500 : 0); if (d < bd) { bd = d; best = c; } }); return best; },
   locals: function () { return this.list.filter(function (c) { return c.local || c.bot; }); },
   nameTag: function (c) {
     var M = c.M; if (M.tag) { M.root.remove(M.tag); if (this.coop) { M.tag.material.map.dispose(); M.tag.material.dispose(); } M.tag = null; }
@@ -295,8 +296,8 @@ RACE = {
   },
   nextPk: function (from, car) {
     var n = this.pkSeq.length;
-    for (var k = from; k < from + n; k++) { if (this.spotBusy(k)) continue; var s = RW.spots[this.pkSeq[k % n]], d = Math.hypot(s[0] - car.x, s[1] - car.z); if (d > 100 && d < 270) return k; }
-    for (k = from; k < from + n; k++) { if (this.spotBusy(k)) continue; s = RW.spots[this.pkSeq[k % n]]; if (Math.hypot(s[0] - car.x, s[1] - car.z) > 70) return k; }
+    for (var k = from; k < from + n; k++) { if (this.spotBusy(k)) continue; var s = RW.spots[this.pkSeq[k % n]], d = hyp(s[0] - car.x, s[1] - car.z); if (d > 100 && d < 270) return k; }
+    for (k = from; k < from + n; k++) { if (this.spotBusy(k)) continue; s = RW.spots[this.pkSeq[k % n]]; if (hyp(s[0] - car.x, s[1] - car.z) > 70) return k; }
     return from;
   },
   // этап 5.3: точка занята другим заказом (у Газели и ПАЗика заказов несколько; в онлайне extra пустой)
@@ -327,7 +328,7 @@ RACE = {
     G.debris(x, y + 0.4, z, '#2e2e33', F.n(9 * k + 2), 9 * k, 6, 0.15);
     for (var di = 0, dn = F.n(10 * k + 2); di < dn; di++) { var da = di / dn * 6.283, ds = 7 + Math.random() * 5; G.one('dust', x + Math.cos(da) * 1.5, gy + 0.8, z + Math.sin(da) * 1.5, Math.cos(da) * ds, 0.8, Math.sin(da) * ds, 2.2 + Math.random(), '#857b70', 1.3 + k * 0.8, 0.8); }
     this.boomL = Math.max(this.boomL || 0, Math.min(1.2, k + 0.2)); this.boomP = [x, y + 2, z]; // отсвет взрыва на домах и асфальте (placeModels)
-    var d = Math.hypot(x - this.me.x, z - this.me.z); if (d < 120) { RA.boom(clamp(1 - d / 120, 0.1, 1)); this.shake = Math.max(this.shake, clamp(1 - d / 40, 0, 1)); }
+    var d = hyp(x - this.me.x, z - this.me.z); if (d < 120) { RA.boom(clamp(1 - d / 120, 0.1, 1)); this.shake = Math.max(this.shake, clamp(1 - d / 40, 0, 1)); }
     if (d < 60) this.shk.kick(this.me.x - x, 0.5, this.me.z - z, (1 - d / 60) * 0.4 * Math.min(1, k + 0.3), { f: 3.2, d: 5, rp: (1 - d / 60) * 0.03, dur: 1.1 }); // взрывная волна толкает камеру от взрыва
   },
   step: function (car, inp, dt) {
@@ -396,7 +397,7 @@ RACE = {
         if (d2 < 1e-6) { var px0 = px - c.x0, px1 = c.x1 - px, pz0 = pz - c.z0, pz1 = c.z1 - pz, mn = Math.min(px0, px1, pz0, pz1); nx = mn === px0 ? -1 : (mn === px1 ? 1 : 0); nz = mn === pz0 ? -1 : (mn === pz1 ? 1 : 0); if (nx) nz = 0; pen = mn + CAR_R; }
         else { var d = Math.sqrt(d2); nx = dx / d; nz = dz / d; pen = CAR_R - d; }
       } else if (c.seg) { var sh = rwSegHit(c, px, pz, CAR_R); if (!sh) continue; nx = sh.nx; nz = sh.nz; pen = sh.pen; } else {
-        var ddx = px - c.x, ddz = pz - c.z, dd = Math.hypot(ddx, ddz), rr = CAR_R + c.r; if (dd >= rr) continue;
+        var ddx = px - c.x, ddz = pz - c.z, dd = hyp(ddx, ddz), rr = CAR_R + c.r; if (dd >= rr) continue;
         if (dd < 1e-4) { ddx = 1; dd = 1; } nx = ddx / dd; nz = ddz / dd; pen = rr - dd;
       }
       car.x += nx * pen; car.z += nz * pen; px += nx * pen; pz += nz * pen;
@@ -406,7 +407,7 @@ RACE = {
     for (i = 0; i < this.traffic.length; i++) {
       var T = this.traffic[i]; if (car.y > 1.6 || T.stolen || Math.abs(car.x - T.x) > 12 || Math.abs(car.z - T.z) > 12) continue;
       var TC = T.sp0 && T.sp0.circ ? T.sp0.circ : TCIRC1, ts = Math.sin(T.m.rotation.y), tc = Math.cos(T.m.rotation.y), best = null;
-      for (var k = 0; k < TC.length; k++) { var cxk = T.x + ts * TC[k][0], czk = T.z + tc * TC[k][0], dk = Math.hypot(px - cxk, pz - czk), rk = CAR_R + TC[k][1]; if (dk < rk && (!best || rk - dk > best[2])) best = [cxk, czk, rk - dk, dk]; }
+      for (var k = 0; k < TC.length; k++) { var cxk = T.x + ts * TC[k][0], czk = T.z + tc * TC[k][0], dk = hyp(px - cxk, pz - czk), rk = CAR_R + TC[k][1]; if (dk < rk && (!best || rk - dk > best[2])) best = [cxk, czk, rk - dk, dk]; }
       if (!best) continue;
       var tx = px - best[0], tz = pz - best[1], td = Math.max(1e-4, best[3]);
       var tnx = tx / td, tnz = tz / td; car.x += tnx * best[2]; car.z += tnz * best[2]; px += tnx * best[2]; pz += tnz * best[2];
@@ -429,7 +430,7 @@ RACE = {
     this.fx.emit('spark', x, car.y + 0.7, z, '#ffd27a', Math.min(30, imp * 1.5), 6, 0.5, 2);
     if (imp > 9) { this.fx.gpu.debris(x, car.y + 0.6, z, imp > 15 ? '#cfd8e0' : '#2c2c30', this.fx.n(imp > 15 ? 6 : 3), 3.5, 2.5, 0.06, (car.vx || 0) * 0.3, (car.vz || 0) * 0.3, 4); this.fx.gpu.burst('dust', x, car.y + 0.5, z, '#9a9086', this.fx.n(2), 1.5, 1.2, 0.6, 0, 0, { size: 0.8, alpha: 0.7 }); }
     if (car.local) { if (imp > 11) Snd.crash(); else Snd.hit(); this.shake = Math.max(this.shake, Math.min(1, imp / 30)); var sg = Math.random() < 0.5 ? -1 : 1; this.shk.kick(x - car.x, 0.2, z - car.z, Math.min(0.4, imp * 0.017), { f: 4.5, d: 7, ry: Math.min(0.035, imp * 0.0016) * sg, rr: -Math.min(0.045, imp * 0.002) * sg, dur: 0.9 }); hap(imp > 11 ? 'heavy' : 'medium'); }
-    else if (Math.hypot(car.x - this.me.x, car.z - this.me.z) < 40) Snd.smash();
+    else if (hyp(car.x - this.me.x, car.z - this.me.z) < 40) Snd.smash();
   },
   damage: function (car, amt, src) {
     if (car.foot) { if (car.local && !this.frozen && !this.ended) raceFootHurt(this, car, amt * 4, src); return; }
@@ -442,11 +443,11 @@ RACE = {
   wreck: function (car) {
     car.wreck = 3.5; car.hp = 0; this.boom(car.x, car.y + 0.8, car.z, 1);
     if (car.local) this.cine.wreck(car, Math.atan2(this.cam.position.x - car.x, this.cam.position.z - car.z), 7.5 + (car.M && car.M.L ? Math.max(0, car.M.L - 4.3) : 0));
-    else if ((car.role === 'guard' || car.racer) && this.role === 'gegich' && !this.me.foot && Math.hypot(car.x - this.me.x, car.z - this.me.z) < 35) this.cine.takedown(car, this.me);
+    else if ((car.role === 'guard' || car.racer) && this.role === 'gegich' && !this.me.foot && hyp(car.x - this.me.x, car.z - this.me.z) < 35) this.cine.takedown(car, this.me);
     if ((car.role === 'guard' || car.racer) && this.me.role === 'gegich' && car.lastRamBy === this.me.id && this.t - (car.lastRamT || -9) < 2.5) playEvent(this, 'takedown');
     if (car.local) this.toast(pick(['ТАЧКА В ХЛАМ!', 'ВСЁ, ПРИЕХАЛИ...', 'ГДЕ МОИ ЗАПЧАСТИ?!']), '#D9261C', 'b');
     else if (!car.racer) this.toast(car.role === 'gegich' ? 'ЖИГУ РАЗНЕСЛО!' : 'ПАТРУЛЬКУ РАЗНЕСЛО!', '#12A150', 'b'); /* этап 7.2: про гонщика скажет streetTick */
-    if (car.role === 'gegich' && car === this.geg && (this.solo || this.role === 'gegich')) { if (this.cops.some(function (c) { return c.wreck <= 0 && !c.calm && Math.hypot(c.x - car.x, c.z - car.z) < 45; })) { if (this.sbx) { /* 12: без задержаний */ } else if (this.coop) coopBust(this, 'wreck'); else this.end('guard', 'wreck', true); } } // 7.20: в «Городе вместе» - отсидка, смена дальше
+    if (car.role === 'gegich' && car === this.geg && (this.solo || this.role === 'gegich')) { if (this.cops.some(function (c) { return c.wreck <= 0 && !c.calm && hyp(c.x - car.x, c.z - car.z) < 45; })) { if (this.sbx) { /* 12: без задержаний */ } else if (this.coop) coopBust(this, 'wreck'); else this.end('guard', 'wreck', true); } } // 7.20: в «Городе вместе» - отсидка, смена дальше
     if (this.city && car.role === 'guard' && car.lastRamBy === this.me.id && car.lastRamAgg && this.t - (car.lastRamT || -9) < 2.5) cityOffense(this, 'takedown'); // полиция разбилась о Жигу сама - не в розыск
   },
   sink: function (car) {
@@ -456,7 +457,7 @@ RACE = {
   },
   respawn: function (car) {
     var vi = rwNearV(car.x, car.z, function (v) { return !v.round && !rwInWater(v.x, v.z) && v.n.length >= 1; }), v = RW.gv[vi], nb = RW.gv[v.n[0]];
-    var dx = nb.x - v.x, dz = nb.z - v.z, l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+    var dx = nb.x - v.x, dz = nb.z - v.z, l = hyp(dx, dz) || 1; dx /= l; dz /= l;
     var mv = Math.min(8, l / 2); car.x = v.x + dx * mv - dz * 3.5; car.z = v.z + dz * mv + dx * 3.5; car.y = 0; car.vy = 0; car.air = false; car.vx = car.vz = 0; car.fly = 0;
     car.a = Math.atan2(-dx, -dz); car.sunk = 0; car.w = 0; car.nOn = false; car.roll = car.pitch = car.rollV = car.pitchV = 0;
     if (car.hp <= 0) { car.hp = 100; car.wreck = 0; car.armor = 2; carRepair(car); }
@@ -512,7 +513,7 @@ RACE = {
   horn: function (car) {
     if (this.frozen && car.local) return;
     var key = (car.local ? 'me' : 'bot') + 'horn'; if ((this.cd[key] || 0) > 0) return; this.cd[key] = 2.2;
-    var d = car.local ? 0 : Math.hypot(car.x - this.me.x, car.z - this.me.z), k = clamp(1 - d / 140, 0.05, 1);
+    var d = car.local ? 0 : hyp(car.x - this.me.x, car.z - this.me.z), k = clamp(1 - d / 140, 0.05, 1);
     if (car.role === 'gegich') { RA.melody(k); if (car.local) this.toast(pick(GEG_HORN), '#ffd23f'); if (!car.local && this.role === 'guard') { this.reveal = Math.max(this.reveal || 0, 3); this.toast('ГЕГИЧ ПОСИГНАЛИЛ - ЗАСЕКЛИ!', '#9be564'); } }
     else { this.quack = 1.3; RA.radio(k); var line = pick(MEGAPHONE); if (k > 0.25) setTimeout(function () { rSay(line, 0.7, 1.05); }, 250); if (car.local || k > 0.25) this.toast('📢 ' + line.toUpperCase(), '#7bdff2'); }
     if (car.local && !this.solo) netSend({ t: 'rhorn' });
@@ -529,7 +530,7 @@ RACE = {
   rules: function (dt) {
     var g = this.geg, auth = this.solo || this.role === 'gegich', self = this;
     var s = srOn(this) ? RW.spots[this.pkSeq[this.pkPtr % this.pkSeq.length]] : this.pkSpot(); // этап 7.2: маяк ведёт на финиш, заказ - на месте
-    if (auth && g && !this.rally && !this.sbx && !g.air && g.wreck <= 0 && Math.hypot(g.x - s[0], g.z - s[1]) < 4.2 && Math.abs(g.y - (s[2] || 0)) < 2) {
+    if (auth && g && !this.rally && !this.sbx && !g.air && g.wreck <= 0 && hyp(g.x - s[0], g.z - s[1]) < 4.2 && Math.abs(g.y - (s[2] || 0)) < 2) {
       playDeliver(this, g); // этап 5.1: оплата заказа (чаевые, условие, множитель стиля) - до pk++, пока заказ текущий
       this.pk++; Snd.steal(); Snd.coin(); this.fx.emit('spark', s[0], (s[2] || 0) + 2, s[1], '#ffd23f', 40, 7, 0.9, 5);
       if (!g.local) this.toast('ЖИГА ДОСТАВИЛА ЗАКАЗ ' + this.pk + '/' + RACE_PK, '#FF8A1F', 'b');
@@ -543,7 +544,7 @@ RACE = {
     // этап 5.3: дополнительные заказы (Газель, ПАЗик) - только у своей машины в одиночной игре
     if (auth && g && g.local && this.extra.length && !g.air && g.wreck <= 0) for (var xi = 0; xi < this.extra.length; xi++) {
       var xe = this.extra[xi], xs = RW.spots[this.pkSeq[xe.ptr % this.pkSeq.length]];
-      if (Math.hypot(g.x - xs[0], g.z - xs[1]) < 4.2 && Math.abs(g.y - (xs[2] || 0)) < 2) {
+      if (hyp(g.x - xs[0], g.z - xs[1]) < 4.2 && Math.abs(g.y - (xs[2] || 0)) < 2) {
         playDeliver(this, g, xe.ord); this.pk++; Snd.steal(); Snd.coin(); this.fx.emit('spark', xs[0], (xs[2] || 0) + 2, xs[1], '#ff8c42', 40, 7, 0.9, 5); this.addPts(1);
         this.extra.splice(xi, 1); playSlots(this);
         if (this.city) cityOffense(this, 'order');
@@ -556,15 +557,15 @@ RACE = {
       var ns = RW.nitroSpots[i];
       self.locals().forEach(function (car) {
         if (!car || self.nitro[i] > 0) return;
-        if (Math.hypot(car.x - ns[0], car.z - ns[1]) < 2.6 && car.y < 2) { self.nitro[i] = 12; car.nitro = 1; if (car.local) { Snd.power(); self.toast('НИТРО ЗАПРАВЛЕНО!', '#ff6a3d'); if (!self.solo) netSend({ t: 'rnit', i: i }); } }
+        if (hyp(car.x - ns[0], car.z - ns[1]) < 2.6 && car.y < 2) { self.nitro[i] = 12; car.nitro = 1; if (car.local) { Snd.power(); self.toast('НИТРО ЗАПРАВЛЕНО!', '#ff6a3d'); if (!self.solo) netSend({ t: 'rnit', i: i }); } }
       });
     }
     if (!auth || !g) return;
     if (this.sbx) { this.ar = 0; return; } // 12: в песочнице не задерживают - полиция только атакует
-    var gs = Math.hypot(g.vx, g.vz), near = 0, nowR = performance.now();
+    var gs = hyp(g.vx, g.vz), near = 0, nowR = performance.now();
     this.cops.forEach(function (c) {
       if (c.wreck > 0 || c.calm || Math.abs(g.y - c.y) >= 2) return;
-      var d = Math.hypot(g.x - c.x, g.z - c.z);
+      var d = hyp(g.x - c.x, g.z - c.z);
       if (c.gd !== undefined && nowR - c.gdAt < 600) d = (d + c.gd) / 2; /* этап 6.2: среднее своего взгляда и взгляда полиции (у каждого чужая машина досчитана по сети) */
       if (d < 7.5) near++;
     });
@@ -579,7 +580,7 @@ RACE = {
     if (a.foot) return;
     this.list.forEach(function (b) {
       if (b === a || b.foot) return;
-      var dx = a.x - b.x, dz = a.z - b.z, d = Math.hypot(dx, dz), rr = CAR_R * 2;
+      var dx = a.x - b.x, dz = a.z - b.z, d = hyp(dx, dz), rr = CAR_R * 2;
       if (d >= rr || d < 1e-4 || Math.abs(a.y - b.y) > 1.4 || a.wreck > 0 || b.wreck > 0) return;
       var nx = dx / d, nz = dz / d, pen = rr - d, rv = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz;
       var ma = Math.sqrt(carKg(a)), mb = Math.sqrt(carKg(b)), qa = 2 * mb / (ma + mb), qb = 2 * ma / (ma + mb); // тяжёлый толкает лёгкого (мягко - по корню массы)
@@ -602,7 +603,7 @@ RACE = {
     function rearHit(T, H) { // H бьёт T в заднее крыло?
       var fx = -Math.sin(T.a), fz = -Math.cos(T.a), rx = Math.cos(T.a), rz = -Math.sin(T.a), dx = H.x - T.x, dz = H.z - T.z;
       var lon = dx * fx + dz * fz, lat = dx * rx + dz * rz, side = lat < 0 ? -1 : 1, push = ((H.vx - T.vx) * rx + (H.vz - T.vz) * rz) * -side;
-      if (lon > -0.7 || Math.abs(lat) < 0.45 || push < 2 || Math.hypot(T.vx, T.vz) < 8 || T.air || (T.pitT && self.t - T.pitT < 2.5)) return false;
+      if (lon > -0.7 || Math.abs(lat) < 0.45 || push < 2 || hyp(T.vx, T.vz) < 8 || T.air || (T.pitT && self.t - T.pitT < 2.5)) return false;
       T.pitT = self.t; T.spin = clamp(0.24 + push * 0.035, 0.24, 0.48); T.spinDir = side < 0 ? 1 : -1; // слева в зад - нос уходит влево
       return true;
     }
@@ -710,7 +711,7 @@ RACE = {
     RW.bridgeAng = rwBridgeAngle(this.t);
     RW.leaves.forEach(function (L) { L.piv.rotation.x = L.s * RW.bridgeAng; var ph = ((self.t % 50) + 50) % 50, blink = (ph > 29 && ph < 49) ? (Math.floor(self.t * 4) % 2 ? 0.95 : 0.15) : 0; L.warn[0].material.opacity = L.warn[1].material.opacity = blink; });
     var ph = ((this.t % 50) + 50) % 50;
-    if (RW.leaves.length && ph > 29 && ph < 30 && this.bellT !== Math.floor(this.t / 50) && Math.hypot(me.x, me.z) < 110) { this.bellT = Math.floor(this.t / 50); RA.bell(); this.toast('РАЗВОДЯТ МОСТ!', '#FF8A1F', 'b'); this.toast('прыгай или объезжай', '#ffb020'); }
+    if (RW.leaves.length && ph > 29 && ph < 30 && this.bellT !== Math.floor(this.t / 50) && hyp(me.x, me.z) < 110) { this.bellT = Math.floor(this.t / 50); RA.bell(); this.toast('РАЗВОДЯТ МОСТ!', '#FF8A1F', 'b'); this.toast('прыгай или объезжай', '#ffb020'); }
     var inp = this.ended ? { gas: 0, brake: 1, steer: 0 } : (this.frozen ? { gas: 0, brake: 0, steer: 0 } : this.input());
     if (this.frozen) this.list.forEach(function (c) { c.vx = c.vz = 0; });
     if (me.sunk) inp = { gas: 0, brake: 0, steer: 0 };
@@ -762,7 +763,7 @@ RACE = {
     tlightTick(tlNow()); // 7.16
     spotSync(this); // 11: фара-прожектор за своей машиной (свет всегда в сцене)
     staticCheck(); // 11: сдвинутые объекты города - матрица в этом же кадре
-    if (!this.dbgNoDraw) { renderFrame(renderer, this.scene, this.cam, rdt); RW.mirLast = renderer.info.render.calls; } // dbgNoDraw - тесты гоняют логику без кадров
+    if (!this.dbgNoDraw) { frameOnce(this, this.scene, this.cam, rdt); RW.mirLast = renderer.info.render.calls; } // dbgNoDraw - тесты гоняют логику без кадров
     this.hud(rdt);
   },
   buildProps: RPROPS.buildProps,
@@ -779,8 +780,8 @@ RACE = {
       if (car.foot || !car.M) return;
       var M = car.M, b = M.body; M.root.scale.y = M.root.scale.y || 1;
       self.updDamage(car, M);
-      M.root.visible = (!car.sunk || car.sunk > 1.2) && !(car.ghost > 0 && car !== self.me && Math.hypot(car.x - self.me.x, car.z - self.me.z) > 14);
-      if (self.coop && car.remote) { var dcm = Math.hypot(car.x - self.cam.position.x, car.z - self.cam.position.z); if (dcm > 320 || self.dbgNoPal) M.root.visible = false; carFarShadow(M, dcm > 60); } // этап 7.20: машины друзей - вдали без тени, за туманом не рисуем
+      M.root.visible = (!car.sunk || car.sunk > 1.2) && !(car.ghost > 0 && car !== self.me && hyp(car.x - self.me.x, car.z - self.me.z) > 14);
+      if (self.coop && car.remote) { var dcm = hyp(car.x - self.cam.position.x, car.z - self.cam.position.z); if (dcm > 320 || self.dbgNoPal) M.root.visible = false; carFarShadow(M, dcm > 60); } // этап 7.20: машины друзей - вдали без тени, за туманом не рисуем
       M.root.position.set(car.x, car.y + (car.sunk ? -(1.8 - car.sunk) * 1.2 : 0), car.z);
       M.root.rotation.y = car.a;
       // кузов на подвеске (этап 3.3): крен и клевок от ускорений - пружины; наклон и колёса - по земле под колёсами
@@ -852,7 +853,7 @@ RACE = {
   camera: function (dt, rdt) {
     if (rdt === undefined) rdt = dt;
     if (this.dbgCam) { var D = this.dbgCam, cm = this.cam; cm.position.set(D[0], D[1], D[2]); cm.lookAt(D[3], D[4], D[5]); cm.fov = D[6] || 64; cm.updateProjectionMatrix(); sunAt(this.sun, D[3], 0, D[5]); return; }
-    var me = this.me, cam = this.cam, cine = this.cine, S = this.shk, sp = Math.hypot(me.vx, me.vz);
+    var me = this.me, cam = this.cam, cine = this.cine, S = this.shk, sp = hyp(me.vx, me.vz);
     if (cam.aspect !== window.innerWidth / window.innerHeight) { cam.aspect = window.innerWidth / window.innerHeight; cam.updateProjectionMatrix(); }
     cine.on = PREF.cine !== false && this.camMode !== 2 && !me.mv; cine.solo = !!this.solo; S.k = PREF.shake === false ? 0 : 1;
     // обычная камера: пешком и из салона - race3Camera, за машиной - пружинная стрела с обходом стен (render/camera.js)

@@ -17,6 +17,7 @@ import { BATCH_GEO, BATCH_MATS, Batch, RW, boxG, geoMerge, rwAdmiralty, rwBox, r
 import { rwBaseY, rwBuildGraph, rwCoast, rwInWater, rwJuncNear, rwLayout, rwMinorNear, rwRoad, rwRoadDist, rwSegDist, rwStaticBatch } from './rwgraph.js';
 import { rwCrane, rwFreeRect, rwLampsAndSigns, rwMinimap, rwParkBig, rwPlaza, rwPort, rwRoadStuff, rwSpots, rwSuburbs, rwWetMask } from './rwextras.js';
 import { stashList } from '../oldmodes/stash.js';
+import { hyp } from '../../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 
 /* ---------- этап 2.5: центр Петербурга (src/world/spb.js) ---------- */
 var MATC = {}, COLC = {};
@@ -78,7 +79,7 @@ function rwSpbExtras(K) {
   RW.roads.concat(S.minor).forEach(function (r) {
     if (!r.name || r.name.indexOf('набережная') < 0 || r.bridge) return;
     for (var i = 0; i < r.pts.length - 1; i++) {
-      var a = r.pts[i], b = r.pts[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 20) continue;
+      var a = r.pts[i], b = r.pts[i + 1], L = hyp(b[0] - a[0], b[1] - a[1]); if (L < 20) continue;
       var ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L;
       for (var s0 = 10; s0 < L - 10; s0 += 25) for (var sd = -1; sd <= 1; sd += 2) {
         var nx = -uz * sd, nz = ux * sd, px = a[0] + ux * s0, pz = a[1] + uz * s0, e = r.w / 2 + 1, d0 = -1, d1 = -1, k;
@@ -96,7 +97,7 @@ function rwSpbExtras(K) {
   });
   for (var i = cand.length - 1; i > 0; i--) { var j = Math.floor(rr() * (i + 1)), t = cand[i]; cand[i] = cand[j]; cand[j] = t; }
   var got = [];
-  cand.forEach(function (c) { if (got.length >= 7 || got.some(function (g) { return Math.hypot(g.x - c.x, g.z - c.z) < 380; })) return; got.push(c); rwRampMake(c.x, c.z, c.ang, RL, 5.5, RH, spbBase(RW, c.x, c.z), '#ff8c42'); });
+  cand.forEach(function (c) { if (got.length >= 7 || got.some(function (g) { return hyp(g.x - c.x, g.z - c.z) < 380; })) return; got.push(c); rwRampMake(c.x, c.z, c.ang, RL, 5.5, RH, spbBase(RW, c.x, c.z), '#ff8c42'); });
   S.canalRamps = got.length;
   // трамплины на площадях: Дворцовая, Марсово поле, площадь Ленина
   [[59.9386, 30.3149, 0.4], [59.9433, 30.3312, 2.2], [59.9553, 30.3551, -1.1]].forEach(function (q) {
@@ -108,8 +109,8 @@ function rwSpbExtras(K) {
   for (i = V.length - 1; i > 0; i--) { j = Math.floor(rr() * (i + 1)); t = V[i]; V[i] = V[j]; V[j] = t; }
   V.forEach(function (v) {
     if (RW.shooters.length >= 14) return;
-    var nb = RW.gv[v.n[0]], dx = nb.x - v.x, dz = nb.z - v.z, l = Math.hypot(dx, dz) || 1, sd = rr() < 0.5 ? 1 : -1, o = v.w / 2 + 2.2, x = v.x - dz / l * o * sd, z = v.z + dx / l * o * sd;
-    if (RW.shooters.some(function (s) { return Math.hypot(s.x - x, s.z - z) < 260; })) return;
+    var nb = RW.gv[v.n[0]], dx = nb.x - v.x, dz = nb.z - v.z, l = hyp(dx, dz) || 1, sd = rr() < 0.5 ? 1 : -1, o = v.w / 2 + 2.2, x = v.x - dz / l * o * sd, z = v.z + dx / l * o * sd;
+    if (RW.shooters.some(function (s) { return hyp(s.x - x, s.z - z) < 260; })) return;
     if (rwInWater(x, z) || spbRoofH(RW, x, z) || spbRoofH(RW, x + 1.5, z) || spbRoofH(RW, x - 1.5, z) || spbRoofH(RW, x, z + 1.5) || spbRoofH(RW, x, z - 1.5) || rwMinorNear(x, z, 0.6)) return;
     RW.shooters.push({ x: x, z: z, y: spbBase(RW, x, z) });
   });
@@ -120,8 +121,8 @@ function rwSpbParked() {
   var cand = V.filter(function (v) { return v.n.length === 2 && v.k === 'st' && v.w >= 8 && !rwInWater(v.x, v.z) && !rwJuncNear(v.x, v.z, 14); });
   for (var i = cand.length - 1; i > 0; i--) { var j = Math.floor(rr() * (i + 1)), t = cand[i]; cand[i] = cand[j]; cand[j] = t; }
   cand.forEach(function (v) {
-    if (RW.parkedSpots.length >= 16 || used.some(function (u) { return Math.hypot(u.x - v.x, u.z - v.z) < 110; })) return;
-    var nb = V[v.n[0]], dx = nb.x - v.x, dz = nb.z - v.z, l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+    if (RW.parkedSpots.length >= 16 || used.some(function (u) { return hyp(u.x - v.x, u.z - v.z) < 110; })) return;
+    var nb = V[v.n[0]], dx = nb.x - v.x, dz = nb.z - v.z, l = hyp(dx, dz) || 1; dx /= l; dz /= l;
     var sd = rr() < 0.5 ? 1 : -1, o = v.w / 2 + 0.9, x = v.x - dz * o * sd, z = v.z + dx * o * sd;
     for (var a = -2.4; a <= 2.4; a += 1.2) for (var b = -1.2; b <= 1.2; b += 1.2) { var px = x + dx * a - dz * b, pz = z + dz * a + dx * b; if (rwInWater(px, pz) || spbRoofH(RW, px, pz) || rwMinorNear(px, pz, 0.5)) return; }
     used.push(v); RW.parkedSpots.push([x, z, Math.atan2(-dx, -dz)]);
@@ -163,7 +164,7 @@ export function rwBuild(sc) {
   shapeMesh([[23.9, -340], [560, -340], [560, 340], [23.9, 340]], holes, grass, 0);
   /* набережные */
   var cw = []; for (var z = -340; z < 340; z += 6) { if (z + 6 > -RW.CW && z < RW.CW) continue; cw.push([z, z + 6]); }
-  cw.forEach(function (s) { var x0 = rwCoast(s[0]), x1 = rwCoast(s[1]), len = Math.hypot(x1 - x0, 6); bt.add('quay', granite, boxG(1.2, 3.2, len + 0.3), (x0 + x1) / 2 - 0.5, -1.5, (s[0] + s[1]) / 2, Math.atan2(x1 - x0, 6)); });
+  cw.forEach(function (s) { var x0 = rwCoast(s[0]), x1 = rwCoast(s[1]), len = hyp(x1 - x0, 6); bt.add('quay', granite, boxG(1.2, 3.2, len + 0.3), (x0 + x1) / 2 - 0.5, -1.5, (s[0] + s[1]) / 2, Math.atan2(x1 - x0, 6)); });
   var cx0 = rwCoast(0) - 4, clen = RW.canalEnd - cx0;
   for (var sd = -1; sd <= 1; sd += 2) {
     bt.add('canal', granite, boxG(clen, 3.2, 1.2), cx0 + clen / 2, -1.5, sd * (RW.CW + 0.6));
@@ -234,14 +235,14 @@ export function rwBuild(sc) {
 export function rwCrossAt(x, z, dx, dz, pad, self) {
   var L = RW.sgrid[Math.floor(x / 40) + ',' + Math.floor(z / 40)];
   if (L) for (var i = 0; i < L.length; i++) { var g = L[i]; if (g.r === self || g.r.minor) continue;
-    var ex = g.bx - g.ax, ez = g.bz - g.az, el = Math.hypot(ex, ez) || 1; if (Math.abs((ex * dx + ez * dz) / el) > 0.82) continue;
+    var ex = g.bx - g.ax, ez = g.bz - g.az, el = hyp(ex, ez) || 1; if (Math.abs((ex * dx + ez * dz) / el) > 0.82) continue;
     if (rwSegDist(g, x, z) < g.w / 2 + pad) return true; }
   return false;
 }
 /* сегмент своей улицы (почти параллельный направлению), ближайший к точке */
 function rwSegAlong(x, z, dx, dz) {
   var L = RW.sgrid[Math.floor(x / 40) + ',' + Math.floor(z / 40)], b = null, bd = 1e9;
-  if (L) for (var i = 0; i < L.length; i++) { var g = L[i], ex = g.bx - g.ax, ez = g.bz - g.az, el = Math.hypot(ex, ez) || 1;
+  if (L) for (var i = 0; i < L.length; i++) { var g = L[i], ex = g.bx - g.ax, ez = g.bz - g.az, el = hyp(ex, ez) || 1;
     if (Math.abs((ex * dx + ez * dz) / el) < 0.9) continue; var d = rwSegDist(g, x, z); if (d < bd) { bd = d; b = g; } }
   return bd < 3 ? b : null;
 }
@@ -265,7 +266,7 @@ function rwRoadMeshes(sc, whiteM, extra) {
   if (!RW.spb) RW.gv.forEach(function (J) { // старая карта - как было
     if (!J.j || J.round || J.x > 14 || J.x < -270) return;
     J.n.forEach(function (ni) {
-      var N = RW.gv[ni], dx = N.x - J.x, dz = N.z - J.z, l = Math.hypot(dx, dz); dx /= l; dz /= l;
+      var N = RW.gv[ni], dx = N.x - J.x, dz = N.z - J.z, l = hyp(dx, dz); dx /= l; dz /= l;
       var cx = J.x + dx * (J.w / 2 + 2.4), cz = J.z + dz * (J.w / 2 + 2.4), w = Math.min(J.w, N.w);
       if (rwInWater(cx, cz)) return;
       for (var s = -w / 2 + 1; s <= w / 2 - 1; s += 1.1) rect(mk, mi, cx - dz * s, cz + dx * s, dx, dz, 2.8, 0.55, 0.036);
@@ -274,7 +275,7 @@ function rwRoadMeshes(sc, whiteM, extra) {
   if (RW.spb) RW.gv.forEach(function (J) {
     if (!J.j || J.round || J.w < 9 || rwHash(Math.round(J.x), Math.round(J.z)) < 0.12) return; // 9.6: «зебры» почти на всех перекрёстках (было - треть пропускали, и только от 11 м)
     J.n.forEach(function (ni) {
-      var N = RW.gv[ni], dx = N.x - J.x, dz = N.z - J.z, l = Math.hypot(dx, dz); if (l < 1) return; dx /= l; dz /= l;
+      var N = RW.gv[ni], dx = N.x - J.x, dz = N.z - J.z, l = hyp(dx, dz); if (l < 1) return; dx /= l; dz /= l;
       var sg0 = rwSegAlong(J.x + dx * 3, J.z + dz * 3, dx, dz); if (!sg0 || sg0.r.minor || sg0.w < 7) return;
       var self = sg0.r, s0 = 0;
       while (s0 < 40 && rwCrossAt(J.x + dx * s0, J.z + dz * s0, dx, dz, 0.6, self)) s0 += 0.5;
@@ -284,9 +285,9 @@ function rwRoadMeshes(sc, whiteM, extra) {
       if (rwInWater(cx, cz) || !spbOnRoad(RW, cx, cz) || !spbOnRoad(RW, sx, sz) || rwCrossAt(sx, sz, dx, dz, 0.3, self) || rwJuncNear(sx, sz, -2)) return;
       // за «зеброй» улица идёт дальше (не перемычка между двумя проезжими частями внутри перекрёстка)
       for (var e2 = 9; e2 <= 15; e2 += 3) { var fx = J.x + dx * (s0 + e2), fz = J.z + dz * (s0 + e2); if (!spbOnRoad(RW, fx, fz) || rwCrossAt(fx, fz, dx, dz, 0.3, self) || !rwSegAlong(fx, fz, dx, dz)) return; }
-      if (RW.xwalks.some(function (X) { return Math.hypot(X.x - cx, X.z - cz) < 9 || (Math.abs(X.dx * dx + X.dz * dz) > 0.7 && Math.abs((cx - X.x) * X.dx + (cz - X.z) * X.dz) < 9 && Math.abs(-(cx - X.x) * X.dz + (cz - X.z) * X.dx) < (X.w + w) / 2 + 1); })) return;
+      if (RW.xwalks.some(function (X) { return hyp(X.x - cx, X.z - cz) < 9 || (Math.abs(X.dx * dx + X.dz * dz) > 0.7 && Math.abs((cx - X.x) * X.dx + (cz - X.z) * X.dz) < 9 && Math.abs(-(cx - X.x) * X.dz + (cz - X.z) * X.dx) < (X.w + w) / 2 + 1); })) return;
       // «зебра» ложится по оси сегмента своей улицы (узел может стоять сбоку от оси)
-      var ex = sg.bx - sg.ax, ez = sg.bz - sg.az, el = Math.hypot(ex, ez) || 1, t = ((cx - sg.ax) * ex + (cz - sg.az) * ez) / (el * el);
+      var ex = sg.bx - sg.ax, ez = sg.bz - sg.az, el = hyp(ex, ez) || 1, t = ((cx - sg.ax) * ex + (cz - sg.az) * ez) / (el * el);
       if (t > 0 && t < 1) { var ox = sg.ax + ex * t, oz = sg.az + ez * t; sx += ox - cx; sz += oz - cz; cx = ox; cz = oz; }
       for (var s = -w / 2 + 0.9; s <= w / 2 - 0.9; s += 1.1) rect(mk, mi, cx - dz * s, cz + dx * s, dx, dz, 2.8, 0.55, 0.036);
       // стоп-линия - на полосах, которые едут к перекрёстку (правостороннее движение: справа от направления к J)
@@ -299,9 +300,9 @@ function rwRoadMeshes(sc, whiteM, extra) {
     var P = r.pts, n = P.length, hw = r.w / 2, L = [], R = [], i;
     for (i = 0; i < n; i++) {
       var cur = P[i], hasP = i > 0 || r.closed, hasN = i < n - 1 || r.closed, d1 = null, d2 = null;
-      if (hasP) { var pv = P[(i - 1 + n) % n], l1 = Math.hypot(cur[0] - pv[0], cur[1] - pv[1]); d1 = [(cur[0] - pv[0]) / l1, (cur[1] - pv[1]) / l1]; }
-      if (hasN) { var nx = P[(i + 1) % n], l2 = Math.hypot(nx[0] - cur[0], nx[1] - cur[1]); d2 = [(nx[0] - cur[0]) / l2, (nx[1] - cur[1]) / l2]; }
-      var t = d1 && d2 ? [d1[0] + d2[0], d1[1] + d2[1]] : (d1 || d2), tl = Math.hypot(t[0], t[1]) || 1; t = [t[0] / tl, t[1] / tl];
+      if (hasP) { var pv = P[(i - 1 + n) % n], l1 = hyp(cur[0] - pv[0], cur[1] - pv[1]); d1 = [(cur[0] - pv[0]) / l1, (cur[1] - pv[1]) / l1]; }
+      if (hasN) { var nx = P[(i + 1) % n], l2 = hyp(nx[0] - cur[0], nx[1] - cur[1]); d2 = [(nx[0] - cur[0]) / l2, (nx[1] - cur[1]) / l2]; }
+      var t = d1 && d2 ? [d1[0] + d2[0], d1[1] + d2[1]] : (d1 || d2), tl = hyp(t[0], t[1]) || 1; t = [t[0] / tl, t[1] / tl];
       var px = -t[1], pz = t[0], mit = d1 && d2 ? 1 / Math.max(0.5, px * -d1[1] + pz * d1[0]) : 1;
       L.push([cur[0] + px * hw * mit, cur[1] + pz * hw * mit]); R.push([cur[0] - px * hw * mit, cur[1] - pz * hw * mit]);
     }
@@ -313,7 +314,7 @@ function rwRoadMeshes(sc, whiteM, extra) {
        (штрих 3 м, разрыв 9 м); узкие - одна прерывистая по оси. У перекрёстков разметки нет (там стоп-линии и «зебры» ниже). */
     var lanes = RW.spb ? Math.max(1, Math.floor((hw - 0.3) / 3.4)) : 1, wide = RW.spb && r.w >= 13 && lanes >= 2;
     for (i = 0; i < m; i++) {
-      var A = P[i], B = P[(i + 1) % n], len = Math.hypot(B[0] - A[0], B[1] - A[1]), dx = (B[0] - A[0]) / len, dz = (B[1] - A[1]) / len;
+      var A = P[i], B = P[(i + 1) % n], len = hyp(B[0] - A[0], B[1] - A[1]), dx = (B[0] - A[0]) / len, dz = (B[1] - A[1]) / len;
       if (wide) {
         var run0 = -1, flush = function (a, b) { if (b - a < 0.5) return; var mx0 = A[0] + dx * (a + b) / 2, mz0 = A[1] + dz * (a + b) / 2;
           rect(mk, mi, mx0 + dz * 0.13, mz0 - dx * 0.13, dx, dz, b - a, 0.12, 0.035); rect(mk, mi, mx0 - dz * 0.13, mz0 + dx * 0.13, dx, dz, b - a, 0.12, 0.035); };
@@ -351,7 +352,7 @@ function rwRuts(sc) {
     if (r.minor || r.bridge) return;
     var pts = r.pts, n = pts.length, hw = r.w / 2, lanes = Math.max(1, Math.floor((hw - 0.3) / 3.4)), m = r.closed ? n : n - 1;
     for (var i = 0; i < m; i++) {
-      var A = pts[i], B = pts[(i + 1) % n], len = Math.hypot(B[0] - A[0], B[1] - A[1]); if (len < 2) continue;
+      var A = pts[i], B = pts[(i + 1) % n], len = hyp(B[0] - A[0], B[1] - A[1]); if (len < 2) continue;
       var dx = (B[0] - A[0]) / len, dz = (B[1] - A[1]) / len;
       for (var sg = -1; sg <= 1; sg += 2) for (var ln = 0; ln < lanes; ln++) for (var tk = -1; tk <= 1; tk += 2) {
         var off = ((ln + 0.5) * (hw / lanes) + tk * 0.78) * sg;
@@ -387,12 +388,12 @@ function rwGuardrails(sc) {
     if (r.minor || r.bridge || r.w < 15.5) return;
     var pts = r.pts, n = pts.length, hw = r.w / 2, m = r.closed ? n : n - 1;
     for (var i = 0; i < m; i++) {
-      var A = pts[i], B = pts[(i + 1) % n], len = Math.hypot(B[0] - A[0], B[1] - A[1]); if (len < 4) continue;
+      var A = pts[i], B = pts[(i + 1) % n], len = hyp(B[0] - A[0], B[1] - A[1]); if (len < 4) continue;
       var dx = (B[0] - A[0]) / len, dz = (B[1] - A[1]) / len;
       for (var sg = -1; sg <= 1; sg += 2) for (var s0 = 2; s0 + 4 <= len - 2; s0 += 4) {
         var off = (hw + 0.55) * sg, mx = A[0] + dx * (s0 + 2) + dz * off, mz = A[1] + dz * (s0 + 2) - dx * off, rx = A[0] + dx * (s0 + 2) + dz * (hw - 0.8) * sg, rz = A[1] + dz * (s0 + 2) - dx * (hw - 0.8) * sg;
         if (rwJuncNear(mx, mz, 9) || spbOnRoad(RW, mx, mz) || !spbOnRoad(RW, rx, rz) || rwInWater(mx, mz) || rwInBuilding(mx, mz, 1)) continue;
-        var nearX = (RW.xwalks || []).some(function (X) { return Math.hypot(X.x - mx, X.z - mz) < 9; }); if (nearX) continue;
+        var nearX = (RW.xwalks || []).some(function (X) { return hyp(X.x - mx, X.z - mz) < 9; }); if (nearX) continue;
         segs.push(mx, rwBaseY(mx, mz), mz, Math.atan2(dx, dz));
       }
     }

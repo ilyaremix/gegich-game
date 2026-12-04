@@ -6,20 +6,21 @@
 import * as THREE from 'three';
 import { MB, mt, box, cyl, sph, tor, T } from '../vehicles/geo.js';
 import { carMats } from '../vehicles/mats.js';
+import { hyp, hyp3 } from '../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 
 const X0 = -4.4, X1 = 4.4, Z0 = -12.6, Z1 = 9, HT = 3.7, CZ = -6; // стены и потолок; машина стоит в (0, 0, CZ)
 const BULB = new THREE.Vector3(0.3, 3.05, -6.6);
 
 // запечённый свет: лампочка над машиной + затенение у пола, стен и потолка
 function shade(x, y, z) {
-  const d = Math.hypot(x - BULB.x, (y - BULB.y) * 0.8, z - BULB.z), lamp = 0.6 + 0.9 / (1 + d * d * 0.04);
+  const d = hyp3(x - BULB.x, (y - BULB.y) * 0.8, z - BULB.z), lamp = 0.6 + 0.9 / (1 + d * d * 0.04);
   const e = Math.min(x - X0, X1 - x, z - Z0), ao = 0.62 + 0.38 * Math.min(1, e / 1.6) * Math.min(1, (y + 0.2) / 0.9) * Math.min(1, (HT - y + 0.1) / 0.8);
   return Math.min(1.25, lamp * ao);
 }
 function tone(m, k) { return { id: m.id, c: [m.c[0] * k, m.c[1] * k, m.c[2] * k], p: m.p }; }
 // плоскость сеткой: o - угол, a и b - стороны, n - нормаль, cells - шаг сетки (м), uv - мировые метры / us
 function plane(mb, m, o, a, b, n, cells, us, colFn) {
-  const la = Math.hypot(a[0], a[1], a[2]), lb = Math.hypot(b[0], b[1], b[2]), na = Math.max(1, Math.round(la / cells)), nb = Math.max(1, Math.round(lb / cells)), ids = [];
+  const la = hyp3(a[0], a[1], a[2]), lb = hyp3(b[0], b[1], b[2]), na = Math.max(1, Math.round(la / cells)), nb = Math.max(1, Math.round(lb / cells)), ids = [];
   for (let j = 0; j <= nb; j++) for (let i = 0; i <= na; i++) {
     const u = i / na, v = j / nb, x = o[0] + a[0] * u + b[0] * v, y = o[1] + a[1] * u + b[1] * v, z = o[2] + a[2] * u + b[2] * v;
     const mm = colFn ? colFn(x, y, z, m) : m;
@@ -72,7 +73,7 @@ export function buildGarage(o) {
   /* ---------- пол, стены, потолок ---------- */
   const floor = new MB(), walls = new MB();
   const conc = mt('#8e8a84', 0.88, 0), oil = mt('#3c3a37', 0.45, 0);
-  const oilAt = function (x, y, z, m) { const d1 = Math.hypot(x - 0.6, z - (CZ + 0.4)), d2 = Math.hypot(x + 2.2, z + 10.6); return d1 < 1.1 || d2 < 0.7 ? oil : m; };
+  const oilAt = function (x, y, z, m) { const d1 = hyp(x - 0.6, z - (CZ + 0.4)), d2 = hyp(x + 2.2, z + 10.6); return d1 < 1.1 || d2 < 0.7 ? oil : m; };
   plane(floor, conc, [X0, 0, Z1], [X1 - X0, 0, 0], [0, 0, Z0 - Z1], [0, 1, 0], 0.55, 2.4, oilAt);
   const green = mt('#3a6b58', 0.48, 0), white = mt('#e6e0d0', 0.95, 0), red = mt('#6e2420', 0.6, 0), ceil = mt('#b9b3a4', 0.95, 0);
   const paint = function (x, y, z, m) { return y < 1.42 ? green : (y < 1.5 ? red : white); };

@@ -2,6 +2,7 @@
 // Дейкстры до цели - один расчёт на всех преследователей, шаг по полю, прогноз пути игрока по улицам,
 // выбор места для подкрепления. Без зависимостей от игры (проверяется в node: tools/test/police.mjs).
 
+import { hyp } from '../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 export class RoadNet {
   // V: [{ x, z, n: [индексы соседей], w (ширина), round, k }] - как RW.gv
   constructor(V) {
@@ -12,7 +13,7 @@ export class RoadNet {
     let e = 0;
     for (let i = 0; i < N; i++) {
       const v = V[i]; this.x[i] = v.x; this.z[i] = v.z; this.w[i] = v.w || 8; this.deg[i] = v.n.length; this.bad[i] = v.round || v.k === 'pier' ? 1 : 0; this.off[i] = e;
-      for (let q = 0; q < v.n.length; q++) { const j = v.n[q]; this.adj[e] = j; this.len[e] = Math.hypot(V[j].x - v.x, V[j].z - v.z) || 0.1; e++; }
+      for (let q = 0; q < v.n.length; q++) { const j = v.n[q]; this.adj[e] = j; this.len[e] = hyp(V[j].x - v.x, V[j].z - v.z) || 0.1; e++; }
     }
     this.off[N] = e;
     this.cut = new Uint8Array(E); // этап 5.4: перекрытые рёбра (разведённый мост) - Дейкстра их не проходит
@@ -79,29 +80,29 @@ export class RoadNet {
   /* куда приедет игрок через dist метров, если едет прямо по улицам (на развилке - самая прямая) */
   predict(v0, hx, hz, dist, path) {
     path = path || []; path.length = 0; let v = v0, prev = -1, left = dist, px = this.x[v0], pz = this.z[v0];
-    let hl = Math.hypot(hx, hz) || 1; hx /= hl; hz /= hl;
+    let hl = hyp(hx, hz) || 1; hx /= hl; hz /= hl;
     for (let step = 0; step < 200 && left > 0; step++) {
       let best = -1, bs = -2;
       for (let e = this.off[v]; e < this.off[v + 1]; e++) {
         const u = this.adj[e]; if (u === prev) continue;
-        const dx = this.x[u] - this.x[v], dz = this.z[u] - this.z[v], l = Math.hypot(dx, dz) || 1, s = (dx * hx + dz * hz) / l;
+        const dx = this.x[u] - this.x[v], dz = this.z[u] - this.z[v], l = hyp(dx, dz) || 1, s = (dx * hx + dz * hz) / l;
         if (s > bs) { bs = s; best = u; }
       }
       if (best < 0 || bs < -0.2) break; // тупик или разворот
-      const dx = this.x[best] - this.x[v], dz = this.z[best] - this.z[v], l = Math.hypot(dx, dz) || 1;
+      const dx = this.x[best] - this.x[v], dz = this.z[best] - this.z[v], l = hyp(dx, dz) || 1;
       if (l >= left) { px = this.x[v] + dx / l * left; pz = this.z[v] + dz / l * left; left = 0; path.push(best); v = best; break; }
       left -= l; prev = v; v = best; px = this.x[v]; pz = this.z[v]; path.push(v);
-      hx = hx * 0.35 + dx / l * 0.65; hz = hz * 0.35 + dz / l * 0.65; hl = Math.hypot(hx, hz) || 1; hx /= hl; hz /= hl;
+      hx = hx * 0.35 + dx / l * 0.65; hz = hz * 0.35 + dz / l * 0.65; hl = hyp(hx, hz) || 1; hx /= hl; hz /= hl;
     }
     return { v: v, x: px, z: pz, path: path, left: left };
   }
   /* место для подкрепления: вершина в кольце [r0, r1] от (x, z), подальше от взгляда игрока (не впереди по курсу) */
   spawnSpot(x, z, hx, hz, r0, r1, ok, rnd) {
     const L = this.within(x, z, r1, this._sp || (this._sp = [])), cand = [];
-    const hl = Math.hypot(hx, hz) || 1;
+    const hl = hyp(hx, hz) || 1;
     for (let q = 0; q < L.length; q++) {
       const v = L[q]; if (this.bad[v] || this.deg[v] < 1 || this.comp[v] !== this.main) continue;
-      const dx = this.x[v] - x, dz = this.z[v] - z, d = Math.hypot(dx, dz); if (d < r0) continue;
+      const dx = this.x[v] - x, dz = this.z[v] - z, d = hyp(dx, dz); if (d < r0) continue;
       if (ok && !ok(v)) continue;
       const ahead = (dx * hx + dz * hz) / (hl * d); // -1 сзади ... 1 впереди
       cand.push([v, ahead < 0.5 ? 1 : 0.25]);
@@ -114,7 +115,7 @@ export class RoadNet {
   /* направление дороги в вершине (к соседу, ближе всего к направлению hx, hz) */
   dirAt(v, hx, hz) {
     let best = null, bs = -2;
-    for (let e = this.off[v]; e < this.off[v + 1]; e++) { const u = this.adj[e], dx = this.x[u] - this.x[v], dz = this.z[u] - this.z[v], l = Math.hypot(dx, dz) || 1, s = (dx * hx + dz * hz) / l; if (s > bs) { bs = s; best = [dx / l, dz / l, u]; } }
+    for (let e = this.off[v]; e < this.off[v + 1]; e++) { const u = this.adj[e], dx = this.x[u] - this.x[v], dz = this.z[u] - this.z[v], l = hyp(dx, dz) || 1, s = (dx * hx + dz * hz) / l; if (s > bs) { bs = s; best = [dx / l, dz / l, u]; } }
     return best;
   }
 }

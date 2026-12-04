@@ -11,6 +11,7 @@ import { setBurnt } from '../vehicles/carmodel.js';
 import { TR_OPTS } from './peds.js';
 import { shareGuest, shareGuestTraffic, shareHost, shareOn, sharePlayers, trafSeedRoute } from '../net/share.js';
 import { MILC } from '../sbx/mil.js';
+import { hyp } from '../../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 
 
 
@@ -39,7 +40,7 @@ export var RTRAF = {
     }
     var pts = [], L = [0];
     for (s = 0; s < route.length - 1; s++) {
-      var A = V[route[s]], B = V[route[s + 1]], len = Math.hypot(B.x - A.x, B.z - A.z) || 1, dx = (B.x - A.x) / len, dz = (B.z - A.z) / len, o;
+      var A = V[route[s]], B = V[route[s + 1]], len = hyp(B.x - A.x, B.z - A.z) || 1, dx = (B.x - A.x) / len, dz = (B.z - A.z) / len, o;
       /* 9.6: своя полоса по ширине ребра: двусторонняя - справа от оси (полос в сторону - как в разметке), односторонняя - на всю ширину */
       var w = RW.spb ? rwEdgeW(route[s], route[s + 1]) : Math.min(A.w, B.w), k;
       if (!RW.spb) o = Math.min(A.w, B.w) / 4 + 0.6;
@@ -48,13 +49,13 @@ export var RTRAF = {
       var ox = -dz * o, oz = dx * o, e = Math.min(A.j || B.j ? 5 : 3, len / 3);
       pts.push([A.x + ox + dx * e, A.z + oz + dz * e], [B.x + ox - dx * e, B.z + oz - dz * e]);
     }
-    for (s = 1; s < pts.length; s++) L.push(L[s - 1] + Math.hypot(pts[s][0] - pts[s - 1][0], pts[s][1] - pts[s - 1][1]));
+    for (s = 1; s < pts.length; s++) L.push(L[s - 1] + hyp(pts[s][0] - pts[s - 1][0], pts[s][1] - pts[s - 1][1]));
     T.pts = pts; T.L = L; T.ci = 0;
   },
   /* этап 2.5: машина трафика уехала далеко - появляется заново в 150-300 м от игрока, не перед камерой */
   trafRespawn: function (T, me) {
     var V = RW.gv, ok = this.tOk, fx = -Math.sin(me.a), fz = -Math.cos(me.a);
-    var cand = rwVertsNear(me.x, me.z, 300).filter(function (i) { var v = V[i], dx = v.x - me.x, dz = v.z - me.z, d = Math.hypot(dx, dz); return ok(i) && v.n.length === 2 && d > 150 && dx * fx + dz * fz < d * 0.2; });
+    var cand = rwVertsNear(me.x, me.z, 300).filter(function (i) { var v = V[i], dx = v.x - me.x, dz = v.z - me.z, d = hyp(dx, dz); return ok(i) && v.n.length === 2 && d > 150 && dx * fx + dz * fz < d * 0.2; });
     if (!cand.length) return;
     var cur0 = cand[Math.floor(Math.random() * cand.length)];
     if (shareHost(this)) trafSeedRoute(this, T, cur0, (Math.random() * 1e9) | 0); else this.trafRoute(T, cur0, Math.random); // 9.9: маршрут по зерну - гостям
@@ -77,18 +78,18 @@ export var RTRAF = {
         if (T.wreck <= 0) { setBurnt(T.m, false); T.hp = 60; T.m.scale.set(1, 1, 1); } else continue;
       }
       var shG = shareGuest(this), shH = !shG && shareHost(this); // 9.9: онлайн поток ведёт хост около всех игроков, гости его рисуют
-      if (!shG && RW.vgrid && this.me && (T.rc -= dt) <= 0) { T.rc = 1.2 + Math.random(); var shP = shH ? sharePlayers(this) : null, own = shP ? shP[n % shP.length] : this.me; if (Math.hypot(T.x - own.x, T.z - own.z) > (shP ? 300 : Math.max(260, Math.min(this.cam.far, 560) - 60))) this.trafRespawn(T, own); } // 9.9: онлайн у каждой машины свой игрок - поток поровну около всех
+      if (!shG && RW.vgrid && this.me && (T.rc -= dt) <= 0) { T.rc = 1.2 + Math.random(); var shP = shH ? sharePlayers(this) : null, own = shP ? shP[n % shP.length] : this.me; if (hyp(T.x - own.x, T.z - own.z) > (shP ? 300 : Math.max(260, Math.min(this.cam.far, 560) - 60))) this.trafRespawn(T, own); } // 9.9: онлайн у каждой машины свой игрок - поток поровну около всех
       var want = T.sp;
       if (shG) want = shareGuestTraffic(this, T, dt);
       else if (RW.spanOn) { var ah = this.tSample(T, T.s0 + T.sp * this.t + 8), spH = spanAt(RW.spans, ah[0], ah[1], 4); if (spH && spH.st !== 'closed' && !spanAt(RW.spans, T.x, T.z, 0)) want = 0; } // этап 5.4: ждёт, пока мост сведут
-      if (!shG && RW.spb && dt > 0) { T.milW = 0; want = Math.min(want, this.trafWant(T, n)); if (T.milW && want < 0.5) { T.milT = (T.milT || 0) + dt; if (T.milT > 7 && Math.hypot(T.x - this.me.x, T.z - this.me.z) > 40) { T.milT = 0; this.trafRespawn(T, this.me); } } else T.milT = 0; } // 9.6: держит дистанцию, стоит на красный и перед людьми на «зебре»; 12: долго стоит перед техникой - переезжает
+      if (!shG && RW.spb && dt > 0) { T.milW = 0; want = Math.min(want, this.trafWant(T, n)); if (T.milW && want < 0.5) { T.milT = (T.milT || 0) + dt; if (T.milT > 7 && hyp(T.x - this.me.x, T.z - this.me.z) > 40) { T.milT = 0; this.trafRespawn(T, this.me); } } else T.milT = 0; } // 9.6: держит дистанцию, стоит на красный и перед людьми на «зебре»; 12: долго стоит перед техникой - переезжает
       if (T.v === undefined) T.v = T.sp;
       T.v += clamp(want - T.v, -9 * dt, 3.5 * dt); T.s0 -= (T.sp - T.v) * dt;
       var s = T.s0 + T.sp * this.t, p = this.tSample(T, s, this._tsP), q = this.tSample(T, s + 2.5, this._tsQ), r = this.tSample(T, s - 2.5, this._tsR);
       var x = (p[0] * 2 + q[0] + r[0]) / 4, z = (p[1] * 2 + q[1] + r[1]) / 4;
       T.vx = dt > 0 ? (x - T.x) / dt : 0; T.vz = dt > 0 ? (z - T.z) / dt : 0; T.x = x; T.z = z;
-      if (Math.hypot(T.vx, T.vz) > 40) T.vx = T.vz = 0;
-      T.m.position.set(x, 0, z); T.m.rotation.y = Math.atan2(-(q[0] - r[0]), -(q[1] - r[1])); var hl = Math.hypot(q[0] - r[0], q[1] - r[1]); if (hl > 0.1) { T.hx = (q[0] - r[0]) / hl; T.hz = (q[1] - r[1]) / hl; }
+      if (hyp(T.vx, T.vz) > 40) T.vx = T.vz = 0;
+      T.m.position.set(x, 0, z); T.m.rotation.y = Math.atan2(-(q[0] - r[0]), -(q[1] - r[1])); var hl = hyp(q[0] - r[0], q[1] - r[1]); if (hl > 0.1) { T.hx = (q[0] - r[0]) / hl; T.hz = (q[1] - r[1]) / hl; }
       if (T.honk > 0) T.honk -= dt;
     }
   },

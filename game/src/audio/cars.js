@@ -2,6 +2,7 @@
 // передачи (провал зажигания, щелчок коробки, «пшик» турбины), хлопки в выхлоп при сбросе газа, турбина, дизельный
 // стук, стартер, визг шин, ветер, шипение нитро, сирены (вой, «квакалка», крякалка) с эффектом Доплера и стереопанорамой.
 // Время везде явное (t) - модуль работает и в OfflineAudioContext (проверка без колонок: tools/test/sound.py).
+import { hyp } from '../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const C_SOUND = 300; // скорость звука для Доплера (м/с): чуть меньше настоящей, эффект заметнее
 
@@ -243,7 +244,7 @@ export function engineProfile(S) { const id = (S && S.id) || 'zhiga'; return ENG
 
 /** Где источник для слушателя: громкость по расстоянию, панорама по камере, Доплер по скоростям. */
 export function spatial(L, S, rx, rz) {
-  const dx = S.x - L.x, dz = S.z - L.z, d = Math.hypot(dx, dz) || 0.001;
+  const dx = S.x - L.x, dz = S.z - L.z, d = hyp(dx, dz) || 0.001;
   const gain = d > 180 ? 0 : (d < 3 ? 1 : 1 / Math.pow(1 + (d - 3) / 12, 1.25));
   const pan = clamp((dx * rx + dz * rz) / Math.max(d, 4), -1, 1) * 0.85;
   const nx = -dx / d, nz = -dz / d, vs = (S.vx || 0) * nx + (S.vz || 0) * nz, vl = (L.vx || 0) * nx + (L.vz || 0) * nz;

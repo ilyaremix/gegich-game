@@ -11,6 +11,7 @@ import { RACE } from '../core/race.js';
 import { RA } from '../core/racectl.js';
 import { VSPEC } from './race3.js';
 import { racePerk } from '../garage/glue.js';
+import { hyp } from '../../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 
 export var RACE_PREP;
 
@@ -42,11 +43,11 @@ export function cityUnitDrop(R, car) {
 /* методы RACE, вынесенные сюда (в RACE - ссылки на них; this - RACE) */
 export var RHAZ = {
   blockSpot: function () {
-    var g = this.geg, fx = -Math.sin(g.a), fz = -Math.cos(g.a), sp = Math.hypot(g.vx, g.vz), dist = clamp(sp * 1.6, 28, 55);
+    var g = this.geg, fx = -Math.sin(g.a), fz = -Math.cos(g.a), sp = hyp(g.vx, g.vz), dist = clamp(sp * 1.6, 28, 55);
     if (sp > 3) { fx = g.vx / sp; fz = g.vz / sp; }
     var px = g.x + fx * dist, pz = g.z + fz * dist, vi = rwNearV(px, pz), v = RW.gv[vi];
-    if (!v || v.round || Math.hypot(v.x - px, v.z - pz) > 30 || rwInWater(v.x, v.z)) return null;
-    var best = null, bd = -2; v.n.forEach(function (ni) { var n = RW.gv[ni], dx = n.x - v.x, dz = n.z - v.z, l = Math.hypot(dx, dz), d = Math.abs((dx * fx + dz * fz) / l); if (d > bd) { bd = d; best = [dx / l, dz / l]; } });
+    if (!v || v.round || hyp(v.x - px, v.z - pz) > 30 || rwInWater(v.x, v.z)) return null;
+    var best = null, bd = -2; v.n.forEach(function (ni) { var n = RW.gv[ni], dx = n.x - v.x, dz = n.z - v.z, l = hyp(dx, dz), d = Math.abs((dx * fx + dz * fz) / l); if (d > bd) { bd = d; best = [dx / l, dz / l]; } });
     if (!best) return null;
     var w = v.w, x = v.x, z = v.z;
     if (v.j) { x += best[0] * (w / 2 + 6) * Math.sign(best[0] * fx + best[1] * fz || 1); z += best[1] * (w / 2 + 6) * Math.sign(best[0] * fx + best[1] * fz || 1); }
@@ -84,14 +85,14 @@ export var RHAZ = {
     var self = this;
     for (var i = this.haz.length - 1; i >= 0; i--) {
       var H = this.haz[i]; H.life -= dt;
-      if (H.k === 'spikes' && (H.vx || H.vz)) { H.x += H.vx * dt; H.z += H.vz * dt; var dmp = Math.exp(-2.6 * dt); H.vx *= dmp; H.vz *= dmp; if (Math.hypot(H.vx, H.vz) < 1) H.vx = H.vz = 0; H.mesh.position.set(H.x, 0, H.z); }
+      if (H.k === 'spikes' && (H.vx || H.vz)) { H.x += H.vx * dt; H.z += H.vz * dt; var dmp = Math.exp(-2.6 * dt); H.vx *= dmp; H.vz *= dmp; if (hyp(H.vx, H.vz) < 1) H.vx = H.vz = 0; H.mesh.position.set(H.x, 0, H.z); }
       if (H.gl) { var on = Math.floor(this.t * 6) % 2; H.gl[0].material.opacity = on ? 0.9 : 0.1; H.gl[1].material.opacity = on ? 0.1 : 0.9; }
       if (H.cloud) H.mesh.children.forEach(function (c) { c.material.opacity = Math.min(0.55, H.life / 3); });
       if (H.life < 1 && !H.cloud) H.mesh.scale.setScalar(Math.max(0.01, H.life));
       if (H.life <= 0) { var self2 = this; this.scene.remove(H.mesh); if (H.own) H.own.forEach(function (gg) { gg.dispose(); }); (H.cols || (H.col ? [H.col] : [])).forEach(function (c) { var k = self2.dyn.indexOf(c); if (k >= 0) self2.dyn.splice(k, 1); }); this.haz.splice(i, 1); continue; }
       self.locals().forEach(function (car) {
         if (!car || car.air || car.fly > 0 || (H.hit[car.id] || 0) > self.t) return;
-        var d = Math.hypot(car.x - H.x, car.z - H.z);
+        var d = hyp(car.x - H.x, car.z - H.z);
         if (H.k === 'oil' && car.role === 'guard' && d < 2.8) { H.hit[car.id] = self.t + 2; car.spin = 1.4; car.spinDir = Math.random() < 0.5 ? -1 : 1; Snd.whoosh(); self.hazHit(car, 'oil', H.o); }
         if (H.k === 'spikes' && car.role === 'gegich' && d < 2.4 && racePerk(car).spikes) { H.hit[car.id] = self.t + 3; if (car.local && !(self.cd.spkMsg > 0)) { self.cd.spkMsg = 4; self.toast('УАЗУ ШИПЫ НЕ СТРАШНЫ', '#9be564'); } return; } // этап 5.3
         if ((H.k === 'spikes' && car.role === 'gegich' && d < 2.4) || (H.k === 'nails' && car.role === 'guard' && d < 3.2)) { H.hit[car.id] = self.t + 3; car.flat = 3.5; RA.pop(); self.damage(car, 8, 'spikes'); self.fx.emit('smoke', car.x, 0.5, car.z, '#888', 14, 3, 1, 1); self.hazHit(car, H.k, H.o); H.life = Math.min(H.life, 1.5); }

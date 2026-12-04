@@ -3,6 +3,7 @@
 // направлениям - Исаакий, телебашня и Лахта (одна пачка экземпляров с атласом). Кольцо ходит за камерой (как небо) и стоит чуть
 // дальше тумана: ближе - настоящий город, дальше - эти силуэты. Своя дымка: сквозь туман видно, но приглушённо.
 import * as THREE from 'three';
+import { hyp } from '../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 
 const R0 = 455; // номинальный радиус (м): в нём заданы окна; на деле кольцо масштабируется под дальность тумана
 
@@ -172,7 +173,7 @@ export function skylineUpdate(sky, marks, cam, fog, L) {
   const P = marks.geometry.attributes.aP, a = P.array, MU = marks.material.uniforms; if (fog) MU.uFog.value.copy(fog.color); MU.uHaze.value = L.haze * 0.7;
   const rr = rad * 0.985;
   FAR_MARKS.forEach(function (f, i) {
-    const dx = f.x - cam.position.x, dz = f.z - cam.position.z, d = Math.max(60, Math.hypot(dx, dz)), s = rr / d;
+    const dx = f.x - cam.position.x, dz = f.z - cam.position.z, d = Math.max(60, hyp(dx, dz)), s = rr / d;
     const hh = Math.max(f.h * s, f.id === 'isaac' ? 0 : 0), on = d > rr; // ближе кольца - его видно и так (Исаакий у края карты)
     a[i * 4] = cam.position.x + dx / d * rr; a[i * 4 + 1] = cam.position.z + dz / d * rr; a[i * 4 + 2] = on ? hh : 0; a[i * 4 + 3] = on ? hh * f.k : 0;
   });

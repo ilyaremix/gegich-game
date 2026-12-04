@@ -3,6 +3,7 @@
 // пути игрока, перекрытие перекрёстка, прочёсывание зоны поиска, патруль по улицам. Маршрут - по полю
 // расстояний RoadNet (одна Дейкстра на всех). Без зависимостей от игры: мир - через C.clear(x0, z0, x1, z1).
 
+import { hyp } from '../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 function ang(d) { while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; }
 function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
 
@@ -16,14 +17,14 @@ function follow(car, u, net, F) {
   let n = -1;
   for (let k = 0; k < 4; k++) {
     n = nextV(net, u, car, F);
-    const vx = net.x[u.v], vz = net.z[u.v], dx = vx - car.x, dz = vz - car.z, d = Math.hypot(dx, dz);
+    const vx = net.x[u.v], vz = net.z[u.v], dx = vx - car.x, dz = vz - car.z, d = hyp(dx, dz);
     const fwd = -Math.sin(car.a) * dx - Math.cos(car.a) * dz;
     // проехали: вплотную, позади рядом, или уже дальше вершины по ходу (от прошлой вершины к этой)
     const past = u.prev >= 0 && d < 40 && (car.x - vx) * (vx - net.x[u.prev]) + (car.z - vz) * (vz - net.z[u.prev]) > 0;
     if (n >= 0 && (d < 9 || (d < 20 && fwd < 0) || past)) { u.prev = u.v; u.v = n; u.nxFor = -1; } else break;
   }
   let tx = net.x[u.v], tz = net.z[u.v], turn = 0;
-  const d = Math.hypot(tx - car.x, tz - car.z), n2 = nextV(net, u, car, F);
+  const d = hyp(tx - car.x, tz - car.z), n2 = nextV(net, u, car, F);
   if (n2 >= 0) {
     if (u.prev >= 0) { const ax = tx - net.x[u.prev], az = tz - net.z[u.prev], bx = net.x[n2] - tx, bz = net.z[n2] - tz; turn = Math.abs(ang(Math.atan2(bx, bz) - Math.atan2(ax, az))); }
     // сглаживание поворота: близко к вершине - тянемся к следующей
@@ -42,7 +43,7 @@ function wander(net, u, car) {
   const v = u.v, hx = -Math.sin(car.a), hz = -Math.cos(car.a); let best = -1, bs = -9;
   for (let e = net.off[v]; e < net.off[v + 1]; e++) {
     const n = net.adj[e]; if (n === u.prev && net.deg[v] > 1) continue; if (net.bad[n]) continue;
-    const dx = net.x[n] - net.x[v], dz = net.z[n] - net.z[v], l = Math.hypot(dx, dz) || 1, s = (dx * hx + dz * hz) / l + Math.random() * 0.9;
+    const dx = net.x[n] - net.x[v], dz = net.z[n] - net.z[v], l = hyp(dx, dz) || 1, s = (dx * hx + dz * hz) / l + Math.random() * 0.9;
     if (s > bs) { bs = s; best = n; }
   }
   return best;
@@ -50,12 +51,12 @@ function wander(net, u, car) {
 
 /* C: { net, fChase, fIcpt, iD (метры до точки перехвата), fZone, P: игрок {x, z, vx, vz, a}, zone: {x, z, r}, t, dt, clear, vK (скорость в поворотах, 1) } */
 export function policeDrive(car, u, tac, C) {
-  const P = C.P, spd = Math.hypot(car.vx, car.vz), dx = P.x - car.x, dz = P.z - car.z, d = Math.hypot(dx, dz);
+  const P = C.P, spd = hyp(car.vx, car.vz), dx = P.x - car.x, dz = P.z - car.z, d = hyp(dx, dz);
   let T = null, limit = 1e9, hold = false, nitro = false, ram = false;
   const direct = d < 55 && C.clear(car.x, car.z, P.x, P.z);
   if (tac === 'patrol') { T = follow(car, u, C.net, null); limit = 12; }
   else if (tac === 'search') {
-    const dz0 = Math.hypot(C.zone.x - car.x, C.zone.z - car.z);
+    const dz0 = hyp(C.zone.x - car.x, C.zone.z - car.z);
     if (dz0 > C.zone.r * 0.6 && C.fZone) T = follow(car, u, C.net, C.fZone); else { T = follow(car, u, C.net, null); }
     limit = 17;
   } else if (tac === 'block' || tac === 'intercept') {
@@ -69,7 +70,7 @@ export function policeDrive(car, u, tac, C) {
   } else { // chase, pit, ram
     if (direct) {
       T = lead(P, d); ram = true;
-      if (Math.hypot(P.vx, P.vz) < 5 && d < 18) limit = Math.max(2.5, (d - 4) * 0.8); // Жига стоит - подъехать вплотную и встать рядом, а не нарезать круги
+      if (hyp(P.vx, P.vz) < 5 && d < 18) limit = Math.max(2.5, (d - 4) * 0.8); // Жига стоит - подъехать вплотную и встать рядом, а не нарезать круги
       if (tac === 'pit' && d < 16) {
         // ПИТ: целимся в заднее крыло со своей стороны, вплотную - внутрь
         const fx = -Math.sin(P.a), fz = -Math.cos(P.a), rx = Math.cos(P.a), rz = -Math.sin(P.a), side = Math.sign((car.x - P.x) * rx + (car.z - P.z) * rz) || 1;

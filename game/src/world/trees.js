@@ -7,6 +7,7 @@
 // Трава - пучки (ячейка 3 атласа), крест из двух карточек, наклонены по зерну.
 // Атлас twig_a (tools/assets/foliage2.py): ячейки 512 в 1024, i: u = (i % 2) / 2, v = (i >> 1) / 2; 0-2 - веточки, 3 - трава.
 import * as THREE from 'three';
+import { hyp } from '../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 
 function rng(seed) { let s = seed >>> 0 || 1; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 const V = THREE.Vector3;
@@ -206,7 +207,7 @@ export class GrassField {
     for (let gx = x0; gx <= x1 && n < this.cap; gx++) for (let gz = z0; gz <= z1 && n < this.cap; gz++) {
       const a = this.map.get(gx * 4096 + gz); if (!a) continue;
       for (let j = 0; j < a.length && n < this.cap; j++) {
-        const i = a[j], x = P[2 * i], z = P[2 * i + 1], d = Math.hypot(x - c.x, z - c.z); if (d > R) continue;
+        const i = a[j], x = P[2 * i], z = P[2 * i + 1], d = hyp(x - c.x, z - c.z); if (d > R) continue;
         const h = (i * 2654435761 >>> 0) / 4294967296, f = d / R; if (f > 0.6 && h < (f - 0.6) * 1.6) continue; // к краю реже
         const sc = (0.75 + h * 0.6) * (1 - Math.max(0, f - 0.8) * 4);
         this._q.setFromAxisAngle(this._y, h * 40); this._s.set(sc, sc * (0.85 + ((i * 97) % 13) / 30), sc);

@@ -5,6 +5,7 @@
 // Действия ИИ складываются в f.act: {a:'shoot', tgt, hit, head, dmg, burst}, {a:'melee', tgt, dmg, push, clip},
 // {a:'say', text}, {a:'alert'} - их исполняет game.js (лучи, урон, звук, анимация).
 
+import { hyp } from '../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 export const FOE_TYPES = {
   thug: {
     name: 'ГОПНИК', hp: 70, armor: 0, walk: 1.4, run: 5.3, color: '#ff8c42',
@@ -85,7 +86,7 @@ function pickTarget(f, W) {
       if (t.foe && !(f.tgtId && f.tgtId === t.id)) continue;
       if (t.cop && !(f.tgtId && f.tgtId === t.id)) continue;
     }
-    const d = Math.hypot(t.x - f.x, t.z - f.z);
+    const d = hyp(t.x - f.x, t.z - f.z);
     const lim = f.hostile ? f.T.sight * 1.6 : f.T.aggro;
     if (d < lim && d < bd) { bd = d; best = t; }
   }
@@ -95,7 +96,7 @@ function pickTarget(f, W) {
 /** 10.2: ближайший игрок/бот рядом - для гоп-стопа и предупреждений (не цель боя) */
 function nearPlayer(f, W, r) {
   let best = null, bd = r;
-  for (const t of W.targets) { if (!t.alive || t.foe || t.cop || t.car) continue; const d = Math.hypot(t.x - f.x, t.z - f.z); if (d < bd) { bd = d; best = t; } }
+  for (const t of W.targets) { if (!t.alive || t.foe || t.cop || t.car) continue; const d = hyp(t.x - f.x, t.z - f.z); if (d < bd) { bd = d; best = t; } }
   return best;
 }
 const pickL = (r, a) => a[Math.floor(r() * a.length)];
@@ -141,7 +142,7 @@ export function findCover(f, tgt, W) {
         if (W.free(nx, nz) && W.los(tgt.x, tgt.y + 1.5, tgt.z, nx, f.y + 1.5, nz)) { pk = { x: nx, z: nz }; break; }
       }
       if (!pk) continue;
-      const dt = Math.hypot(cx - tgt.x, cz - tgt.z), sc = r * 1.2 + Math.abs(dt - 20) * 0.25;
+      const dt = hyp(cx - tgt.x, cz - tgt.z), sc = r * 1.2 + Math.abs(dt - 20) * 0.25;
       if (sc < bs) { bs = sc; best = { x: cx, z: cz, peek: pk }; }
     }
     if (best) break;
@@ -151,7 +152,7 @@ export function findCover(f, tgt, W) {
 
 /** обход препятствий: направление к цели, если упирается в стену - веер ±45/±90° */
 export function steer(f, tx, tz, W) {
-  let dx = tx - f.x, dz = tz - f.z; const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
+  let dx = tx - f.x, dz = tz - f.z; const d = hyp(dx, dz) || 1; dx /= d; dz /= d;
   const look = 1.6;
   if (W.free(f.x + dx * look, f.z + dz * look)) return [dx, dz];
   for (const a of [0.7, -0.7, 1.4, -1.4, 2.1, -2.1]) {
@@ -177,7 +178,7 @@ export function foeDamage(f, dmg, armorDmg, src) {
 export function foeHear(foes, x, z, r, src) {
   for (const f of foes) {
     if (f.st === 'dead') continue;
-    const d = Math.hypot(f.x - x, f.z - z); if (d > r) continue;
+    const d = hyp(f.x - x, f.z - z); if (d > r) continue;
     if (!f.T.law) { if (d < 18 && src && src.id !== undefined) { f.mood = Math.min(1, f.mood + 0.55); if (f.mood >= 1) { f.hostile = true; f.alertT = 25; f.tgtId = src.id; f.act.push({ a: 'hostile', gang: f.gang, tgt: { id: src.id }, why: 'shot' }); } } else f.alertT = Math.max(f.alertT, 12); }
     else if (src && src.law) { f.hostile = true; f.alertT = 25; }
     else f.alertT = Math.max(f.alertT, 15);
@@ -211,10 +212,10 @@ export function foeTick(f, dt, W) {
     // 10.2: не враждебен - присматривается: подошёл вплотную, целится, стреляет рядом - раздражение растёт, сначала предупреждают
     if (!f.hostile) {
       const q = nearPlayer(f, W, 40);
-      if (q && W.los(f.x, f.y + 1.55, f.z, q.x, q.y + 1.3, q.z)) { if (sense(f, q, Math.hypot(q.x - f.x, q.z - f.z), W, f.losT + 0.0001 > 0 ? 0.35 : 0.35)) { f.tgt = q; f.los = true; f.lastSeen = { x: q.x, z: q.z }; f.seen = W.t; } }
+      if (q && W.los(f.x, f.y + 1.55, f.z, q.x, q.y + 1.3, q.z)) { if (sense(f, q, hyp(q.x - f.x, q.z - f.z), W, f.losT + 0.0001 > 0 ? 0.35 : 0.35)) { f.tgt = q; f.los = true; f.lastSeen = { x: q.x, z: q.z }; f.seen = W.t; } }
       else f.mood = Math.max(0, f.mood - 0.04);
       // гопник: гоп-стоп - подходит и просит «позвонить»
-      if (!f.hostile && f.type === 'thug' && f.st !== 'mug' && f.mugCd <= 0 && q && Math.hypot(q.x - f.x, q.z - f.z) < 13 && !q.armed && r() < 0.35) { f.st = 'mug'; f.stT = 0; f.mugT = 0; f.mugTgt = q.id; }
+      if (!f.hostile && f.type === 'thug' && f.st !== 'mug' && f.mugCd <= 0 && q && hyp(q.x - f.x, q.z - f.z) < 13 && !q.armed && r() < 0.35) { f.st = 'mug'; f.stT = 0; f.mugT = 0; f.mugTgt = q.id; }
     }
   }
   const t = f.tgt, hostile = f.hostile && t;
@@ -224,7 +225,7 @@ export function foeTick(f, dt, W) {
     const k = f.mel;
     if (!k.done && k.t >= k.hit) {
       k.done = true;
-      if (t && Math.hypot(t.x - f.x, t.z - f.z) < T.melee.range + 0.5) f.act.push({ a: 'melee', tgt: t, dmg: R2(r, T.melee.dmg[0], T.melee.dmg[1]) * (k.clip === 'kick' ? 1.5 : 1), push: k.clip === 'kick' ? 7 : 2.5, clip: k.clip });
+      if (t && hyp(t.x - f.x, t.z - f.z) < T.melee.range + 0.5) f.act.push({ a: 'melee', tgt: t, dmg: R2(r, T.melee.dmg[0], T.melee.dmg[1]) * (k.clip === 'kick' ? 1.5 : 1), push: k.clip === 'kick' ? 7 : 2.5, clip: k.clip });
     }
     if (k.t >= k.dur) f.mel = null;
     f.vx *= 0.85; f.vz *= 0.85; W.move(f, f.vx, f.vz, dt);
@@ -241,7 +242,7 @@ export function foeTick(f, dt, W) {
     // спокойно: стоит, гуляет вокруг «дома»
     const mq = f.st === 'mug' ? W.targets.find((q) => q.id === f.mugTgt && q.alive) : null;
     if (f.st === 'mug' && mq) {
-      const d = Math.hypot(mq.x - f.x, mq.z - f.z); f.mugT += dt;
+      const d = hyp(mq.x - f.x, mq.z - f.z); f.mugT += dt;
       if (d > 2) { const s = steer(f, mq.x, mq.z, W); mx = s[0]; mz = s[1]; sp = d > 6 ? T.walk * 2.2 : T.walk; }
       else if (f.mugT < 99) { f.mugT = Math.max(f.mugT, 0.01); sayL(f, W, T.mug, 5); }
       if (mq.armed && mq.aimAt === f.id) { f.st = 'flee'; f.stT = 0; f.mugCd = 60; f.act.push({ a: 'say', text: pickL(r, ['Всё-всё, братан, шучу!', 'Тихо-тихо, я пошёл', 'Ты чё, я просто спросить!']) }); }
@@ -249,17 +250,17 @@ export function foeTick(f, dt, W) {
       else if (f.mugT > 7 && d < 3.2) foeProvoke(f, mq, W, 'mug');
       if (mq) f.yaw = turnTo(f.yaw, Math.atan2(mq.x - f.x, mq.z - f.z), dt * 6);
     } else if (f.st === 'alert' && f.lastSeen) {
-      const d = Math.hypot(f.lastSeen.x - f.x, f.lastSeen.z - f.z);
+      const d = hyp(f.lastSeen.x - f.x, f.lastSeen.z - f.z);
       if (d > 2.5 && f.stT < 10) { const s = steer(f, f.lastSeen.x, f.lastSeen.z, W); mx = s[0]; mz = s[1]; sp = T.run * 0.55; } else { f.st = 'patrol'; f.stT = 0; }
     } else {
-      if (!f.wp || f.stT > 12 || Math.hypot(f.wp.x - f.x, f.wp.z - f.z) < 1.2) {
+      if (!f.wp || f.stT > 12 || hyp(f.wp.x - f.x, f.wp.z - f.z) < 1.2) {
         f.stT = 0; f.st = r() < 0.4 ? 'idle' : 'patrol';
         for (let k = 0; k < 6; k++) { const a = r() * 6.28, d = 4 + r() * 14, x = f.home.x + Math.sin(a) * d, z = f.home.z + Math.cos(a) * d; if (W.free(x, z)) { f.wp = { x, z }; break; } }
       }
       if (f.st === 'patrol' && f.wp) { const s = steer(f, f.wp.x, f.wp.z, W); mx = s[0]; mz = s[1]; sp = T.walk; }
     }
   } else {
-    const d = Math.hypot(t.x - f.x, t.z - f.z);
+    const d = hyp(t.x - f.x, t.z - f.z);
     let G = T.gun;
     // 10.2: при одной звезде полиция задерживает, а не стреляет - если человек не целится в неё, не стреляет и пешком
     const soft = !W.noArrest && T.law && t.me !== undefined && !t.foe && (t.stars || 0) <= 1 && !t.car && !(t.armed && t.aimAt === f.id) && W.t - (t.fired || -99) > 4 && f.angry !== t.id;
@@ -267,7 +268,7 @@ export function foeTick(f, dt, W) {
       G = null; f.burst = 0;
       if (d > 1.6) { const s = steer(f, t.x + t.vx * 0.4, t.z + t.vz * 0.4, W); mx = s[0]; mz = s[1]; sp = d > 5 ? T.run : T.walk * 1.6; f.st = 'chase'; f.arrestT = 0; }
       else {
-        const tv = Math.hypot(t.vx || 0, t.vz || 0);
+        const tv = hyp(t.vx || 0, t.vz || 0);
         if (tv < 1.4) { f.arrestT += dt; f.st = 'arrest'; if (f.arrestT > 1.6) { f.act.push({ a: 'arrest', tgt: t }); f.arrestT = -4; } }
         else if (f.meleeCd <= 0) { const cl = 'jab'; f.mel = { clip: cl, t: 0, hit: 0.16, dur: 0.42, done: false }; f.meleeCd = 1.1 + r() * 0.5; f.act.push({ a: 'swing', clip: cl }); }
       }
@@ -292,15 +293,15 @@ export function foeTick(f, dt, W) {
       }
       if (f.st === 'tocover' && f.stuck > 0.8) { f.cover = null; f.st = 'fight'; f.stT = 0; f.coverT = 4; f.stuck = 0; } // 10.2: к укрытию не пройти - воюет так
       if (f.st === 'tocover' && f.cover) {
-        const dc = Math.hypot(f.cover.x - f.x, f.cover.z - f.z);
+        const dc = hyp(f.cover.x - f.x, f.cover.z - f.z);
         if (dc > 0.6 && f.stT < 4) { const s = steer(f, f.cover.x, f.cover.z, W); mx = s[0]; mz = s[1]; sp = T.run; }
         else { f.st = 'cover'; f.stT = 0; }
       } else if (f.st === 'cover' && f.cover) {
         f.crouch = true; const hold = 1.1 + r() * 0.04;
         if (f.stT > hold + (f.hp < f.hp0 * 0.5 ? 0.8 : 0)) { f.st = 'peek'; f.stT = 0; f.aimT = 0; }
-        const dc = Math.hypot(f.cover.x - f.x, f.cover.z - f.z); if (dc > 0.3) { const s = steer(f, f.cover.x, f.cover.z, W); mx = s[0]; mz = s[1]; sp = T.walk * 1.5; }
+        const dc = hyp(f.cover.x - f.x, f.cover.z - f.z); if (dc > 0.3) { const s = steer(f, f.cover.x, f.cover.z, W); mx = s[0]; mz = s[1]; sp = T.walk * 1.5; }
       } else if (f.st === 'peek' && f.cover) {
-        const pk = f.cover.peek, dp = Math.hypot(pk.x - f.x, pk.z - f.z);
+        const pk = f.cover.peek, dp = hyp(pk.x - f.x, pk.z - f.z);
         if (dp > 0.35) { const s = steer(f, pk.x, pk.z, W); mx = s[0]; mz = s[1]; sp = T.walk * 1.7; }
         if (f.stT > 2.6 + r() * 0.05 && f.burst <= 0) { f.st = 'cover'; f.stT = 0; }
       } else {
@@ -312,7 +313,7 @@ export function foeTick(f, dt, W) {
         if (!f.los) fx = 1;
         mx = ux * fx + uz * f.strafe * 0.7; mz = uz * fx - ux * f.strafe * 0.7;
         if (f.flank) { // 10.2: обход - точка на дуге вокруг цели, сбоку от остальных
-          const a0 = Math.atan2(f.x - t.x, f.z - t.z) + f.flank * 0.9, px = t.x + Math.sin(a0) * want, pz = t.z + Math.cos(a0) * want, dd = Math.hypot(px - f.x, pz - f.z) || 1;
+          const a0 = Math.atan2(f.x - t.x, f.z - t.z) + f.flank * 0.9, px = t.x + Math.sin(a0) * want, pz = t.z + Math.cos(a0) * want, dd = hyp(px - f.x, pz - f.z) || 1;
           if (dd > 3) { mx = (px - f.x) / dd; mz = (pz - f.z) / dd; fx = 1; } }
         if (f.stuck > 0.6) { f.strafe = -f.strafe; f.stuck = 0; }
         const s = steer(f, f.x + mx * 3, f.z + mz * 3, W); mx = s[0]; mz = s[1]; sp = fx > 0 ? T.run * 0.8 : T.walk * 1.6;
@@ -326,7 +327,7 @@ export function foeTick(f, dt, W) {
           f.gunCd -= dt;
           if (f.gunCd <= 0) {
             f.gunCd = G.rate; f.burst--; f.shooting = 0.25; f.fired = W.t;
-            const mv = Math.hypot(t.vx || 0, t.vz || 0), acc = G.acc * Math.max(0.25, 1 - d / (G.range * 1.4)) * (mv > 3 ? 0.7 : 1) * (t.cover ? 0.5 : 1) * Math.min(1, 0.3 + f.hostT * 0.18); // 10.2: пристрелка
+            const mv = hyp(t.vx || 0, t.vz || 0), acc = G.acc * Math.max(0.25, 1 - d / (G.range * 1.4)) * (mv > 3 ? 0.7 : 1) * (t.cover ? 0.5 : 1) * Math.min(1, 0.3 + f.hostT * 0.18); // 10.2: пристрелка
             const hit = r() < acc, head = hit && r() < 0.08;
             f.act.push({ a: 'shoot', tgt: t, hit, head, dmg: R2(r, G.dmg[0], G.dmg[1]) * (head ? 1.8 : 1), kind: G.kind });
             if (f.burst <= 0) { f.gunCd = R2(r, G.pause[0], G.pause[1]); if (f.st === 'peek' && r() < 0.6) { f.st = 'cover'; f.stT = 0; } }
@@ -347,7 +348,7 @@ export function foeTick(f, dt, W) {
   f.vx += (mx * sp - f.vx) * acc; f.vz += (mz * sp - f.vz) * acc;
   const blocked = W.move(f, f.vx, f.vz, dt);
   f.stuck = blocked && sp > 0 ? f.stuck + dt : Math.max(0, f.stuck - dt);
-  const facing = hostile && (f.los || f.shooting > 0) && f.st !== 'flee' ? Math.atan2(t.x - f.x, t.z - f.z) : (Math.hypot(f.vx, f.vz) > 0.3 ? Math.atan2(f.vx, f.vz) : f.yaw);
+  const facing = hostile && (f.los || f.shooting > 0) && f.st !== 'flee' ? Math.atan2(t.x - f.x, t.z - f.z) : (hyp(f.vx, f.vz) > 0.3 ? Math.atan2(f.vx, f.vz) : f.yaw);
   f.yaw = turnTo(f.yaw, facing, dt * 7);
 }
 
@@ -376,7 +377,7 @@ export function foeClip(f) {
   if (f.knock) return f.knock.air ? 'airfall' : f.knock.land < 0.7 ? 'impact' : 'getup';
   if (f.flinch > 0) return f.hitHead ? 'hithead' : 'knock';
   if (f.mel) return f.mel.clip;
-  const sp = Math.hypot(f.vx, f.vz);
+  const sp = hyp(f.vx, f.vz);
   if (f.crouch && sp < 0.6) return 'crouch';
   if (f.shooting > 0) return 'shoot';
   if (f.st === 'mug' && sp < 0.6) return 'talk';

@@ -1,6 +1,7 @@
 // Этап 10.3-10.4: физика военной техники без зависимостей от игры (node tools/test/mil.mjs).
 // Вперёд при курсе a: (-sin a, -cos a), как у машин и пешехода. Мир W: ground(x, z, y) - высота земли, block(x, z, y, r) - упёрлись ли
 // (дом, вода для танка), water(x, z). Ввод inp: mx/mz (-1..1: вбок/вперёд), up/down (0/1), yaw/pitch - куда смотрит камера (мышь).
+import { hyp, hyp3 } from '../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 export const MIL = {
   tank: { n: 'ТАНК Т-90', hp: 1400, max: 17, back: 6, acc: 4.2, brake: 11, turn: 0.95, turT: 1.15, gunT: 0.7, gunMin: -0.12, gunMax: 0.32, r: 3.2, len: 6.6, wid: 3.2, step: 1.35 },
   heli: { n: 'ВЕРТОЛЁТ МИ-24', hp: 520, max: 72, lift: 21, sink: 17, tilt: 0.42, bank: 0.5, yawR: 1.5, drag: 0.085, spin: 3.2, r: 6 },
@@ -71,7 +72,7 @@ export function heliStep(v, inp, dt, W) {
   // мышь (inp.yaw) - курс, тогда A/D - вбок; без мыши A/D - разворот
   const fwd = clamp(inp.mz || 0, -1, 1), mouse = inp.yaw !== undefined, yawIn = mouse ? 0 : clamp(inp.mx || 0, -1, 1), sideIn = mouse ? clamp(inp.mx || 0, -1, 1) : clamp(inp.side || 0, -1, 1), col = (inp.up ? 1 : 0) - (inp.down ? 1 : 0);
   // целевой наклон: вперёд-назад от W/S, крен от Q/E и от разворота на скорости
-  const hs = Math.hypot(v.vx, v.vz);
+  const hs = hyp(v.vx, v.vz);
   const tp = -fwd * S.tilt, tr = sideIn * S.bank - v.w * 0.18 * Math.min(1, hs / 20);
   v.pitch += (tp - v.pitch) * Math.min(1, dt * 2.6); v.roll += (tr - v.roll) * Math.min(1, dt * 2.6);
   const wT = mouse ? clamp(normA(inp.yaw - v.a) * 1.8, -S.yawR, S.yawR) : -yawIn * S.yawR;
@@ -84,7 +85,7 @@ export function heliStep(v, inp, dt, W) {
   const sinkT = Math.max(col * S.sink, -(2 + Math.max(0, v.alt === undefined ? 99 : v.alt) * 1.1)); // у земли спуск сам замедляется (мягкая посадка)
   if (v.rpm > 0.85) v.vy += ((col > 0 ? col * S.lift : sinkT) - v.vy) * Math.min(1, dt * (col ? 3.2 : 6)); else v.vy += (v.rpm * v.rpm * G - G) * dt; // 12: вверх-вниз вдвое быстрее
   const dr = Math.exp(-S.drag * dt); v.vx *= dr; v.vz *= dr;
-  const hsp = Math.hypot(v.vx, v.vz); if (hsp > S.max) { v.vx *= S.max / hsp; v.vz *= S.max / hsp; } v.sp = Math.min(hsp, S.max);
+  const hsp = hyp(v.vx, v.vz); if (hsp > S.max) { v.vx *= S.max / hsp; v.vz *= S.max / hsp; } v.sp = Math.min(hsp, S.max);
   return airMove(v, dt, W, S);
 }
 
@@ -125,7 +126,7 @@ export function planeStep(v, inp, dt, W) {
 /** движение летающих: дома и вода - авария, земля - посадка или авария (по скорости снижения, крену, наклону) */
 function airMove(v, dt, W, S) {
   const nx = v.x + v.vx * dt, nz = v.z + v.vz * dt, ny = v.y + v.vy * dt;
-  const sp = Math.hypot(v.vx, v.vy, v.vz);
+  const sp = hyp3(v.vx, v.vy, v.vz);
   if (W && W.block && W.block(nx, nz, ny + 0.5, S.r * 0.45)) {
     if (sp > 12 || v.kind === 'plane') { v.crash = 'wall'; return v; }
     v.vx *= -0.3; v.vz *= -0.3; v.hit = 1; return v;
@@ -134,7 +135,7 @@ function airMove(v, dt, W, S) {
   const g = W && W.ground ? W.ground(v.x, v.z, v.y + 2) + (S.gear || 0) * (v.kind === 'plane' ? 0 : 0) : 0;
   if (W && W.water && W.water(v.x, v.z) && v.y < g + 0.3) { v.crash = 'water'; return v; }
   if (v.y <= g) {
-    const hard = v.vy < -9 || Math.abs(v.roll) > 0.55 || (v.kind === 'plane' && (v.pitch < -0.18 || Math.hypot(v.vx, v.vz) > MIL.plane.vRot * 1.6));
+    const hard = v.vy < -9 || Math.abs(v.roll) > 0.55 || (v.kind === 'plane' && (v.pitch < -0.18 || hyp(v.vx, v.vz) > MIL.plane.vRot * 1.6));
     if (hard && !v.ground && sp > 8) { v.crash = 'ground'; return v; }
     v.y = g; if (v.vy < 0) v.vy = 0; v.ground = true;
     if (v.kind === 'heli') { v.vx *= Math.exp(-4 * dt); v.vz *= Math.exp(-4 * dt); v.roll *= 0.8; v.pitch *= 0.8; }

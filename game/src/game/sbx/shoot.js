@@ -22,6 +22,7 @@ import { sbxBotHurt } from './bots.js';
 import { danceStop } from './dance.js';
 import { MILC, milGuide, milHurt } from './mil.js';
 import { milShot } from './milbots.js';
+import { hyp, hyp3 } from '../../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 
 export var SBX_V2;
 var SBX_V, SBX_V3, _saV;
@@ -33,7 +34,7 @@ export function sbxShoot(R, e) {
   if (R.camMode === 2 || !P || !P.hero) { var rgt = SBX_V2.crossVectors(dir, new THREE.Vector3(0, 1, 0)).normalize(); mz = cp.clone().addScaledVector(dir, 0.55).addScaledVector(rgt, 0.12).add(new THREE.Vector3(0, -0.12, 0)); }
   else { mz = P.hero.muzzle.getWorldPosition(new THREE.Vector3()); P.hero.shot(); }
   // луч начинается у героя (не цепляем то, что между камерой и героем)
-  var t0 = R.camMode === 2 ? 0.3 : Math.max(0.5, Math.hypot(cp.x - me.x, cp.z - me.z) + 0.4);
+  var t0 = R.camMode === 2 ? 0.3 : Math.max(0.5, hyp(cp.x - me.x, cp.z - me.z) + 0.4);
   sbxAssist(R, dir, cp, w.range, t0);
   var yaw = Math.atan2(-dir.x, -dir.z), up = new THREE.Vector3(0, 1, 0), right = new THREE.Vector3().crossVectors(dir, up).normalize(), upv = new THREE.Vector3().crossVectors(right, dir).normalize();
   var hitAny = false, kills = 0;
@@ -49,7 +50,7 @@ export function sbxShoot(R, e) {
   // вспышка, гильза, звук, отдача, тряска
   R.fx.gpu.one('flash', mz.x + dir.x * 0.2, mz.y + dir.y * 0.2, mz.z + dir.z * 0.2, 0, 0, 0, 0.05 + 0.02 * w.flash, '#ffcf80', 0.6 * w.flash);
   R.muz.position.set(mz.x + dir.x * 0.3, mz.y + dir.y * 0.3, mz.z + dir.z * 0.3); R.muz.material.opacity = Math.min(1, 0.6 + 0.3 * w.flash); R.muz.scale.setScalar(0.6 + 0.4 * w.flash);
-  if (w.casing) { var hl = Math.hypot(dir.x, dir.z) || 1; R.fx.gpu.casing(mz.x - dir.x * 0.25, mz.y, mz.z - dir.z * 0.25, -dir.z / hl, dir.x / hl, me.vx, me.vz); if (ga) ga.casing(); }
+  if (w.casing) { var hl = hyp(dir.x, dir.z) || 1; R.fx.gpu.casing(mz.x - dir.x * 0.25, mz.y, mz.z - dir.z * 0.25, -dir.z / hl, dir.x / hl, me.vx, me.vz); if (ga) ga.casing(); }
   if (ga) ga.shot(w.sfx, 1, 0); else RA.shot(0.55);
   var rk = R.aimHeld || R.camMode === 2 ? 0.7 : 1;
   var rp = w.recoil.p * rk; R.footPitch = clamp(R.footPitch + rp, -0.9, 0.8); R.sbRec = (R.sbRec || 0) + rp; R.footYaw += (Math.random() - 0.5) * 2 * w.recoil.y * rk;
@@ -64,15 +65,15 @@ export function sbxShoot(R, e) {
 function sbxAssist(R, dir, cp, range, t0) {
   var cone = (IS_TOUCH ? 0.988 : 0.9981) + (R.aimHeld ? 0.0012 : 0), best = null, bc = cone, me = R.me;
   var cand = function (x, y, z, crouch) {
-    var hy = y + (crouch ? 1.12 : 1.62), cy = y + (crouch ? 0.85 : 1.2), dx = x - cp.x, dz = z - cp.z, d = Math.hypot(dx, cy - cp.y, dz); if (d > range || d < t0) return;
-    var c1 = (dx * dir.x + (cy - cp.y) * dir.y + dz * dir.z) / d, dh = Math.hypot(dx, hy - cp.y, dz), c2 = (dx * dir.x + (hy - cp.y) * dir.y + dz * dir.z) / dh;
+    var hy = y + (crouch ? 1.12 : 1.62), cy = y + (crouch ? 0.85 : 1.2), dx = x - cp.x, dz = z - cp.z, d = hyp3(dx, cy - cp.y, dz); if (d > range || d < t0) return;
+    var c1 = (dx * dir.x + (cy - cp.y) * dir.y + dz * dir.z) / d, dh = hyp3(dx, hy - cp.y, dz), c2 = (dx * dir.x + (hy - cp.y) * dir.y + dz * dir.z) / dh;
     var c = Math.max(c1, c2); if (c <= bc) return;
     if (!rwLOS(cp.x, cp.y, cp.z, x, cy, z)) return;
     bc = c; best = c2 > c1 && c2 > 0.9993 ? [x, hy, z] : [x, cy, z];
   };
   (R.foes || []).forEach(function (f) { if (f.st !== 'dead') cand(f.x, f.y, f.z, f.crouch); });
   for (var id in R.pfoes) { var q = R.pfoes[id]; if (!q.dead) cand(q.x, q.y, q.z, q.cr); }
-  if (best && Math.hypot(best[0] - me.x, best[2] - me.z) > 0.8) dir.set(best[0] - cp.x, best[1] - cp.y, best[2] - cp.z).normalize();
+  if (best && hyp(best[0] - me.x, best[2] - me.z) > 0.8) dir.set(best[0] - cp.x, best[1] - cp.y, best[2] - cp.z).normalize();
 }
 /** трассировка: ближайшее из стен/земли, врагов, призраков врагов друзей, ботов, друзей, прохожих, машин */
 export function sbxTrace(R, ox, oy, oz, dx, dy, dz, t0, range, skip, skipV) {
@@ -88,7 +89,7 @@ export function sbxTrace(R, ox, oy, oz, dx, dy, dz, t0, range, skip, skipV) {
     prev = s;
   }
   var tryP = function (x, y, z, crouch, k, o) { if (o === skip) return; var dd = (x - ox) * dx + (z - oz) * dz; if (dd < t0 - 1 || dd > best.t + 1) return; var h = rayPerson(ox, oy, oz, dx, dy, dz, x, y, z, crouch); if (h && h.t < best.t && h.t > t0 * 0.5) best = { t: h.t, k: k, o: o, head: h.head }; };
-  (R.foes || []).forEach(function (f) { if (f.st !== 'dead') tryP(f.x, f.y, f.z, f.crouch && Math.hypot(f.vx, f.vz) < 0.6, 'foe', f); });
+  (R.foes || []).forEach(function (f) { if (f.st !== 'dead') tryP(f.x, f.y, f.z, f.crouch && hyp(f.vx, f.vz) < 0.6, 'foe', f); });
   for (var id in R.pfoes) { var q = R.pfoes[id]; if (!q.dead) tryP(q.x, q.y, q.z, q.cr, 'pf', q); }
   (R.sbBots || []).forEach(function (b) { if (!b.dead && !b.mv) tryP(b.x, b.y, b.z, false, 'bot', b); });
   R.list.forEach(function (c) { if (c.remote && c.foot && !c.wasted && !c.mv && !c.ms) tryP(c.x, c.y, c.z, false, 'pl', c); }); // в технике - попадаешь в технику
@@ -111,7 +112,7 @@ export function sbxApply(R, h, w, d, base, x, y, z) {
     R.fx.emit('spark', x, y, z, '#7a0b10', h.head ? 14 : 8, 3.5, 0.45, 1.6); if (ga) ga.flesh(0.8);
     var imp = w.push * (w.pellets || 1);
     if (r.dead && (imp > 6 || w.id === 'deagle')) foeKnock(f, d.x * Math.min(14, imp * 0.9), 2.5 + Math.min(4, imp * 0.2), d.z * Math.min(14, imp * 0.9));
-    else if (!r.dead && w.id === 'shotgun' && Math.hypot(f.x - me.x, f.z - me.z) < 7 && Math.random() < 0.5) foeKnock(f, d.x * 8, 3, d.z * 8);
+    else if (!r.dead && w.id === 'shotgun' && hyp(f.x - me.x, f.z - me.z) < 7 && Math.random() < 0.5) foeKnock(f, d.x * 8, 3, d.z * 8);
     sbxAfterHit(R, f, r, w);
     return r;
   }
@@ -149,7 +150,7 @@ export function sbxRocketFire(R, e, from) {
   else o = cam.position.clone().addScaledVector(dir, 0.8).add(new THREE.Vector3(0, -0.1, 0));
   if (!from) {
     // прицел камеры: ракета летит в точку, куда смотрит центр экрана
-    var t0 = R.camMode === 2 ? 0.3 : Math.max(0.5, Math.hypot(cam.position.x - me.x, cam.position.z - me.z) + 0.4), cp = cam.position;
+    var t0 = R.camMode === 2 ? 0.3 : Math.max(0.5, hyp(cam.position.x - me.x, cam.position.z - me.z) + 0.4), cp = cam.position;
     var h = sbxTrace(R, cp.x, cp.y, cp.z, dir.x, dir.y, dir.z, t0, 220), tx = cp.x + dir.x * h.t, ty = cp.y + dir.y * h.t, tz = cp.z + dir.z * h.t;
     dir.set(tx - o.x, ty - o.y, tz - o.z).normalize();
     var d = e.dirs[0]; dir.x += d[0] * 0.5; dir.z += d[1] * 0.5; dir.normalize();
@@ -172,12 +173,12 @@ export function sbxRockets(R, dt) {
       k.x += k.vx * sd; k.y += k.vy * sd; k.z += k.vz * sd;
       var hit = k.t > (k.life || 4) || k.y < rwGroundH(k.x, k.z, k.y) || rwInBuilding(k.x, k.z, k.y) || (k.y < -0.2 && rwInWater(k.x, k.z));
       if (!hit && k.t > 0.06) {
-        (R.foes || []).forEach(function (f) { if (f.st !== 'dead' && Math.hypot(f.x - k.x, f.z - k.z) < 0.7 && k.y > f.y && k.y < f.y + 1.9) hit = true; });
-        for (var id in R.pfoes) { var q = R.pfoes[id]; if (!q.dead && Math.hypot(q.x - k.x, q.z - k.z) < 0.7 && k.y > q.y && k.y < q.y + 1.9) hit = true; }
-        R.traffic.forEach(function (T) { if (!T.stolen && T.wreck <= 0 && Math.hypot(T.x - k.x, T.z - k.z) < 1.8 && k.y < 2.2) hit = true; });
-        R.list.forEach(function (c) { if (c !== R.me && !c.foot && c.wreck <= 0 && Math.hypot(c.x - k.x, c.z - k.z) < 1.9 && k.y < c.y + 2.2) hit = true; });
-        R.parkedCars.forEach(function (P) { if (!P.taken && Math.hypot(P.x - k.x, P.z - k.z) < 1.7 && k.y < 2) hit = true; });
-        for (var mc = 0; mc < MILC.length && !hit; mc++) { var C = MILC[mc]; if (C.mil !== k.src && C.h > k.y && C.y0 < k.y && Math.hypot(C.x - k.x, C.z - k.z) < C.r) hit = true; } // 12: в технику
+        (R.foes || []).forEach(function (f) { if (f.st !== 'dead' && hyp(f.x - k.x, f.z - k.z) < 0.7 && k.y > f.y && k.y < f.y + 1.9) hit = true; });
+        for (var id in R.pfoes) { var q = R.pfoes[id]; if (!q.dead && hyp(q.x - k.x, q.z - k.z) < 0.7 && k.y > q.y && k.y < q.y + 1.9) hit = true; }
+        R.traffic.forEach(function (T) { if (!T.stolen && T.wreck <= 0 && hyp(T.x - k.x, T.z - k.z) < 1.8 && k.y < 2.2) hit = true; });
+        R.list.forEach(function (c) { if (c !== R.me && !c.foot && c.wreck <= 0 && hyp(c.x - k.x, c.z - k.z) < 1.9 && k.y < c.y + 2.2) hit = true; });
+        R.parkedCars.forEach(function (P) { if (!P.taken && hyp(P.x - k.x, P.z - k.z) < 1.7 && k.y < 2) hit = true; });
+        for (var mc = 0; mc < MILC.length && !hit; mc++) { var C = MILC[mc]; if (C.mil !== k.src && C.h > k.y && C.y0 < k.y && hyp(C.x - k.x, C.z - k.z) < C.r) hit = true; } // 12: в технику
       }
       if (hit) { k.on = false; k.g.visible = false; sbxExplode(R, k.x - k.vx * sd * 0.5, k.y - k.vy * sd * 0.5, k.z - k.vz * sd * 0.5, k.own, k.kk || 1); }
     }
@@ -187,7 +188,7 @@ export function sbxRockets(R, dt) {
   });
 }
 export function sbxExplode(R, x, y, z, own, kk) {
-  kk = kk || 1; var me = R.me, W = WEAPONS[WIDX.rpg], rad = W.radius * Math.sqrt(kk), ga = sbxAudio(), dcam = Math.hypot(R.cam.position.x - x, R.cam.position.z - z);
+  kk = kk || 1; var me = R.me, W = WEAPONS[WIDX.rpg], rad = W.radius * Math.sqrt(kk), ga = sbxAudio(), dcam = hyp(R.cam.position.x - x, R.cam.position.z - z);
   R.boom(x, Math.max(y, rwGroundH(x, z, y) + 0.3), z, 1.4 * kk);
   if (ga) ga.boom(clamp(1.2 - dcam / 160, 0.15, 1.2), 0);
   R.shk.rumble(clamp(0.5 - dcam / 120, 0, 0.5), 0.9, { f: 9, rot: 0.02 });
@@ -196,21 +197,21 @@ export function sbxExplode(R, x, y, z, own, kk) {
   if (!R.solo) netSend({ t: 'rsx', k: 'x', p: [Math.round(x * 10) / 10, Math.round(y * 10) / 10, Math.round(z * 10) / 10] });
   var src = { id: me.id }, kills = 0;
   (R.foes || []).forEach(function (f) {
-    if (f.st === 'dead') return; var dx = f.x - x, dz = f.z - z, dd = Math.hypot(dx, dz, f.y + 1 - y); if (dd > rad) return;
+    if (f.st === 'dead') return; var dx = f.x - x, dz = f.z - z, dd = hyp3(dx, dz, f.y + 1 - y); if (dd > rad) return;
     var k = 1 - dd / rad, dmg = W.dmg * kk * (0.25 + 0.75 * k), ab = Math.min(f.armor, dmg * 0.3), r = foeDamage(f, dmg - ab, ab, src);
-    sbxNum(R, f.x, f.y + 1.95, f.z, Math.round(dmg), k > 0.7); var nx = dx / (Math.hypot(dx, dz) || 1), nz = dz / (Math.hypot(dx, dz) || 1);
+    sbxNum(R, f.x, f.y + 1.95, f.z, Math.round(dmg), k > 0.7); var nx = dx / (hyp(dx, dz) || 1), nz = dz / (hyp(dx, dz) || 1);
     foeKnock(f, nx * W.push * k, 5 + 7 * k, nz * W.push * k); sbxAfterHit(R, f, r, W); if (r.dead) kills++;
   });
-  for (var id in R.pfoes) { var q = R.pfoes[id]; if (q.dead) continue; var dq = Math.hypot(q.x - x, q.z - z); if (dq < rad) sbxHitPhantom(R, q, W.dmg * (0.25 + 0.75 * (1 - dq / rad)), false, (q.x - x) / (dq || 1), (q.z - z) / (dq || 1), W.push); }
-  (R.sbBots || []).forEach(function (b) { var db = Math.hypot(b.x - x, b.z - z); if (!b.dead && db < rad) sbxBotHurt(R, b, W.dmg * 0.6 * (1 - db / rad), me, (b.x - x) * 2, (b.z - z) * 2); });
-  R.list.forEach(function (c) { if (c.remote && Math.hypot(c.x - x, c.z - z) < rad) netSend({ t: 'rshot', to: c.id, d: Math.round(W.dmg * 0.5 * (1 - Math.hypot(c.x - x, c.z - z) / rad)), f: c.foot ? 1 : 0 }); });
-  R.npcs.forEach(function (n) { var dn = Math.hypot(n.x - x, n.z - z); if ((n.st === 'walk' || n.st === 'flee' || n.st === 'stand') && dn < rad * 1.3) { raceNpcHit(R, n, (n.x - x) / (dn || 1) * 14, (n.z - z) / (dn || 1) * 14, false); n.vy = 8; } });
-  R.traffic.forEach(function (T) { if (!T.stolen && Math.hypot(T.x - x, T.z - z) < rad + 1.5) R.trafficHit(T, 999, me); });
-  (R.mil || []).forEach(function (V) { if (V.remoteBy || V.id === me.mv || V.dead > 0) return; var dv = Math.hypot(V.st.x - x, V.st.z - z, V.st.y + 1 - y); if (dv < rad + 3) milShot(R, V, W.dmg * kk * (1 - dv / (rad + 3)), true); }); // 12: пустая техника
-  R.list.forEach(function (c) { if ((c.bot || c.unit) && !c.foot && Math.hypot(c.x - x, c.z - z) < rad + 1.5) { R.damage(c, 70, 'nuke'); c.vx += (c.x - x) * 2; c.vz += (c.z - z) * 2; } });
-  if (R.city && R.city.units) R.city.units.forEach(function (u) { var du = Math.hypot(u.x - x, u.z - z); if (du < rad + 1.5) { R.damage(u, 80, 'nuke'); u.vx += (u.x - x) / (du || 1) * 12; u.vz += (u.z - z) / (du || 1) * 12; } });
-  R.props.forEach(function (P) { if (P.st) return; var dx = P.x - x, dz = P.z - z, dd = Math.hypot(dx, dz); if (dd > rad * 1.6) return; R.knock(P, R.propK[P.k].D, { x: x, z: z, vx: dx / (dd || 1) * 20, vz: dz / (dd || 1) * 20 }, 20, false); });
-  var dm = Math.hypot(me.x - x, me.z - z, me.y + 1 - y);
+  for (var id in R.pfoes) { var q = R.pfoes[id]; if (q.dead) continue; var dq = hyp(q.x - x, q.z - z); if (dq < rad) sbxHitPhantom(R, q, W.dmg * (0.25 + 0.75 * (1 - dq / rad)), false, (q.x - x) / (dq || 1), (q.z - z) / (dq || 1), W.push); }
+  (R.sbBots || []).forEach(function (b) { var db = hyp(b.x - x, b.z - z); if (!b.dead && db < rad) sbxBotHurt(R, b, W.dmg * 0.6 * (1 - db / rad), me, (b.x - x) * 2, (b.z - z) * 2); });
+  R.list.forEach(function (c) { if (c.remote && hyp(c.x - x, c.z - z) < rad) netSend({ t: 'rshot', to: c.id, d: Math.round(W.dmg * 0.5 * (1 - hyp(c.x - x, c.z - z) / rad)), f: c.foot ? 1 : 0 }); });
+  R.npcs.forEach(function (n) { var dn = hyp(n.x - x, n.z - z); if ((n.st === 'walk' || n.st === 'flee' || n.st === 'stand') && dn < rad * 1.3) { raceNpcHit(R, n, (n.x - x) / (dn || 1) * 14, (n.z - z) / (dn || 1) * 14, false); n.vy = 8; } });
+  R.traffic.forEach(function (T) { if (!T.stolen && hyp(T.x - x, T.z - z) < rad + 1.5) R.trafficHit(T, 999, me); });
+  (R.mil || []).forEach(function (V) { if (V.remoteBy || V.id === me.mv || V.dead > 0) return; var dv = hyp3(V.st.x - x, V.st.z - z, V.st.y + 1 - y); if (dv < rad + 3) milShot(R, V, W.dmg * kk * (1 - dv / (rad + 3)), true); }); // 12: пустая техника
+  R.list.forEach(function (c) { if ((c.bot || c.unit) && !c.foot && hyp(c.x - x, c.z - z) < rad + 1.5) { R.damage(c, 70, 'nuke'); c.vx += (c.x - x) * 2; c.vz += (c.z - z) * 2; } });
+  if (R.city && R.city.units) R.city.units.forEach(function (u) { var du = hyp(u.x - x, u.z - z); if (du < rad + 1.5) { R.damage(u, 80, 'nuke'); u.vx += (u.x - x) / (du || 1) * 12; u.vz += (u.z - z) / (du || 1) * 12; } });
+  R.props.forEach(function (P) { if (P.st) return; var dx = P.x - x, dz = P.z - z, dd = hyp(dx, dz); if (dd > rad * 1.6) return; R.knock(P, R.propK[P.k].D, { x: x, z: z, vx: dx / (dd || 1) * 20, vz: dz / (dd || 1) * 20 }, 20, false); });
+  var dm = hyp3(me.x - x, me.z - z, me.y + 1 - y);
   if (dm < rad) { if (me.foot) { sbxHurt(R, me, W.dmg * 0.55 * (1 - dm / rad), 'boom'); me.down = 1.3; me.vx += (me.x - x) / (dm || 1) * 9; me.vz += (me.z - z) / (dm || 1) * 9; } else R.damage(me, 40 * (1 - dm / rad), 'nuke'); }
   if (kills > 1) R.toast('МУЛЬТИКИЛЛ ×' + kills, '#FFD400', 'b');
 }
@@ -220,7 +221,7 @@ export function sbxExplode(R, x, y, z, own, kk) {
 // кто убежал - часть звонит в полицию (стоит с телефоном)
 export function sbxPanic(R, x, z, r) {
   R.npcs.forEach(function (n) {
-    if (n.st !== 'walk' && n.st !== 'stand' && n.st !== 'flee') return; var dx = n.x - x, dz = n.z - z, d = Math.hypot(dx, dz); if (d > r) return;
+    if (n.st !== 'walk' && n.st !== 'stand' && n.st !== 'flee') return; var dx = n.x - x, dz = n.z - z, d = hyp(dx, dz); if (d > r) return;
     var a = Math.atan2(dx, dz) + (Math.random() - 0.5) * 0.7, v = 5.4 + Math.random() * 0.8, run = { st: 'flee', vx: Math.sin(a) * v, vz: Math.cos(a) * v, t: 4 + Math.random() * 3, call: Math.random() < 0.3 };
     if (n.st === 'flee') { n.vx = run.vx; n.vz = run.vz; n.t = Math.max(n.t, 2.5); return; }
     if (d < 25 && Math.random() < 0.55) { n.st = 'stand'; n.t = 0.6 + Math.random() * 0.8; n.next = run; pplNpcClip(n, 'crouch'); }
@@ -241,10 +242,10 @@ export function sbxAimSense(R, dt) {
   var me = R.me, A = R.ars; R.sbAimAt = null;
   if (!me.foot || !A || A.w.kind === 'melee' || me.dance || !(R.aimHeld || R.camMode === 2 || R.firing)) return;
   var cp = R.cam.position, d = R.cam.getWorldDirection(_saV), best = 0.996, bo = null;
-  (R.foes || []).forEach(function (f) { if (f.st === 'dead') return; var x = f.x - cp.x, y = f.y + 1.2 - cp.y, z = f.z - cp.z, l = Math.hypot(x, y, z); if (l > 45 || l < 0.5) return; var c = (x * d.x + y * d.y + z * d.z) / l; if (c > best) { best = c; bo = f; } });
+  (R.foes || []).forEach(function (f) { if (f.st === 'dead') return; var x = f.x - cp.x, y = f.y + 1.2 - cp.y, z = f.z - cp.z, l = hyp3(x, y, z); if (l > 45 || l < 0.5) return; var c = (x * d.x + y * d.y + z * d.z) / l; if (c > best) { best = c; bo = f; } });
   if (bo) R.sbAimAt = bo.id;
   R.npcs.forEach(function (n) {
-    if (n.st !== 'walk' && n.st !== 'stand') return; var x = n.x - cp.x, y = n.y + 1.1 - cp.y, z = n.z - cp.z, l = Math.hypot(x, y, z); if (l > 28 || l < 0.5) return;
+    if (n.st !== 'walk' && n.st !== 'stand') return; var x = n.x - cp.x, y = n.y + 1.1 - cp.y, z = n.z - cp.z, l = hyp3(x, y, z); if (l > 28 || l < 0.5) return;
     if ((x * d.x + y * d.y + z * d.z) / l < 0.997 || n.clip === 'scared') return;
     var a = Math.atan2(n.x - me.x, n.z - me.z), v = 5.6; n.st = 'stand'; n.t = 1.2 + Math.random() * 0.8; n.yaw = Math.atan2(me.x - n.x, me.z - n.z); pplNpcClip(n, 'scared');
     n.next = { st: 'flee', vx: Math.sin(a) * v, vz: Math.cos(a) * v, t: 4 + Math.random() * 2, call: Math.random() < 0.5 };
@@ -254,7 +255,7 @@ export function sbxAimSense(R, dt) {
 /** 10.2: банда друг за друга - одного задели, вся банда рядом заступается; полиция - так же; двое обходят с флангов */
 export function sbxGangUp(R, f, A) {
   var tid = A.tgt && A.tgt.id; if (tid === undefined || !f.gang) return;
-  var mates = (R.foes || []).filter(function (g) { return g.gang === f.gang && g.st !== 'dead' && Math.hypot(g.x - f.x, g.z - f.z) < (f.T.law ? 60 : 45); });
+  var mates = (R.foes || []).filter(function (g) { return g.gang === f.gang && g.st !== 'dead' && hyp(g.x - f.x, g.z - f.z) < (f.T.law ? 60 : 45); });
   var k = 0;
   mates.forEach(function (g) {
     if (g !== f && (!g.hostile || g.tgtId === undefined)) { g.hostile = true; g.alertT = 25; g.mood = 1; g.tgtId = tid; if (g.T.law && (A.why === 'hit' || A.why === 'aim')) g.angry = tid; /* в розыск - задерживают, напал/целился - стреляют */ if (g.st === 'idle' || g.st === 'patrol' || g.st === 'mug') { g.st = 'alert'; g.stT = 0; } g.lastSeen = { x: A.tgt.x === undefined ? f.x : A.tgt.x, z: A.tgt.z === undefined ? f.z : A.tgt.z }; }
@@ -266,13 +267,13 @@ export function sbxGangUp(R, f, A) {
 export function sbxPedSense(R, n, dt) {
   var me = R.me;
   if (me.foot && n.st === 'walk') {
-    var bx = n.x - me.x, bz = n.z - me.z, bd = Math.hypot(bx, bz);
+    var bx = n.x - me.x, bz = n.z - me.z, bd = hyp(bx, bz);
     if (bd < 1.1 && bd > 0.01) { n.x += bx / bd * dt * 2.2; n.z += bz / bd * dt * 2.2; if (n.sayCd <= 0 && Math.random() < 0.4) { n.sayCd = 12; raceNpcSay(R, n, pick(['Аккуратнее!', 'Смотри куда прёшь', 'Извините...', 'Э, полегче'])); } }
   }
   n.bodyT = (n.bodyT || 0) - dt; if (n.bodyT > 0 || n.st !== 'walk') return false; n.bodyT = 0.6;
   var F = R.foes || [];
   for (var i = 0; i < F.length; i++) {
-    var f = F[i]; if (f.st !== 'dead' || f.deadT > 20) continue; var dx = n.x - f.x, dz = n.z - f.z, d = Math.hypot(dx, dz); if (d > 7) continue;
+    var f = F[i]; if (f.st !== 'dead' || f.deadT > 20) continue; var dx = n.x - f.x, dz = n.z - f.z, d = hyp(dx, dz); if (d > 7) continue;
     var a = Math.atan2(dx, dz), v = 5.2; n.st = 'flee'; n.t = 4; n.vx = Math.sin(a) * v; n.vz = Math.cos(a) * v; n.call = Math.random() < 0.6;
     if (n.sayCd <= 0) { n.sayCd = 8; raceNpcSay(R, n, pick(['А-а-а! Труп!', 'Он не дышит!', 'Скорую! Нет, полицию!', 'Я ничего не видел!']), true); }
     return true;
@@ -312,8 +313,8 @@ export function sbxSpot(R, dmin, dmax, hidden) {
   var cf = R.cam.getWorldDirection(SBX_V3), best = null;
   for (var tr = 0; tr < 30; tr++) {
     var v = V[near[Math.floor(Math.random() * near.length)]]; if (!v || v.round || v.k === 'pier' || !v.n || !v.n.length) continue;
-    var u = V[v.n[Math.floor(Math.random() * v.n.length)]], side = Math.random() < 0.5 ? -1 : 1, dx = u.x - v.x, dz = u.z - v.z, l = Math.hypot(dx, dz) || 1, off = Math.min(v.w, u.w) / 2 + 2.2, f = Math.random();
-    var x = v.x + dx * f - dz / l * off * side, z = v.z + dz * f + dx / l * off * side, d = Math.hypot(x - me.x, z - me.z);
+    var u = V[v.n[Math.floor(Math.random() * v.n.length)]], side = Math.random() < 0.5 ? -1 : 1, dx = u.x - v.x, dz = u.z - v.z, l = hyp(dx, dz) || 1, off = Math.min(v.w, u.w) / 2 + 2.2, f = Math.random();
+    var x = v.x + dx * f - dz / l * off * side, z = v.z + dz * f + dx / l * off * side, d = hyp(x - me.x, z - me.z);
     if (d < dmin || d > dmax || rwInWater(x, z) || rwInBuilding(x, z, rwBaseY(x, z) + 0.6)) continue;
     var dot = ((x - me.x) * cf.x + (z - me.z) * cf.z) / d;
     if (hidden && dot > 0.35 && rwLOS(R.cam.position.x, R.cam.position.y, R.cam.position.z, x, rwBaseY(x, z) + 1.5, z) && tr < 24) { best = best || [x, z]; continue; }

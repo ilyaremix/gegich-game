@@ -12,6 +12,7 @@ import { RA } from '../core/racectl.js';
 import { raceNpcHit } from '../world/peds.js';
 import { pplNpcAnim, pplNpcClip } from '../chars/peopleglue.js';
 import { SBX } from '../sbx/core.js';
+import { hyp } from '../../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 
 
 
@@ -28,7 +29,7 @@ export function shareOn(R) { return !!(R && R.sbx && R.coop && !R.solo && R.list
 export function shareGuest(R) { return shareOn(R) && !NET.host; }
 export function shareHost(R) { return shareOn(R) && !!NET.host; }
 export function sharePlayers(R) { return R.list.filter(function (c) { return c === R.me || (c.remote && !c.bot); }); }
-function shareDist(R, x, z, onlyRemote) { var d = 1e9; R.list.forEach(function (c) { if ((c === R.me && !onlyRemote) || (c.remote && !c.bot)) d = Math.min(d, Math.hypot(c.x - x, c.z - z)); }); return d; }
+function shareDist(R, x, z, onlyRemote) { var d = 1e9; R.list.forEach(function (c) { if ((c === R.me && !onlyRemote) || (c.remote && !c.bot)) d = Math.min(d, hyp(c.x - x, c.z - z)); }); return d; }
 /* машина потока: маршрут по своему зерну - его можно передать гостям */
 export function trafSeedRoute(R, T, cur, seed) { T.rseed = seed; T.rcur = cur; T.gen = ((T.gen || 0) + 1) % 1000; R.trafRoute(T, cur, seededRand(seed)); }
 function trafWreck(R, T) { if (T.wreck > 0) return; T.hp = 0; T.wreck = 14; setBurnt(T.m, true); T.m.scale.set(1.04, 0.82, 0.96); R.boom(T.x, 1, T.z, 0.6); }
@@ -93,7 +94,7 @@ export function shareNet(R, m) {
       var n = Array.isArray(a) && R.npcs[a[0]]; if (!n || (n.lockT || 0) > 0) return;
       var x = a[1] / 10, z = a[2] / 10, st = PED_STN[a[5]] || 'walk', dtn = n.netAt ? (nw - n.netAt) / 1000 : 0;
       if (n.netAt && dtn > 0.05 && dtn < 1.5 && n.nx !== undefined) { n.nvx = (x - n.nx) / dtn; n.nvz = (z - n.nz) / dtn; } else { n.nvx = n.nvz = 0; }
-      if (n.st === 'off' || !n.netAt || Math.hypot(x - n.x, z - n.z) > 6) { n.x = x; n.z = z; n.y = a[3] / 10; }
+      if (n.st === 'off' || !n.netAt || hyp(x - n.x, z - n.z) > 6) { n.x = x; n.z = z; n.y = a[3] / 10; }
       n.nx = x; n.nz = z; n.ny = a[3] / 10; n.nyaw = a[4] / 100; n.netAt = nw; n.st = st; n.v = n.v || null;
       pplNpcClip(n, PED_CL[a[6]] || 'walk');
     });
@@ -123,14 +124,14 @@ export function shareGuestPeds(R, dt) {
     if (!n.netAt || now - n.netAt > 1500) { n.st = 'off'; return; }
     var age = Math.min(0.8, (now - n.netAt) / 1000), tx = n.nx + (n.nvx || 0) * age, tz = n.nz + (n.nvz || 0) * age, k = Math.min(1, dt * 6);
     var ox = n.x, oz = n.z; n.x += (tx - n.x) * k; n.z += (tz - n.z) * k;
-    var spd = dt > 0 ? Math.hypot(n.x - ox, n.z - oz) / dt : 0;
+    var spd = dt > 0 ? hyp(n.x - ox, n.z - oz) / dt : 0;
     var dy = n.nyaw - n.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2; n.yaw += dy * Math.min(1, dt * 8);
     n.y = n.st === 'fly' ? n.y + (n.ny - n.y) * k : rwGroundH(n.x, n.z, n.y);
     n.fall = n.st === 'down' || n.st === 'fly' ? 1.5 : 0;
     n.ph += spd * dt * 4;
     // своя машина сбивает прохожего у себя сразу (хост повторит у всех)
     if (!me.foot && !me.pass && me.wreck <= 0 && (n.st === 'walk' || n.st === 'stand' || n.st === 'flee')) {
-      var cx = n.x - me.x, cz = n.z - me.z, cs = Math.hypot(me.vx, me.vz);
+      var cx = n.x - me.x, cz = n.z - me.z, cs = hyp(me.vx, me.vz);
       if (cs > 4 && cx * cx + cz * cz < 3.6 && (me.y || 0) < 2) { var vx = me.vx * 0.6 + cx, vz = me.vz * 0.6 + cz; raceNpcHit(R, n, vx, vz, false); R.stat('npc', 1); }
     }
     pplNpcAnim(n, dt, spd);
@@ -138,7 +139,7 @@ export function shareGuestPeds(R, dt) {
 }
 
 /* ---------- пассажир ---------- */
-export function sbxPalCar(R, maxD) { var me = R.me, best = null, bd = maxD; R.list.forEach(function (c) { if (!c.remote || c.bot || c.foot || c.pass || c.wreck > 0 || c.sunk || !c.M) return; var d = Math.hypot(c.x - me.x, c.z - me.z); if (d < bd) { bd = d; best = c; } }); return best; }
+export function sbxPalCar(R, maxD) { var me = R.me, best = null, bd = maxD; R.list.forEach(function (c) { if (!c.remote || c.bot || c.foot || c.pass || c.wreck > 0 || c.sunk || !c.M) return; var d = hyp(c.x - me.x, c.z - me.z); if (d < bd) { bd = d; best = c; } }); return best; }
 export function sbxBoard(R, c) {
   var me = R.me; me.pass = c.id; me.vx = me.vz = 0; R.aimHeld = false; R.rmb = false; R.mouseFire = false; R.camMode = 0; R.camPos = null; if (SBX.vm) SBX.vm.root.visible = false;
   R.camYaw = 0; R.camPitch = 0; if (R.rig) R.rig.reset();

@@ -4,6 +4,7 @@
 // Без зависимостей от игры (проверяется в node: tools/test/bridges.mjs): мир подаётся функциями.
 
 // at - где на переправе пролёт (доля длины над водой), half - полудлина пролёта (длина крыла), off - сдвиг в расписании (с)
+import { hyp } from '../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 export const DRAW = [
   { name: 'Дворцовый мост', at: 0.5, half: 24, off: 25, short: 'ДВОРЦОВЫЙ' },
   { name: 'Троицкий мост', at: 0.62, half: 24, off: 85, short: 'ТРОИЦКИЙ' },
@@ -17,9 +18,9 @@ export const JUMPA = 0.06;   // перепрыгнуть «считается» 
 
 function segDist(ax, az, bx, bz, x, z) {
   const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1e-9, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2));
-  return Math.hypot(ax + dx * t - x, az + dz * t - z);
+  return hyp(ax + dx * t - x, az + dz * t - z);
 }
-function polyLen(P) { let L = 0; for (let i = 0; i < P.length - 1; i++) L += Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]); return L; }
+function polyLen(P) { let L = 0; for (let i = 0; i < P.length - 1; i++) L += hyp(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]); return L; }
 
 /**
  * Найти пролёты. bridges - дороги-мосты [{ pts, w, name }], inWater(x, z) - вода ли (по растру; мосты там - суша).
@@ -34,7 +35,7 @@ export function findSpans(bridges, inWater) {
     // точки вдоль моста через 2 м: над водой ли (вода с обеих сторон за краем проезжей части)
     const S = []; const P = main.pts;
     for (let i = 0; i < P.length - 1; i++) {
-      const a = P[i], b = P[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.5) continue;
+      const a = P[i], b = P[i + 1], L = hyp(b[0] - a[0], b[1] - a[1]); if (L < 0.5) continue;
       const ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, o = main.w / 2 + 40; // дальше второй половины моста (у Троицкого, Литейного и Дворцового две проезжие части)
       for (let s = 0; s < L; s += 2) {
         const x = a[0] + ux * s, z = a[1] + uz * s;

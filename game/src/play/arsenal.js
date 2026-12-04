@@ -7,6 +7,7 @@
 // (spread - радианы, bloom - добавка за выстрел подряд, moveK - множитель на бегу), pellets - лучей за выстрел;
 // 'rocket' - снаряд (speed м/с, radius - ударная волна). Патроны бесконечны: mag - обойма, reload - перезарядка, сек.
 
+import { hyp } from '../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 export const WEAPONS = [
   {
     id: 'fist', name: 'КУЛАКИ', short: 'КУЛАК', kind: 'melee', icon: 'fist', hand: 'none',
@@ -171,7 +172,7 @@ export class Arsenal {
 export function meleeTargets(from, s, targets) {
   const fx = -Math.sin(from.a), fz = -Math.cos(from.a), out = [];
   for (let i = 0; i < targets.length; i++) {
-    const t = targets[i], dx = t.x - from.x, dz = t.z - from.z, d = Math.hypot(dx, dz);
+    const t = targets[i], dx = t.x - from.x, dz = t.z - from.z, d = hyp(dx, dz);
     if (d > s.range + (t.r || 0.35) || d < 1e-3) continue;
     const c = (dx * fx + dz * fz) / d;
     if (c < Math.cos(s.arc) && d > 0.7) continue;

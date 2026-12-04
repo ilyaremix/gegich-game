@@ -29,6 +29,7 @@ import { sbxJump, sbxLand } from '../sbx/net.js';
 import { sbxBoard, sbxPalCar, sbxUnboard } from '../net/share.js';
 import { danceStop } from '../sbx/dance.js';
 import { MILC, milEnter, milExit, milNearest } from '../sbx/mil.js';
+import { hyp, hyp3 } from '../../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 
 /* =====================================================================
    v4: пешком и вид от первого лица, оружие, угон машин, прохожие с фразами,
@@ -137,10 +138,10 @@ function raceSpbStart(R) {
 export function raceSpbTick(R, dt) {
   var me = R.me, S = RW.spb; if (!me || !S || R.frozen) return;
   var P = R.place; P.t -= dt;
-  if (P.t <= 0 && S.places) { P.t = 0.6; S.places.forEach(function (p) { if (!P.seen[p.n] && Math.hypot(me.x - p.x, me.z - p.z) < p.r) { P.seen[p.n] = 1; R.toast('📍 ' + p.n, '#7bdff2'); } }); }
+  if (P.t <= 0 && S.places) { P.t = 0.6; S.places.forEach(function (p) { if (!P.seen[p.n] && hyp(me.x - p.x, me.z - p.z) < p.r) { P.seen[p.n] = 1; R.toast('📍 ' + p.n, '#7bdff2'); } }); }
   var sg = S.singer; if (!sg) return;
   // из окна Дома Зингера время от времени вылетает бумажный самолётик-пятитысячная и садится на Невский
-  if (Math.hypot(me.x - sg.x, me.z - sg.z) < 260 && R.planeN < 3 && R.planes.length < 2 && (R.planeT -= dt) <= 0) {
+  if (hyp(me.x - sg.x, me.z - sg.z) < 260 && R.planeN < 3 && R.planes.length < 2 && (R.planeT -= dt) <= 0) {
     R.planeT = 24 + Math.random() * 16; R.planeN++;
     var vi = rwNearV(sg.x + rnd(-45, 45), sg.z + rnd(-45, 45), function (v) { return !rwInWater(v.x, v.z) && !v.round; }), v = RW.gv[vi];
     var g = planeMesh(); g.position.set(sg.x, sg.y, sg.z); R.scene.add(g);
@@ -155,7 +156,7 @@ export function raceSpbTick(R, dt) {
     if (u < 1 && (dx || dz)) { Q.g.rotation.set(0, Math.atan2(-dx, -dz), 0); Q.g.children[0].rotation.z = -0.6 * Math.sin(an); } else if (u >= 1) { Q.g.children[0].rotation.z = 0; Q.life -= dt; }
     Q.g.position.set(x, y, z);
     var reach = me.foot ? 1.6 : 3.2;
-    if (y < 3.5 && Math.hypot(me.x - x, me.z - z) < reach) {
+    if (y < 3.5 && hyp(me.x - x, me.z - z) < reach) {
       R.stat('plane', 1); Snd.coin(); hap('medium'); playEvent(R, 'plane');
       R.toast('💸 +5000 ₽ - САМОЛЁТИК ПОЙМАН!', '#ffd23f');
       R.fx.emit('spark', x, y + 0.5, z, '#ffd27a', 16, 4, 0.6, 2);
@@ -207,7 +208,7 @@ export function raceDoor(R) {
   if (me.foot && R.sbx) { var mlv = milNearest(R); if (mlv) { milEnter(R, mlv); return; } } // 10.3: танк, вертолёт, самолёт
   if (me.foot && R.sbx && R.coop) { var pal = sbxPalCar(R, 5.5); if (pal) { sbxBoard(R, pal); return; } } // 9.9: к другу в машину - пассажиром
   if (!me.foot) {
-    if (Math.hypot(me.vx, me.vz) > 6) { R.toast('СНАЧАЛА ОСТАНОВИСЬ', '#aab0bc'); return; }
+    if (hyp(me.vx, me.vz) > 6) { R.toast('СНАЧАЛА ОСТАНОВИСЬ', '#aab0bc'); return; }
     if (me.fly > 0 || me.air) return;
     R.parked.push({ M: me.M, spec: me.spec, key: me.vm, hp: me.hp, x: me.x, z: me.z, a: me.a, own: me.vm === 'own' });
     me.pv = [Math.round(me.x * 10) / 10, Math.round(me.z * 10) / 10, Math.round(me.a * 100) / 100];
@@ -218,9 +219,9 @@ export function raceDoor(R) {
     R.toast(IS_TOUCH ? 'вышел: садись или угоняй тачку рядом' : 'вышел: G - сесть или угнать тачку', '#d6d9e0'); return;
   }
   var best = null, bd = 5.2;
-  R.parked.forEach(function (P) { var d = Math.hypot(P.x - me.x, P.z - me.z); if (d < bd) { bd = d; best = { k: 'park', P: P }; } });
-  R.traffic.forEach(function (T, i) { if (T.stolen || T.wreck > 0) return; var d = Math.hypot(T.x - me.x, T.z - me.z); if (d < bd) { bd = d; best = { k: 'traf', T: T, i: i }; } });
-  R.parkedCars.forEach(function (P, i) { if (P.taken) return; var d = Math.hypot(P.x - me.x, P.z - me.z); if (d < bd) { bd = d; best = { k: 'pc', P: P, i: i }; } });
+  R.parked.forEach(function (P) { var d = hyp(P.x - me.x, P.z - me.z); if (d < bd) { bd = d; best = { k: 'park', P: P }; } });
+  R.traffic.forEach(function (T, i) { if (T.stolen || T.wreck > 0) return; var d = hyp(T.x - me.x, T.z - me.z); if (d < bd) { bd = d; best = { k: 'traf', T: T, i: i }; } });
+  R.parkedCars.forEach(function (P, i) { if (P.taken) return; var d = hyp(P.x - me.x, P.z - me.z); if (d < bd) { bd = d; best = { k: 'pc', P: P, i: i }; } });
   if (!best) { R.toast('РЯДОМ НЕТ МАШИНЫ', '#aab0bc'); return; }
   me.hpFoot = me.hp;
   if (best.k === 'park') { var P = best.P; R.parked.splice(R.parked.indexOf(P), 1); me.M = P.M; me.spec = P.spec; me.vm = P.key; me.hp = P.hp; me.x = P.x; me.z = P.z; me.a = P.a; }
@@ -247,7 +248,7 @@ export function race3RemoteModel(R, o, vm) {
 /* ---------- пешком ---------- */
 export function raceFootStep(R, p, inp, dt) {
   var yaw = p.local ? R.footYaw : p.a, fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
-  var mx = inp.mx || 0, mz = inp.mz || 0, l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; }
+  var mx = inp.mx || 0, mz = inp.mz || 0, l = hyp(mx, mz); if (l > 1) { mx /= l; mz /= l; }
   if (p.local && p.dance && (l > 0.2 || inp.jump)) danceStop(R); // 10.1: пошёл - танец кончился
   if (p.down > 0) { p.down -= dt; mx = mz = 0; }
   if (p.door > 0) mx = mz = 0;
@@ -260,17 +261,17 @@ export function raceFootStep(R, p, inp, dt) {
   var L = rwQuery(nx, nz, r + 1);
   for (var i = 0; i < L.length; i++) {
     var c = L[i]; if (p.y > (c.h || 99) - 0.4 || p.y + 1.7 < (c.y0 || 0) || c.plat && p.y >= c.h - 0.8) continue;
-    if (c.box) { var qx = clamp(nx, c.x0, c.x1), qz = clamp(nz, c.z0, c.z1), dx = nx - qx, dz = nz - qz, d = Math.hypot(dx, dz); if (d < r) { if (d < 1e-4) { nx = p.x; nz = p.z; } else { nx = qx + dx / d * r; nz = qz + dz / d * r; } } }
+    if (c.box) { var qx = clamp(nx, c.x0, c.x1), qz = clamp(nz, c.z0, c.z1), dx = nx - qx, dz = nz - qz, d = hyp(dx, dz); if (d < r) { if (d < 1e-4) { nx = p.x; nz = p.z; } else { nx = qx + dx / d * r; nz = qz + dz / d * r; } } }
     else if (c.seg) { var sh = rwSegHit(c, nx, nz, r); if (sh) { nx += sh.nx * sh.pen; nz += sh.nz * sh.pen; } }
-    else { var ex = nx - c.x, ez = nz - c.z, e = Math.hypot(ex, ez); if (e < c.r + r) { if (e < 1e-4) { ex = 1; e = 1; } nx = c.x + ex / e * (c.r + r); nz = c.z + ez / e * (c.r + r); } }
+    else { var ex = nx - c.x, ez = nz - c.z, e = hyp(ex, ez); if (e < c.r + r) { if (e < 1e-4) { ex = 1; e = 1; } nx = c.x + ex / e * (c.r + r); nz = c.z + ez / e * (c.r + r); } }
   }
-  for (var mq = 0; mq < MILC.length; mq++) { var MQ = MILC[mq]; if (p.y > MQ.h - 0.3 || p.y + 1.7 < MQ.y0) continue; var mqx = nx - MQ.x, mqz = nz - MQ.z, mqd = Math.hypot(mqx, mqz); if (mqd < MQ.r + r) { if (mqd < 1e-4) { mqx = 1; mqd = 1; } nx = MQ.x + mqx / mqd * (MQ.r + r); nz = MQ.z + mqz / mqd * (MQ.r + r); } } // 12: сквозь технику не пройти
+  for (var mq = 0; mq < MILC.length; mq++) { var MQ = MILC[mq]; if (p.y > MQ.h - 0.3 || p.y + 1.7 < MQ.y0) continue; var mqx = nx - MQ.x, mqz = nz - MQ.z, mqd = hyp(mqx, mqz); if (mqd < MQ.r + r) { if (mqd < 1e-4) { mqx = 1; mqd = 1; } nx = MQ.x + mqx / mqd * (MQ.r + r); nz = MQ.z + mqz / mqd * (MQ.r + r); } } // 12: сквозь технику не пройти
   var h = rwGroundH(nx, nz, p.y);
   if (h - p.y > 0.7) { nx = p.x; nz = p.z; h = rwGroundH(nx, nz, p.y); }
   p.x = nx; p.z = nz;
   if (h < p.y - 0.05 || (p.jmp && p.vy > 0)) { p.vy = (p.vy || 0) - 22 * dt; var ny = p.y + p.vy * dt; if (ny <= h) { var lv = p.vy; p.y = h; p.vy = 0; if (p.jmp && R.sbx) sbxLand(R, p, lv); } else p.y = ny; } else { if (p.jmp && R.sbx) sbxLand(R, p, p.vy || 0); p.y = h; p.vy = 0; }
   if (p.y < -0.6 && rwInWater(p.x, p.z)) { p.y = 0; }
-  var s = Math.hypot(p.vx, p.vz); p.vF = s; p.walk = (p.walk || 0) + s * dt * 1.7;
+  var s = hyp(p.vx, p.vz); p.vF = s; p.walk = (p.walk || 0) + s * dt * 1.7;
   if (p.local && R.sbx) { var comb = R.aimHeld || R.sbCombatT > 0; if (R.camMode === 2) p.a = yaw; else if (comb) { var dA = yaw - p.a; while (dA > Math.PI) dA -= Math.PI * 2; while (dA < -Math.PI) dA += Math.PI * 2; p.a += dA * Math.min(1, dt * 11); } else if (s > 0.5) { var wa2 = Math.atan2(-p.vx, -p.vz), da2 = wa2 - p.a; while (da2 > Math.PI) da2 -= Math.PI * 2; while (da2 < -Math.PI) da2 += Math.PI * 2; p.a += da2 * Math.min(1, dt * 10); } }
   else if (p.local) { if (R.firing || R.camMode === 2) p.a = yaw; else if (s > 0.5) { var wa = Math.atan2(-p.vx, -p.vz), da = wa - p.a; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2; p.a += da * Math.min(1, dt * 12); } }
 }
@@ -312,7 +313,7 @@ export function raceFire(R, dt) {
   R.npcs.forEach(function (n) { if (n.st === 'walk' || n.st === 'flee' || n.st === 'stand') T.push({ x: n.x, y: n.y + 1.1, z: n.z, r: 0.6, k: 'npc', o: n }); });
   R.sh.forEach(function (s) { if (s.st !== 'down') T.push({ x: s.M.root.position.x, y: s.y + 1.2, z: s.M.root.position.z, r: 0.7, k: 'band', o: s }); });
   var cone = IS_TOUCH ? 0.955 : 0.988, best = null, bdot = cone;
-  T.forEach(function (t) { var vx = t.x - ox, vy = t.y - oy, vz = t.z - oz, d = Math.hypot(vx, vy, vz); if (d > 140 || d < 0.5) return; var dt2 = (vx * dir.x + vy * dir.y + vz * dir.z) / d; if (dt2 > bdot && (t.k === 'car' || t.k === 'band' || d < 70)) { bdot = dt2; best = t; } });
+  T.forEach(function (t) { var vx = t.x - ox, vy = t.y - oy, vz = t.z - oz, d = hyp3(vx, vy, vz); if (d > 140 || d < 0.5) return; var dt2 = (vx * dir.x + vy * dir.y + vz * dir.z) / d; if (dt2 > bdot && (t.k === 'car' || t.k === 'band' || d < 70)) { bdot = dt2; best = t; } });
   if (best) { dir.set(best.x - ox, best.y - oy, best.z - oz).normalize(); }
   var range = 150, wall = range; for (var s = 2; s < range; s += 2.5) { var px = ox + dir.x * s, py = oy + dir.y * s, pz = oz + dir.z * s; if (py < rwGroundH(px, pz, py) - 0.1 || rwInBuilding(px, pz, py)) { wall = s; break; } }
   var hit = null, ht = wall;
@@ -327,7 +328,7 @@ export function raceFire(R, dt) {
     else if (hit.k === 'band') { o.st = 'down'; o.fall = 9; o.fly = 0.5; o.vy = 5; o.vx = dir.x * 6; o.vz = dir.z * 6; R.stat('knock', 1); R.addPts(1); R.toast(pick(['БАНДИТ ОТДЫХАЕТ!', 'В ЯБЛОЧКО!', 'МИНУС ПУЛЕМЁТЧИК!']), '#9be564'); }
   } else if (ht < range) R.fx.impact(ex - dir.x * 0.2, ey - dir.y * 0.2, ez - dir.z * 0.2);
   // гильза вылетает вправо от затвора, у дула - вспышка
-  var hl = Math.hypot(dir.x, dir.z) || 1, grx = -dir.z / hl, grz = dir.x / hl;
+  var hl = hyp(dir.x, dir.z) || 1, grx = -dir.z / hl, grz = dir.x / hl;
   if (gunHero) R.fx.gpu.casing(ox - dir.x * 0.35, oy, oz - dir.z * 0.35, grx, grz, me.vx, me.vz);
   R.fx.gpu.one('flash', ox + dir.x * 0.25, oy + dir.y * 0.25, oz + dir.z * 0.25, 0, 0, 0, 0.06, '#ffcf80', 0.8);
   raceTracer(R, ox, oy, oz, ex, ey, ez); R.trBuf.push([ox, oy, oz, ex, ey, ez].map(function (v) { return Math.round(v * 10) / 10; }));
@@ -341,7 +342,7 @@ export function raceTracer(R, ax, ay, az, bx, by, bz) {
 
 /* ---------- зоны: мойка, дискотека, дроп ---------- */
 export function raceZones(R, dt) {
-  var me = R.me, t = R.t, sp = Math.hypot(me.vx, me.vz);
+  var me = R.me, t = R.t, sp = hyp(me.vx, me.vz);
   R.wash.forEach(function (W) {
     W.br.forEach(function (b, i) { b.rotation.y += dt * 8 * (i ? 1 : -1); });
     if (W.cd > 0) W.cd -= dt;
@@ -351,7 +352,7 @@ export function raceZones(R, dt) {
   });
   (R.shawa || []).forEach(function (K) {
     if (K.cd > 0) { K.cd -= dt; return; }
-    var d = Math.hypot(me.x - K.x, me.z - K.z);
+    var d = hyp(me.x - K.x, me.z - K.z);
     if (d < (me.foot ? 3.2 : 6.5) && sp < 2.5 && Math.abs(me.y - K.y) < 2) {
       K.cd = 30; me.flat = 0;
       if (me.foot) { me.hp = Math.min(100, me.hp + 60); R.toast('ШАВЕРМА! ГЕГИЧ ОЖИЛ', '#ffd23f', 'b'); }
@@ -381,15 +382,15 @@ export function raceZones(R, dt) {
   if (R.drop.on) {
     var e = t - R.drop.t0, y = Math.max(R.drop.y0, 70 - e * 9); dg.position.set(R.drop.x, y, R.drop.z); dg.rotation.y = e * 0.5; dg.userData.can.visible = y > R.drop.y0 + 0.3;
     if (Math.random() < 0.6) R.fx.emit('smoke', R.drop.x, R.drop.y0 + 0.5, R.drop.z, '#ff4040', 1, 2, 1.8, 3);
-    if (y <= R.drop.y0 + 0.3 && Math.hypot(me.x - R.drop.x, me.z - R.drop.z) < 3.6 && Math.abs(me.y - R.drop.y0) < 2) {
+    if (y <= R.drop.y0 + 0.3 && hyp(me.x - R.drop.x, me.z - R.drop.z) < 3.6 && Math.abs(me.y - R.drop.y0) < 2) {
       R.drop.on = false; R.drop.taken[R.drop.k] = 1; R.addPts(5); R.item = pick(RITEMS[R.role]); Snd.power(); R.toast('ДРОП ТВОЙ! +5 ⚡ И ' + R.item.n, '#9be564'); R.stat('crate', 1);
       if (!R.solo) netSend({ t: 'rdrop', k: R.drop.k });
     }
   }
   R.clouds.slice().forEach(function (c) {
     c.t -= dt; c.g.rotation.y += dt * 0.3; c.g.children.forEach(function (s) { s.material.opacity = Math.min(0.45, c.t * 0.15); });
-    if (me.role === 'guard' && Math.hypot(me.x - c.x, me.z - c.z) < 22) { if (!(me.halu > 0)) R.toast('🍄 ТЫ ВЪЕХАЛ В ОБЛАКО ВАСИ...', '#c77dff'); me.halu = Math.max(me.halu || 0, 5); }
-    R.cops.forEach(function (b) { if (b.bot && Math.hypot(b.x - c.x, b.z - c.z) < 22) b.blind = 1; });
+    if (me.role === 'guard' && hyp(me.x - c.x, me.z - c.z) < 22) { if (!(me.halu > 0)) R.toast('🍄 ТЫ ВЪЕХАЛ В ОБЛАКО ВАСИ...', '#c77dff'); me.halu = Math.max(me.halu || 0, 5); }
+    R.cops.forEach(function (b) { if (b.bot && hyp(b.x - c.x, b.z - c.z) < 22) b.blind = 1; });
     if (c.t <= 0) { R.scene.remove(c.g); R.clouds.splice(R.clouds.indexOf(c), 1); }
   });
   R.fakes = R.fakes.filter(function (f) { f.t -= dt; f.x += f.vx * dt; f.z += f.vz * dt; return f.t > 0; });
@@ -405,7 +406,7 @@ export function raceBotHit(R, b, m) {
 export function race3Net(R, m) {
   var me = R.me;
   if (m.t === 'rshot') { if (me.mv && (me.mseat || 0) > 0) return true; /* 12: стрелку - нет: урон технике получает водитель */ if (me.foot) raceFootHurt(R, me, m.d, 'shot'); else if (!m.f) R.damage(me, m.d, 'bullet'); RA.ping(); $('rDmg').classList.add('on'); setTimeout(function () { $('rDmg').classList.remove('on'); }, 120); return true; }
-  if (m.t === 'rtr') { (m.s || []).forEach(function (s) { raceTracer(R, s[0], s[1], s[2], s[3], s[4], s[5]); }); var s0 = m.s && m.s[0]; if (s0) { var rv = clamp(1 - Math.hypot(s0[0] - me.x, s0[2] - me.z) / 140, 0, 1), rw = R.sbx && WEAPONS[m.w | 0], ga = rw && sbxAudio(); if (ga) { ga.shot(rw.sfx, rv * 0.9, 0); R.fx.gpu.one('flash', s0[0], s0[1], s0[2], 0, 0, 0, 0.05, '#ffcf80', 0.6); var fo = R.byId[m._f]; if (fo && R.person[fo.id] && R.person[fo.id].hero) R.person[fo.id].hero.shot(); if (fo) { fo.sbAim = true; fo.sbAimT = 1; } } else RA.shot(0.5 * rv); } return true; }
+  if (m.t === 'rtr') { (m.s || []).forEach(function (s) { raceTracer(R, s[0], s[1], s[2], s[3], s[4], s[5]); }); var s0 = m.s && m.s[0]; if (s0) { var rv = clamp(1 - hyp(s0[0] - me.x, s0[2] - me.z) / 140, 0, 1), rw = R.sbx && WEAPONS[m.w | 0], ga = rw && sbxAudio(); if (ga) { ga.shot(rw.sfx, rv * 0.9, 0); R.fx.gpu.one('flash', s0[0], s0[1], s0[2], 0, 0, 0, 0.05, '#ffcf80', 0.6); var fo = R.byId[m._f]; if (fo && R.person[fo.id] && R.person[fo.id].hero) R.person[fo.id].hero.shot(); if (fo) { fo.sbAim = true; fo.sbAimT = 1; } } else RA.shot(0.5 * rv); } return true; }
   if (m.t === 'rnuke') { raceNuke(R, m.x, m.z, false); return true; }
   if (m.t === 'rsteal') { if (m.ti !== undefined && R.traffic[m.ti]) { R.traffic[m.ti].stolen = true; R.traffic[m.ti].m.visible = false; } if (m.pi !== undefined && R.parkedCars[m.pi]) { var P = R.parkedCars[m.pi]; P.taken = true; P.m.visible = false; P.box.h = 0.01; } return true; }
   if (m.t === 'rdrop') { R.drop.taken[m.k] = 1; if (R.drop.k === m.k) { R.drop.on = false; R.toast('ДРОП ЗАБРАЛ СОПЕРНИК', '#aab0bc'); } return true; }
@@ -422,7 +423,7 @@ export function init() {
 (function () {
   var gl = $('gl'), joy = $('pJoy'), knob = $('pKnob'), jid = null, look = null;
   if (joy) {
-    var setJ = function (e) { var r = joy.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, dx = e.clientX - cx, dy = e.clientY - cy, m = r.width * 0.38, l = Math.hypot(dx, dy); if (l > m) { dx = dx / l * m; dy = dy / l * m; } RACE.tc.jx = dx / m; RACE.tc.jy = dy / m; knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)'; };
+    var setJ = function (e) { var r = joy.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, dx = e.clientX - cx, dy = e.clientY - cy, m = r.width * 0.38, l = hyp(dx, dy); if (l > m) { dx = dx / l * m; dy = dy / l * m; } RACE.tc.jx = dx / m; RACE.tc.jy = dy / m; knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)'; };
     joy.addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); jid = e.pointerId; try { joy.setPointerCapture(e.pointerId); } catch (er) {} setJ(e); joy.classList.add('press'); });
     joy.addEventListener('pointermove', function (e) { if (e.pointerId === jid) setJ(e); });
     ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (ev) { joy.addEventListener(ev, function (e) { if (e.pointerId !== jid) return; jid = null; RACE.tc.jx = RACE.tc.jy = 0; knob.style.transform = ''; joy.classList.remove('press'); }); });

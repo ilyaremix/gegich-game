@@ -3,6 +3,7 @@
 // у каждого камня свой тон. Один InstancedMesh, раскладка при сдвиге камеры на 12 м.
 // E - RW.curbE: по 6 чисел на ребро [ax, az, bx, bz, nx, nz], нормаль - наружу из тротуара (к проезжей части), a -> b слева направо.
 import * as THREE from 'three';
+import { hyp } from '../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 
 const CELL = 48;
 
@@ -41,7 +42,7 @@ export function makeCurbKit(E, mat, opt) {
   const M = new THREE.Matrix4(), C = new THREE.Color(), seen = new Uint32Array(n);
   let lx = 1e9, lz = 1e9, stamp = 0;
   function update(cx, cz, force) {
-    if (!force && Math.hypot(cx - lx, cz - lz) < 12) return;
+    if (!force && hyp(cx - lx, cz - lz) < 12) return;
     lx = cx; lz = cz; stamp++;
     let c = 0; const r2 = r * r;
     for (let i = Math.floor((cx - r) / CELL); i <= Math.floor((cx + r) / CELL); i++) for (let j = Math.floor((cz - r) / CELL); j <= Math.floor((cz + r) / CELL); j++) {
@@ -49,7 +50,7 @@ export function makeCurbKit(E, mat, opt) {
       for (let q = 0; q < a.length; q++) {
         const e = a[q]; if (seen[e] === stamp) continue; seen[e] = stamp;
         const o = e * 6, ax = E[o], az = E[o + 1], bx = E[o + 2], bz = E[o + 3], nx = E[o + 4], nz = E[o + 5];
-        const L = Math.hypot(bx - ax, bz - az); if (L < 0.3) continue;
+        const L = hyp(bx - ax, bz - az); if (L < 0.3) continue;
         const ux = (bx - ax) / L, uz = (bz - az) / L, nb = Math.max(1, Math.round(L / 1.1)), bl = L / nb;
         for (let k = 0; k < nb && c < max; k++) {
           const t = (k + 0.5) * bl, px = ax + ux * t, pz = az + uz * t;

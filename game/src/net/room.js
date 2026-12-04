@@ -12,6 +12,7 @@
 // спор двух хостов решает hostBeats: кого слышит больше игроков, потом больше эпоха... Так игрок, у которого пропадала
 // сеть и который успел сам себе стать хостом, вернувшись, не уводит работающую комнату (у него lv = 1).
 
+import { hyp } from '../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 export const NV = 9; // 9 - техника по всему городу, места стрелков (этап 12: поле ms и hp в mv у 'rs', 'rmh'); 8 - общий поток машин и прохожих, пассажир (9.9: 'rtf', 'rtq', 'rnp', 'rnh', 'rtw', поле ps в 'rs'); 7 - песочница (этап 8: 'rsx', 'rfo', 'rfh', поле sw в 'rs');  6 - «Город вместе» (этап 7.20: свободный город онлайн, 'rcg'/'rcev', поля cp/ci в 'rs'). Версия сетевых правил: 2 - подтемы для 'rs', два брокера, передача хоста; 3 - двоичное 'rs' (net/wire.js), подпись (net/sign.js); 4 - боты хоста в онлайн-погоне; 5 - экономные служебные room/hb (svcSlim)
 
 /** короткий код брокера по адресу (2 знака) - у всех версий с одним списком брокеров совпадает */
@@ -100,7 +101,7 @@ export function drRates(L, P, h) {
   if (!L || !(h > 0.02)) return { q: 0, w: 0 };
   const w = Math.max(-3, Math.min(3, wrap(P.a - L.a) / h));
   let q = 0;
-  if (Math.hypot(L.vx, L.vz) > 2 && Math.hypot(P.vx, P.vz) > 2) q = Math.max(-3, Math.min(3, wrap(Math.atan2(P.vx, P.vz) - Math.atan2(L.vx, L.vz)) / h));
+  if (hyp(L.vx, L.vz) > 2 && hyp(P.vx, P.vz) > 2) q = Math.max(-3, Math.min(3, wrap(Math.atan2(P.vx, P.vz) - Math.atan2(L.vx, L.vz)) / h));
   return { q, w };
 }
 /** Досчёт, как его сделает друг: от снимка L { x, z, vx, vz, a, q, w } через h с - по дуге (точный интеграл, как в NetTrack) */
@@ -120,7 +121,7 @@ export function drDue(L, C, h) {
   if (!L || h >= DR.max || h < 0) return true;
   if (Math.abs(C.st - L.st) > DR.st || Math.abs(C.y - L.y) > DR.y) return true;
   const P = drPredict(L, h);
-  return Math.hypot(P.x - C.x, P.z - C.z) > DR.pos || Math.hypot(P.vx - C.vx, P.vz - C.vz) > DR.vel || Math.abs(wrap(P.a - C.a)) > DR.ang;
+  return hyp(P.x - C.x, P.z - C.z) > DR.pos || hyp(P.vx - C.vx, P.vz - C.vz) > DR.vel || Math.abs(wrap(P.a - C.a)) > DR.ang;
 }
 
 /** Этап 7.8: экономные служебные сообщения (room, hb). Можно, если все остальные в комнате - версии 5+ и недавно о себе

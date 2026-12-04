@@ -4,6 +4,7 @@
 // на Низко остаются старые плоские цвета.
 import * as THREE from 'three';
 import { mirrorFrag, mirrorUniforms, MIRROR_DECL } from './mirror.js';
+import { hyp3 } from '../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 
 // общие uniform: шум, время (вода, мерцание телевизоров), доля горящих окон
 export const GU = { uGN: { value: null }, uTime: { value: 0 }, uLit: { value: 0.46 }, uDry: { value: 0 } }; // uDry (9.5): 1 - сухой дневной асфальт, луж почти нет
@@ -57,7 +58,7 @@ export function waterNormals() {
   const N = 256, H = fbm(N, 8, 4, 91), data = new Uint8Array(N * N * 4), s = 3.2;
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const l = H[y * N + (x + N - 1) % N], r = H[y * N + (x + 1) % N], u = H[((y + N - 1) % N) * N + x], d = H[((y + 1) % N) * N + x];
-    let nx = (l - r) * s, ny = (u - d) * s, nz = 1; const il = 1 / Math.hypot(nx, ny, nz); nx *= il; ny *= il; nz *= il;
+    let nx = (l - r) * s, ny = (u - d) * s, nz = 1; const il = 1 / hyp3(nx, ny, nz); nx *= il; ny *= il; nz *= il;
     const i = (y * N + x) * 4; data[i] = Math.round((nx * 0.5 + 0.5) * 255); data[i + 1] = Math.round((ny * 0.5 + 0.5) * 255); data[i + 2] = Math.round((nz * 0.5 + 0.5) * 255); data[i + 3] = 255;
   }
   const t = new THREE.DataTexture(data, N, N, THREE.RGBAFormat);

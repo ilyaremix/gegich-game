@@ -6,6 +6,7 @@
 // «помялась». Погоня до того, как взял, - бабушка сворачивается («ой, милиция!»); с корюшкой в багажнике погоня не мешает - вези.
 // Пронёсся мимо неё на скорости вплотную - обиделась и звонит 02.
 
+import { hyp } from '../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 export const BQ = {
   first: 150, every: [200, 260], offerT: 75, acceptR: 9, acceptV: 6, ring: [140, 380], minD: 600, maxD: 1100, finR: 6.5,
   base: 800, perM: 0.5, perS: 6, max: 2200, late: 450, dentPay: 150, dentMax: 5, dentCd: 0.8, dentImp: 10, rudeV: 9, rudeR: 2.2,
@@ -38,11 +39,11 @@ export function bqNextIn(rnd) { return BQ.every[0] + (rnd || Math.random)() * (B
  *  Возвращает [{ x, z, dx, dz, v }]: dx, dz - от дороги к воде (бабушка лицом к дороге), v - вершина улицы. */
 export function grannySpots(N, P, rMax, sp) {
   const out = [], cell = sp || BQ.spacing, grid = new Map();
-  const ok = (x, z) => { const k = Math.floor(x / cell) * 100003 + Math.floor(z / cell); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const L = grid.get(k + i * 100003 + j); if (L) for (const q of L) if (Math.hypot(q.x - x, q.z - z) < cell) return false; } return true; };
+  const ok = (x, z) => { const k = Math.floor(x / cell) * 100003 + Math.floor(z / cell); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const L = grid.get(k + i * 100003 + j); if (L) for (const q of L) if (hyp(q.x - x, q.z - z) < cell) return false; } return true; };
   const put = (c) => { const k = Math.floor(c.x / cell) * 100003 + Math.floor(c.z / cell); let L = grid.get(k); if (!L) grid.set(k, L = []); L.push(c); out.push(c); };
   for (let v = 0; v < N.N; v++) {
     if (N.bad[v] || N.deg[v] !== 2 || (N.okMain && !N.okMain(v))) continue; // середина улицы: не перекрёсток, не тупик, не пирс
-    const x0 = N.x[v], z0 = N.z[v]; if (rMax && Math.hypot(x0, z0) > rMax) continue;
+    const x0 = N.x[v], z0 = N.z[v]; if (rMax && hyp(x0, z0) > rMax) continue;
     if (P.inWater(x0, z0) || !P.onRoad(x0, z0)) continue; // вершина на мосту или вне проезжей части
     let wet = false; // быстрая проверка: вода в 6-30 м есть? (большинство улиц - не набережные)
     for (let k = 0; k < 16 && !wet; k++) { const a = k / 16 * Math.PI * 2, dx = Math.cos(a), dz = Math.sin(a); for (let s = 6; s <= 30 && !wet; s += 4) wet = P.inWater(x0 + dx * s, z0 + dz * s); }
@@ -66,9 +67,9 @@ export function grannySpots(N, P, rMax, sp) {
 
 /** где встанет: место в кольце ring от игрока, лучше впереди по ходу (hx, hz); -1 - некуда */
 export function pickGranny(cands, px, pz, hx, hz, rnd, ring) {
-  ring = ring || BQ.ring; rnd = rnd || Math.random; const hl = Math.hypot(hx, hz) || 1; let best = -1, bs = -9;
+  ring = ring || BQ.ring; rnd = rnd || Math.random; const hl = hyp(hx, hz) || 1; let best = -1, bs = -9;
   for (let i = 0; i < cands.length; i++) {
-    const c = cands[i], dx = c.x - px, dz = c.z - pz, d = Math.hypot(dx, dz); if (d < ring[0] || d > ring[1]) continue;
+    const c = cands[i], dx = c.x - px, dz = c.z - pz, d = hyp(dx, dz); if (d < ring[0] || d > ring[1]) continue;
     const s = (dx * hx + dz * hz) / (hl * d) + rnd() * 0.8; if (s > bs) { bs = s; best = i; }
   }
   return best;
@@ -81,7 +82,7 @@ export function crossesWater(x0, z0, x1, z1, inWater, n) {
 export function sisterOrder(spots, gx, gz, rnd, inWater, skip, minD, maxD) {
   minD = minD || BQ.minD; maxD = maxD || BQ.maxD; rnd = rnd || Math.random; const W = [], A = [];
   for (let i = 0; i < spots.length; i++) {
-    const s = spots[i], d = Math.hypot(s[0] - gx, s[1] - gz); if (d < minD || d > maxD || (skip && skip(i))) continue;
+    const s = spots[i], d = hyp(s[0] - gx, s[1] - gz); if (d < minD || d > maxD || (skip && skip(i))) continue;
     (inWater && crossesWater(gx, gz, s[0], s[1], inWater) ? W : A).push(i);
   }
   const mix = (L) => { for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)) % (i + 1), t = L[i]; L[i] = L[j]; L[j] = t; } return L; };

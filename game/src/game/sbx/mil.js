@@ -24,6 +24,7 @@ import { sbxAfterHit, sbxApply, sbxExplode, sbxHurt, sbxLaw, sbxPanic, sbxTrace 
 import { sbxBotHurt } from './bots.js';
 import { danceStop } from './dance.js';
 import { milBotOut } from './milbots.js';
+import { hyp, hyp3 } from '../../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 
 export var _mlV2, MILC;
 var _mlV, _mlM;
@@ -91,7 +92,7 @@ function milFree(x, z, r) {
 /** деревья рядом (вертолёту винт) */
 function milTrees(R, x, z, r) {
   if (!R.pgrid || !R.props) return false; var gx = Math.floor(x / 16), gz = Math.floor(z / 16), w = Math.ceil(r / 16);
-  for (var a = gx - w; a <= gx + w; a++) for (var b = gz - w; b <= gz + w; b++) { var L = R.pgrid[a + ',' + b]; if (L) for (var q = 0; q < L.length; q++) { var P = R.props[L[q]], D = R.propK[P.k].D; if ((D.id === 'tree' || D.r > 0.5) && Math.hypot(P.hx - x, P.hz - z) < r) return true; } }
+  for (var a = gx - w; a <= gx + w; a++) for (var b = gz - w; b <= gz + w; b++) { var L = R.pgrid[a + ',' + b]; if (L) for (var q = 0; q < L.length; q++) { var P = R.props[L[q]], D = R.propK[P.k].D; if ((D.id === 'tree' || D.r > 0.5) && hyp(P.hx - x, P.hz - z) < r) return true; } }
   return false;
 }
 /** места техники по карте: знаковые + открытые площади (танки, вертолёты) + прямые проспекты-полосы (самолёты). Одинаково у всех (зависит только от карты). */
@@ -103,7 +104,7 @@ export function milSpots(R) {
     if (S.kind !== 'plane') p = milFree(p[0], p[1], S.kind === 'tank' ? 4.2 : 9);
     out.push({ kind: S.kind, x: p[0], z: p[1], a: a });
   });
-  var far = function (x, z, kind, dk, da) { for (var i = 0; i < out.length; i++) { var o = out[i], d = Math.hypot(o.x - x, o.z - z); if (d < da || (o.kind === kind && d < dk)) return false; } return true; };
+  var far = function (x, z, kind, dk, da) { for (var i = 0; i < out.length; i++) { var o = out[i], d = hyp(o.x - x, o.z - z); if (d < da || (o.kind === kind && d < dk)) return false; } return true; };
   // открытые места: сетка 30 м, «простор» - какой радиус свободен
   var C = [], RM = 1720;
   for (var gx = -RM; gx <= RM; gx += 30) for (var gz = -RM; gz <= RM; gz += 30) {
@@ -112,7 +113,7 @@ export function milSpots(R) {
     C.push({ x: x, z: z, r: r });
   }
   // разнести по городу: каждый следующий - самый далёкий от уже поставленных (одинаково у всех - порядок кандидатов задан сеткой)
-  var minD = function (x, z) { var m = 1e9; for (var i = 0; i < out.length; i++) m = Math.min(m, Math.hypot(out[i].x - x, out[i].z - z)); return m; };
+  var minD = function (x, z) { var m = 1e9; for (var i = 0; i < out.length; i++) m = Math.min(m, hyp(out[i].x - x, out[i].z - z)); return m; };
   var pickFar = function (list, kind, n, mk) { for (var k = 0; k < n; k++) { var best = null, bd = 0; for (var i = 0; i < list.length; i++) { var c = list[i], d = minD(c.x, c.z); if (d > bd) { bd = d; best = c; } } if (!best || bd < 250) return; out.push(mk(best)); } };
   var offRoad = function (x, z, r) { if (!RW.spb || spbOnRoad(RW, x, z)) return !RW.spb; for (var k = 0; k < 8; k++) { var a = k * Math.PI / 4; if (spbOnRoad(RW, x + Math.cos(a) * r, z + Math.sin(a) * r)) return false; } return true; }; // площади и дворы, не проезжая часть
   pickFar(C.filter(function (c) { return c.r >= 17 && c.x * c.x + c.z * c.z < 1550 * 1550 && offRoad(c.x, c.z, 9) && !milTrees(R, c.x, c.z, 11); }), 'heli', MIL_N.heli - 1, function (c) { return { kind: 'heli', x: c.x, z: c.z, a: hash(c.x, 3) * 6.28 }; });
@@ -173,7 +174,7 @@ export function milOcc(R, V) {
 export function milFreeSeat(R, V, from) { var occ = milOcc(R, V), S = MIL_SEATS[V.kind]; for (var i = from || 0; i < S.length; i++) if (!occ[i]) return i; return -1; }
 export function milNearest(R) {
   var me = R.me, best = null, bd = 1e9;
-  (R.mil || []).forEach(function (V) { if (V.dead > 0) return; var d = Math.hypot(V.st.x - me.x, V.st.z - me.z); if (d < MIL_REACH[V.kind] && d < bd && me.y < V.st.y + 3.5 && milFreeSeat(R, V) >= 0) { bd = d; best = V; } });
+  (R.mil || []).forEach(function (V) { if (V.dead > 0) return; var d = hyp(V.st.x - me.x, V.st.z - me.z); if (d < MIL_REACH[V.kind] && d < bd && me.y < V.st.y + 3.5 && milFreeSeat(R, V) >= 0) { bd = d; best = V; } });
   return best;
 }
 function milHint(R, V, seat) {
@@ -209,7 +210,7 @@ export function milExit(R, force) {
   var me = R.me, V = R.milById && R.milById[me.mv]; if (!V) { me.mv = null; me.mseat = 0; document.body.classList.remove('milon'); return; }
   var s = V.st;
   if (!force) {
-    if (V.kind === 'tank' ? Math.abs(s.vF || 0) > 3 || (s.sp || 0) > 3 : (!s.ground || Math.hypot(s.vx, s.vz) > 4)) { R.toast(V.kind === 'tank' ? 'СНАЧАЛА ОСТАНОВИСЬ' : 'СНАЧАЛА ПРИЗЕМЛИСЬ', '#aab0bc'); return; }
+    if (V.kind === 'tank' ? Math.abs(s.vF || 0) > 3 || (s.sp || 0) > 3 : (!s.ground || hyp(s.vx, s.vz) > 4)) { R.toast(V.kind === 'tank' ? 'СНАЧАЛА ОСТАНОВИСЬ' : 'СНАЧАЛА ПРИЗЕМЛИСЬ', '#aab0bc'); return; }
   }
   var seat = me.mseat || 0, side = (V.kind === 'tank' ? 2.9 : V.kind === 'heli' ? 3.2 : 4.4) * (seat % 2 ? 1 : -1), rx = Math.cos(s.a), rz = -Math.sin(s.a), ex = s.x - rx * side, ez = s.z - rz * side;
   if (rwInWater(ex, ez) || rwInBuilding(ex, ez, s.y + 0.5)) { ex = s.x + rx * side; ez = s.z + rz * side; }
@@ -245,13 +246,13 @@ export function milTracks(V, dt) {
 }
 /** танк давит машины, людей, мелочь; самолёт на разбеге и вертолёт у земли - тоже */
 function milCrush(R, V) {
-  var s = V.st, me = R.me, sp = Math.hypot(s.vx, s.vz); if (sp < 1.2) return;
+  var s = V.st, me = R.me, sp = hyp(s.vx, s.vz); if (sp < 1.2) return;
   var r = V.kind === 'tank' ? 3.6 : V.kind === 'heli' ? 5 : 6.5, ux = s.vx / sp, uz = s.vz / sp;
-  R.traffic.forEach(function (T) { if (T.stolen || T.wreck > 0) return; if (Math.hypot(T.x - s.x, T.z - s.z) < r + 1.2) { R.trafficHit(T, 999, me); RA.boom && RA.crash && RA.crash(0.6); R.shk.kick(ux, 0.4, uz, 0.05, { f: 5, d: 9, dur: 0.4 }); } });
-  R.parkedCars.forEach(function (P) { if (!P.taken && !P.crushed && Math.hypot(P.x - s.x, P.z - s.z) < r + 1) { P.crushed = 1; R.boom(P.x, (P.y || 0) + 0.6, P.z, 0.7); if (P.m) P.m.scale.y = 0.45; if (R.city) cityOffense(R, 'wreck'); } });
-  R.npcs.forEach(function (n) { if ((n.st === 'walk' || n.st === 'flee' || n.st === 'stand') && Math.hypot(n.x - s.x, n.z - s.z) < r) { raceNpcHit(R, n, ux * sp * 0.8, uz * sp * 0.8, true); if (R.city) cityOffense(R, 'kill'); } });
-  (R.foes || []).forEach(function (f) { if (f.st === 'dead' || Math.hypot(f.x - s.x, f.z - s.z) > r || f.y > s.y + 3) return; var q = foeDamage(f, 999, 0, { id: me.id }); foeKnock(f, ux * 9, 4, uz * 9); sbxAfterHit(R, f, q, WEAPONS[WIDX.rpg]); });
-  var crushP = function (P) { if (P.st || Math.hypot(P.x - s.x, P.z - s.z) > r) return; R.knock(P, R.propK[P.k].D, { x: s.x, z: s.z, vx: s.vx * 1.3, vz: s.vz * 1.3 }, sp, false); };
+  R.traffic.forEach(function (T) { if (T.stolen || T.wreck > 0) return; if (hyp(T.x - s.x, T.z - s.z) < r + 1.2) { R.trafficHit(T, 999, me); RA.boom && RA.crash && RA.crash(0.6); R.shk.kick(ux, 0.4, uz, 0.05, { f: 5, d: 9, dur: 0.4 }); } });
+  R.parkedCars.forEach(function (P) { if (!P.taken && !P.crushed && hyp(P.x - s.x, P.z - s.z) < r + 1) { P.crushed = 1; R.boom(P.x, (P.y || 0) + 0.6, P.z, 0.7); if (P.m) P.m.scale.y = 0.45; if (R.city) cityOffense(R, 'wreck'); } });
+  R.npcs.forEach(function (n) { if ((n.st === 'walk' || n.st === 'flee' || n.st === 'stand') && hyp(n.x - s.x, n.z - s.z) < r) { raceNpcHit(R, n, ux * sp * 0.8, uz * sp * 0.8, true); if (R.city) cityOffense(R, 'kill'); } });
+  (R.foes || []).forEach(function (f) { if (f.st === 'dead' || hyp(f.x - s.x, f.z - s.z) > r || f.y > s.y + 3) return; var q = foeDamage(f, 999, 0, { id: me.id }); foeKnock(f, ux * 9, 4, uz * 9); sbxAfterHit(R, f, q, WEAPONS[WIDX.rpg]); });
+  var crushP = function (P) { if (P.st || hyp(P.x - s.x, P.z - s.z) > r) return; R.knock(P, R.propK[P.k].D, { x: s.x, z: s.z, vx: s.vx * 1.3, vz: s.vz * 1.3 }, sp, false); };
   if (R.pgrid) { var gx = Math.floor(s.x / 16), gz = Math.floor(s.z / 16); for (var a = gx - 1; a <= gx + 1; a++) for (var b = gz - 1; b <= gz + 1; b++) { var L = R.pgrid[a + ',' + b]; if (L) for (var q = 0; q < L.length; q++) crushP(R.props[L[q]]); } }
   else R.props.forEach(crushP);
 }
@@ -283,9 +284,9 @@ export function milDestroy(R, V, mine, why) {
 export function milAim(R, V, dt) {
   V.aimT = (V.aimT || 0) - dt; if (V.aimT > 0 && V.aim) return V.aim;
   V.aimT = 0.1; var cam = R.cam, s = V.st, d = cam.getWorldDirection(_mlV), cp = cam.position;
-  var t0 = Math.hypot(cp.x - s.x, cp.y - s.y - 1.5, cp.z - s.z) + (V.kind === 'tank' ? 4.5 : 9), h = sbxTrace(R, cp.x, cp.y, cp.z, d.x, d.y, d.z, t0, 650, null, V);
+  var t0 = hyp3(cp.x - s.x, cp.y - s.y - 1.5, cp.z - s.z) + (V.kind === 'tank' ? 4.5 : 9), h = sbxTrace(R, cp.x, cp.y, cp.z, d.x, d.y, d.z, t0, 650, null, V);
   V.aim = [cp.x + d.x * h.t, cp.y + d.y * h.t, cp.z + d.z * h.t];
-  if (V.kind === 'tank' && !(R.me.mseat > 0)) { var gy = s.y + 2.1, dx = V.aim[0] - s.x, dz = V.aim[2] - s.z; V.aimYaw = Math.atan2(-dx, -dz); V.aimPit = Math.atan2(V.aim[1] - gy, Math.hypot(dx, dz)) - s.pitch; }
+  if (V.kind === 'tank' && !(R.me.mseat > 0)) { var gy = s.y + 2.1, dx = V.aim[0] - s.x, dz = V.aim[2] - s.z; V.aimYaw = Math.atan2(-dx, -dz); V.aimPit = Math.atan2(V.aim[1] - gy, hyp(dx, dz)) - s.pitch; }
   return V.aim;
 }
 export function milPt(V, local, node) { _mlV2.fromArray(local); (node || V.m.body).localToWorld(_mlV2); return _mlV2.clone(); }
@@ -295,7 +296,7 @@ export function milMountAim(V, seat, aim, dt) {
   var Y = N['m' + m + 'y'], P = N['m' + m + 'p'], cur = V.mt[seat] || (V.mt[seat] = [0, 0]);
   Y.parent.updateMatrixWorld(true); _mlM.copy(Y.parent.matrixWorld).invert(); _mlV.fromArray(aim).applyMatrix4(_mlM).sub(Y.position);
   var rest = Y.userData.r0 === undefined ? (Y.userData.r0 = Y.rotation.y) : Y.userData.r0;
-  var yaw = sbxNorm(Math.atan2(-_mlV.x, -_mlV.z) - rest), pit = Math.atan2(_mlV.y - (P ? P.position.y : 0), Math.hypot(_mlV.x, _mlV.z));
+  var yaw = sbxNorm(Math.atan2(-_mlV.x, -_mlV.z) - rest), pit = Math.atan2(_mlV.y - (P ? P.position.y : 0), hyp(_mlV.x, _mlV.z));
   if (S.yl) yaw = clamp(yaw, S.yl[0], S.yl[1]); pit = clamp(pit, S.pl[0], S.pl[1]);
   var k = Math.min(1, dt * 7); cur[0] += sbxNorm(yaw - cur[0]) * k; cur[1] += (pit - cur[1]) * k;
 }
@@ -308,7 +309,7 @@ function milProj(R, o, dir, sp, kk, w, vx, vy, vz, src) {
   k.on = true; k.own = true; k.kk = kk; k.x = o.x; k.y = o.y; k.z = o.z; k.vx = dir.x * sp + (vx || 0); k.vy = dir.y * sp + (vy || 0); k.vz = dir.z * sp + (vz || 0); k.t = 0; k.g.visible = true;
   k.grav = w && w.grav || 0; k.guide = w && w.guide || 0; k.life = w && (w.bomb || w.grav) ? 9 : 4; k.bomb = !!(w && w.bomb); k.aimV = null; k.src = src || null;
   k.g.position.copy(o); k.g.lookAt(o.x + dir.x, o.y + dir.y, o.z + dir.z);
-  if (!R.solo) netSend({ t: 'rsx', k: 'k', p: [o.x, o.y, o.z, k.vx / Math.max(1, Math.hypot(k.vx, k.vy, k.vz)), k.vy / Math.max(1, Math.hypot(k.vx, k.vy, k.vz)), k.vz / Math.max(1, Math.hypot(k.vx, k.vy, k.vz))].map(function (v) { return Math.round(v * 100) / 100; }) });
+  if (!R.solo) netSend({ t: 'rsx', k: 'k', p: [o.x, o.y, o.z, k.vx / Math.max(1, hyp3(k.vx, k.vy, k.vz)), k.vy / Math.max(1, hyp3(k.vx, k.vy, k.vz)), k.vz / Math.max(1, hyp3(k.vx, k.vy, k.vz))].map(function (v) { return Math.round(v * 100) / 100; }) });
   return k;
 }
 /** стрельба места seat (0 - водитель); who - кто стреляет (я или бот), aim - точка прицела */
@@ -324,7 +325,7 @@ export function milFire(R, V, wi, dt, seat, aim, bot) {
   else if (S.m) { var P = V.m.N['m' + S.m + 'p']; o = milPt(V, G.mounts[S.m], P); var bd = milPt(V, [0, 0, -100], P).sub(milPt(V, [0, 0, 0], P)).normalize(); dir = new THREE.Vector3(aim[0] - o.x, aim[1] - o.y, aim[2] - o.z).normalize(); if (dir.dot(bd) < 0.985) dir.copy(bd); }
   else { var list = w.from ? G[w.from] : null, at = list ? list[(V.pod++) % list.length] : G.gunAt; o = milPt(V, at); dir = new THREE.Vector3(aim[0] - o.x, aim[1] - o.y, aim[2] - o.z).normalize(); var fw = milPt(V, [0, 0, -100]).sub(milPt(V, [0, 0, 0])).normalize(); if (!w.guide && dir.dot(fw) < 0.5) dir.lerp(fw, 0.6).normalize(); if (w.bomb) dir.set(0, -1, 0); }
   if (w.sh) {
-    var k = milProj(R, o, dir, w.sh[0] + (V.kind === 'tank' || w.bomb ? 0 : Math.hypot(s.vx, s.vz) * 0.9), w.sh[1], w, w.bomb ? s.vx : 0, w.bomb ? s.vy : 0, w.bomb ? s.vz : 0, V);
+    var k = milProj(R, o, dir, w.sh[0] + (V.kind === 'tank' || w.bomb ? 0 : hyp(s.vx, s.vz) * 0.9), w.sh[1], w, w.bomb ? s.vx : 0, w.bomb ? s.vy : 0, w.bomb ? s.vz : 0, V);
     if (w.guide) { k.aimV = V; k.seat = seat; k.bot = bot || null; }
     if (ga) { if (V.kind === 'tank' && !seat) ga.boom(0.9, 0); else if (w.bomb) ga.shot(WEAPONS[WIDX.deagle].sfx, 0.3, 0); else ga.rocket(w.grav ? 0.45 : 0.8); }
     R.fx.gpu.one('flash', o.x + dir.x, o.y + dir.y, o.z + dir.z, 0, 0, 0, 0.12, '#ffcf80', V.kind === 'tank' && !seat ? 4 : 1.6);
@@ -339,7 +340,7 @@ export function milFire(R, V, wi, dt, seat, aim, bot) {
     if (h.k !== 'none' && !(bot && h.k === 'pl')) { var r = sbxApply(R, h, wo, pd, w.hs[0], ex, ey, ez); if (r && SBX.hud && !bot) SBX.hud.hit(!!r.dead); if (h.k === 'wall' && Math.random() < 0.3) R.fx.emit('dust', ex, ey, ez, '#9a9088', 3, 2, 0.6, 1.2); }
     raceTracer(R, o.x, o.y, o.z, ex, ey, ez); R.trBuf.push([o.x, o.y, o.z, ex, ey, ez].map(function (v) { return Math.round(v * 10) / 10; }));
     R.fx.gpu.one('flash', o.x + pd.x * 0.5, o.y + pd.y * 0.5, o.z + pd.z * 0.5, 0, 0, 0, 0.04, '#ffcf80', 0.9);
-    if (ga) { var dc = Math.hypot(o.x - R.cam.position.x, o.z - R.cam.position.z); ga.shot(seat || V.kind === 'tank' ? WEAPONS[WIDX.ak].sfx : WEAPONS[WIDX.deagle].sfx, bot ? clamp(0.6 - dc / 120, 0.08, 0.5) : 0.75, 0); }
+    if (ga) { var dc = hyp(o.x - R.cam.position.x, o.z - R.cam.position.z); ga.shot(seat || V.kind === 'tank' ? WEAPONS[WIDX.ak].sfx : WEAPONS[WIDX.deagle].sfx, bot ? clamp(0.6 - dc / 120, 0.08, 0.5) : 0.75, 0); }
     if (!bot) R.shk.kick(-dir.x, 0, -dir.z, 0.004, { rp: 0.002, f: 9, d: 14, dur: 0.15 });
     if (!R.solo && R.trBuf.length >= 3) { netSend({ t: 'rtr', s: R.trBuf.slice(-4), w: WIDX.ak }); R.trBuf = []; }
   }
@@ -351,9 +352,9 @@ export function milGuide(R, k, dt) {
   if (!k.guide || !k.aimV) return; var V = k.aimV, me = R.me, aim = null;
   if (k.bot) aim = k.bot.mvAim; else if (me.mv === V.id && (me.mseat || 0) === k.seat) aim = V.aim;
   if (!aim) return;
-  var sp = Math.hypot(k.vx, k.vy, k.vz) || 1, tx = aim[0] - k.x, ty = aim[1] - k.y, tz = aim[2] - k.z, tl = Math.hypot(tx, ty, tz) || 1;
+  var sp = hyp3(k.vx, k.vy, k.vz) || 1, tx = aim[0] - k.x, ty = aim[1] - k.y, tz = aim[2] - k.z, tl = hyp3(tx, ty, tz) || 1;
   var f = Math.min(1, dt * k.guide); k.vx += (tx / tl * sp - k.vx) * f; k.vy += (ty / tl * sp - k.vy) * f; k.vz += (tz / tl * sp - k.vz) * f;
-  var l = Math.hypot(k.vx, k.vy, k.vz) || 1; k.vx *= sp / l; k.vy *= sp / l; k.vz *= sp / l;
+  var l = hyp3(k.vx, k.vy, k.vz) || 1; k.vx *= sp / l; k.vy *= sp / l; k.vz *= sp / l;
 }
 
 /* исполняемый код (по порядку исходного game.js; зовёт точка сборки) */

@@ -199,9 +199,48 @@ export function setupPost(renderer, p) {
       const sz = renderer.getDrawingBufferSize(new Vector2()), ao = new mod.N8AOPostPass(new Scene(), new PerspectiveCamera(), sz.x, sz.y);
       ao.setQualityMode(p.post >= 3 ? 'Medium' : 'Performance');
       Object.assign(ao.configuration, { halfRes: p.post < 3, aoRadius: 1.5, distanceFalloff: 0.9, intensity: 3.0 }); /* 7.15: сильнее у карнизов и наличников */
+      fastN8AO(ao); // 14: проход прозрачности без лишних обходов сцены и мусора
       ao.renderToScreen = false; composer.addPass(ao, 1); POST.ao = ao; POST.scene = POST.camera = null;
     }).catch(function () { /* без затенения */ });
   }
+}
+
+/**
+ * 14: N8AO (n8ao 2.1.0, N8AOPostPass) каждый кадр 5 раз обходит всю сцену (~2 000 объектов) и создаёт Map на все объекты
+ * (detectTransparency + renderTransparency) - это главный источник мусора и заметная доля кадра процессора. Здесь то же
+ * самое: те же два прохода прозрачных объектов с теми же условиями видимости, но один обход в переиспользуемые массивы,
+ * без выделений; есть ли в сцене прозрачные - раз в 60 кадров (их в городе всегда есть: стёкла, частицы, ореолы).
+ */
+const AO_COL = new Color(), AO_BLACK = new Color(0, 0, 0);
+function fastN8AO(ao) {
+  if (typeof ao.renderTransparency !== 'function' || typeof ao.detectTransparency !== 'function') return;
+  const objs = [], vis = [], det = ao.detectTransparency; let detN = 0;
+  ao.detectTransparency = function () { if (detN > 0) { detN--; return; } detN = 59; det.call(this); };
+  ao.renderTransparency = function (renderer) {
+    const sc = this.scene, oldBackground = sc.background, oldClearAlpha = renderer.getClearAlpha(), oldAutoClearDepth = renderer.autoClearDepth;
+    renderer.getClearColor(AO_COL);
+    let n = 0;
+    sc.traverse(function (o) { if (o.material) { objs[n] = o; vis[n] = o.visible; n++; } });
+    sc.background = null;
+    renderer.autoClearDepth = false;
+    renderer.setClearColor(AO_BLACK, 0);
+    const U = this.depthCopyPass.material.uniforms;
+    U.depthTexture.value = this.depthTexture;
+    U.reverseDepthBuffer.value = this.configuration.depthBufferType === 3; // n8ao DepthType.Reverse = 3
+    // прозрачные БЕЗ записи глубины (и «не принимающие затенение»)
+    renderer.setRenderTarget(this.transparencyRenderTargetDWFalse);
+    for (let i = 0; i < n; i++) { const o = objs[i], m = o.material; o.visible = vis[i] && (m.transparent && !m.depthWrite && !o.userData.treatAsOpaque || !!o.userData.cannotReceiveAO); }
+    renderer.clear(true, true, true); this.depthCopyPass.render(renderer); renderer.render(sc, this.camera);
+    // прозрачные С записью глубины
+    renderer.setRenderTarget(this.transparencyRenderTargetDWTrue);
+    for (let i = 0; i < n; i++) { const o = objs[i], m = o.material; o.visible = vis[i] && m.transparent && m.depthWrite && !o.userData.treatAsOpaque; }
+    renderer.clear(true, true, true); this.depthCopyPass.render(renderer); renderer.render(sc, this.camera);
+    for (let i = 0; i < n; i++) objs[i].visible = vis[i];
+    objs.length = n; vis.length = n;
+    renderer.setClearColor(AO_COL, oldClearAlpha);
+    sc.background = oldBackground;
+    renderer.autoClearDepth = oldAutoClearDepth;
+  };
 }
 
 /** Нарисовать кадр сцены через конвейер (или напрямую на Низко). */

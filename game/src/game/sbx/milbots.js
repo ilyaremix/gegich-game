@@ -10,6 +10,7 @@ import { rwInBuilding, rwLOS } from '../world/rw.js';
 import { rwGroundH, rwInWater } from '../world/rwgraph.js';
 import { sbxHurt } from './shoot.js';
 import { MIL_ARM, MIL_COL, MIL_DIST, MIL_ENG, MIL_LTR, MIL_SEATS, _mlV2, milAim, milDestroy, milExit, milFire, milFreeSeat, milMountAim, milMountPose, milNearest, milOcc, milPt, milReset, milTracks } from './mil.js';
+import { hyp, hyp3 } from '../../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 
 /* ---------- боты-стрелки (одиночная игра): садятся к тебе в технику и стреляют по бандитам ---------- */
 function milBots(R, V, dt) {
@@ -17,7 +18,7 @@ function milBots(R, V, dt) {
   V.botT = (V.botT || 3) - dt; if (V.botT > 0) return; V.botT = 2.5 + Math.random() * 3;
   var seat = milFreeSeat(R, V, 1); if (seat < 0) return;
   var s = V.st; if (V.kind !== 'tank' && !s.ground) return; if (V.kind === 'tank' && (s.sp || 0) > 4) return;
-  var b = R.sbBots.filter(function (q) { return !q.dead && !q.mv && !q.dance && Math.hypot(q.x - s.x, q.z - s.z) < 45; })[0]; if (!b) return;
+  var b = R.sbBots.filter(function (q) { return !q.dead && !q.mv && !q.dance && hyp(q.x - s.x, q.z - s.z) < 45; })[0]; if (!b) return;
   b.mv = { V: V, s: seat }; b.mvAim = null; b.mvT = 0; if (b.h) b.h.root.visible = false;
   R.toast(b.nick + ': ' + pick(['Я НА ПУЛЕМЁТ!', 'ПОДВИНЬСЯ, Я СТРЕЛОК', 'ВОЗЬМИ МЕНЯ!', 'ПРИКРОЮ!']) + ' · ' + MIL_SEATS[V.kind][seat].n, '#7bdff2');
 }
@@ -31,7 +32,7 @@ export function milBotCrew(R, b, dt) {
   b.x = s.x; b.z = s.z; b.y = s.y; b.vx = b.vz = 0; b.mvT = (b.mvT || 0) - dt;
   if (b.mvT <= 0) {
     b.mvT = 0.4; b.mvTgt = null; var bd = 140;
-    (R.foes || []).forEach(function (f) { if (f.st === 'dead' || !f.hostile || (f.T.law && !b.wanted)) return; var d = Math.hypot(f.x - s.x, f.z - s.z); if (d < bd && rwLOS(s.x, s.y + 2.5, s.z, f.x, f.y + 1.2, f.z)) { bd = d; b.mvTgt = f; } });
+    (R.foes || []).forEach(function (f) { if (f.st === 'dead' || !f.hostile || (f.T.law && !b.wanted)) return; var d = hyp(f.x - s.x, f.z - s.z); if (d < bd && rwLOS(s.x, s.y + 2.5, s.z, f.x, f.y + 1.2, f.z)) { bd = d; b.mvTgt = f; } });
   }
   var t = b.mvTgt; if (t && t.st === 'dead') t = b.mvTgt = null;
   if (!t) return;
@@ -58,13 +59,13 @@ export function milTick(R, dt) {
       var c = R.byId[V.remoteBy];
       if (!c || !Array.isArray(c.mv) || c.mv[0] !== V.id) { V.remoteBy = null; s.y = rwGroundH(s.x, s.z, s.y + 2); s.pitch = s.roll = 0; s.vx = s.vz = 0; s.sp = 0; }
       else { s.x = c.x; s.z = c.z; s.y = c.y || 0; s.a = c.mv[1] / 100; s.pitch = c.mv[2] / 100; s.roll = c.mv[3] / 100; s.tur = c.mv[4] / 100; s.gun = c.mv[5] / 100; s.rpm = c.mv[6] / 100; s.thr = s.rpm; if (c.mv[7] !== undefined) s.hp = c.mv[7];
-        s.vx = c.vx || 0; s.vz = c.vz || 0; s.sp = Math.hypot(s.vx, s.vz); s.vF = s.sp; var gh = rwGroundH(s.x, s.z, s.y + 1); s.alt = s.y - gh; s.ground = s.alt < 0.6; }
+        s.vx = c.vx || 0; s.vz = c.vz || 0; s.sp = hyp(s.vx, s.vz); s.vF = s.sp; var gh = rwGroundH(s.x, s.z, s.y + 1); s.alt = s.y - gh; s.ground = s.alt < 0.6; }
     }
     if (V.by !== me.id && !V.remoteBy) {
       s.rpm = Math.max(0, s.rpm - dt * 0.25);
       var gH = rwGroundH(s.x, s.z, s.y + 1); if (s.y > gH + 0.05) { s.vy = (s.vy || 0) - 9.8 * dt; s.y = Math.max(gH, s.y + s.vy * dt); if (s.y <= gH) { s.vy = 0; s.pitch = s.roll = 0; s.ground = true; } } // брошенная в воздухе - падает
-      var near = Math.hypot(s.x - me.x, s.z - me.z) < 300 || me.mv === V.id; R.list.forEach(function (c2) { if (c2.remote && Math.hypot(c2.x - s.x, c2.z - s.z) < 300) near = true; });
-      if (Math.hypot(s.x - V.home[0], s.z - V.home[1]) > 30 && !near) { V.idleT += dt; if (V.idleT > 60) milReset(R, V); } else V.idleT = 0;
+      var near = hyp(s.x - me.x, s.z - me.z) < 300 || me.mv === V.id; R.list.forEach(function (c2) { if (c2.remote && hyp(c2.x - s.x, c2.z - s.z) < 300) near = true; });
+      if (hyp(s.x - V.home[0], s.z - V.home[1]) > 30 && !near) { V.idleT += dt; if (V.idleT > 60) milReset(R, V); } else V.idleT = 0;
     }
     // турели стрелков: свои - к моему прицелу (ниже), друзья - по полю ms
     R.list.forEach(function (c3) { if (c3.remote && Array.isArray(c3.ms) && c3.ms[0] === V.id && c3.ms[1] > 0) { V.mt[c3.ms[1]] = [(c3.ms[2] || 0) / 100, (c3.ms[3] || 0) / 100]; } });
@@ -72,7 +73,7 @@ export function milTick(R, dt) {
     var fx = -Math.sin(s.a), fz = -Math.cos(s.a), rx = Math.cos(s.a), rz = -Math.sin(s.a), CC = MIL_COL[V.kind];
     for (var q = 0; q < V.col.length; q++) { c0 = V.col[q]; var d = CC[q]; c0.x = s.x + fx * d[0] + rx * d[1]; c0.z = s.z + fz * d[0] + rz * d[1]; c0.r = d[2]; c0.y0 = s.y + d[3]; c0.h = s.y + d[4]; }
     milTracks(V, dt);
-    var dcam = Math.hypot(s.x - cp.x, s.z - cp.z), vis = dcam < (V.by || V.remoteBy ? 1100 : 700); m.root.visible = vis; if (!vis) return; milLod(m, dcam < 140);
+    var dcam = hyp(s.x - cp.x, s.z - cp.z), vis = dcam < (V.by || V.remoteBy ? 1100 : 700); m.root.visible = vis; if (!vis) return; milLod(m, dcam < 140);
     m.root.position.set(s.x, s.y, s.z); m.root.rotation.set(s.pitch, s.a, -s.roll, 'YXZ');
     if (m.tur) { m.tur.rotation.y = s.tur; m.gun.rotation.x = s.gun; }
     if (m.rot) { V.rotA += s.rpm * dt * 26; m.rot.rotation.y = V.rotA; V.tailA += s.rpm * dt * 70; m.tail.rotation.x = V.tailA; }
@@ -102,7 +103,7 @@ function milHud(R, V) {
   h.querySelector('.n').textContent = S.n + (seat ? ' · ' + SE[seat].n : '');
   h.querySelector('.mlbar i').style.width = Math.max(0, s.hp / S.hp * 100).toFixed(0) + '%';
   h.classList.toggle('low', s.hp < S.hp * 0.35);
-  var kmh = Math.round(Math.hypot(s.vx || 0, s.vy || 0, s.vz || 0) * 3.6), alt = V.kind === 'tank' ? '' : ' · ВЫС ' + Math.max(0, Math.round(s.alt || 0)) + ' м';
+  var kmh = Math.round(hyp3(s.vx || 0, s.vy || 0, s.vz || 0) * 3.6), alt = V.kind === 'tank' ? '' : ' · ВЫС ' + Math.max(0, Math.round(s.alt || 0)) + ' м';
   h.querySelector('.s').textContent = kmh + ' км/ч' + alt + (V.kind === 'plane' && !seat ? ' · ГАЗ ' + Math.round(s.thr * 100) + '%' : '');
   var ws = W.map(function (w, i) { if (i && w.n === W[0].n) return null; var rd = w.salvo && V.rest > 0 ? 'ПЕРЕЗАРЯДКА' : (V.mcd[seat + '_' + i] || 0) > 0.3 ? 'ПЕРЕЗАРЯДКА' : 'ГОТОВ'; return (i ? (IS_TOUCH ? 'ЦЕЛЬ' : 'ПКМ') : (IS_TOUCH ? 'ОГОНЬ' : 'ЛКМ')) + ': ' + w.n + (w.sh ? ' - ' + rd : ''); }).filter(Boolean);
   h.querySelector('.w').textContent = ws.join(' · ');

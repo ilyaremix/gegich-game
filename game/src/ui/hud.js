@@ -6,6 +6,7 @@ import { TASK_PAY, rub } from './profile.js';
 import { timeLeft, condLine, fmtMult } from '../play/orders.js';
 import { cosItem } from '../play/garage.js';
 import { fmtT, fmtD } from '../play/rally.js';
+import { hyp } from '../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 
 let C = null;            // контекст из legacy: константы и колбэки
 const E = {};            // кэш элементов
@@ -110,10 +111,10 @@ function nearCar(R) {
   const me = R.me; let bd = 5.2, own = false, hit = false;
   if (me.pass || me.mv) return 'out'; // 9.9: пассажир; 10.3: в технике
   if (R.milNear) return R.milNear.by || R.milNear.remoteBy ? 'pal' : 'steal'; // 10.3: танк, вертолёт, самолёт рядом; 12: занят другом - к нему стрелком
-  if (R.sbx && R.coop && (R.list || []).some(function (c) { return c.remote && !c.bot && !c.foot && !c.pass && !(c.wreck > 0) && Math.hypot(c.x - me.x, c.z - me.z) < 5.5; })) return 'pal'; // 9.9: к другу в машину
-  (R.parked || []).forEach(function (P) { const d = Math.hypot(P.x - me.x, P.z - me.z); if (d < bd) { bd = d; hit = true; own = !!P.own; } });
-  (R.traffic || []).forEach(function (T) { if (T.stolen || T.wreck > 0) return; const d = Math.hypot(T.x - me.x, T.z - me.z); if (d < bd) { bd = d; hit = true; own = false; } });
-  (R.parkedCars || []).forEach(function (P) { if (P.taken) return; const d = Math.hypot(P.x - me.x, P.z - me.z); if (d < bd) { bd = d; hit = true; own = false; } });
+  if (R.sbx && R.coop && (R.list || []).some(function (c) { return c.remote && !c.bot && !c.foot && !c.pass && !(c.wreck > 0) && hyp(c.x - me.x, c.z - me.z) < 5.5; })) return 'pal'; // 9.9: к другу в машину
+  (R.parked || []).forEach(function (P) { const d = hyp(P.x - me.x, P.z - me.z); if (d < bd) { bd = d; hit = true; own = !!P.own; } });
+  (R.traffic || []).forEach(function (T) { if (T.stolen || T.wreck > 0) return; const d = hyp(T.x - me.x, T.z - me.z); if (d < bd) { bd = d; hit = true; own = false; } });
+  (R.parkedCars || []).forEach(function (P) { if (P.taken) return; const d = hyp(P.x - me.x, P.z - me.z); if (d < bd) { bd = d; hit = true; own = false; } });
   return hit ? (own ? 'own' : 'steal') : '';
 }
 
@@ -129,7 +130,7 @@ export function slow(R) {
   const o = C.order ? C.order(R) : null;
   if (R.rally) {
     // этап 5.4: карточка ралли - маршрут, пункт, метры, рекорд, отсечка
-    const L = R.rally, nx = L.run.next, dn = nx ? Math.round(Math.hypot(nx.x - me.x, nx.z - me.z)) : 0, N = L.RT.cps.length;
+    const L = R.rally, nx = L.run.next, dn = nx ? Math.round(hyp(nx.x - me.x, nx.z - me.z)) : 0, N = L.RT.cps.length;
     setT(E.hcTitle, 'РАЛЛИ'); setT(E.hcTag, 'КП ' + Math.min(N, L.run.i + 1) + '/' + N);
     setT(E.hcWho, L.RT.route.n); setT(E.hcTm, fmtT(L.run.t)); E.hcTm.className = 'hd hc-tm';
     setT(E.hcPh, L.best ? 'рекорд ' + fmtT(L.best.t) + ' · призрак рядом' : 'первый заезд - призрака нет');
@@ -140,7 +141,7 @@ export function slow(R) {
     if (E.hcX && E.hcX._h) { E.hcX._h = ''; E.hcX.innerHTML = ''; E.hcX.classList.remove('on'); }
   } else if (!cop && R.sr && (R.sr.ph === 'count' || R.sr.ph === 'race') && R.sr.rc) {
     // этап 7.2: уличная гонка - соперник, кто впереди, до финиша (заказ ждёт)
-    const S = R.sr, s = R.pkSpot(), dn = Math.round(Math.hypot(s[0] - me.x, s[1] - me.z)), ld = Math.round(S.lead || 0);
+    const S = R.sr, s = R.pkSpot(), dn = Math.round(hyp(s[0] - me.x, s[1] - me.z)), ld = Math.round(S.lead || 0);
     setT(E.hcTitle, 'УЛИЧНАЯ ГОНКА'); setT(E.hcTag, rub(S.rc.stake));
     setT(E.hcWho, S.rc.n); setT(E.hcPh, '«' + S.rc.line + '»');
     setT(E.hcTm, S.ph === 'count' ? String(Math.max(1, S.cnt)) : mm(S.t)); E.hcTm.className = 'hd hc-tm' + (S.ph === 'count' ? ' lo' : '');
@@ -152,7 +153,7 @@ export function slow(R) {
     if (E.hcX && E.hcX._h) { E.hcX._h = ''; E.hcX.innerHTML = ''; E.hcX.classList.remove('on'); }
   } else if (!cop) {
     // этап 5.1: карточка заказа - клиент, фраза, адрес, таймер, условие, оплата
-    const s = R.pkSpot ? R.pkSpot() : null, dpk = s ? Math.round(Math.hypot(s[0] - me.x, s[1] - me.z)) : 0;
+    const s = R.pkSpot ? R.pkSpot() : null, dpk = s ? Math.round(hyp(s[0] - me.x, s[1] - me.z)) : 0;
     setT(E.hcTitle, foot ? 'ГЕГИЧ ПЕШКОМ' : 'ЗАКАЗ № ' + (R.city ? R.pk + 1 : Math.min(C.RACE_PK, R.pk + 1)));
     setT(E.hcTag, R.city ? 'сделано ' + R.pk : R.pk + '/' + C.RACE_PK);
     if (o) {
@@ -166,10 +167,10 @@ export function slow(R) {
       setT(E.hcL2b, '+' + rub(Math.round(o.base * (R.sty ? R.sty.mult : 1))));
     }
     // этап 5.3: ещё заказы в кузове (Газель, ПАЗик)
-    const xs = (R.extra && R.extra.length ? R.extra.map(function (e) { const sp = R.spotOf(e.ptr); return '<span>+ ' + esc(e.ord.addr) + '</span><b>' + Math.round(Math.hypot(sp[0] - me.x, sp[1] - me.z)) + ' м</b>'; }).join('') : '') + bqLine(R, me);
+    const xs = (R.extra && R.extra.length ? R.extra.map(function (e) { const sp = R.spotOf(e.ptr); return '<span>+ ' + esc(e.ord.addr) + '</span><b>' + Math.round(hyp(sp[0] - me.x, sp[1] - me.z)) + ' м</b>'; }).join('') : '') + bqLine(R, me);
     if (E.hcX && E.hcX._h !== xs) { E.hcX._h = xs; E.hcX.innerHTML = xs; E.hcX.classList.toggle('on', !!xs); }
   } else {
-    const dg = g ? Math.round(Math.hypot(g.x - me.x, g.z - me.z)) : 0;
+    const dg = g ? Math.round(hyp(g.x - me.x, g.z - me.z)) : 0;
     setT(E.hcTitle, foot ? 'ПАТРУЛЬНЫЙ' : 'ОРИЕНТИРОВКА');
     setT(E.hcTag, dg + ' м');
     setT(E.hcWho, !g ? '' : (g.foot ? 'Гегич пешком' : (g.spec ? 'угнал: ' + String(g.spec.n).toLowerCase() : 'ВАЗ-2104, ' + (g.lk && g.lk.p && g.lk.p !== 'stock' ? cosItem('p', g.lk.p).n : 'вишнёвая')))); setT(E.hcTm, '');
@@ -197,12 +198,12 @@ export function slow(R) {
   else setT(E.hpT, C.fmt(left));
   if (R.city || R.rally) { /* табло «Свободного города» - в cityPlate, у ралли - секундомер */ }
   else if (!cop) {
-    const d = Math.round(Math.hypot(me.x - ot.x, me.z - ot.z)), n = R.cops.length;
+    const d = Math.round(hyp(me.x - ot.x, me.z - ot.z)), n = R.cops.length;
     setT(E.hpA, 'ПОЛИЦИЯ ' + d + ' м' + (n > 1 ? ' ×' + n : ''));
     E.hpA.className = 'pc ' + (d < 25 ? 'r' : 'y');
   } else {
     setT(E.hpA, 'ПОЛИЦИЯ ' + R.cops.length);
-    const dg = g ? Math.round(Math.hypot(g.x - me.x, g.z - me.z)) : 0;
+    const dg = g ? Math.round(hyp(g.x - me.x, g.z - me.z)) : 0;
     setT(E.hpB, 'ЖИГА ' + dg + ' м');
     E.hpB.className = 'pc ' + (dg < 25 ? 'r' : 'y');
   }
@@ -239,7 +240,7 @@ export function slow(R) {
     const nc = foot ? nearCar(R) : '';
     setT(E.pDoor, foot ? (nc === 'steal' ? 'УГНАТЬ' + (C.isTouch ? '' : ' · G') : nc === 'pal' ? 'К ДРУГУ' + (C.isTouch ? '' : ' · G') : nc === 'out' ? 'ВЫЙТИ' + (C.isTouch ? '' : ' · G') : 'СЕСТЬ') : 'ВЫЙТИ');
     // этап 5.5: кнопка только когда нужна - пешком рядом с машиной, в машине - когда почти стоишь
-    const dv = foot ? !!nc : Math.hypot(me.vx || 0, me.vz || 0) < 2.5 && !(me.air) && !R.frozen; if (E.pDoor._v !== dv) { E.pDoor._v = dv; E.pDoor.classList.toggle('off', !dv); }
+    const dv = foot ? !!nc : hyp(me.vx || 0, me.vz || 0) < 2.5 && !(me.air) && !R.frozen; if (E.pDoor._v !== dv) { E.pDoor._v = dv; E.pDoor.classList.toggle('off', !dv); }
     const G2 = R.gun, fv = !!G2 && (G2.mag > 0 || (G2.res || 0) > 0 || G2.rel > 0); if (E.pFire && E.pFire._v !== fv) { E.pFire._v = fv; E.pFire.classList.toggle('off', !fv); }
   }
   styleMeter(R);
@@ -264,7 +265,7 @@ function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&
 function cityPlate(R) {
   const ch = C.cityHud ? C.cityHud(R) : null; if (!ch || !E.hpA) return;
   const me = R.me; let near = 1e9, n = 0;
-  R.cops.forEach(function (c) { if (c.wreck > 0) return; n++; near = Math.min(near, Math.hypot(c.x - me.x, c.z - me.z)); });
+  R.cops.forEach(function (c) { if (c.wreck > 0) return; n++; near = Math.min(near, hyp(c.x - me.x, c.z - me.z)); });
   let txt, cls = 'y';
   if (ch.state === 'calm') { txt = near < 160 ? 'ПАТРУЛЬ ' + Math.round(near) + ' м' : 'ЧИСТО'; }
   else if (ch.state === 'pursuit') { txt = 'ПОГОНЯ ' + (near < 1e8 ? Math.round(near) + ' м' : '') + (n > 1 ? ' ×' + n : ''); cls = near < 25 ? 'r' : 'y'; }
@@ -300,10 +301,10 @@ function states(R) {
 /* этап 7.5: корюшка - строка в карточке заказа: бабушка зовёт / везёшь Вале (метры и срок свежести) */
 function bqLine(R, me) {
   const S = R.bq; if (!S) return '';
-  if (S.ph === 'offer' && S.g) return '<span class="bq">корюшка: бабушка зовёт</span><b class="bq">' + Math.round(Math.hypot(S.g.x - me.x, S.g.z - me.z)) + ' м</b>';
+  if (S.ph === 'offer' && S.g) return '<span class="bq">корюшка: бабушка зовёт</span><b class="bq">' + Math.round(hyp(S.g.x - me.x, S.g.z - me.z)) + ' м</b>';
   if (S.ph === 'carry' && S.s) {
     const left = S.T - (R.t - S.t0), lo = left < 0 ? ' late' : (left < 20 ? ' lo' : '');
-    return '<span class="bq">корюшка: ' + esc(S.addr || '') + '</span><b class="bq' + lo + '">' + Math.round(Math.hypot(S.s.x - me.x, S.s.z - me.z)) + ' м · ' + (left < 0 ? 'подвяла' : mm(left)) + '</b>';
+    return '<span class="bq">корюшка: ' + esc(S.addr || '') + '</span><b class="bq' + lo + '">' + Math.round(hyp(S.s.x - me.x, S.s.z - me.z)) + ' м · ' + (left < 0 ? 'подвяла' : mm(left)) + '</b>';
   }
   return '';
 }
@@ -319,28 +320,28 @@ export function radar(R) {
   const dirs = ['С', 'В', 'Ю', 'З'], ang = [0, -Math.PI / 2, Math.PI, Math.PI / 2];
   for (let i = 0; i < 4; i++) { let b = ang[i] - cy; while (b > Math.PI) b -= Math.PI * 2; while (b < -Math.PI) b += Math.PI * 2; if (Math.abs(b) < Math.PI / 2) html += '<i style="left:' + ((0.5 - b / Math.PI) * W).toFixed(0) + 'px">' + dirs[i] + '</i>'; }
   if (R.sbx) { // этап 8: песочница - враги в бою, своя тачка, игроки-боты
-    let nf = 0; (R.foes || []).forEach(function (f) { if (f.st === 'dead' || !f.hostile || nf > 5) return; const d = Math.hypot(f.x - me.x, f.z - me.z); if (d > 90) return; nf++; add(f.x, f.z, f.T.law ? 'cp' : 'nk', f.T.name + ' ' + Math.round(d) + 'м'); });
-    const own = (R.parked || []).filter(function (P) { return P.own; })[0]; if (own && me.foot) add(own.x, own.z, 'pk2', 'ТАЧКА ' + Math.round(Math.hypot(own.x - me.x, own.z - me.z)) + 'м');
-    (R.sbBots || []).forEach(function (b) { if (!b.dead) add(b.x, b.z, 'fr', esc(b.nick.slice(0, 10)) + ' ' + Math.round(Math.hypot(b.x - me.x, b.z - me.z)) + 'м'); });
-  } else { const s0 = R.pkSpot(); add(s0[0], s0[1], 'pk', Math.round(Math.hypot(s0[0] - me.x, s0[1] - me.z)) + 'м', R.role !== 'guard'); }
-  if (R.role !== 'guard' && !R.sbx) (R.extra || []).forEach(function (e) { const sp = R.spotOf(e.ptr); add(sp[0], sp[1], 'pk2', Math.round(Math.hypot(sp[0] - me.x, sp[1] - me.z)) + 'м'); });
+    let nf = 0; (R.foes || []).forEach(function (f) { if (f.st === 'dead' || !f.hostile || nf > 5) return; const d = hyp(f.x - me.x, f.z - me.z); if (d > 90) return; nf++; add(f.x, f.z, f.T.law ? 'cp' : 'nk', f.T.name + ' ' + Math.round(d) + 'м'); });
+    const own = (R.parked || []).filter(function (P) { return P.own; })[0]; if (own && me.foot) add(own.x, own.z, 'pk2', 'ТАЧКА ' + Math.round(hyp(own.x - me.x, own.z - me.z)) + 'м');
+    (R.sbBots || []).forEach(function (b) { if (!b.dead) add(b.x, b.z, 'fr', esc(b.nick.slice(0, 10)) + ' ' + Math.round(hyp(b.x - me.x, b.z - me.z)) + 'м'); });
+  } else { const s0 = R.pkSpot(); add(s0[0], s0[1], 'pk', Math.round(hyp(s0[0] - me.x, s0[1] - me.z)) + 'м', R.role !== 'guard'); }
+  if (R.role !== 'guard' && !R.sbx) (R.extra || []).forEach(function (e) { const sp = R.spotOf(e.ptr); add(sp[0], sp[1], 'pk2', Math.round(hyp(sp[0] - me.x, sp[1] - me.z)) + 'м'); });
   if (R.drop && R.drop.on) add(R.drop.x, R.drop.z, 'dr', 'ДРОП');
   (R.nukes || []).forEach(function (N) { if (!N.boom) add(N.x, N.z, 'nk', 'БОМБА', true); });
-  if (R.vasya && R.vasya.on && Math.hypot(R.vasya.x - me.x, R.vasya.z - me.z) < 160) add(R.vasya.x, R.vasya.z, 'vs', 'ВАСЯ');
+  if (R.vasya && R.vasya.on && hyp(R.vasya.x - me.x, R.vasya.z - me.z) < 160) add(R.vasya.x, R.vasya.z, 'vs', 'ВАСЯ');
   const SR = R.sr, SRc = SR && SR.car && !SR.car.gone && SR.ph !== 'done' ? SR.car : null; // этап 7.2: уличный гонщик
-  if (SRc) add(SRc.x, SRc.z, 'sr', SR.ph === 'offer' ? 'ГОНКА ' + Math.round(Math.hypot(SRc.x - me.x, SRc.z - me.z)) + 'м' : SR.rc.n.toUpperCase(), SR.ph === 'offer');
-  const STh = R.stz && R.stz.hint; if (STh) add(STh.x, STh.z, 'stz', 'ЗАНАЧКА? ' + Math.round(Math.hypot(STh.x - me.x, STh.z - me.z)) + 'м'); // этап 7.4: подсказка Васи
+  if (SRc) add(SRc.x, SRc.z, 'sr', SR.ph === 'offer' ? 'ГОНКА ' + Math.round(hyp(SRc.x - me.x, SRc.z - me.z)) + 'м' : SR.rc.n.toUpperCase(), SR.ph === 'offer');
+  const STh = R.stz && R.stz.hint; if (STh) add(STh.x, STh.z, 'stz', 'ЗАНАЧКА? ' + Math.round(hyp(STh.x - me.x, STh.z - me.z)) + 'м'); // этап 7.4: подсказка Васи
   const BQs = R.bq; // этап 7.5: бабушка с корюшкой, потом - Валя
-  if (BQs && BQs.ph === 'offer' && BQs.g) add(BQs.g.x, BQs.g.z, 'bq', 'КОРЮШКА ' + Math.round(Math.hypot(BQs.g.x - me.x, BQs.g.z - me.z)) + 'м', true);
-  if (BQs && BQs.ph === 'carry' && BQs.s) add(BQs.s.x, BQs.s.z, 'bq', 'ВАЛЯ ' + Math.round(Math.hypot(BQs.s.x - me.x, BQs.s.z - me.z)) + 'м');
-  if (R.coop) R.list.forEach(function (c) { if (c.remote && !c.off) add(c.x, c.z, 'fr', esc(String(c.nick || 'друг').slice(0, 10)) + ' ' + Math.round(Math.hypot(c.x - me.x, c.z - me.z)) + 'м' + (c.stars ? ' ' + '★'.repeat(Math.min(5, c.stars)) : '')); }); // этап 7.20: друзья
+  if (BQs && BQs.ph === 'offer' && BQs.g) add(BQs.g.x, BQs.g.z, 'bq', 'КОРЮШКА ' + Math.round(hyp(BQs.g.x - me.x, BQs.g.z - me.z)) + 'м', true);
+  if (BQs && BQs.ph === 'carry' && BQs.s) add(BQs.s.x, BQs.s.z, 'bq', 'ВАЛЯ ' + Math.round(hyp(BQs.s.x - me.x, BQs.s.z - me.z)) + 'м');
+  if (R.coop) R.list.forEach(function (c) { if (c.remote && !c.off) add(c.x, c.z, 'fr', esc(String(c.nick || 'друг').slice(0, 10)) + ' ' + Math.round(hyp(c.x - me.x, c.z - me.z)) + 'м' + (c.stars ? ' ' + '★'.repeat(Math.min(5, c.stars)) : '')); }); // этап 7.20: друзья
   if (me.role === 'guard') {
-    const g = R.geg; if (g) add(g.x, g.z, 'gg', 'ЖИГА ' + Math.round(Math.hypot(g.x - me.x, g.z - me.z)), true);
+    const g = R.geg; if (g) add(g.x, g.z, 'gg', 'ЖИГА ' + Math.round(hyp(g.x - me.x, g.z - me.z)), true);
     (R.fakes || []).forEach(function (f) { add(f.x, f.z, 'gg', 'ЖИГА?', true); });
     R.cops.forEach(function (c) { if (c !== me) add(c.x, c.z, 'cp', 'ДПС'); });
   } else {
     const near = R.copNear(me.x, me.z), ch = R.city && C.cityHud ? C.cityHud(R) : null;
-    R.cops.forEach(function (c) { if (c.wreck > 0) return; add(c.x, c.z, 'cp', c === near ? 'ДПС ' + Math.round(Math.hypot(c.x - me.x, c.z - me.z)) : 'ДПС', c === near); });
+    R.cops.forEach(function (c) { if (c.wreck > 0) return; add(c.x, c.z, 'cp', c === near ? 'ДПС ' + Math.round(hyp(c.x - me.x, c.z - me.z)) : 'ДПС', c === near); });
     if (ch && ch.zone) add(ch.zone.x, ch.zone.z, 'nk', 'ПОИСК');
     if (ch && ch.heli) add(ch.heli.x, ch.heli.z, 'cp', 'ВЕРТ');
   }

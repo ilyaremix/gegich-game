@@ -3,6 +3,7 @@
 // K.snd - звуки, K.hap - вибро. Надписи - только через R.toast (лента слева, штампы под табло).
 import { makeOrder, orderPay, orderHit, timeLeft, CONDS, fmtMult, condHint } from './orders.js';
 import { Style, STY, NITRO_PER_PT } from './style.js';
+import { hyp } from '../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 
 let K = { streetAt: function () { return ''; }, snd: {}, hap: function () {} };
 export function playInit(k) { K = Object.assign(K, k); }
@@ -51,7 +52,7 @@ export function playOrder(R) {
 /* ---------- доставка (только у того, кто ведёт Жигу) ---------- */
 export function playDeliver(R, g, oX) {
   const o = oX || playOrder(R); if (!o) return null;
-  let copD = 1e9; (R.cops || []).forEach(function (c) { if (!(c.wreck > 0)) copD = Math.min(copD, Math.hypot(c.x - g.x, c.z - g.z)); });
+  let copD = 1e9; (R.cops || []).forEach(function (c) { if (!(c.wreck > 0)) copD = Math.min(copD, hyp(c.x - g.x, c.z - g.z)); });
   if (o.cond === 'style' && R.sty) o.sty += R.sty.chain; // цепочка, которая ещё не ушла в банк, тоже считается
   const pr = orderPay(o, { t: R.t, mult: R.sty ? R.sty.mult : 1, copD: copD });
   if (!g.local) return pr;
@@ -101,7 +102,7 @@ export function playTick(R, dt) {
     if (o && left < 0 && !o.lateSaid) { o.lateSaid = true; R.toast('ОПОЗДАЛ', '#FF8A1F', 'b'); R.toast('клиент ждёт, но заплатит меньше', '#ff8c42'); }
   }
   if (live && !me.foot && !(me.wreck > 0) && !me.sunk) {
-    const sp = Math.hypot(me.vx, me.vz), ang = Math.abs(me.beta || 0);
+    const sp = hyp(me.vx, me.vz), ang = Math.abs(me.beta || 0);
     // дрифт: угол скольжения больше 10°, от 25 км/ч
     if (!me.air && sp > 7 && ang > 0.17) S.hold('drift', 40 + 160 * Math.min(1, (ang - 0.17) / 0.35), dt);
     if (!me.air && sp > 30.5) S.hold('speed', 25, dt); // больше 110 км/ч
@@ -135,7 +136,7 @@ function nearMiss(R, me, sp, dt) {
     if (T === me || T.stolen || T.wreck > 0 || T.foot || (cop && T.role === me.role)) { if (T) T._nm = null; continue; }
     const dx = T.x - me.x, dz = T.z - me.z;
     if (Math.abs(dx) > 14 || Math.abs(dz) > 14 || Math.abs((T.y || 0) - me.y) > 2) { T._nm = null; continue; }
-    const along = dx * fx + dz * fz, lat = Math.abs(-dx * fz + dz * fx), rv = Math.hypot(me.vx - (T.vx || 0), me.vz - (T.vz || 0));
+    const along = dx * fx + dz * fz, lat = Math.abs(-dx * fz + dz * fx), rv = hyp(me.vx - (T.vx || 0), me.vz - (T.vz || 0));
     let s = T._nm; if (!s) { s = T._nm = { a: along, lat: 99 }; continue; }
     if (Math.abs(along) < 3.5) s.lat = Math.min(s.lat, lat);
     if (s.a > 0.5 && along <= 0.5 && s.lat < 3.0 && s.lat > 1.55 && rv > 8 && R.t - (T._hitT || -9) > 1.2 && R.t - (me._hitT || -9) > 0.8) {
@@ -149,9 +150,9 @@ function nearMiss(R, me, sp, dt) {
 function betweenCops(R, me, sp) {
   const p0 = R.styPrev; R.styPrev = [me.x, me.z];
   if (!p0 || me.role !== 'gegich' || sp < 11 || R.btCd > 0) return;
-  const C = (R.cops || []).filter(function (c) { return !(c.wreck > 0) && !c.foot && Math.hypot(c.x - me.x, c.z - me.z) < 20; });
+  const C = (R.cops || []).filter(function (c) { return !(c.wreck > 0) && !c.foot && hyp(c.x - me.x, c.z - me.z) < 20; });
   for (let i = 0; i < C.length; i++) for (let j = i + 1; j < C.length; j++) {
-    const a = C[i], b = C[j]; if (Math.hypot(a.x - b.x, a.z - b.z) > 14) continue;
+    const a = C[i], b = C[j]; if (hyp(a.x - b.x, a.z - b.z) > 14) continue;
     if (segCross(p0[0], p0[1], me.x, me.z, a.x, a.z, b.x, b.z)) { playEvent(R, 'between'); R.btCd = 3; return; }
   }
 }

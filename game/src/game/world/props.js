@@ -17,6 +17,7 @@ import { RW, boxG, geoMerge } from './rw.js';
 import { rwBaseY } from './rwgraph.js';
 import { rwWetMask } from './rwextras.js';
 import { CAR_R } from '../vehicles/vcmodel.js';
+import { hyp } from '../../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 
 /* 7.18: HDRI-окружение (Poly Haven) - ночь и рассвет белых ночей; мир гонки ждёт ночное до 8 с, иначе процедурное (bakeEnv) */
 var LAMP_BULB = null; // 9.5: лампа фонаря - днём не горит
@@ -203,7 +204,7 @@ export var RPROPS = {
     var K = this.propK[p.k]; if (K.src) M.toArray(K.src, p.ii * 16); else K.parts.forEach(function (m) { m.setMatrixAt(p.ii, M); }); K.dirty = true;
   },
   propHit: function (car, real) {
-    var sp = Math.hypot(car.vx, car.vz); if (sp < 2.5 || car.y > 3 || car.wreck > 0) return;
+    var sp = hyp(car.vx, car.vz); if (sp < 2.5 || car.y > 3 || car.wreck > 0) return;
     if (this.pgrid) {
       var g = this.pgrid, gx = Math.floor(car.x / 16), gz = Math.floor(car.z / 16);
       for (var a = gx - 1; a <= gx + 1; a++) for (var b = gz - 1; b <= gz + 1; b++) { var L = g[a + ',' + b]; if (L) for (var q = 0; q < L.length; q++) this.propTry(this.props[L[q]], car, sp, real); }
@@ -247,7 +248,7 @@ export var RPROPS = {
       } else if (p.st === 3) {
         p.t -= dt;
         if (p.t <= 0) {
-          var near = this.list.some(function (c) { return Math.hypot(c.x - p.hx, c.z - p.hz) < 30; });
+          var near = this.list.some(function (c) { return hyp(c.x - p.hx, c.z - p.hz) < 30; });
           if (near) p.t = 3; else { p.x = p.hx; p.z = p.hz; p.y = (D.y || 0) + p.by; p.ry = p.hry; p.rx = 0; p.st = 0; this.propMat(p); if (p.li !== undefined) this.lampLight(p, true); }
         }
       }

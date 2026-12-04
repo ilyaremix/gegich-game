@@ -5,6 +5,7 @@
 // потёртые кромки и царапины в шейдере, один вызов на ствол. Оси: z - ствол, y - верх, x - вбок; рукоять у начала координат.
 import * as THREE from 'three';
 import { MB, mt, T } from '../vehicles/geo.js';
+import { hyp } from '../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 
 const R = Math.PI / 2;
 
@@ -193,7 +194,7 @@ export function akGeo() {
   const N = 10, cl = [], bk = [], fr = [], rbA = [], rbB = [];
   for (let i = 0; i <= N; i++) { const t = i / N; cl.push([-0.018 - 0.2 * t, 0.058 + 0.1 * Math.pow(t, 1.5)]); }
   for (let i = 0; i <= N; i++) {
-    const a = cl[Math.max(0, i - 1)], b = cl[Math.min(N, i + 1)], ty = b[0] - a[0], tz = b[1] - a[1], l = Math.hypot(ty, tz);
+    const a = cl[Math.max(0, i - 1)], b = cl[Math.min(N, i + 1)], ty = b[0] - a[0], tz = b[1] - a[1], l = hyp(ty, tz);
     const ny = -tz / l, nz = ty / l, h = 0.024 + 0.006 * i / N, p = cl[i];
     fr.push([p[0] + ny * h, p[1] + nz * h]); bk.push([p[0] - ny * h, p[1] - nz * h]);
     rbA.push([p[0] + ny * 0.004, p[1] + nz * 0.004]); rbB.push([p[0] - ny * 0.004, p[1] - nz * 0.004]);

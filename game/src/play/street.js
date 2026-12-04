@@ -8,6 +8,7 @@
 // водителем Жига быстрее Гоши на ~34%, Жеки ~26%, Тёмы ~24%, Валеры ~14%, Мажора ~4% (16 маршрутов) - человек водит хуже бота,
 // зато знает дворы. Ушёл вперёд - сбавляет, далеко отстал - поднажимает (rubber band), чтобы гонка шла рядом. Машины гонщиков вдвое крепче (armK).
 
+import { hyp } from '../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 export const RACERS = [
   { id: 'zheka', n: 'Жека', car: 'priora', cos: { p: 'black', r: 'black', s: 'num' }, stake: 800, spK: 0.82, vK: 0.55,
     line: 'Приора не тормозит. До финиша?', pass: 'Тонировка - минус вес', win: 'Приора - сила', lose: 'Это я сцепление проверял' },
@@ -34,7 +35,7 @@ export function pickFinish(N, F, rng, minD, maxD, sx, sz) {
   const c = []; minD = minD || SR.minD; maxD = maxD || SR.maxD;
   for (let v = 0; v < F.length; v++) {
     if (!(F[v] >= minD && F[v] <= maxD) || (N.okMain && !N.okMain(v)) || (N.deg && N.deg[v] < 2) || (N.bad && N.bad[v])) continue;
-    if (sx !== undefined && Math.hypot(N.x[v] - sx, N.z[v] - sz) < F[v] * 0.55) continue; // не петля вокруг квартала: по прямой хотя бы половина пути
+    if (sx !== undefined && hyp(N.x[v] - sx, N.z[v] - sz) < F[v] * 0.55) continue; // не петля вокруг квартала: по прямой хотя бы половина пути
     c.push(v);
   }
   return c.length ? c[Math.floor(rng() * c.length) % c.length] : -1;
@@ -42,8 +43,8 @@ export function pickFinish(N, F, rng, minD, maxD, sx, sz) {
 /** сколько ехать до финиша по улицам из точки (Ff - поле до финиша): лучшая из ближних вершин + до неё по прямой */
 export function remain(N, Ff, x, z) {
   const L = N.within(x, z, 40, []); let best = Infinity;
-  for (let i = 0; i < L.length; i++) { const v = L[i]; if (!isFinite(Ff[v])) continue; const r = Ff[v] + Math.hypot(N.x[v] - x, N.z[v] - z); if (r < best) best = r; }
-  if (best === Infinity) { const v = N.nearest(x, z, null, 300); if (v >= 0 && isFinite(Ff[v])) best = Ff[v] + Math.hypot(N.x[v] - x, N.z[v] - z); }
+  for (let i = 0; i < L.length; i++) { const v = L[i]; if (!isFinite(Ff[v])) continue; const r = Ff[v] + hyp(N.x[v] - x, N.z[v] - z); if (r < best) best = r; }
+  if (best === Infinity) { const v = N.nearest(x, z, null, 300); if (v >= 0 && isFinite(Ff[v])) best = Ff[v] + hyp(N.x[v] - x, N.z[v] - z); }
   return best;
 }
 /** кто впереди: > 0 - игрок на столько метров впереди */

@@ -3,6 +3,7 @@
 // создаются один раз при загрузке (прогрев шейдеров - на экране загрузки). Пыльная стена, пожары и обломки -
 // GPU-частицы (particles.js), их запускает game.js. Время - время гонки (в замедлении всё медленнее).
 import * as THREE from 'three';
+import { hyp } from '../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 
 const NOISE = /* glsl */`
 vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
@@ -208,7 +209,7 @@ export class NukeFx {
     };
     // uv кольца: x - доля радиуса изнутри наружу, y - угол (для рваного края)
     const rp = G.ring.attributes.position, ru = G.ring.attributes.uv;
-    for (let i = 0; i < rp.count; i++) { const px = rp.getX(i), py = rp.getY(i), r = Math.hypot(px, py); ru.setXY(i, (r - 0.86) / 0.14, (Math.atan2(py, px) / 6.2832 + 0.5)); }
+    for (let i = 0; i < rp.count; i++) { const px = rp.getX(i), py = rp.getY(i), r = hyp(px, py); ru.setXY(i, (r - 0.86) / 0.14, (Math.atan2(py, px) / 6.2832 + 0.5)); }
     this.list = [new Blast(G, noise), new Blast(G, noise)];
     this.group = new THREE.Group(); this.group.userData.dyn = true; this.list.forEach((b) => this.group.add(b.g));
     scene.add(this.group);

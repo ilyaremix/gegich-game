@@ -10,6 +10,7 @@ import { MAPID } from '../boot/pre.js';
 import { hap, mat } from '../state.js';
 import { RW } from './rw.js';
 import { RA } from '../core/racectl.js';
+import { hyp } from '../../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 
 var BR_M, BR_Q, BR_P, BR_S, BR_X, BR_Y, BR_Z, BR_F, BR_L;
 export function bridgePrep(R) {
@@ -29,7 +30,7 @@ function bridgeDraw(R, t) {
   var S = RW.spans || []; if (!R.leaf) return;
   var cam = R.cam ? R.cam.position : null;
   S.forEach(function (sp, i) {
-    var M = R.leaf[i], vis = !cam || Math.hypot(cam.x - sp.x, cam.z - sp.z) < 520, on = sp.st !== 'closed' && Math.floor(t * 3) % 2 === 0 ? 1 : 0; // огни на концах крыльев мигают, пока мост разводят
+    var M = R.leaf[i], vis = !cam || hyp(cam.x - sp.x, cam.z - sp.z) < 520, on = sp.st !== 'closed' && Math.floor(t * 3) % 2 === 0 ? 1 : 0; // огни на концах крыльев мигают, пока мост разводят
     M.D.visible = M.R.visible = vis; M.L.visible = vis && sp.st !== 'closed';
     if (!vis || (M.a === sp.a && M.on === on)) return;
     M.a = sp.a; M.on = on;
@@ -54,7 +55,7 @@ export function bridgeTick(R, dt) {
   var me = R.me;
   S.forEach(function (sp, i) {
     if (sp.prev !== sp.st && sp.prev && !R.frozen) {
-      var d = Math.hypot(sp.x - me.x, sp.z - me.z);
+      var d = hyp(sp.x - me.x, sp.z - me.z);
       if (sp.st === 'warn' && d < 900) R.toast('РАЗВОДЯТ ' + sp.short + ' · ' + Math.ceil(sp.left) + ' С', '#FF8A1F', 'b');
       else if (sp.st === 'rise' && d < 700) R.toast(sp.short.toLowerCase() + ' разводится - разгонись и перепрыгни', '#ffd23f');
       else if (sp.st === 'closed' && d < 700) R.toast(sp.short.toLowerCase() + ' мост свели', '#d6d9e0');

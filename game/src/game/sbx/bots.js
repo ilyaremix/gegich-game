@@ -13,6 +13,7 @@ import { sbxHurt, sbxNum, sbxRocketFire, sbxSpot, sbxTrace } from './shoot.js';
 import { sbxMove } from './foes.js';
 import { danceBot } from './dance.js';
 import { milBotCrew } from './milbots.js';
+import { hyp, hyp3 } from '../../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 
 
 /* ---------- боты-игроки (если играешь один): гуляют, дерутся с бандитами, прыгают, меняют стволы ---------- */
@@ -46,19 +47,19 @@ export function sbxBots(R, dt) {
     }
     if (b.mv) { milBotCrew(R, b, dt); return; } // 12: бот - стрелок в твоей технике
     // далеко убежал от игрока - переносим поближе (за кадр)
-    if (Math.hypot(b.x - me.x, b.z - me.z) > 160) { var s1 = sbxSpot(R, 40, 90, true); if (s1) { b.x = s1[0]; b.z = s1[1]; b.y = rwGroundH(b.x, b.z, 2); } }
+    if (hyp(b.x - me.x, b.z - me.z) > 160) { var s1 = sbxSpot(R, 40, 90, true); if (s1) { b.x = s1[0]; b.z = s1[1]; b.y = rwGroundH(b.x, b.z, 2); } }
     // цель: ближайший враждебный враг или игрок, если он обидел бота
     b.losT -= dt;
     if (b.losT <= 0) {
       b.losT = 0.35; b.tgt = null; var bd = 45;
-      (R.foes || []).forEach(function (f) { if (f.st === 'dead' || (f.T.law && !b.wanted)) return; if (!f.hostile && f.T.law) return; var d = Math.hypot(f.x - b.x, f.z - b.z); if (d < bd) { bd = d; b.tgt = f; } });
-      if (b.angry > 0 && !me.wasted) { var dm = Math.hypot(me.x - b.x, me.z - b.z); if (dm < 50) { b.tgt = me; bd = dm; } }
+      (R.foes || []).forEach(function (f) { if (f.st === 'dead' || (f.T.law && !b.wanted)) return; if (!f.hostile && f.T.law) return; var d = hyp(f.x - b.x, f.z - b.z); if (d < bd) { bd = d; b.tgt = f; } });
+      if (b.angry > 0 && !me.wasted) { var dm = hyp(me.x - b.x, me.z - b.z); if (dm < 50) { b.tgt = me; bd = dm; } }
       b.los = !!b.tgt && rwLOS(b.x, b.y + 1.5, b.z, b.tgt.x, b.tgt.y + 1.3, b.tgt.z);
     }
     var mx = 0, mz = 0, sp = 0, A = b.ars, ev = [], t = b.tgt;
     if (danceBot(R, b, dt, t && b.los)) { b.rider.update(dt, { x: b.x, y: b.y, z: b.z, a: b.a, vx: 0, vz: 0, aim: 0, wid: 'fist', twY: 0, twP: 0, tw: 0, dead: false }, function (x, z) { return rwGroundH(x, z, b.y); }); return; } // 10.1
     if (t && b.los) {
-      var d = Math.hypot(t.x - b.x, t.z - b.z), ux = (t.x - b.x) / (d || 1), uz = (t.z - b.z) / (d || 1), want = A.w.id === 'shotgun' ? 9 : 18;
+      var d = hyp(t.x - b.x, t.z - b.z), ux = (t.x - b.x) / (d || 1), uz = (t.z - b.z) / (d || 1), want = A.w.id === 'shotgun' ? 9 : 18;
       var fw = d > want + 5 ? 1 : d < want - 6 ? -0.7 : 0, side = Math.sin(b.t * 0.9) > 0 ? 1 : -1;
       mx = ux * fw + uz * side * 0.6; mz = uz * fw - ux * side * 0.6; sp = 3.2;
       b.a += sbxNorm(Math.atan2(-ux, -uz) - b.a) * Math.min(1, dt * 8);
@@ -66,19 +67,19 @@ export function sbxBots(R, dt) {
       ev = A.update(dt, Math.cos(sbxNorm(Math.atan2(-ux, -uz) - b.a)) > 0.95, false, true, true);
     } else {
       ev = A.update(dt, false, false, false, false);
-      if (!b.wp || b.t > b.wpT || Math.hypot(b.wp.x - b.x, b.wp.z - b.z) < 2) { var s = sbxSpot(R, 15, 60, false); b.wp = s ? { x: s[0], z: s[1] } : null; b.wpT = b.t + 15; if (Math.random() < 0.15) { b.ars.select(pick([2, 3, 3, 4, 4, 2, 5])); b.wid = b.ars.w.id; } }
-      if (b.wp) { var ww = Math.hypot(b.wp.x - b.x, b.wp.z - b.z) || 1; mx = (b.wp.x - b.x) / ww; mz = (b.wp.z - b.z) / ww; sp = Math.random() < 0.001 ? 0 : (b.run ? 6.2 : 4.3); }
+      if (!b.wp || b.t > b.wpT || hyp(b.wp.x - b.x, b.wp.z - b.z) < 2) { var s = sbxSpot(R, 15, 60, false); b.wp = s ? { x: s[0], z: s[1] } : null; b.wpT = b.t + 15; if (Math.random() < 0.15) { b.ars.select(pick([2, 3, 3, 4, 4, 2, 5])); b.wid = b.ars.w.id; } }
+      if (b.wp) { var ww = hyp(b.wp.x - b.x, b.wp.z - b.z) || 1; mx = (b.wp.x - b.x) / ww; mz = (b.wp.z - b.z) / ww; sp = Math.random() < 0.001 ? 0 : (b.run ? 6.2 : 4.3); }
       if (Math.random() < dt * 0.08) b.run = !b.run;
-      if (Math.hypot(mx, mz) > 0.1) b.a += sbxNorm(Math.atan2(-mx, -mz) - b.a) * Math.min(1, dt * 7);
+      if (hyp(mx, mz) > 0.1) b.a += sbxNorm(Math.atan2(-mx, -mz) - b.a) * Math.min(1, dt * 7);
       b.aimP *= 0.9;
     }
     b.wid = A.w.id;
     // огонь бота: луч с разбросом в цель
     ev.forEach(function (e) {
       if (e.e === 'fire' && t) {
-        var ox = b.x - Math.sin(b.a) * 0.5, oy = b.y + 1.42, oz = b.z - Math.cos(b.a) * 0.5, tx = t.x - ox, ty = t.y + 1.2 - oy, tz = t.z - oz, l = Math.hypot(tx, ty, tz) || 1;
+        var ox = b.x - Math.sin(b.a) * 0.5, oy = b.y + 1.42, oz = b.z - Math.cos(b.a) * 0.5, tx = t.x - ox, ty = t.y + 1.2 - oy, tz = t.z - oz, l = hyp3(tx, ty, tz) || 1;
         e.dirs.forEach(function (dd, k) {
-          var dx = tx / l + dd[0] * 2 + (Math.random() - 0.5) * 0.06, dy = ty / l + dd[1] * 2 + (Math.random() - 0.5) * 0.04, dz = tz / l + (Math.random() - 0.5) * 0.06, n = Math.hypot(dx, dy, dz); dx /= n; dy /= n; dz /= n;
+          var dx = tx / l + dd[0] * 2 + (Math.random() - 0.5) * 0.06, dy = ty / l + dd[1] * 2 + (Math.random() - 0.5) * 0.04, dz = tz / l + (Math.random() - 0.5) * 0.06, n = hyp3(dx, dy, dz); dx /= n; dy /= n; dz /= n;
           if (e.w.kind === 'rocket') { sbxRocketFire(R, e, { x: ox, y: oy, z: oz, dx: dx, dy: dy, dz: dz }); return; }
           var h = sbxTrace(R, ox, oy, oz, dx, dy, dz, 0.4, e.w.range, b), ex = ox + dx * h.t, ey = oy + dy * h.t, ez = oz + dz * h.t;
           if (h.k === 'foe') { var r = foeDamage(h.o, hitDamage(e.w, dmgAt(e.w, h.t), h.head, h.o.armor).dmg * 0.6, 0, { id: b.id }); if (r.dead) { h.o.deathClip = 'death2'; foeKnock(h.o, dx * 4, 2, dz * 4); } }
@@ -87,7 +88,7 @@ export function sbxBots(R, dt) {
           if (k < 3) raceTracer(R, ox, oy, oz, ex, ey, ez);
         });
         b.h.shot(); R.fx.gpu.one('flash', ox, oy, oz, 0, 0, 0, 0.05, '#ffcf80', 0.6);
-        var dc = Math.hypot(b.x - cpos.x, b.z - cpos.z); if (ga) ga.shot(e.w.sfx, clamp(1 - dc / 140, 0, 1) * 0.85, 0);
+        var dc = hyp(b.x - cpos.x, b.z - cpos.z); if (ga) ga.shot(e.w.sfx, clamp(1 - dc / 140, 0, 1) * 0.85, 0);
         foeHear(R.foes || [], b.x, b.z, 50, { law: !!b.wanted, id: b.id });
       } else if (e.e === 'reload') b.h.playUpper('reload', { speed: 1.7 / e.t });
     });

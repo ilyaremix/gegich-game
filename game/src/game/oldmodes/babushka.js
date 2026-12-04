@@ -21,6 +21,7 @@ import { RA } from '../core/racectl.js';
 import { pplNpcAnim, pplNpcClip } from '../chars/peopleglue.js';
 import { raceStreetAt } from '../play/citycops.js';
 import { coopEv } from '../net/coop.js';
+import { hyp } from '../../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 
 var BQ_ZINA, BQV;
 var BQ_VALYA = { sx: 'f', top: 0x8a5a3a, bot: 0x3d4250, shoe: 0x1b1b1e, hair: 0xd0d0d0, skin: 0.08, style: 2, flags: 0 };
@@ -77,7 +78,7 @@ function bqStallAt(R, G) { var M = bqStallMesh(R); M.position.set(G.x, G.y, G.z)
 function bqBeamAt(R, p) { if (!R.bqBeam) R.bqBeam = questBeam(R, '#3aa8ff'); R.bqBeam.position.set(p.x, p.y + 17, p.z); R.bqBeam.visible = true; }
 function bqHide(R) { if (R.bqStall) R.bqStall.visible = false; if (R.bqBeam) R.bqBeam.visible = false; }
 function bqInView(R, p) { // видно ли место (чтобы бабушка не пропадала на глазах)
-  if (!p || Math.hypot(p.x - R.cam.position.x, p.z - R.cam.position.z) > 90) return false;
+  if (!p || hyp(p.x - R.cam.position.x, p.z - R.cam.position.z) > 90) return false;
   BQV.set(p.x, p.y + 1, p.z).project(R.cam); return BQV.z < 1 && Math.abs(BQV.x) < 1.15 && Math.abs(BQV.y) < 1.15;
 }
 export function bqStart(R) { R.bq = { ph: 'idle', next: BQ.first, n: 0, got: 0, fresh: 0, money: 0, t: 0, g: null, s: null }; R.bqRes = null; }
@@ -103,7 +104,7 @@ export function bqTick(R, dt) {
   }
   S.t += rdt;
   if (S.ph === 'offer') {
-    var G = S.g, d = Math.hypot(me.x - G.x, me.z - G.z), sp = Math.hypot(me.vx || 0, me.vz || 0);
+    var G = S.g, d = hyp(me.x - G.x, me.z - G.z), sp = hyp(me.vx || 0, me.vz || 0);
     pplNpcClip(G, d < 45 ? 'talk' : 'idle'); if (R.bqBeam) R.bqBeam.visible = d > 25; // вблизи столб не нужен (и красит бабушку)
     if (!calm) { bqGone(R, S, GRANNY.n + ': «' + bqLine('cops') + '»', 'scared'); return; }
     if (S.t > BQ.offerT) { bqGone(R, S, bqLine('gone'), 'no'); return; }
@@ -114,13 +115,13 @@ export function bqTick(R, dt) {
   if (S.ph === 'gone') { if (S.t > 2.5 && (!bqInView(R, S.g) || S.t > 14)) bqIdle(R, S); return; }
   if (S.ph === 'carry') {
     var Sv = S.s, left = S.T - (R.t - S.t0), N = cityNet();
-    if (S.g && S.t > 3 && Math.hypot(me.x - S.g.x, me.z - S.g.z) > BQ.hideD && !bqInView(R, S.g)) { S.g = null; if (R.bqStall) R.bqStall.visible = false; }
+    if (S.g && S.t > 3 && hyp(me.x - S.g.x, me.z - S.g.z) > BQ.hideD && !bqInView(R, S.g)) { S.g = null; if (R.bqStall) R.bqStall.visible = false; }
     if (left < BQ.warn && left > 0 && !S.warned) { S.warned = 1; R.toast(bqLine('warn'), '#ffd27a'); }
     if (left < 0 && !S.stale) { S.stale = 1; R.toast(bqLine('stale'), '#ff8a6a'); }
     if (S.smellT > 0 && (S.smellT -= rdt) <= 0 && left > 10) R.toast(bqLine('smell'), '#c77dff');
     if ((S.fieldT -= rdt) <= 0) { S.fieldT = 4; N.field(Sv.v, S.Ff, 4000); } // мосты разводят - путь на миникарте пересчитать
     if ((S.pathT -= rdt) <= 0) { S.pathT = 0.5; S.path = srPath(N, S.Ff, me.x, me.z, S.path); }
-    var dS = Math.hypot(me.x - Sv.x, me.z - Sv.z); if (R.bqBeam) R.bqBeam.visible = dS > 25;
+    var dS = hyp(me.x - Sv.x, me.z - Sv.z); if (R.bqBeam) R.bqBeam.visible = dS > 25;
     if (dS < BQ.finR && Math.abs(me.y - Sv.y) < 2.5 && !me.air) bqDeliver(R, S, left);
     return;
   }
@@ -128,13 +129,13 @@ export function bqTick(R, dt) {
 }
 function bqAccept(R, S) {
   var N = cityNet(), G = S.g, cur = R.pkSpot(), vg = N.nearest(G.x, G.z, N.okMain, 120);
-  var F = S.Ff || (S.Ff = new Float32Array(N.N)), L = vg < 0 ? [] : sisterOrder(RW.spots, G.x, G.z, Math.random, rwInWater, function (i) { var q = RW.spots[i]; return Math.hypot(q[0] - cur[0], q[1] - cur[1]) < 80; });
+  var F = S.Ff || (S.Ff = new Float32Array(N.N)), L = vg < 0 ? [] : sisterOrder(RW.spots, G.x, G.z, Math.random, rwInWater, function (i) { var q = RW.spots[i]; return hyp(q[0] - cur[0], q[1] - cur[1]) < 80; });
   for (var k = 0; k < L.length && k < 8; k++) {
     var q = RW.spots[L[k]], v = N.nearest(q[0], q[1], N.okMain, 60); if (v < 0) continue;
     N.field(v, F, 4000); if (!isFinite(F[vg])) continue;
     var P = bqSidewalk(q[0], q[1]), st = raceStreetAt(P[0], P[1]);
     S.s = { x: P[0], z: P[1], y: rwBaseY(P[0], P[1]), a: P[2], v: v }; pplNpcClip(S.s, 'look');
-    S.road = F[vg] + Math.hypot(G.x - N.x[vg], G.z - N.z[vg]) + Math.hypot(q[0] - N.x[v], q[1] - N.z[v]);
+    S.road = F[vg] + hyp(G.x - N.x[vg], G.z - N.z[vg]) + hyp(q[0] - N.x[v], q[1] - N.z[v]);
     S.T = bqTime(S.road); S.t0 = R.t; S.dents = 0; S.dentT = -9; S.warned = S.stale = 0; S.smellT = 14 + Math.random() * 18;
     S.ph = 'carry'; S.t = 0; S.n++; S.fieldT = 4; S.pathT = 0; S.addr = st ? shortStreet(st) : 'к Вале';
     pplNpcClip(G, 'cheer'); bqBeamAt(R, S.s);

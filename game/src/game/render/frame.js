@@ -1,13 +1,13 @@
 // кадр смены: логика кадра, камера, HUD, фокус
 // Этап 13: перенесено из game.js без изменений логики (tools/modules/split.mjs). Описание системы - docs/modules/.
 import * as THREE from 'three';
-import { POST, focus as postFocus } from '../../render/post.js';
+import { POST, focus as postFocus, renderFrame } from '../../render/post.js';
 import { FOOT_SBX as SBX_RIG } from '../../render/camera.js';
 import { P as PREF } from '../../core/prefs.js';
 import * as HUD from '../../ui/hud.js';
 import { PPL } from '../../chars/people.js';
 import { Snd } from '../audio/snd.js';
-import { $, clamp } from '../state.js';
+import { $, clamp, renderer } from '../state.js';
 import { netSend } from '../net/transport.js';
 import { RW } from '../world/rw.js';
 import { rwGroundH } from '../world/rwgraph.js';
@@ -17,6 +17,7 @@ import { racePersonTick } from '../chars/peopleglue.js';
 import { raceNukes } from '../oldmodes/ults.js';
 import { SBX, sbxTick, sbxViewModel } from '../sbx/core.js';
 import { milCamera } from '../sbx/milbots.js';
+import { hyp, hyp3 } from '../../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 
 
 /* ---------- кадр ---------- */
@@ -28,7 +29,7 @@ export function race3Tick(R, dt) {
   if (me.foot && !me.wasted && !me.pass) {
     R.list.concat(R.traffic).forEach(function (c) {
       if (c === me || c.foot || c.stolen || (c.wreck > 0 && c.role)) return;
-      var dx = me.x - c.x, dz = me.z - c.z, d = Math.hypot(dx, dz), rs = Math.hypot(c.vx - me.vx, c.vz - me.vz);
+      var dx = me.x - c.x, dz = me.z - c.z, d = hyp(dx, dz), rs = hyp(c.vx - me.vx, c.vz - me.vz);
       if (d < 2 && rs > 5 && (c.y || 0) < me.y + 1.5 && !(me.down > 0)) { me.down = 1.6; me.vx = c.vx * 0.7 + dx * 2; me.vz = c.vz * 0.7 + dz * 2; Snd.hit(); raceFootHurt(R, me, 6 + rs * 1.1, 'car'); }
     });
   }
@@ -51,7 +52,7 @@ export function race3Visual(R, dt) {
       if (!P) { P = R.person[c.id] = buildRacer(c.role); R.scene.add(P.root); }
       P.root.visible = !(c === me && R.camMode === 2);
       P.root.position.set(c.x, c.y, c.z); P.root.rotation.set(0, c.a, 0);
-      var sp = Math.hypot(c.vx, c.vz), sw = Math.sin((c.walk || 0) * 3) * Math.min(1, sp / 4) * 0.8;
+      var sp = hyp(c.vx, c.vz), sw = Math.sin((c.walk || 0) * 3) * Math.min(1, sp / 4) * 0.8;
       P.legs[0].rotation.x = sw; P.legs[1].rotation.x = -sw; P.arms[0].rotation.x = -sw * 0.8;
       P.arms[1].rotation.x = (c === me && R.firing) || c.shooting ? -Math.PI / 2 + (R.footPitch || 0) : sw * 0.8;
       if (c.down > 0) P.root.rotation.x = -1.4;
@@ -72,7 +73,7 @@ export function raceFocus(R, dt) {
     if (R.camMode === 2) { if (!R.aimHeld) { d = 0.55; rg = 2.2; k = 0.3; } }
     else {
       var hy = (me.y || 0) + (me.foot ? 1.3 : 0.8);
-      d = Math.max(1.5, Math.hypot(cam.position.x - me.x, cam.position.y - hy, cam.position.z - me.z));
+      d = Math.max(1.5, hyp3(cam.position.x - me.x, cam.position.y - hy, cam.position.z - me.z));
       rg = Math.max(8, d * 2.4); k = me.foot ? (R.aimHeld ? 0.3 : 0.75) : 0.45;
     }
   }
@@ -91,7 +92,7 @@ export function race3Camera(R, dt, rdt) {
     // из-за плеча: пружинная стрела (у стены - ближе), при прицеливании - ближе и уже
     if (R.camMode !== 2) { if (!R.camPos) R.frig.reset(); var f = R.frig.update(me, yaw, pit, R.sbx ? !!(R.aimHeld || (R.firing && R.ars && R.ars.w.kind !== 'melee')) : !!(R.firing || R.gunT > 0), rdt, R.sbx ? SBX_RIG : null); R.camPos = f.pos; if (SBX.vm) SBX.vm.root.visible = false; return f; }
     px = me.x; py = me.y + 1.62; pz = me.z;
-    if (R.sbx) { var sbs = Math.hypot(me.vx, me.vz), sbb = (R._bob = (R._bob || 0) + rdt * (me.sprint ? 13 : 9.5) * Math.min(1, sbs / 4)); if (!me.jmp && sbs > 0.4) { py += Math.abs(Math.sin(sbb)) * 0.045 * Math.min(1, sbs / 5) - 0.02; px += Math.cos(yaw) * Math.sin(sbb) * 0.02; pz -= Math.sin(yaw) * Math.sin(sbb) * 0.02; } if (me.down > 0 || me.wasted) py -= 1.1; var vm = sbxViewModel(R); if (vm) { vm.root.visible = !me.wasted && !(me.door > 0); vm.update(rdt, { speed: sbs, aim: R.aimHeld, reload: R.ars ? R.ars.relK : 0, relT: R.ars ? R.ars.w.reload : 1.6, sprint: me.sprint && sbs > 5.5, air: me.jmp }); } } // этап 8: покачивание головы и оружие в руках
+    if (R.sbx) { var sbs = hyp(me.vx, me.vz), sbb = (R._bob = (R._bob || 0) + rdt * (me.sprint ? 13 : 9.5) * Math.min(1, sbs / 4)); if (!me.jmp && sbs > 0.4) { py += Math.abs(Math.sin(sbb)) * 0.045 * Math.min(1, sbs / 5) - 0.02; px += Math.cos(yaw) * Math.sin(sbb) * 0.02; pz -= Math.sin(yaw) * Math.sin(sbb) * 0.02; } if (me.down > 0 || me.wasted) py -= 1.1; var vm = sbxViewModel(R); if (vm) { vm.root.visible = !me.wasted && !(me.door > 0); vm.update(rdt, { speed: sbs, aim: R.aimHeld, reload: R.ars ? R.ars.relK : 0, relT: R.ars ? R.ars.w.reload : 1.6, sprint: me.sprint && sbs > 5.5, air: me.jmp }); } } // этап 8: покачивание головы и оружие в руках
   } else {
     yaw = me.a + R.camYaw; pit = (R.fpPitch || 0) + (me.air ? clamp(-me.vy * 0.02, -0.2, 0.2) : 0);
     var fx = -Math.sin(me.a), fz = -Math.cos(me.a), rx2 = Math.cos(me.a), rz2 = -Math.sin(me.a);
@@ -105,3 +106,17 @@ export function race3Camera(R, dt, rdt) {
   return o;
 }
 export function race3Hud(R) { HUD.radar(R); }
+
+/**
+ * 14: кадр смены. Раньше каждый проход отрисовки (отражение, основной, два прохода прозрачности N8AO) заново пересчитывал матрицы
+ * всей сцены (~2 000 объектов) и заново рисовал карту теней (на Ультра 4096x4096). Теперь - один раз на кадр, до всех проходов:
+ * между проходами в кадре ничего не двигается, картинка та же. Слои теней - как у основной камеры: иначе в первом проходе
+ * (отражении) тени считались бы без объектов слоя NOMIR. Флаги возвращаются после кадра (меню и гараж рисуются как раньше).
+ */
+export function frameOnce(R, sc, cam, rdt) {
+  var SM = renderer.shadowMap, au = SM.autoUpdate;
+  sc.updateMatrixWorld();
+  if (R.sun && R.sun.castShadow) R.sun.shadow.camera.layers.mask = cam.layers.mask;
+  sc.matrixWorldAutoUpdate = false; SM.autoUpdate = false; SM.needsUpdate = true;
+  try { renderFrame(renderer, sc, cam, rdt); } finally { sc.matrixWorldAutoUpdate = true; SM.autoUpdate = au; }
+}

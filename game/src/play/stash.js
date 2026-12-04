@@ -5,6 +5,7 @@
 // Нашёл (подъехал или подошёл ближе 4 м) - деньги в выручку смены и бонус (ремонт, нитро, патроны). Подсказки: раз в пару минут Вася
 // звонит «заначка где-то у ...» - на миникарте круг 70 м, где она лежит. Нашёл все - «ПАКЕТ ПАКЕТОВ».
 
+import { hyp } from '../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 export const STASH_N = 24;
 // t - что нашёл, pay - деньги, fx - бонус ('fix' ремонт, 'nitro', 'ammo', 'hp' здоровье пешком)
 export const STASH_ITEMS = [
@@ -30,12 +31,12 @@ export function pickStashes(cands, n, seed, ok, minD) {
   const take = function (kind, lim) {
     for (let i = 0; i < L.length && out.length < lim; i++) {
       const c = L[i]; if (c.used || (kind && c.k !== kind) || (ok && !ok(c.x, c.z))) continue;
-      if (out.some(function (o) { return Math.hypot(o.x - c.x, o.z - c.z) < md; })) continue;
+      if (out.some(function (o) { return hyp(o.x - c.x, o.z - c.z) < md; })) continue;
       c.used = true; out.push({ x: c.x, z: c.z, k: c.k });
     }
   };
   take('yard', want.yard); take('park', n); take(null, n);
-  if (out.length < n) { const md2 = md; for (let f = 0.8; f > 0.3 && out.length < n; f -= 0.15) { const mdF = md2 * f; for (let i = 0; i < L.length && out.length < n; i++) { const c = L[i]; if (c.used || (ok && !ok(c.x, c.z)) || out.some(function (o) { return Math.hypot(o.x - c.x, o.z - c.z) < mdF; })) continue; c.used = true; out.push({ x: c.x, z: c.z, k: c.k }); } } }
+  if (out.length < n) { const md2 = md; for (let f = 0.8; f > 0.3 && out.length < n; f -= 0.15) { const mdF = md2 * f; for (let i = 0; i < L.length && out.length < n; i++) { const c = L[i]; if (c.used || (ok && !ok(c.x, c.z)) || out.some(function (o) { return hyp(o.x - c.x, o.z - c.z) < mdF; })) continue; c.used = true; out.push({ x: c.x, z: c.z, k: c.k }); } } }
   return out.map(function (o, i) { o.id = i; o.it = STASH_ITEMS[i % STASH_ITEMS.length]; return o; });
 }
 /** найденные: множество номеров из профиля (массив чисел, мусор отбрасывается) */
@@ -44,6 +45,6 @@ export function foundSet(arr) { const s = new Set(); (Array.isArray(arr) ? arr :
 export function hintCircle(st, rnd, R) { R = R || 70; const a = rnd() * Math.PI * 2, d = rnd() * R * 0.6; return { x: st.x + Math.cos(a) * d, z: st.z + Math.sin(a) * d, r: R, id: st.id }; }
 /** ближайшая ненайденная (для подсказки), не ближе minD (иначе - сама найдёшь) */
 export function nearestHidden(list, found, x, z, minD) {
-  let best = null, bd = Infinity; list.forEach(function (s) { if (found.has(s.id)) return; const d = Math.hypot(s.x - x, s.z - z); if (d >= (minD || 120) && d < bd) { bd = d; best = s; } });
+  let best = null, bd = Infinity; list.forEach(function (s) { if (found.has(s.id)) return; const d = hyp(s.x - x, s.z - z); if (d >= (minD || 120) && d < bd) { bd = d; best = s; } });
   return best;
 }

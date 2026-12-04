@@ -9,6 +9,7 @@ import { RSPEC } from './vcmodel.js';
 import { CM, carPartSet, carRestore } from './carmodel.js';
 import { RA } from '../core/racectl.js';
 import { personSlot } from '../chars/peopleglue.js';
+import { hyp } from '../../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 
 var CB_SV, CB_EMPTY, CB_M, CB_DARK, CB_DARKP, CB_WHITE, GB_V, GB_M, GB_C;
 /* ---------- повреждения (этап 3.2): вмятина в месте удара, детали отлетают по зоне удара (перед, зад, борта),
@@ -98,7 +99,7 @@ export function carImpact(R, car, wx, wz, imp, visual) {
   var M = car.M; if (!M || !M.v3 || car.foot || imp < 6.5) return;
   var dx = wx - car.x, dz = wz - car.z, ca = Math.cos(car.a), sa = Math.sin(car.a);
   var lx = dx * ca - dz * sa, lz = dx * sa + dz * ca, hx = M.W / 2, hz = M.L / 2;
-  var t = Math.min(hx / Math.max(1e-3, Math.abs(lx)), hz / Math.max(1e-3, Math.abs(lz))), px = lx * t, pz = lz * t, nl = Math.hypot(px, pz) || 1;
+  var t = Math.min(hx / Math.max(1e-3, Math.abs(lx)), hz / Math.max(1e-3, Math.abs(lz))), px = lx * t, pz = lz * t, nl = hyp(px, pz) || 1;
   var S = car.spec || car.spec0 || RSPEC[car.role] || {}, arm = clamp(S.arm || 1, 0.25, 1.4), py = Math.min(M.H * 0.42, 0.75);
   carDent(M, px, py, pz, px / nl, pz / nl, clamp((imp - 6) * 0.011 * (0.5 + arm * 0.5), 0.008, 0.15), clamp(0.4 + imp * 0.025, 0.45, 1.05));
   if (visual) return;

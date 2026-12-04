@@ -7,6 +7,7 @@ import { buildCar } from '../oldmodes/runnermodels.js';
 import { RW, boxG, rwBox, rwCircle, rwHash, rwHouse, rwInBuilding, rwQuery, rwRampMake, rwSegHit } from './rw.js';
 import { rwBaseY, rwCoast, rwInWater, rwJuncNear, rwMinorNear, rwRoadDist } from './rwgraph.js';
 import { mergeModel } from '../vehicles/vcmodel.js';
+import { hyp } from '../../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 
 /* портальный кран на причале */
 export function rwCrane(bt, x, z) {
@@ -60,7 +61,7 @@ export function rwParkBig(bt) {
   while (trees.length < 240 && tries < 6000) {
     tries++;
     var a = rr() * Math.PI * 2, rad = 34 + rr() * 118, x = C[0] + Math.cos(a) * rad, z = C[1] + Math.sin(a) * rad;
-    if (rwRoadDist(x, z) < 3 || rwInWater(x, z) || rwLakeNear(x, z, 3) || RW.ramps.some(function (r) { return Math.hypot(r.x - x, r.z - z) < 10; })) continue;
+    if (rwRoadDist(x, z) < 3 || rwInWater(x, z) || rwLakeNear(x, z, 3) || RW.ramps.some(function (r) { return hyp(r.x - x, r.z - z) < 10; })) continue;
     if (trees.some(function (t) { return Math.abs(t[0] - x) < 7 && Math.abs(t[1] - z) < 7; })) continue;
     trees.push([x, z]); RW.props.push({ x: x, z: z, kind: 'tree', s: 0.8 + rr() * 0.55, ry: rr() * 6 });
   }
@@ -78,7 +79,7 @@ export function rwParkBig(bt) {
 function rwLakeNear(x, z, m) { for (var i = 0; i < RW.lakes.length; i++) { var L = RW.lakes[i], dx = (x - L.x) / (L.rx + m), dz = (z - L.z) / (L.rz + m); if (dx * dx + dz * dz < 1) return true; } return false; }
 export function rwFreeRect(x0, z0, x1, z1, m) {
   for (var x = x0; x <= x1 + 0.01; x += Math.max(2, (x1 - x0) / 6)) for (var z = z0; z <= z1 + 0.01; z += Math.max(2, (z1 - z0) / 6)) {
-    if (rwRoadDist(x, z) < m || rwInWater(x, z) || (RW.spb && spbRoofH(RW, x, z) > 0) || Math.hypot(x - RW.PC[0], z - RW.PC[1]) < RW.PR + 10 + m || Math.abs(x) > RW.LIMX - 4 || Math.abs(z) > RW.LIMZ - 4) return false;
+    if (rwRoadDist(x, z) < m || rwInWater(x, z) || (RW.spb && spbRoofH(RW, x, z) > 0) || hyp(x - RW.PC[0], z - RW.PC[1]) < RW.PR + 10 + m || Math.abs(x) > RW.LIMX - 4 || Math.abs(z) > RW.LIMZ - 4) return false;
   }
   return !rwQuery((x0 + x1) / 2, (z0 + z1) / 2, Math.max(x1 - x0, z1 - z0) / 2 + 1).some(function (c) { return c.box || c.seg ? !(c.x1 < x0 || c.x0 > x1 || c.z1 < z0 || c.z0 > z1) : (c.x > x0 - c.r && c.x < x1 + c.r && c.z > z0 - c.r && c.z < z1 + c.r); });
 }
@@ -113,7 +114,7 @@ export function rwSuburbs(bt) {
     rwHouse(bt, [hx - w / 2, hz - d / 2, hx + w / 2, hz + d / 2], 200 + lots.length, 9, false, 6 + Math.floor(rr() * 3) * 1.2);
     var gate = Math.floor(rr() * 4);
     [[X0, Z0, X1, Z0], [X1, Z0, X1, Z1], [X1, Z1, X0, Z1], [X0, Z1, X0, Z0]].forEach(function (e, ei) {
-      var L = Math.hypot(e[2] - e[0], e[3] - e[1]), n = Math.max(1, Math.round(L / 3)), ry = Math.atan2(-(e[3] - e[1]), e[2] - e[0]);
+      var L = hyp(e[2] - e[0], e[3] - e[1]), n = Math.max(1, Math.round(L / 3)), ry = Math.atan2(-(e[3] - e[1]), e[2] - e[0]);
       for (var s = 0; s < n; s++) { if (ei === gate && (s === Math.floor(n / 2) || s === Math.floor(n / 2) - 1)) continue; var f = (s + 0.5) / n; RW.props.push({ x: e[0] + (e[2] - e[0]) * f, z: e[1] + (e[3] - e[1]) * f, kind: 'fence', ry: ry, sx: L / n / 3 }); }
     });
     if (lots.length % 3 === 0) RW.props.push({ x: X0 + 1.5, z: Z0 - 1.5, kind: 'hydrant' });
@@ -130,8 +131,8 @@ export function rwSuburbs(bt) {
 function rwSignOK(x, z, m) {
   if (rwRoadDist(x, z) < m || rwInWater(x, z) || rwLakeNear(x, z, 1.5) || Math.abs(x) > RW.LIMX - 2 || Math.abs(z) > RW.LIMZ - 2) return false;
   if (RW.spb && (spbRoofH(RW, x, z) || spbRoofH(RW, x + 1.2, z) || spbRoofH(RW, x - 1.2, z) || spbRoofH(RW, x, z + 1.2) || spbRoofH(RW, x, z - 1.2) || rwMinorNear(x, z, 0.8))) return false;
-  if (rwQuery(x, z, 1.4).some(function (c) { return c.box ? (x > c.x0 - 1.2 && x < c.x1 + 1.2 && z > c.z0 - 1.2 && z < c.z1 + 1.2) : (c.seg ? !!rwSegHit(c, x, z, 1.2) : Math.hypot(x - c.x, z - c.z) < c.r + 1.2); })) return false;
-  if (RW.ramps.some(function (r) { return Math.hypot(r.x - x, r.z - z) < r.len / 2 + 3; })) return false;
+  if (rwQuery(x, z, 1.4).some(function (c) { return c.box ? (x > c.x0 - 1.2 && x < c.x1 + 1.2 && z > c.z0 - 1.2 && z < c.z1 + 1.2) : (c.seg ? !!rwSegHit(c, x, z, 1.2) : hyp(x - c.x, z - c.z) < c.r + 1.2); })) return false;
+  if (RW.ramps.some(function (r) { return hyp(r.x - x, r.z - z) < r.len / 2 + 3; })) return false;
   var key = Math.floor(x / 4) + ',' + Math.floor(z / 4); if (RW.pgrid[key]) return false; RW.pgrid[key] = 1;
   return true;
 }
@@ -142,7 +143,7 @@ export function rwLampsAndSigns() {
   RW.roads.forEach(function (r) {
     var P = r.pts, n = P.length, m = r.closed ? n : n - 1, step = RW.spb ? 34 : (r.kind === 'park' ? 36 : 30), acc = 12, sides = r.kind === 'park' || (RW.spb && r.w < 14) ? [1] : [-1, 1];
     for (var i = 0; i < m; i++) {
-      var A = P[i], B = P[(i + 1) % n], len = Math.hypot(B[0] - A[0], B[1] - A[1]), dx = (B[0] - A[0]) / len, dz = (B[1] - A[1]) / len;
+      var A = P[i], B = P[(i + 1) % n], len = hyp(B[0] - A[0], B[1] - A[1]), dx = (B[0] - A[0]) / len, dz = (B[1] - A[1]) / len;
       for (; acc < len; acc += step) {
         var cx = A[0] + dx * acc, cz = A[1] + dz * acc;
         if (rwJuncNear(cx, cz, 6)) continue;
@@ -161,7 +162,7 @@ export function rwLampsAndSigns() {
     if (!J.j || J.round) return;
     J.n.forEach(function (ni) {
       if (rr() < (RW.spb ? 0.8 : 0.45)) return;
-      var N = RW.gv[ni], dx = N.x - J.x, dz = N.z - J.z, l = Math.hypot(dx, dz); dx /= l; dz /= l;
+      var N = RW.gv[ni], dx = N.x - J.x, dz = N.z - J.z, l = hyp(dx, dz); dx /= l; dz /= l;
       var along = J.w / 2 + 5, off = N.w / 2 + 1.3, x = J.x + dx * along + dz * off, z = J.z + dz * along - dx * off;
       if (!rwSignOK(x, z, 0.5)) return;
       var h = rwHash(Math.round(x), Math.round(z)), t = h < 0.3 ? 'sign0' : (h < 0.55 ? 'sign1' : (h < 0.8 ? 'sign3' : 'sign2'));
@@ -189,10 +190,10 @@ export function rwRoadStuff(bt) {
   for (var i = cand.length - 1; i > 0; i--) { var j = Math.floor(rr() * (i + 1)), t = cand[i]; cand[i] = cand[j]; cand[j] = t; }
   var puddleTex = cachedTex('puddle', function () { return canvasTex(128, 128, function (c) { var g = c.createRadialGradient(64, 64, 10, 64, 64, 62); g.addColorStop(0, 'rgba(20,24,40,0.95)'); g.addColorStop(0.8, 'rgba(40,60,110,0.7)'); g.addColorStop(1, 'rgba(40,60,110,0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); }); });
   var pm = new THREE.MeshPhongMaterial({ map: puddleTex, transparent: true, shininess: 140, specular: '#bfa0ff', depthWrite: false }), used = [];
-  function far(v, d) { return !used.some(function (u) { return Math.hypot(u.x - v.x, u.z - v.z) < d; }); }
+  function far(v, d) { return !used.some(function (u) { return hyp(u.x - v.x, u.z - v.z) < d; }); }
   cand.forEach(function (v) {
     if (!far(v, 70)) return;
-    var nb = RW.gv[v.n[0]], dx = nb.x - v.x, dz = nb.z - v.z, l = Math.hypot(dx, dz); dx /= l; dz /= l;
+    var nb = RW.gv[v.n[0]], dx = nb.x - v.x, dz = nb.z - v.z, l = hyp(dx, dz); dx /= l; dz /= l;
     var sd = rr() < 0.5 ? 1 : -1, x = v.x - dz * 3.5 * sd, z = v.z + dx * 3.5 * sd;
     if (RW.puddles.length < (RW.spb ? 30 : 10)) { used.push(v); var p = new THREE.Mesh(new THREE.PlaneGeometry(6, 4.4), pm); p.rotation.x = -Math.PI / 2; p.rotation.z = Math.atan2(dz, dx); p.position.set(x, 0.04, z); RW.scene.add(p); RW.puddles.push({ x: x, z: z, r: 2.6 }); }
     else if (RW.pits.length < (RW.spb ? 18 : 7)) {
@@ -212,8 +213,8 @@ export function rwRoadStuff(bt) {
 export function rwSpots() {
   var rr = RW.rr, V = RW.gv.filter(function (v) { return !v.round && !rwInWater(v.x, v.z) && v.n.length === 2 && !rwJuncNear(v.x, v.z, 6); });
   for (var i = V.length - 1; i > 0; i--) { var j = Math.floor(rr() * (i + 1)), t = V[i]; V[i] = V[j]; V[j] = t; }
-  function pickSpread(d, max, fn) { var got = []; V.forEach(function (v) { if (got.length >= max || got.some(function (u) { return Math.hypot(u.x - v.x, u.z - v.z) < d; })) return; got.push(v); fn(v, got.length); }); }
-  function lane(v, o) { var nb = RW.gv[v.n[0]], dx = nb.x - v.x, dz = nb.z - v.z, l = Math.hypot(dx, dz); return [v.x - dz / l * o, v.z + dx / l * o]; }
+  function pickSpread(d, max, fn) { var got = []; V.forEach(function (v) { if (got.length >= max || got.some(function (u) { return hyp(u.x - v.x, u.z - v.z) < d; })) return; got.push(v); fn(v, got.length); }); }
+  function lane(v, o) { var nb = RW.gv[v.n[0]], dx = nb.x - v.x, dz = nb.z - v.z, l = hyp(dx, dz); return [v.x - dz / l * o, v.z + dx / l * o]; }
   var big = RW.spb ? 9 : 1; // большая карта - больше точек, плотность как раньше
   pickSpread(58, 50 * big, function (v, n) { var p = lane(v, n % 2 ? 3.5 : -3.5); RW.spots.push([p[0], p[1], 0]); });
   pickSpread(80, 40 * big * 0.7, function (v, n) { var p = lane(v, n % 2 ? 2.2 : -2.2); RW.nitroSpots.push(p); });

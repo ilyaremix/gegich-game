@@ -3,6 +3,7 @@
 import { $, hap } from '../state.js';
 import { rSay } from '../core/racectl.js';
 import { ONB_LINES } from './extras.js';
+import { hyp } from '../../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 
 /* ---------- этап 5.4: онбординг на 60 секунд - первая смена в «Свободном городе» ----------
    Звонок Васи → газ и руль → первый заказ → патруль (1 звезда) → способности → уход → «Красава. Дальше сам». Пропускается.
@@ -31,7 +32,7 @@ export function onbTick(R, dt) {
   if (R.frozen || R.ended) return;
   O.t += dt; var T = document.body.classList.contains('touch');
   if (O.st === 0 && O.t > 4.5) { O.st = 1; $('onbCall').classList.add('hidden'); R.toast(T ? 'газ - справа, руль - джойстик слева' : 'W - газ, A и D - руль, S - тормоз', '#ffe9b0'); }
-  if (O.st === 1 && Math.hypot(me.x - O.x, me.z - O.z) > 30) { O.st = 2; R.toast('вези пакет к жёлтому столбу света - метры в карточке слева', '#ffe9b0'); }
+  if (O.st === 1 && hyp(me.x - O.x, me.z - O.z) > 30) { O.st = 2; R.toast('вези пакет к жёлтому столбу света - метры в карточке слева', '#ffe9b0'); }
   if (O.st === 2 && R.pk >= 1) {
     O.st = 3; O.t3 = O.t;
     if (R.city) R.city.W.offense('speed', true, me.x, me.z, 1.6);

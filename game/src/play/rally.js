@@ -3,6 +3,7 @@
 // дорожная сеть - RoadNet (play/roadnet.js), места - RW.spb.places ({ n, x, z }).
 
 // a - опорные места (названия из RW.spb.places), step - примерно через сколько метров контрольный пункт
+import { hyp } from '../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 export const ROUTES = [
   { id: 'nevsky', n: 'Невский спринт', d: 'от Восстания по Невскому до Дворцовой', a: ['ПЛОЩАДЬ ВОССТАНИЯ', 'АНИЧКОВ МОСТ', 'ГОСТИНЫЙ ДВОР', 'КАЗАНСКИЙ СОБОР', 'ДВОРЦОВАЯ ПЛОЩАДЬ'], step: 300 },
   { id: 'bridges', n: 'Через Неву', d: 'Марсово поле, Троицкий, мечеть, Литейный, Финляндский', a: ['МАРСОВО ПОЛЕ', 'ТРОИЦКИЙ МОСТ', 'СОБОРНАЯ МЕЧЕТЬ', 'ЛИТЕЙНЫЙ МОСТ', 'ФИНЛЯНДСКИЙ ВОКЗАЛ'], step: 320 },
@@ -31,25 +32,25 @@ export function routePath(N, places, route) {
 export function checkpoints(path, step) {
   const out = []; let acc = 0;
   for (let i = 1; i < path.length; i++) {
-    const a = path[i - 1], b = path[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1e-3) continue;
+    const a = path[i - 1], b = path[i], L = hyp(b[0] - a[0], b[1] - a[1]); if (L < 1e-3) continue;
     let s = step - acc;
     while (s <= L) { out.push({ x: a[0] + (b[0] - a[0]) * s / L, z: a[1] + (b[1] - a[1]) * s / L, d: 0 }); s += step; }
     acc = (acc + L) % step;
   }
   const end = path[path.length - 1];
-  if (out.length && Math.hypot(out[out.length - 1].x - end[0], out[out.length - 1].z - end[1]) < step * 0.45) out.pop();
+  if (out.length && hyp(out[out.length - 1].x - end[0], out[out.length - 1].z - end[1]) < step * 0.45) out.pop();
   out.push({ x: end[0], z: end[1], fin: true, d: 0 });
   // длина пути до каждого пункта (для «метров до финиша»)
   let d = 0, j = 0;
   for (let i = 1; i < path.length && j < out.length; i++) {
-    const a = path[i - 1], b = path[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    while (j < out.length && segHas(a, b, out[j])) { out[j].d = d + Math.hypot(out[j].x - a[0], out[j].z - a[1]); j++; }
+    const a = path[i - 1], b = path[i], L = hyp(b[0] - a[0], b[1] - a[1]);
+    while (j < out.length && segHas(a, b, out[j])) { out[j].d = d + hyp(out[j].x - a[0], out[j].z - a[1]); j++; }
     d += L;
   }
   for (; j < out.length; j++) out[j].d = d;
   return out;
 }
-function segHas(a, b, p) { const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1e-6, t = ((p.x - a[0]) * dx + (p.z - a[1]) * dz) / (L * L), q = Math.abs((p.x - a[0]) * dz - (p.z - a[1]) * dx) / L; return t >= -1e-6 && t <= 1 + 1e-6 && q < 0.05; }
+function segHas(a, b, p) { const dx = b[0] - a[0], dz = b[1] - a[1], L = hyp(dx, dz) || 1e-6, t = ((p.x - a[0]) * dx + (p.z - a[1]) * dz) / (L * L), q = Math.abs((p.x - a[0]) * dz - (p.z - a[1]) * dx) / L; return t >= -1e-6 && t <= 1 + 1e-6 && q < 0.05; }
 
 /** ход заезда: следующий пункт, отсечки, разница с лучшим. best - { t, splits } или null */
 export class RallyRun {
@@ -57,7 +58,7 @@ export class RallyRun {
   /** кадр: позиция машины, время заезда. Возвращает событие { e: 'cp' | 'fin', i, delta } или null */
   tick(t, x, z) {
     if (this.done) return null; this.t = t;
-    const c = this.cps[this.i]; if (!c || Math.hypot(x - c.x, z - c.z) > CP_R) return null;
+    const c = this.cps[this.i]; if (!c || hyp(x - c.x, z - c.z) > CP_R) return null;
     this.splits.push(t); const b = this.best && this.best.splits ? this.best.splits[this.i] : undefined;
     this.delta = b === undefined ? null : t - b; const ev = { e: c.fin ? 'fin' : 'cp', i: this.i, delta: this.delta };
     this.i++; if (c.fin) this.done = true;

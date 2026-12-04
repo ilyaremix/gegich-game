@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { MB, mt, T, box, cyl } from './geo.js';
 import { side, top, lathe } from '../chars/guns3d.js';
 import { milMeshU } from './milmat.js';
+import { hyp, hyp3 } from '../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 
 const PI = Math.PI;
 /* ---------- лофт: сечения [z, cy, rx, ry, p (суперэллипс: 2 - эллипс, 4+ - почти прямоугольник), cx] ---------- */
@@ -21,10 +22,10 @@ export function loft(mb, m, secs, seg, capA, capB) {
       const a = r[(j + seg - 1) % seg], b = r[(j + 1) % seg], tx = b[0] - a[0], ty = b[1] - a[1];
       // нормаль: поперёк обвода и с учётом сужения вдоль z
       const ri = rings[Math.max(0, i - 1)][j], rn = rings[Math.min(secs.length - 1, i + 1)][j], dz = (zn - zp) || 1;
-      const nx = ty, ny = -tx, nl = Math.hypot(nx, ny) || 1, cxr = r[j][0] - (secs[i][5] || 0), cyr = r[j][1] - secs[i][1];
-      const dr = ((Math.hypot(rn[0] - (secs[Math.min(secs.length - 1, i + 1)][5] || 0), rn[1] - secs[Math.min(secs.length - 1, i + 1)][1]) - Math.hypot(ri[0] - (secs[Math.max(0, i - 1)][5] || 0), ri[1] - secs[Math.max(0, i - 1)][1])) / dz);
+      const nx = ty, ny = -tx, nl = hyp(nx, ny) || 1, cxr = r[j][0] - (secs[i][5] || 0), cyr = r[j][1] - secs[i][1];
+      const dr = ((hyp(rn[0] - (secs[Math.min(secs.length - 1, i + 1)][5] || 0), rn[1] - secs[Math.min(secs.length - 1, i + 1)][1]) - hyp(ri[0] - (secs[Math.max(0, i - 1)][5] || 0), ri[1] - secs[Math.max(0, i - 1)][1])) / dz);
       void cxr; void cyr;
-      const len = Math.hypot(nx / nl, ny / nl, dr) || 1;
+      const len = hyp3(nx / nl, ny / nl, dr) || 1;
       mb.vtx(r[j][0], r[j][1], z, nx / nl / len, ny / nl / len, -dr / len * Math.sign(zn - zp || 1), m, 0, -1, j / seg, i);
     }
   }
@@ -39,7 +40,7 @@ export function loft(mb, m, secs, seg, capA, capB) {
       const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
       for (const q of [a, b, c]) { acc[(q - n0) * 3] += nx; acc[(q - n0) * 3 + 1] += ny; acc[(q - n0) * 3 + 2] += nz; } }
     // швы колец (первая и последняя точка обвода - разные вершины, но одно место): нормали по кругу и так замкнуты
-    for (let q = n0; q < n1; q++) { const k = (q - n0) * 3, l = Math.hypot(acc[k], acc[k + 1], acc[k + 2]) || 1; mb.nor[q * 3] = acc[k] / l; mb.nor[q * 3 + 1] = acc[k + 1] / l; mb.nor[q * 3 + 2] = acc[k + 2] / l; } }
+    for (let q = n0; q < n1; q++) { const k = (q - n0) * 3, l = hyp3(acc[k], acc[k + 1], acc[k + 2]) || 1; mb.nor[q * 3] = acc[k] / l; mb.nor[q * 3 + 1] = acc[k + 1] / l; mb.nor[q * 3 + 2] = acc[k + 2] / l; } }
   const cap = (i, dir) => { const r = rings[i], z = secs[i][0], c0 = mb.vtx(secs[i][5] || 0, secs[i][1], z, 0, 0, dir, m, 0), st = mb.count; r.forEach((p) => mb.vtx(p[0], p[1], z, 0, 0, dir, m, 0)); for (let j = 0; j < seg; j++) { const a = st + j, b = st + (j + 1) % seg; if (dir > 0) mb.tri(c0, a, b); else mb.tri(c0, b, a); } };
   const zf = Math.sign(secs[secs.length - 1][0] - secs[0][0]) || 1;
   if (capA) cap(0, -zf); if (capB) cap(secs.length - 1, zf);
@@ -87,8 +88,8 @@ function cylZ(mb, m, x, y, z, r, len, seg, r2) { cyl(mb, m, 0, T(x, y, z, PI / 2
 function cylY(mb, m, x, y, z, r, len, seg, r2) { cyl(mb, m, 0, T(x, y, z), r2 === undefined ? r : r2, r, len, seg || 14); }
 /** лента гусеницы: замкнутый путь [z, y] (середина толщины), ширина w, толщина t, по центру x; uv.x - метры по ленте (траки в шейдере) */
 function trackBelt(mb, m, path, x, w, t) {
-  const n = path.length, s = [0]; for (let i = 1; i <= n; i++) { const a = path[i - 1], b = path[i % n]; s.push(s[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1])); }
-  const nor = path.map((p, i) => { const a = path[(i + n - 1) % n], b = path[(i + 1) % n], dz = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dz, dy) || 1; return [-dy / l, dz / l]; }); // наружу: слева по ходу (обход по часовой в z-y)
+  const n = path.length, s = [0]; for (let i = 1; i <= n; i++) { const a = path[i - 1], b = path[i % n]; s.push(s[i - 1] + hyp(b[0] - a[0], b[1] - a[1])); }
+  const nor = path.map((p, i) => { const a = path[(i + n - 1) % n], b = path[(i + 1) % n], dz = b[0] - a[0], dy = b[1] - a[1], l = hyp(dz, dy) || 1; return [-dy / l, dz / l]; }); // наружу: слева по ходу (обход по часовой в z-y)
   const ring = [];
   for (let i = 0; i <= n; i++) {
     const p = path[i % n], q = nor[i % n], u = s[i], o = [p[0] + q[0] * t / 2, p[1] + q[1] * t / 2], ii = [p[0] - q[0] * t / 2, p[1] - q[1] * t / 2];
@@ -118,14 +119,14 @@ function beltPath(wheels, step) {
     while (a1 > a0) a1 -= PI * 2; // по часовой - угол убывает
     const k = Math.max(1, Math.ceil((a0 - a1) * A[2] / step));
     for (let j = 0; j <= k; j++) { const a = a0 + (a1 - a0) * j / k; out.push([A[0] + Math.cos(a) * A[2], A[1] + Math.sin(a) * A[2]]); }
-    const L = Math.hypot(tout[2] - tout[0], tout[3] - tout[1]), m = Math.floor(L / step);
+    const L = hyp(tout[2] - tout[0], tout[3] - tout[1]), m = Math.floor(L / step);
     for (let j = 1; j < m; j++) out.push([tout[0] + (tout[2] - tout[0]) * j / m, tout[1] + (tout[3] - tout[1]) * j / m]);
   }
   return out;
 }
 /** внешняя касательная двух окружностей при обходе по часовой: точки [z1, y1, z2, y2] */
 function tang(A, B) {
-  const dz = B[0] - A[0], dy = B[1] - A[1], d = Math.hypot(dz, dy), ux = dz / d, uy = dy / d, c = (A[2] - B[2]) / d, sn = Math.sqrt(Math.max(0, 1 - c * c));
+  const dz = B[0] - A[0], dy = B[1] - A[1], d = hyp(dz, dy), ux = dz / d, uy = dy / d, c = (A[2] - B[2]) / d, sn = Math.sqrt(Math.max(0, 1 - c * c));
   const nx = ux * c - uy * sn, ny = uy * c + ux * sn; // нормаль слева от направления (обход по часовой - снаружи слева)
   return [A[0] + nx * A[2], A[1] + ny * A[2], B[0] + nx * B[2], B[1] + ny * B[2]];
 }
@@ -415,7 +416,7 @@ export function planeGeo() {
 /** нормали без нулей и NaN (ноль в шейдере после normalize даёт NaN -> чёрные квадраты через bloom) */
 function fixNormals(g) {
   const n = g.attributes.normal; if (!n) return g; const a = n.array; let bad = 0;
-  for (let i = 0; i < a.length; i += 3) { const l = Math.hypot(a[i], a[i + 1], a[i + 2]); if (!(l > 1e-4)) { a[i] = 0; a[i + 1] = 1; a[i + 2] = 0; bad++; } else if (Math.abs(l - 1) > 1e-3) { a[i] /= l; a[i + 1] /= l; a[i + 2] /= l; } }
+  for (let i = 0; i < a.length; i += 3) { const l = hyp3(a[i], a[i + 1], a[i + 2]); if (!(l > 1e-4)) { a[i] = 0; a[i + 1] = 1; a[i + 2] = 0; bad++; } else if (Math.abs(l - 1) > 1e-3) { a[i] /= l; a[i + 1] /= l; a[i + 2] /= l; } }
   for (const k of Object.keys(g.attributes)) { const b = g.attributes[k].array; for (let i = 0; i < b.length; i++) if (!Number.isFinite(b[i])) b[i] = 0; }
   g.userData.badNormals = bad; return g;
 }

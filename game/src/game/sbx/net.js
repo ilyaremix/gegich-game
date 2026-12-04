@@ -10,6 +10,7 @@ import { pplNpcAnim, pplNpcClip } from '../chars/peopleglue.js';
 import { sbxAudio, sbxNorm } from './core.js';
 import { sbxExplode, sbxHurt, sbxRocketFire } from './shoot.js';
 import { milNet } from './milbots.js';
+import { hyp } from '../../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 
 
 /* ---------- сеть: оружие и прицел в 'rs', действия 'rsx', враги друзей 'rfo' (4 раза в секунду), попадания 'rfh' ---------- */
@@ -26,7 +27,7 @@ export function sbxNet(R, m) {
   if (m.t === 'rmv' || m.t === 'rmh') { milNet(R, m); return true; } // 10.3: друг вылез из техники / взорвал её; 12: урон технике от стрелка или чужого выстрела
   if (m.t === 'rsx') {
     if (!o) return true; o.sbEv = o.sbEv || [];
-    var ga = sbxAudio(), dc = Math.hypot(o.x - R.cam.position.x, o.z - R.cam.position.z), vol = clamp(1 - dc / 140, 0, 1);
+    var ga = sbxAudio(), dc = hyp(o.x - R.cam.position.x, o.z - R.cam.position.z), vol = clamp(1 - dc / 140, 0, 1);
     if (m.k === 'w') { var w = WEAPONS[m.w | 0]; if (w) o.sbW = w.id; o.sbEv.push({ k: 'draw' }); }
     else if (m.k === 'm') { o.sbEv.push({ k: 'sw', clip: String(m.c || 'jab'), sp: 1.35, up: !!m.u }); if (ga && dc < 30) ga.swing('punch', false, vol); }
     else if (m.k === 'r') o.sbEv.push({ k: 'rel', t: (m.d || 15) / 10 });
@@ -51,7 +52,7 @@ var SBX_CLIPS = ['look', 'idle', 'walk', 'jog', 'sprint', 'aim', 'shoot', 'crouc
 var SBX_TYPES = ['thug', 'bandit', 'gunner', 'cop', 'swat'];
 export function sbxSendFoes(R, dt) {
   var D = R.sbD; D.sendT -= dt; if (D.sendT > 0) return; D.sendT = 0.25;
-  var me = R.me, L = (R.foes || []).filter(function (f) { return Math.hypot(f.x - me.x, f.z - me.z) < 140 && !(f.st === 'dead' && f.deadT > 15); }).slice(0, 12);
+  var me = R.me, L = (R.foes || []).filter(function (f) { return hyp(f.x - me.x, f.z - me.z) < 140 && !(f.st === 'dead' && f.deadT > 15); }).slice(0, 12);
   netSend({ t: 'rfo', f: L.map(function (f) { var ci = SBX_CLIPS.indexOf(f.clip); return [f.id, Math.round(f.x * 10) / 10, Math.round(f.z * 10) / 10, Math.round(f.y * 10) / 10, Math.round(f.yaw * 100) / 100, ci < 0 ? 0 : ci, Math.round(f.hp / f.hp0 * 100), SBX_TYPES.indexOf(f.type), (f.hostile ? 1 : 0) | (f.crouch ? 2 : 0) | (f.st === 'dead' ? 4 : 0), f.name]; }) });
 }
 function sbxPhantomIn(R, m) {

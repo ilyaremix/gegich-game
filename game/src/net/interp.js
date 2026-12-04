@@ -12,6 +12,7 @@
 // второго порядка с критическим затуханием (0,15 с): скорость меняется плавно, ровное движение - без отставания.
 // Дальше 14 м от расчётной точки (возрождение, мойка) - прыжок. Место пешехода (pv) - так же, первым порядком.
 
+import { hyp } from '../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 export const NI = {
   win: 4000,     // окно оценки сдвига часов и разброса, мс
   qJ: 0,         // задержка показа D = qJ * J + qI * интервал + dPad (J - 90-й процентиль задержки сверх самой быстрой)
@@ -67,7 +68,7 @@ export class NetTrack {
   yawRate(i) {
     const b = this.buf; if (i < 1) return 0;
     const s0 = b[i - 1], s1 = b[i], h = (s1.ts - s0.ts) / 1000; if (h <= 0) return 0;
-    if (Math.hypot(s1.x - s0.x, s1.z - s0.z) > NI.snap) return 0;
+    if (hyp(s1.x - s0.x, s1.z - s0.z) > NI.snap) return 0;
     return Math.max(-NI.wMax, Math.min(NI.wMax, wrapA(s1.a - s0.a) / h));
   }
   /** с какой скоростью у друга идёт время игры относительно настоящего (1 - как обычно; меньше - его телефон тормозит,
@@ -82,7 +83,7 @@ export class NetTrack {
   turnRate(i) {
     const b = this.buf; if (i < 1) return 0;
     const s0 = b[i - 1], s1 = b[i], h = (s1.ts - s0.ts) / 1000; if (h <= 0) return 0;
-    if (Math.hypot(s0.vx, s0.vz) < 2 || Math.hypot(s1.vx, s1.vz) < 2 || Math.hypot(s1.x - s0.x, s1.z - s0.z) > NI.snap) return 0;
+    if (hyp(s0.vx, s0.vz) < 2 || hyp(s1.vx, s1.vz) < 2 || hyp(s1.x - s0.x, s1.z - s0.z) > NI.snap) return 0;
     return Math.max(-NI.wMax, Math.min(NI.wMax, wrapA(Math.atan2(s1.vx, s1.vz) - Math.atan2(s0.vx, s0.vz)) / h));
   }
   /** расчётная точка в момент now (наши мс): { x, z, y, a, vx, vz, w, pv, m, ex, hold } */
@@ -106,7 +107,7 @@ export class NetTrack {
       }
       let pv = s.pv, pvv = null; // пешком: место человека - по его скорости (по двум последним снимкам), не дальше pvEx
       const p0 = i >= 1 ? b[i - 1].pv : null, hh = i >= 1 ? (s.ts - b[i - 1].ts) / 1000 : 0;
-      if (s.pv && p0 && hh > 0 && Math.hypot(s.pv[0] - p0[0], s.pv[1] - p0[1]) < 3) {
+      if (s.pv && p0 && hh > 0 && hyp(s.pv[0] - p0[0], s.pv[1] - p0[1]) < 3) {
         const hp = Math.min(ex, NI.pvEx) / 1000; pvv = ex > NI.pvEx ? [0, 0] : [(s.pv[0] - p0[0]) / hh, (s.pv[1] - p0[1]) / hh];
         pv = [s.pv[0] + (s.pv[0] - p0[0]) / hh * hp, s.pv[1] + (s.pv[1] - p0[1]) / hh * hp, s.pv[2]];
       }
@@ -115,7 +116,7 @@ export class NetTrack {
     while (i > 0 && b[i - 1].ts > T) i--;
     if (i === 0) { const s = b[0]; return { x: s.x, z: s.z, y: s.y, a: s.a, vx: s.vx, vz: s.vz, w: 0, pv: s.pv, m: s.m, ex: 0, hold: false }; }
     const s0 = b[i - 1], s1 = b[i], H = (s1.ts - s0.ts) / 1000, u = (T - s0.ts) / (s1.ts - s0.ts);
-    if (Math.hypot(s1.x - s0.x, s1.z - s0.z) > NI.snap) { // прыжок между снимками (возрождение) - без кривой
+    if (hyp(s1.x - s0.x, s1.z - s0.z) > NI.snap) { // прыжок между снимками (возрождение) - без кривой
       const s = u < 0.5 ? s0 : s1; return { x: s.x, z: s.z, y: s.y, a: s.a, vx: s.vx, vz: s.vz, w: 0, pv: s.pv, m: s.m, ex: 0, hold: false };
     }
     const u2 = u * u, u3 = u2 * u;
@@ -137,7 +138,7 @@ export class NetTrack {
     if (this.lastS != null) dt = Math.min(0.25, Math.max(0, (now - this.lastS) / 1000)); // по настоящему времени: шаг игры урезан до 50 мс
     this.lastS = now;
     const d = this.d;
-    if (!d || !(dt > 0) || Math.hypot(t.x - d.x, t.z - d.z) > NI.snap) this.d = { x: t.x, z: t.z, y: t.y, a: t.a, vx: t.vx, vz: t.vz, w: t.w };
+    if (!d || !(dt > 0) || hyp(t.x - d.x, t.z - d.z) > NI.snap) this.d = { x: t.x, z: t.z, y: t.y, a: t.a, vx: t.vx, vz: t.vz, w: t.w };
     else if (NI.order2) { // пружина второго порядка с критическим затуханием: скорость видимой машины меняется плавно.
       // Ошибка e = видимая - расчётная (расчётная за кадр шла со своей скоростью) затухает точно: e(t) = (e0 + (e0' + w e0) t) exp(-w t).
       const w = 1 / NI.tau, E = Math.exp(-w * dt), ky = 1 - Math.exp(-dt / NI.tauY);
@@ -153,7 +154,7 @@ export class NetTrack {
     }
     if (t.pv) { // место пешехода: идёт со скоростью расчётного и догоняет его пружиной первого порядка
       const P = this.pv;
-      if (!P || !(dt > 0) || Math.hypot(t.pv[0] - P[0], t.pv[1] - P[1]) > 3) this.pv = t.pv.slice(0, 3);
+      if (!P || !(dt > 0) || hyp(t.pv[0] - P[0], t.pv[1] - P[1]) > 3) this.pv = t.pv.slice(0, 3);
       else {
         const k = 1 - Math.exp(-dt / NI.pvTau), px = P[0] + (t.pvv ? t.pvv[0] : 0) * dt, pz = P[1] + (t.pvv ? t.pvv[1] : 0) * dt;
         P[0] = px + (t.pv[0] - px) * k; P[1] = pz + (t.pv[1] - pz) * k; P[2] = wrapA(P[2] + wrapA(t.pv[2] - P[2]) * k);

@@ -16,6 +16,7 @@ import { carPrep, carRepair } from '../vehicles/cardamage.js';
 import { RACE } from '../core/race.js';
 import { VSPEC, raceFreeModel } from '../play/race3.js';
 import { carDispose, garModel, heroLook } from '../boot/boot.js';
+import { hyp } from '../../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 
 
 /* =====================================================================
@@ -109,7 +110,7 @@ export function coopPhanTick(R, dt) {
   for (var fid in R.phSrc) {
     var S = R.phSrc[fid]; if (now - S.at > 1500 || !R.byId[fid]) { delete R.phSrc[fid]; continue; }
     var age = Math.min(0.6, (now - S.at) / 1000);
-    for (var i = 0; i < S.u.length; i++) { var q = S.u[i], x = q[2] + q[5] * age, z = q[3] + q[6] * age, d = Math.hypot(x - me.x, z - me.z); if (d < 200) cand.push({ key: fid + ':' + q[0], t: q[1] === 'o' ? 'omon' : (q[1] === 'u' ? 'uaz' : 'vesta'), x: x, z: z, a: q[4], vx: q[5], vz: q[6], fl: q[7] | 0, d: d }); }
+    for (var i = 0; i < S.u.length; i++) { var q = S.u[i], x = q[2] + q[5] * age, z = q[3] + q[6] * age, d = hyp(x - me.x, z - me.z); if (d < 200) cand.push({ key: fid + ':' + q[0], t: q[1] === 'o' ? 'omon' : (q[1] === 'u' ? 'uaz' : 'vesta'), x: x, z: z, a: q[4], vx: q[5], vz: q[6], fl: q[7] | 0, d: d }); }
   }
   cand.sort(function (a, b) { return a.d - b.d; });
   var own = R.city ? R.city.units.length : 0, cap = Math.min(COOP.phMax[QL.Q.id] || 2, Math.max(1, coopCap() + 1 - own));
@@ -120,13 +121,13 @@ export function coopPhanTick(R, dt) {
   cand.forEach(function (c) {
     var ph = null; for (var j = 0; j < R.phan.length; j++) if (R.phan[j].key === c.key) ph = R.phan[j];
     if (!ph) { var M = coopPhanModel(R, c.t); if (!M) return; M.phUsed = true; R.resetModel(M); ph = { key: c.key, M: M, x: c.x, z: c.z, a: c.a, y: rwGroundH(c.x, c.z, 4), vx: c.vx, vz: c.vz, wr: 0, fl: c.fl }; R.phan.push(ph); }
-    if (Math.hypot(c.x - ph.x, c.z - ph.z) > 25) { ph.x = c.x; ph.z = c.z; ph.a = c.a; }
+    if (hyp(c.x - ph.x, c.z - ph.z) > 25) { ph.x = c.x; ph.z = c.z; ph.a = c.a; }
     ph.x += (c.x - ph.x) * k; ph.z += (c.z - ph.z) * k; var da = c.a - ph.a; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2; ph.a += da * k;
     ph.vx = c.vx; ph.vz = c.vz; ph.fl = c.fl; ph.y = rwGroundH(ph.x, ph.z, ph.y + 1);
   });
   R.phan.forEach(function (ph, n) {
     var M = ph.M, vF = ph.vx * -Math.sin(ph.a) + ph.vz * -Math.cos(ph.a);
-    M.root.visible = true; M.root.position.set(ph.x, ph.y, ph.z); M.root.rotation.y = ph.a; M.body.rotation.set(0, 0, 0); M.body.position.y = 0; carFarShadow(M, Math.hypot(ph.x - R.cam.position.x, ph.z - R.cam.position.z) > 60);
+    M.root.visible = true; M.root.position.set(ph.x, ph.y, ph.z); M.root.rotation.y = ph.a; M.body.rotation.set(0, 0, 0); M.body.position.y = 0; carFarShadow(M, hyp(ph.x - R.cam.position.x, ph.z - R.cam.position.z) > 60);
     ph.wr += vF * dt / (M.v3 ? M.wheels[0].userData.r : 0.36);
     if (M.v3) { for (var wi = 0; wi < M.wheels.length; wi++) { var w = M.wheels[wi], u = w.userData; w.position.y = u.y0; w.rotation.y = u.side < 0 ? Math.PI : 0; w.rotation.x = u.side < 0 ? ph.wr : -ph.wr; w.rotation.z = 0; w.updateMatrix(); u.im.setMatrixAt(u.k, w.matrix); } for (wi = 0; wi < M.wim.length; wi++) M.wim[wi].instanceMatrix.needsUpdate = true; }
     if (M.shadow) { M.shadow.visible = true; M.shadow.position.y = 0.04; }
@@ -138,7 +139,7 @@ export function coopPhanTick(R, dt) {
 export function coopPhanContact(R) {
   var a = R.me; if (a.foot || a.wreck > 0 || !R.phan.length) return;
   R.phan.forEach(function (b) {
-    var dx = a.x - b.x, dz = a.z - b.z, d = Math.hypot(dx, dz), rr = CAR_R * 2;
+    var dx = a.x - b.x, dz = a.z - b.z, d = hyp(dx, dz), rr = CAR_R * 2;
     if (d >= rr || d < 1e-4 || Math.abs(a.y - b.y) > 1.4) return;
     var nx = dx / d, nz = dz / d, rv = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz; a.x += nx * (rr - d); a.z += nz * (rr - d);
     if (rv < 0) { a.vx -= nx * rv * 1.3; a.vz -= nz * rv * 1.3; R.crashFx(a, -rv, a.x - nx * CAR_R, a.z - nz * CAR_R, 'car'); if (-rv > 6) R.damage(a, (-rv - 6) * 1.1, 'ram'); }
@@ -185,7 +186,7 @@ export function coopUnitContact(R) {
     if (!b.remote || b.foot || b.off) return;
     C.units.forEach(function (a) {
       if (a.wreck > 0) return;
-      var dx = a.x - b.x, dz = a.z - b.z, d = Math.hypot(dx, dz), rr = CAR_R * 2;
+      var dx = a.x - b.x, dz = a.z - b.z, d = hyp(dx, dz), rr = CAR_R * 2;
       if (d >= rr || d < 1e-4 || Math.abs(a.y - b.y) > 1.4) return;
       var nx = dx / d, nz = dz / d, rv = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz; a.x += nx * (rr - d); a.z += nz * (rr - d);
       if (rv < 0) { a.vx -= nx * rv * 1.3; a.vz -= nz * rv * 1.3; if (-rv > 6) R.damage(a, (-rv - 6) * 1.1, 'ram'); }

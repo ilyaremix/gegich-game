@@ -8,6 +8,7 @@ import { loadHand } from './fphand.js';
 import { Hero } from './hero.js';
 import { Crowd, FLAG } from './crowd.js';
 import { loadModels, MODELS, ROSTER, peopleDir, PEOPLE_PC } from './models.js';
+import { hyp } from '../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 
 export { FLAG, MODELS };
 export const PPL = { kit: null, ready: false, err: null, mats: {}, maps: {}, pbr: true, full: false, men: [], women: [], loaded: [] };
@@ -109,7 +110,7 @@ export class Rider {
     if (st.dead) { if (this.st !== 'dead') { this.st = 'dead'; h.play('death', { fade: 0.08, hold: true }); } }
     else if (st.down > 0) { if (this.st !== 'down') { this.st = 'down'; h.play('knock', { fade: 0.06, speed: 1.3, hold: true }); } else if (st.down < 0.95 && h.fullName !== 'getup') h.play('getup', { fade: 0.15, speed: 1.7 }); }
     else if (this.st === 'dead' || this.st === 'down') { this.st = 'ok'; if (h.fullName !== 'getup') h.release(0.25); }
-    const sp = Math.hypot(st.vx, st.vz), mv = sp > 0.3 ? normA(Math.atan2(-st.vx, -st.vz) - st.a) : 0;
+    const sp = hyp(st.vx, st.vz), mv = sp > 0.3 ? normA(Math.atan2(-st.vx, -st.vz) - st.a) : 0;
     h.move(sp, mv, st.aim || 0, st.pitch || 0);
     h.update(dt);
     return false;

@@ -24,6 +24,7 @@ import { sbxPhantoms, sbxSendFoes } from './net.js';
 import { DNC, danceStop, danceTick, danceWheel } from './dance.js';
 import { milInit, milSeat, milStop } from './mil.js';
 import { milTick } from './milbots.js';
+import { hyp } from '../../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 
 /* ================= ЭТАП 8: ПЕСОЧНИЦА - открытый город пешком (уровня GTA) =================
    Единый режим вместо раздельных (доставка, погоня, ралли): игрок появляется пешком на улице ночного Петербурга,
@@ -116,7 +117,7 @@ export function sbxTick(R, dt) {
   if (me.dance && (R.keys.fire || R.tc.fire || R.mouseFire || R.rmb || R.tc.aim || !me.foot || me.wasted || me.down > 0)) { danceStop(R); R.mouseFire = false; R.keys.fire = false; } // 10.1
   danceTick(R, dt); sbxAimSense(R, dt); milTick(R, dt); // 10.1, 10.2, 10.3
   var trig = !!(R.keys.fire || R.tc.fire || R.mouseFire) && me.foot && !me.pass && !me.mv && !me.wasted && !(me.down > 0) && !R.frozen && !R.ended && !(R.jail > 0) && !(me.door > 0);
-  var moving = Math.hypot(me.vx, me.vz) > 1.2 || me.jmp;
+  var moving = hyp(me.vx, me.vz) > 1.2 || me.jmp;
   if (me.foot && !me.mv) { var ev = A.update(dt, trig, heavy, moving, R.aimHeld || R.camMode === 2); sbxOnEvents(R, ev); }
   R.firing = trig && !melee;
   // что видят друзья и аниматор героя
@@ -138,7 +139,7 @@ function sbxOnEvents(R, ev) {
     if (e.e === 'fire') { R.sbCombatT = 1.6; R.sbFired = R.t; if (w.kind === 'rocket') sbxRocketFire(R, e); else sbxShoot(R, e); }
     else if (e.e === 'swing') {
       R.sbCombatT = 1.2; sbxMeleeAssist(R, e.s);
-      var spd = Math.hypot(me.vx, me.vz), up = !e.heavy && spd > 1.2;
+      var spd = hyp(me.vx, me.vz), up = !e.heavy && spd > 1.2;
       me.sbEv.push({ k: 'sw', clip: e.s.clip, sp: e.s.speed, up: up });
       if (vm) vm.swing(e.heavy, e.step < 0 ? 0 : e.step);
       if (!R.solo) netSend({ t: 'rsx', k: 'm', c: e.s.clip, u: up ? 1 : 0 });
@@ -152,7 +153,7 @@ function sbxOnEvents(R, ev) {
 /* ближний бой: доводка корпуса на ближайшего врага впереди */
 function sbxMeleeAssist(R, s) {
   var me = R.me, best = null, bd = s.range + 1.4;
-  (R.foes || []).forEach(function (f) { if (f.st === 'dead') return; var d = Math.hypot(f.x - me.x, f.z - me.z); if (d < bd) { var a = Math.atan2(-(f.x - me.x), -(f.z - me.z)); if (Math.abs(sbxNorm(a - R.footYaw)) < 1.4) { bd = d; best = a; } } });
+  (R.foes || []).forEach(function (f) { if (f.st === 'dead') return; var d = hyp(f.x - me.x, f.z - me.z); if (d < bd) { var a = Math.atan2(-(f.x - me.x), -(f.z - me.z)); if (Math.abs(sbxNorm(a - R.footYaw)) < 1.4) { bd = d; best = a; } } });
   if (best !== null) { me.a = best; if (R.camMode !== 2) R.footYaw += sbxNorm(best - R.footYaw) * 0.35; }
 }
 function sbxMeleeHit(R, e) {

@@ -10,6 +10,7 @@ import { buildCar } from '../oldmodes/runnermodels.js';
 import { FAC_RACE, FMAT, ROOF_M, SIGNM, SIGNS, facCol, facadeGeo } from './facades.js';
 import { rwGroundH, rwInWater, rwNearRound, rwRectHitsRound } from './rwgraph.js';
 import { mergeModel } from '../vehicles/vcmodel.js';
+import { hyp } from '../../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 
 export var BATCH_MATS, BATCH_GEO;
 
@@ -141,7 +142,7 @@ var SPB_IN = { spb: true };
 export function rwInBuilding(x, z, y) { if (RW.spb) { var hb = spbRoofH(RW, x, z); if (hb > 3 && y < hb && y > -0.5) return SPB_IN; } var L = rwQuery(x, z, 0.1, RWQ_B); for (var i = 0; i < L.length; i++) { var c = L[i]; if (c.box && c.h > 3 && x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1 && y < c.h && y > c.y0 - 0.5) return c; } return null; }
 /* видимость по прямой (дома перекрывают) */
 export function rwLOS(x0, y0, z0, x1, y1, z1) {
-  var d = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(d / 3);
+  var d = hyp(x1 - x0, z1 - z0), n = Math.ceil(d / 3);
   for (var k = 1; k < n; k++) { var f = k / n, x = x0 + (x1 - x0) * f, z = z0 + (z1 - z0) * f, y = y0 + (y1 - y0) * f; if (rwInBuilding(x, z, y)) return false; }
   return true;
 }
@@ -173,7 +174,7 @@ export function rwRampMake(x, z, ang, len, w, h, base, col) {
   var shape = new THREE.Shape(); shape.moveTo(-len / 2, 0); shape.lineTo(len / 2, 0); shape.lineTo(len / 2, h); shape.lineTo(-len / 2, 0);
   var geo = new THREE.ExtrudeGeometry(shape, { depth: w, bevelEnabled: false }); geo.translate(0, 0, -w / 2);
   var m = new THREE.Mesh(geo, mat(col || '#f4bd00')); m.rotation.y = Math.atan2(-fz, fx); m.position.set(x, (base || 0) + 0.02, z); m.castShadow = m.receiveShadow = true; RW.scene.add(m);
-  var st = new THREE.Mesh(new THREE.PlaneGeometry(Math.hypot(len, h) * 0.96, w * 0.86), new THREE.MeshBasicMaterial({ map: cachedTex('rampst', function () { return canvasTex(128, 64, function (c) { c.fillStyle = '#f4bd00'; c.fillRect(0, 0, 128, 64); c.fillStyle = '#1d2026'; for (var k = -4; k < 12; k++) { c.beginPath(); c.moveTo(k * 16, 64); c.lineTo(k * 16 + 8, 64); c.lineTo(k * 16 + 40, 0); c.lineTo(k * 16 + 32, 0); c.fill(); } }); }) }));
+  var st = new THREE.Mesh(new THREE.PlaneGeometry(hyp(len, h) * 0.96, w * 0.86), new THREE.MeshBasicMaterial({ map: cachedTex('rampst', function () { return canvasTex(128, 64, function (c) { c.fillStyle = '#f4bd00'; c.fillRect(0, 0, 128, 64); c.fillStyle = '#1d2026'; for (var k = -4; k < 12; k++) { c.beginPath(); c.moveTo(k * 16, 64); c.lineTo(k * 16 + 8, 64); c.lineTo(k * 16 + 40, 0); c.lineTo(k * 16 + 32, 0); c.fill(); } }); }) }));
   var holder = new THREE.Group(); holder.position.set(x, (base || 0) + h / 2 + 0.06, z); holder.rotation.y = Math.atan2(-fz, fx); RW.scene.add(holder);
   var tilt = new THREE.Group(); tilt.rotation.z = Math.atan2(h, len); holder.add(tilt); st.rotation.x = -Math.PI / 2; tilt.add(st);
   RW.ramps.push(r); return r;

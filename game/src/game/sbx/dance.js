@@ -11,6 +11,7 @@ import { RACE } from '../core/race.js';
 import { raceNpcSay } from '../world/peds.js';
 import { pplNpcClip } from '../chars/peopleglue.js';
 import { sbxNorm } from './core.js';
+import { hyp } from '../../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 
 var _dnV;
 
@@ -54,7 +55,7 @@ export function danceHero(R, c, P) {
 /** прохожий рядом с танцором: снимает на телефон, хлопает, подтанцовывает или в ужасе */
 export function danceWatch(R, n, D, dt) {
   for (var k = 0; k < D.length; k++) {
-    var c = D[k], dx = c.x - n.x, dz = c.z - n.z, d = Math.hypot(dx, dz);
+    var c = D[k], dx = c.x - n.x, dz = c.z - n.z, d = hyp(dx, dz);
     if (Math.random() < watchChance(d, dt)) {
       n.st = 'stand'; n.t = 6 + Math.random() * 9; n.yaw = Math.atan2(-dx, -dz);
       pplNpcClip(n, d < 5 && Math.random() < 0.3 ? 'scared' : pick(WATCH_CLIPS));
@@ -72,11 +73,11 @@ export function danceBot(R, b, dt, fight) {
     if (fight || b.danceT <= 0 || (b.jy !== undefined && b.jy !== false)) { b.dance = null; if (DANCE_SET[h.fullName] && !h.fullOut) h.release(0.3); return false; }
     if (h.fullName !== b.dance || h.fullOut) h.play(b.dance, { fade: 0.35 });
     b.vx = b.vz = 0;
-    if (Math.hypot(me.x - b.x, me.z - b.z) < 40) b.a += sbxNorm(Math.atan2(-(me.x - b.x), -(me.z - b.z)) - b.a) * Math.min(1, dt * 3);
+    if (hyp(me.x - b.x, me.z - b.z) < 40) b.a += sbxNorm(Math.atan2(-(me.x - b.x), -(me.z - b.z)) - b.a) * Math.min(1, dt * 3);
     return true;
   }
   if (fight) return false;
-  var dm = Math.hypot(me.x - b.x, me.z - b.z);
+  var dm = hyp(me.x - b.x, me.z - b.z);
   if ((me.dance && dm < 35 && Math.random() < dt * 0.5) || Math.random() < dt * 0.002) {
     b.dance = me.dance && Math.random() < 0.5 ? me.dance : pick(DANCES).id; b.danceT = 7 + Math.random() * 9;
     if (dm < 70) R.toast(b.nick + ' ' + pick(['ПОДХВАТЫВАЕТ', 'ТОЖЕ УМЕЕТ', 'ВРЫВАЕТСЯ В ТАНЕЦ', 'НЕ ВЫДЕРЖАЛ']), '#ff5fd2');
@@ -90,11 +91,11 @@ export function danceTick(R, dt) {
   if (me.dance) { me.danceT = (me.danceT || 0) + dt; var dd = DANCES[danceIdx(me.dance)]; if (dd) { key = dd.song; vol = 1; } }
   else {
     var best = 32, who = null, cp = R.cam.position;
-    R.list.forEach(function (c) { if (c === me || !c.foot || !c.dance) return; var d = Math.hypot(c.x - cp.x, c.z - cp.z); if (d < best) { best = d; who = c; } });
-    (R.sbBots || []).forEach(function (b) { if (!b.dance || b.dead) return; var d = Math.hypot(b.x - cp.x, b.z - cp.z); if (d < best) { best = d; who = b; } });
+    R.list.forEach(function (c) { if (c === me || !c.foot || !c.dance) return; var d = hyp(c.x - cp.x, c.z - cp.z); if (d < best) { best = d; who = c; } });
+    (R.sbBots || []).forEach(function (b) { if (!b.dance || b.dead) return; var d = hyp(b.x - cp.x, b.z - cp.z); if (d < best) { best = d; who = b; } });
     if (who) {
       var w = DANCES[danceIdx(who.dance)]; key = w ? w.song : null; vol = clamp(1 - best / 32, 0, 1) * 0.75;
-      _dnV.set(1, 0, 0).applyQuaternion(R.cam.quaternion); var dx = who.x - cp.x, dz = who.z - cp.z, l = Math.hypot(dx, dz) || 1; pan = clamp((dx * _dnV.x + dz * _dnV.z) / l, -1, 1) * 0.7;
+      _dnV.set(1, 0, 0).applyQuaternion(R.cam.quaternion); var dx = who.x - cp.x, dz = who.z - cp.z, l = hyp(dx, dz) || 1; pan = clamp((dx * _dnV.x + dz * _dnV.z) / l, -1, 1) * 0.7;
     }
   }
   R.dnK = (R.dnK || 0) + ((key ? vol : 0) - (R.dnK || 0)) * Math.min(1, dt * 2.5);

@@ -4,6 +4,7 @@
 
 /* ---------- клиенты ---------- */
 // c - условие, которое клиент любит ставить (иногда ставит другое или никакого), it - что везём, если хрупкое
+import { hyp } from '../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 export const CLIENTS = [
   { n: 'Бабушка Зина', p: ['Внучок, там соленья, не тряси!', 'Пирожок дам, только довези'], c: 'fragile', it: 'банка огурцов' },
   { n: 'Студент Миша', p: ['Скину на карту... со стипендии', 'Срочно, у меня сессия!'], c: 'hot' },
@@ -84,7 +85,7 @@ export function makeOrder(o) {
   const ph = C.p[Math.floor(h01(spot, seq + 101) * C.p.length)];
   let cond = o.cond !== undefined ? o.cond : '';
   if (o.cond === undefined) { const r = h01(spot, seq * 7 + 3); cond = r < 0.45 ? C.c : (r < 0.62 ? ['fragile', 'notail', 'hot', 'style'][Math.floor(h01(spot, seq + 9) * 4)] : ''); }
-  const d = Math.hypot(o.x - o.fx, o.z - o.fz);
+  const d = hyp(o.x - o.fx, o.z - o.fz);
   const it = cond === 'fragile' ? (C.c === 'fragile' && C.it ? C.it : FRAGILE[Math.floor(h01(spot, seq + 23) * FRAGILE.length)]) : '';
   return {
     spot: spot, seq: seq, ci: ci, who: C.n, phrase: ph, addr: address(o.street, spot), cond: cond, item: it,

@@ -4,6 +4,7 @@ import { spbInWater, spbBase, spbRoofH } from '../../world/spb.js';
 import { spanGround } from '../../world/bridges.js';
 import { clamp } from '../state.js';
 import { RW, RWQ_G, rwQuery, rwSegHit } from './rw.js';
+import { hyp } from '../../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 
 /* ---------- вода и земля ---------- */
 export function rwCoast(z) { return -335 + 8 * Math.sin(z * 0.035) + 5 * Math.sin(z * 0.011 + 1); }
@@ -14,7 +15,7 @@ export function rwInWater(x, z) {
   for (i = 0; i < RW.piers.length; i++) { var p = RW.piers[i]; if (x > p.x0 && x < p.x1 && Math.abs(z - p.z) < p.w / 2) return false; }
   if (x < rwCoast(z)) return true;
   if (Math.abs(z) < RW.CW && x < RW.canalEnd) { for (i = 0; i < RW.bridges.length; i++) if (Math.abs(x - RW.bridges[i].x) < RW.bridges[i].w / 2) return false; return true; }
-  for (i = 0; i < RW.lakes.length; i++) { var L = RW.lakes[i], dx = (x - L.x) / L.rx, dz = (z - L.z) / L.rz; if (dx * dx + dz * dz < 1) return !(L.isl && Math.hypot(x - L.x, z - L.z) < L.isl); }
+  for (i = 0; i < RW.lakes.length; i++) { var L = RW.lakes[i], dx = (x - L.x) / L.rx, dz = (z - L.z) / L.rz; if (dx * dx + dz * dz < 1) return !(L.isl && hyp(x - L.x, z - L.z) < L.isl); }
   return false;
 }
 /** Уровень земли без построек и трамплинов: в Петербурге тротуар выше проезжей части на бордюр. */
@@ -37,8 +38,8 @@ export function rwGroundH(x, z, y) {
 }
 export function rwBridgeClosed() { return false; }
 export function rwBridgeAngle() { return 0; }
-export function rwNearRound(x, z, r) { for (var i = 0; i < RW.rounds.length; i++) if (Math.hypot(x - RW.rounds[i].x, z - RW.rounds[i].z) < r) return RW.rounds[i]; return null; }
-export function rwRectHitsRound(x0, z0, x1, z1, r) { for (var i = 0; i < RW.rounds.length; i++) { var R = RW.rounds[i], qx = clamp(R.x, x0, x1), qz = clamp(R.z, z0, z1); if (Math.hypot(R.x - qx, R.z - qz) < r) return true; } return false; }
+export function rwNearRound(x, z, r) { for (var i = 0; i < RW.rounds.length; i++) if (hyp(x - RW.rounds[i].x, z - RW.rounds[i].z) < r) return RW.rounds[i]; return null; }
+export function rwRectHitsRound(x0, z0, x1, z1, r) { for (var i = 0; i < RW.rounds.length; i++) { var R = RW.rounds[i], qx = clamp(R.x, x0, x1), qz = clamp(R.z, z0, z1); if (hyp(R.x - qx, R.z - qz) < r) return true; } return false; }
 function rwIsRoundNode() { return false; }
 /* совместимость со старой сеткой */
 function rwLX(i) { return RW.GX[clamp(i, 0, RW.GX.length - 1)]; }
@@ -51,7 +52,7 @@ function rwLoopR(a) { return 85 + 20 * Math.sin(4 * a); }
 function rwNormA(a) { a %= Math.PI * 2; if (a < 0) a += Math.PI * 2; return a; }
 function rwDensify(P, closed, step) {
   var out = [], n = P.length, m = closed ? n : n - 1;
-  for (var i = 0; i < m; i++) { var a = P[i], b = P[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]), k = Math.max(1, Math.ceil(L / step)); for (var s = 0; s < k; s++) out.push([a[0] + (b[0] - a[0]) * s / k, a[1] + (b[1] - a[1]) * s / k]); }
+  for (var i = 0; i < m; i++) { var a = P[i], b = P[(i + 1) % n], L = hyp(b[0] - a[0], b[1] - a[1]), k = Math.max(1, Math.ceil(L / step)); for (var s = 0; s < k; s++) out.push([a[0] + (b[0] - a[0]) * s / k, a[1] + (b[1] - a[1]) * s / k]); }
   if (!closed) out.push(P[n - 1]);
   return out;
 }
@@ -122,7 +123,7 @@ export function rwBuildGraph() {
 }
 export function rwJuncNear(x, z, pad) {
   var cx = Math.floor(x / 32), cz = Math.floor(z / 32);
-  for (var i = cx - 1; i <= cx + 1; i++) for (var j = cz - 1; j <= cz + 1; j++) { var L = RW.jgrid[i + ',' + j]; if (L) for (var q = 0; q < L.length; q++) { var J = L[q]; if (Math.hypot(J.x - x, J.z - z) < J.w / 2 + pad) return true; } }
+  for (var i = cx - 1; i <= cx + 1; i++) for (var j = cz - 1; j <= cz + 1; j++) { var L = RW.jgrid[i + ',' + j]; if (L) for (var q = 0; q < L.length; q++) { var J = L[q]; if (hyp(J.x - x, J.z - z) < J.w / 2 + pad) return true; } }
   return false;
 }
 export function rwEdgeW(a, b) { var w = RW.ew && RW.ew.get(a < b ? a * 1e6 + b : b * 1e6 + a); return w || Math.min(RW.gv[a].w, RW.gv[b].w); }
@@ -134,7 +135,7 @@ export function tlNow() { return performance.now() / 1000 + TL.off; }
 export function tlPhase() { return tlNow() % 34; }
 export function rwVertsNear(x, z, rad) {
   var out = [], V = RW.gv;
-  for (var i = Math.floor((x - rad) / 64); i <= Math.floor((x + rad) / 64); i++) for (var j = Math.floor((z - rad) / 64); j <= Math.floor((z + rad) / 64); j++) { var L = RW.vgrid[i + ',' + j]; if (L) for (var q = 0; q < L.length; q++) { var v = V[L[q]]; if (Math.hypot(v.x - x, v.z - z) <= rad) out.push(L[q]); } }
+  for (var i = Math.floor((x - rad) / 64); i <= Math.floor((x + rad) / 64); i++) for (var j = Math.floor((z - rad) / 64); j <= Math.floor((z + rad) / 64); j++) { var L = RW.vgrid[i + ',' + j]; if (L) for (var q = 0; q < L.length; q++) { var v = V[L[q]]; if (hyp(v.x - x, v.z - z) <= rad) out.push(L[q]); } }
   return out;
 }
 /* проезды (во дворах, вдоль домов) - не в графе, но фонари и деревья на них не ставим */
@@ -142,12 +143,12 @@ export function rwMinorNear(x, z, pad) {
   var S = RW.spb; if (!S) return false;
   if (!S.mg) { S.mg = {}; S.minor.concat(S.ped).forEach(function (r) { for (var i = 0; i < r.pts.length - 1; i++) { var a = r.pts[i], b = r.pts[i + 1], sg = [a[0], a[1], b[0], b[1], r.w / 2]; for (var gx = Math.floor((Math.min(a[0], b[0]) - 8) / 32); gx <= Math.floor((Math.max(a[0], b[0]) + 8) / 32); gx++) for (var gz = Math.floor((Math.min(a[1], b[1]) - 8) / 32); gz <= Math.floor((Math.max(a[1], b[1]) + 8) / 32); gz++) (S.mg[gx + ',' + gz] = S.mg[gx + ',' + gz] || []).push(sg); } }); }
   var L = S.mg[Math.floor(x / 32) + ',' + Math.floor(z / 32)]; if (!L) return false;
-  for (var i = 0; i < L.length; i++) { var g = L[i], dx = g[2] - g[0], dz = g[3] - g[1], L2 = dx * dx + dz * dz, t = L2 > 0 ? clamp(((x - g[0]) * dx + (z - g[1]) * dz) / L2, 0, 1) : 0; if (Math.hypot(x - g[0] - dx * t, z - g[1] - dz * t) < g[4] + pad) return true; }
+  for (var i = 0; i < L.length; i++) { var g = L[i], dx = g[2] - g[0], dz = g[3] - g[1], L2 = dx * dx + dz * dz, t = L2 > 0 ? clamp(((x - g[0]) * dx + (z - g[1]) * dz) / L2, 0, 1) : 0; if (hyp(x - g[0] - dx * t, z - g[1] - dz * t) < g[4] + pad) return true; }
   return false;
 }
 export function rwSegDist(s, x, z) {
   var dx = s.bx - s.ax, dz = s.bz - s.az, L2 = dx * dx + dz * dz, t = L2 > 0 ? clamp(((x - s.ax) * dx + (z - s.az) * dz) / L2, 0, 1) : 0;
-  return Math.hypot(x - s.ax - dx * t, z - s.az - dz * t);
+  return hyp(x - s.ax - dx * t, z - s.az - dz * t);
 }
 /* расстояние от точки до края ближайшей дороги (<0 - на дороге) */
 export function rwRoadDist(x, z) {
@@ -174,12 +175,12 @@ export function rwNearV(x, z, filt) {
 }
 /* нет ли на прямой воды и стен (для ботов) */
 export function rwClear(x0, z0, x1, z1) {
-  var d = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(d / 3);
+  var d = hyp(x1 - x0, z1 - z0), n = Math.ceil(d / 3);
   for (var k = 1; k <= n; k++) {
     var f = k / n, x = x0 + (x1 - x0) * f, z = z0 + (z1 - z0) * f;
     if (rwInWater(x, z) || (RW.spb && spbRoofH(RW, x, z) > 1.2)) return false;
     var L = rwQuery(x, z, 1.8);
-    for (var i = 0; i < L.length; i++) { var c = L[i]; if ((c.y0 || 0) > 1.5 || (c.h || 99) < 1.2) continue; if (c.box ? (x > c.x0 - 1.8 && x < c.x1 + 1.8 && z > c.z0 - 1.8 && z < c.z1 + 1.8) : (c.seg ? rwSegHit(c, x, z, 1.8) : Math.hypot(x - c.x, z - c.z) < c.r + 1.8)) return false; }
+    for (var i = 0; i < L.length; i++) { var c = L[i]; if ((c.y0 || 0) > 1.5 || (c.h || 99) < 1.2) continue; if (c.box ? (x > c.x0 - 1.8 && x < c.x1 + 1.8 && z > c.z0 - 1.8 && z < c.z1 + 1.8) : (c.seg ? rwSegHit(c, x, z, 1.8) : hyp(x - c.x, z - c.z) < c.r + 1.8)) return false; }
   }
   return true;
 }

@@ -6,6 +6,7 @@ import { clamp } from '../state.js';
 import { rwLOS } from '../world/rw.js';
 import { SBX } from './core.js';
 import { SBX_V2, sbxTrace } from './shoot.js';
+import { hyp } from '../../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 
 var SBX_P;
 export function sbxDraw(R, rdt) {
@@ -16,18 +17,18 @@ export function sbxDraw(R, rdt) {
   var proj = function (x, y, z) { SBX_P.set(x, y, z).project(cam); return [(SBX_P.x + 1) * W2, (1 - SBX_P.y) * H2, SBX_P.z < 1 && SBX_P.z > -1]; };
   // прицел: раскрытие по разбросу, красный - если враг в центре
   if (me.foot && A) {
-    var sp = A.spreadNow(Math.hypot(me.vx, me.vz) > 1.2, R.aimHeld || R.camMode === 2), px = Math.tan(sp) / Math.tan(cam.fov * Math.PI / 360) * H2;
+    var sp = A.spreadNow(hyp(me.vx, me.vz) > 1.2, R.aimHeld || R.camMode === 2), px = Math.tan(sp) / Math.tan(cam.fov * Math.PI / 360) * H2;
     var onFoe = false; if (A.w.kind !== 'melee') { var d = cam.getWorldDirection(SBX_V2); var h = sbxAimCache(R, d); onFoe = h === 'foe'; }
     H.crosshair(4 + px, A.w.kind === 'melee' ? 'melee' : (onFoe ? 'gun foe' : 'gun'));
   }
   // полоски жизни: враги в бою или раненые, друзья и боты - всегда (ближе 70 м)
   H.begin();
   var cp = cam.position, n = 0, Q = [], placed = [];
-  var bar = function (x, y, z, hp, ar, name, type, col, force) { var d = Math.hypot(x - cp.x, z - cp.z); if (d <= 70) Q.push([d, x, y, z, hp, ar, name, type, col, force]); };
+  var bar = function (x, y, z, hp, ar, name, type, col, force) { var d = hyp(x - cp.x, z - cp.z); if (d <= 70) Q.push([d, x, y, z, hp, ar, name, type, col, force]); };
   (R.foes || []).forEach(function (f) {
     if (f.st === 'dead') return;
     var show = f.hostile || f.showBar > 0 || f.hp < f.hp0; if (!show) return;
-    if (Math.hypot(f.x - cp.x, f.z - cp.z) > 15 && !rwLOS(cp.x, cp.y, cp.z, f.x, f.y + 1.9, f.z)) return;
+    if (hyp(f.x - cp.x, f.z - cp.z) > 15 && !rwLOS(cp.x, cp.y, cp.z, f.x, f.y + 1.9, f.z)) return;
     bar(f.x, f.y + (f.crouch ? 1.5 : 2.05), f.z, f.hp / f.hp0, f.armor0 ? f.armor / f.armor0 : 0, f.name, f.T.name, f.T.color);
   });
   for (var id in R.pfoes) { var q = R.pfoes[id]; if (!q.dead && q.hb) bar(q.x, q.y + 2.05, q.z, q.hp, 0, q.nm || '', q.tn || '', q.col || '#ff5a5f'); }
@@ -47,7 +48,7 @@ export function sbxDraw(R, rdt) {
 }
 function sbxAimCache(R, d) {
   var t = performance.now(); if (R._aimC && t - R._aimC.t < 90) return R._aimC.k;
-  var me = R.me, cp = R.cam.position, t0 = R.camMode === 2 ? 0.3 : Math.max(0.5, Math.hypot(cp.x - me.x, cp.z - me.z) + 0.4);
+  var me = R.me, cp = R.cam.position, t0 = R.camMode === 2 ? 0.3 : Math.max(0.5, hyp(cp.x - me.x, cp.z - me.z) + 0.4);
   var h = sbxTrace(R, cp.x, cp.y, cp.z, d.x, d.y, d.z, t0, R.ars.w.range || 100);
   R._aimC = { t: t, k: h.k === 'foe' || h.k === 'pf' ? 'foe' : h.k }; return R._aimC.k;
 }

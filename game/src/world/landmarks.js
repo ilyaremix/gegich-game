@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { ornamentAtlas, ORN } from '../render/ornament.js';
 import { floodPatch } from '../render/ground.js';
+import { hyp } from '../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 
 const LAT0 = 59.94396, LON0 = 30.34082, KX = 111320 * Math.cos(LAT0 * Math.PI / 180), KZ = 110574;
 /** Широта/долгота -> координаты карты (x - восток, z - юг). */
@@ -89,7 +90,7 @@ function starGeo(R, r, d) {
 }
 /** Полумесяц рогами вверх (в плоскости XY). */
 function crescentGeo(R, d) {
-  const P = [], a0 = 0.75, cx = 0.35 * R, ex = Math.cos(a0) * R - cx, ey = Math.sin(a0) * R, rho = Math.hypot(ex, ey), f0 = Math.atan2(ey, ex);
+  const P = [], a0 = 0.75, cx = 0.35 * R, ex = Math.cos(a0) * R - cx, ey = Math.sin(a0) * R, rho = hyp(ex, ey), f0 = Math.atan2(ey, ex);
   for (let i = 0; i <= 16; i++) { const a = a0 + (2 * Math.PI - 2 * a0) * i / 16; P.push(V2(Math.cos(a) * R, Math.sin(a) * R)); }
   for (let i = 15; i >= 1; i--) { const f = f0 + (2 * Math.PI - 2 * f0) * i / 16; P.push(V2(cx + Math.cos(f) * rho, Math.sin(f) * rho)); }
   const g = new THREE.ExtrudeGeometry(new THREE.Shape(P.map(function (p) { return V2(-p.y, p.x); })), { depth: d, bevelEnabled: false }); g.translate(0, 0, -d / 2); return g;
@@ -257,10 +258,10 @@ export function buildLandmarks(X) {
   const kz = byName['Казанский собор'];
   if (kz) {
     const ring = kz.rings[0], c0 = cen(ring);
-    let dc = c0, bd = 1e9; S.parts.forEach(function (p) { if (p.r !== 1) return; const c = cen(p.rings[0]), d = Math.hypot(c[0] - c0[0], c[1] - c0[1]); if (d < 110 && d < bd) { bd = d; dc = c; } });
+    let dc = c0, bd = 1e9; S.parts.forEach(function (p) { if (p.r !== 1) return; const c = cen(p.rings[0]), d = hyp(c[0] - c0[0], c[1] - c0[1]); if (d < 110 && d < bd) { bd = d; dc = c; } });
     // ось - вдоль Невского; корпус - по ту сторону прямой в 18 м от купола к Невскому
     let ux = 0.968, uz = 0.25, best = 1e9;
-    RW.roads.forEach(function (r) { if (r.name !== 'Невский проспект') return; for (let i = 0; i < r.pts.length - 1; i++) { const a = r.pts[i], b = r.pts[i + 1], mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, d = Math.hypot(mx - dc[0], mz - dc[1]); if (d < best) { best = d; const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; ux = (b[0] - a[0]) / L; uz = (b[1] - a[1]) / L; } } });
+    RW.roads.forEach(function (r) { if (r.name !== 'Невский проспект') return; for (let i = 0; i < r.pts.length - 1; i++) { const a = r.pts[i], b = r.pts[i + 1], mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, d = hyp(mx - dc[0], mz - dc[1]); if (d < best) { best = d; const L = hyp(b[0] - a[0], b[1] - a[1]) || 1; ux = (b[0] - a[0]) / L; uz = (b[1] - a[1]) / L; } } });
     if (ux < 0) { ux = -ux; uz = -uz; }
     let nx = -uz, nz = ux; const nv = RW.roads.filter(function (r) { return r.name === 'Невский проспект'; });
     if (nv.length) { const p = nv[0].pts[0]; if ((p[0] - dc[0]) * nx + (p[1] - dc[1]) * nz > 0) { nx = -nx; nz = -nz; } } // нормаль - от Невского к корпусу
@@ -284,7 +285,7 @@ export function buildLandmarks(X) {
       const sa = (e.ax - ox) * nx + (e.az - oz) * nz, sb = (e.bx - ox) * nx + (e.bz - oz) * nz;
       if (sa >= 0 && sb >= 0) return; // ребро корпуса
       let t0 = 0, t1 = 1; if (sa >= 0) t0 = sa / (sa - sb); else if (sb >= 0) t1 = sa / (sa - sb);
-      const ax = e.ax + (e.bx - e.ax) * t0, az = e.az + (e.bz - e.az) * t0, bx2 = e.ax + (e.bx - e.ax) * t1, bz2 = e.az + (e.bz - e.az) * t1, L = Math.hypot(bx2 - ax, bz2 - az);
+      const ax = e.ax + (e.bx - e.ax) * t0, az = e.az + (e.bz - e.az) * t0, bx2 = e.ax + (e.bx - e.ax) * t1, bz2 = e.az + (e.bz - e.az) * t1, L = hyp(bx2 - ax, bz2 - az);
       if (L < 1.5) return;
       const ix = -e.nx * 0.9, iz = -e.nz * 0.9, ang = -Math.atan2(bz2 - az, bx2 - ax), n = Math.max(1, Math.round(L / 3.3)), mx = (ax + bx2) / 2 + ix, mz = (az + bz2) / 2 + iz;
       for (let k = 0; k <= n; k++) {
@@ -305,8 +306,8 @@ export function buildLandmarks(X) {
     const ring = sg.rings[0], c = cen(ring), kb = bridge('Казанский мост');
     let tx = c[0] + 20, tz = c[1] + 20;
     if (kb.length) { let x = 0, z = 0, n = 0; kb.forEach(function (r) { r.pts.forEach(function (p) { x += p[0]; z += p[1]; n++; }); }); tx = x / n; tz = z / n; }
-    let corner = ring[0], cd = 1e9; ring.forEach(function (p) { const d = Math.hypot(p[0] - tx, p[1] - tz); if (d < cd) { cd = d; corner = p; } });
-    const dx = c[0] - corner[0], dz = c[1] - corner[1], dl = Math.hypot(dx, dz) || 1, x = corner[0] + dx / dl * 5.5, z = corner[1] + dz / dl * 5.5;
+    let corner = ring[0], cd = 1e9; ring.forEach(function (p) { const d = hyp(p[0] - tx, p[1] - tz); if (d < cd) { cd = d; corner = p; } });
+    const dx = c[0] - corner[0], dz = c[1] - corner[1], dl = hyp(dx, dz) || 1, x = corner[0] + dx / dl * 5.5, z = corner[1] + dz / dl * 5.5;
     const plaster = ST('#d8cfbf'), patina = BZ('#5f9482');
     add('pw#d8cfbf', plaster, new THREE.CylinderGeometry(4.6, 4.6, 32, 8, 1, true), x, 16, z);
     for (let k = 0; k < 8; k++) { // восемь граней башни: арочные окна по этажам, карниз
@@ -412,7 +413,7 @@ export function buildLandmarks(X) {
   const pp = byName['Петропавловский собор'];
   if (pp) {
     const c0 = cen(pp.rings[0]); let tw = null, th = 0;
-    S.parts.forEach(function (p) { const c = cen(p.rings[0]); if (Math.hypot(c[0] - c0[0], c[1] - c0[1]) < 60 && (p.h || 0) > th) { th = p.h; tw = c; } });
+    S.parts.forEach(function (p) { const c = cen(p.rings[0]); if (hyp(c[0] - c0[0], c[1] - c0[1]) < 60 && (p.h || 0) > th) { th = p.h; tw = c; } });
     const c = tw || c0, y0 = th || 24, wl = ST('#efe2b0');
     add('pw#efe2b0', wl, new THREE.BoxGeometry(9, 12, 9), c[0], y0 + 6, c[1]);
     add('pw#efe2b0', wl, new THREE.BoxGeometry(6.5, 9, 6.5), c[0], y0 + 16.5, c[1]);
@@ -753,13 +754,13 @@ export function buildLandmarks(X) {
     };
     const F = face(fe), B = face(be);
     // проход: ось от фасада к фасаду; стены по краям проёма и свод - смотрят внутрь
-    const ax = F.mx, az = F.mz, bx2 = B.mx, bz2 = B.mz, d = Math.hypot(bx2 - ax, bz2 - az), dx = (bx2 - ax) / d, dz = (bz2 - az) / d, sx = -dz, sz = dx;
+    const ax = F.mx, az = F.mz, bx2 = B.mx, bz2 = B.mz, d = hyp(bx2 - ax, bz2 - az), dx = (bx2 - ax) / d, dz = (bz2 - az) / d, sx = -dz, sz = dx;
     const P = [], NN = [], I = [], quad = function (p0, p1, p2, p3, n) { const o = P.length / 3; [p0, p1, p2, p3].forEach(function (q) { P.push(q[0], q[1], q[2]); NN.push(n[0], n[1], n[2]); }); I.push(o, o + 1, o + 2, o, o + 2, o + 3); };
     const pt = function (s, y, t) { return [ax + sx * s + dx * t, by + y, az + sz * s + dz * t]; };
     const ring = []; ring.push([-R0, 0]); for (let k = 0; k <= N; k++) { const a = Math.PI - Math.PI * k / N; ring.push([Math.cos(a) * R0, ys + Math.sin(a) * R0]); } ring.push([R0, 0]);
     for (let k = 0; k + 1 < ring.length; k++) {
       const a = ring[k], b = ring[k + 1], mxs = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
-      let nx2 = -(b[1] - a[1]), ny2 = b[0] - a[0]; const nl = Math.hypot(nx2, ny2) || 1; nx2 /= nl; ny2 /= nl; // нормаль внутрь прохода
+      let nx2 = -(b[1] - a[1]), ny2 = b[0] - a[0]; const nl = hyp(nx2, ny2) || 1; nx2 /= nl; ny2 /= nl; // нормаль внутрь прохода
       if (nx2 * -mxs + ny2 * (ys - my) < 0) { nx2 = -nx2; ny2 = -ny2; }
       const n = [sx * nx2, ny2, sz * nx2];
       // обход против часовой при взгляде изнутри
@@ -778,11 +779,11 @@ export function buildLandmarks(X) {
   if (arch) {
     const ac = cen(arch.rings[0]);
     S.b.forEach(function (o) {
-      if (!(o.n && /Главн(ый|ого) штаб/.test(o.n)) && !(o.k === 'government' && Math.hypot(cen(o.rings[0])[0] - ac[0], cen(o.rings[0])[1] - ac[1]) < 260)) return;
+      if (!(o.n && /Главн(ый|ого) штаб/.test(o.n)) && !(o.k === 'government' && hyp(cen(o.rings[0])[0] - ac[0], cen(o.rings[0])[1] - ac[1]) < 260)) return;
       o.c = '#e8c46e'; o.rc = '#6a6158'; o.h = Math.max(o.h || 0, 22);
     });
     const H = arch.h = 26, by = X.base(ac[0], ac[1]), E = X.outEdges([arch.rings[0]]), tgt = col ? [col.x, col.z] : [ac[0] - 60, ac[1] - 60];
-    let fe = null, fs = -1e9; E.forEach(function (e) { const mx = (e.ax + e.bx) / 2, mz = (e.az + e.bz) / 2, d = Math.hypot(tgt[0] - mx, tgt[1] - mz), s = ((tgt[0] - mx) * e.nx + (tgt[1] - mz) * e.nz) / d * Math.min(e.L, 24); if (s > fs) { fs = s; fe = e; } });
+    let fe = null, fs = -1e9; E.forEach(function (e) { const mx = (e.ax + e.bx) / 2, mz = (e.az + e.bz) / 2, d = hyp(tgt[0] - mx, tgt[1] - mz), s = ((tgt[0] - mx) * e.nx + (tgt[1] - mz) * e.nz) / d * Math.min(e.L, 24); if (s > fs) { fs = s; fe = e; } });
     let be = null, bs = 1e9; E.forEach(function (e) { const s = e.nx * fe.nx + e.nz * fe.nz; if (s < bs) { bs = s; be = e; } });
     const YEL = ST('#e8c46e');
     archPassage(fe, be, by, arch.m || 6.8, YEL, ST('#b59a5a'));
@@ -905,7 +906,7 @@ export function buildLandmarks(X) {
     // портал (пештак) - к Кронверкскому проспекту
     const kp = RW.roads.filter(function (r) { return r.name === 'Кронверкский проспект'; }), rp = X.roadPoint ? X.roadPoint(kp.length ? kp : RW.roads, c[0], c[1]) : null;
     let pe = E[0], ps = -1e9;
-    if (rp) E.forEach(function (e) { const mx = (e.ax + e.bx) / 2, mz = (e.az + e.bz) / 2, d = Math.hypot(rp.x - mx, rp.z - mz) || 1, s = ((rp.x - mx) * e.nx + (rp.z - mz) * e.nz) / d + Math.min(e.L, 20) * 0.01; if (s > ps) { ps = s; pe = e; } });
+    if (rp) E.forEach(function (e) { const mx = (e.ax + e.bx) / 2, mz = (e.az + e.bz) / 2, d = hyp(rp.x - mx, rp.z - mz) || 1, s = ((rp.x - mx) * e.nx + (rp.z - mz) * e.nz) / d + Math.min(e.L, 20) * 0.01; if (s > ps) { ps = s; pe = e; } });
     { const e = pe, mx = (e.ax + e.bx) / 2 + e.nx * 1.6, mz = (e.az + e.bz) / 2 + e.nz * 1.6, ry = Math.atan2(e.nx, e.nz), ang = -Math.atan2(e.bz - e.az, e.bx - e.ax), PW = Math.min(16, e.L * 0.7);
       chA('lmmq', GRY, K.unitBox, mx, mz, X.boxM(mx, by + 13, mz, ang, PW, 26, 3.2));
       chA('lmmq', TURQ, K.unitBox, mx, mz, X.boxM(mx + e.nx * 1.62, by + 13.5, mz + e.nz * 1.62, ang, PW - 1.6, 23, 0.06));
@@ -971,7 +972,7 @@ export function buildLandmarks(X) {
   /* --- памятники (OSM: статуи, бюсты, скульптуры): гранитный постамент и бронзовая фигура лицом к улице --- */
   const PG = PO('#6e5f59');
   (S.st || []).forEach(function (o) {
-    if (o.t === 'f' || (col && Math.hypot(o.x - col.x, o.z - col.z) < 8)) return;
+    if (o.t === 'f' || (col && hyp(o.x - col.x, o.z - col.z) < 8)) return;
     const n = o.n || '', by = X.base(o.x, o.z), ry = face(o.x, o.z);
     const big = /Екатерин/.test(n), eq = /^Пётр I$|Александру III/.test(n), car = /броневик/.test(n);
     let ph = o.t === 'b' ? 1.7 : (o.t === 'c' ? 0.45 : 2.6), fs = o.t === 'b' ? 1.25 : (o.t === 'c' ? 1.0 : 1.55);
@@ -1030,7 +1031,7 @@ export function buildLandmarks(X) {
   if (an.length) {
     const P = []; an.forEach(function (r) { P.push(r.pts[0], r.pts[r.pts.length - 1]); });
     const c = cen(P); let a = P[0], b = P[1], md = 0;
-    P.forEach(function (p) { P.forEach(function (q) { const d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d > md) { md = d; a = p; b = q; } }); });
+    P.forEach(function (p) { P.forEach(function (q) { const d = hyp(p[0] - q[0], p[1] - q[1]); if (d > md) { md = d; a = p; b = q; } }); });
     const ux = (b[0] - a[0]) / md, uz = (b[1] - a[1]) / md, w = Math.max.apply(null, an.map(function (r) { return r.w; }));
     let span = 0; an.forEach(function (r) { r.pts.forEach(function (p) { span = Math.max(span, Math.abs((p[0] - c[0]) * -uz + (p[1] - c[1]) * ux)); }); });
     const half = md / 2 + 2, side = span + w / 2 + 1.8;

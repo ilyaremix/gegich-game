@@ -14,6 +14,7 @@
 //   Cine     - режиссёр: ракурсы на прыжках, тараном снесённой патрульной, взрыве ядерки, своей разбитой машине,
 //              облёт в конце гонки; замедление в эпичные моменты (только в соло - в онлайне время общее).
 import * as THREE from 'three';
+import { hyp, hyp3 } from '../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const TAU = Math.PI * 2;
@@ -49,7 +50,7 @@ export function smooth01(x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }
 
 /** Свободная доля отрезка от (x0..) до (x1..): 1 - дома нет, 0.4 - дом с 40% длины. Шаг ~0,5 м. */
 export function probe(W, x0, y0, z0, x1, y1, z1, step) {
-  const d = Math.hypot(x1 - x0, y1 - y0, z1 - z0), n = Math.max(2, Math.ceil(d / (step || 0.5)));
+  const d = hyp3(x1 - x0, y1 - y0, z1 - z0), n = Math.max(2, Math.ceil(d / (step || 0.5)));
   for (let i = 1; i <= n; i++) {
     const f = i / n;
     if (W.blocked(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, z0 + (z1 - z0) * f)) return (i - 1) / n;
@@ -61,7 +62,7 @@ export function probe(W, x0, y0, z0, x1, y1, z1, step) {
 export function pullIn(W, px, py, pz, P, margin) {
   const f = probe(W, px, py, pz, P.x, P.y, P.z, 0.4);
   if (f >= 1) return 1;
-  const L = Math.hypot(P.x - px, P.y - py, P.z - pz), k = Math.max(0.04, f - (margin || 0.4) / Math.max(0.5, L));
+  const L = hyp3(P.x - px, P.y - py, P.z - pz), k = Math.max(0.04, f - (margin || 0.4) / Math.max(0.5, L));
   P.set(px + (P.x - px) * k, py + (P.y - py) * k, pz + (P.z - pz) * k);
   return k;
 }
@@ -89,7 +90,7 @@ export class ChaseRig {
    * o: mode (0 - обычная, 1 - дальняя), zoom, yaw, pitch (смещения от пальца/мыши), bigL, bigH (длинные и высокие машины), t
    */
   update(car, o, dt) {
-    const W = this.W, sp = Math.hypot(car.vx, car.vz), bigL = o.bigL || 0, bigH = o.bigH || 0, first = !this.ok;
+    const W = this.W, sp = hyp(car.vx, car.vz), bigL = o.bigL || 0, bigH = o.bigH || 0, first = !this.ok;
     // направление: вдоль кузова, в заносе - наполовину вдоль скорости (видно, как машину несёт боком)
     const dr = sp > 6 && (car.vF || 0) > 3 && !car.air ? clamp(car.beta || 0, -0.8, 0.8) * 0.55 : 0;
     if (first) { this.yaw.x = car.a - dr; this.yaw.v = 0; this.len.x = 1; this.len.v = 0; this.dy.x = this.dp.x = this.dy.v = this.dp.v = 0; this.roll.x = this.roll.v = 0; }
@@ -99,7 +100,7 @@ export class ChaseRig {
     const hgt = (o.mode ? 6.5 : 3.7) * Math.sqrt(o.zoom) + bigH * 0.9 + Math.min(sp, 60) * 0.025 + (o.pitch || 0) * dist * 0.9;
     const pv = 1.3 + bigH * 0.6, px = car.x, py = car.y + pv, pz = car.z;
     // стрела в виде «длина + угол места»: так её можно поднять или повернуть, не меняя длины
-    const hor = dist, ver = hgt - pv, L = Math.hypot(hor, ver), el0 = Math.atan2(ver, hor), base = this.yaw.x + (o.yaw || 0);
+    const hor = dist, ver = hgt - pv, L = hyp(hor, ver), el0 = Math.atan2(ver, hor), base = this.yaw.x + (o.yaw || 0);
     const armAt = (dyaw, dpit, f, out) => {
       const a = base + dyaw, el = Math.min(1.35, el0 + dpit), h = Math.cos(el) * L * f;
       return out.set(px + Math.sin(a) * h, py + Math.sin(el) * L * f, pz + Math.cos(a) * h);
@@ -122,7 +123,7 @@ export class ChaseRig {
     const P = first ? this.pos.reset(t) : this.pos.update(t, 0.11, car.air ? 0.3 : 0.16, dt);
     // запаздывание пружины может завести камеру за угол дома - тогда подтягиваем по прямой к машине
     const fz = probe(W, px, py, pz, P.x, P.y, P.z, 0.6);
-    if (fz < 1) { const k = Math.max(0.1, fz - 0.45 / Math.max(1, Math.hypot(P.x - px, P.y - py, P.z - pz))); P.set(px + (P.x - px) * k, py + (P.y - py) * k, pz + (P.z - pz) * k); this.pos.v.set(0, 0, 0); }
+    if (fz < 1) { const k = Math.max(0.1, fz - 0.45 / Math.max(1, hyp3(P.x - px, P.y - py, P.z - pz))); P.set(px + (P.x - px) * k, py + (P.y - py) * k, pz + (P.z - pz) * k); this.pos.v.set(0, 0, 0); }
     // куда смотрим: вперёд по ходу (в полёте - на саму машину, чтобы прыжок был в кадре)
     // (стрела задрана вверх в тупике - смотрим ближе к машине, чтобы она была в кадре)
     const fx = -Math.sin(this.yaw.x), fzz = -Math.cos(this.yaw.x), ahead = (car.air ? 2.5 : 5 + Math.min(sp, 40) * 0.05) * (1 - clamp(this.dp.x / 1.15, 0, 1) * 0.8);
@@ -155,7 +156,7 @@ export class FootRig {
     // этап 8: плечо при прицеливании приближается плавно (пружина), а не скачком
     const bx = -Math.sin(yaw), bz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw), back = C.back + (C.backAim - C.back) * ak, side = C.side + (C.sideAim - C.side) * ak, up = C.up + (C.upAim - C.up) * ak;
     const pv = C.pivot || 0, px = p.x + rx * side * pv, py = this.y.x + 1.6, pz = p.z + rz * side * pv, tx = p.x - bx * back + rx * side, ty = this.y.x + up - pit * (C.pitK || 1.5), tz = p.z - bz * back + rz * side;
-    const L = Math.hypot(tx - px, ty - py, tz - pz), f = probe(W, px, py, pz, tx, ty, tz, 0.35), want = f >= 1 ? 1 : clamp((f * L - 0.3) / L, 0.12, 1);
+    const L = hyp3(tx - px, ty - py, tz - pz), f = probe(W, px, py, pz, tx, ty, tz, 0.35), want = f >= 1 ? 1 : clamp((f * L - 0.3) / L, 0.12, 1);
     if (first || want < this.len.x) { this.len.x = want; this.len.v = 0; } else damp1(this.len, want, 0.35, dt);
     const k = this.len.x, o = this.out;
     o.pos.set(px + (tx - px) * k, py + (ty - py) * k, pz + (tz - pz) * k);
@@ -177,7 +178,7 @@ export class Shaker {
    * delay - через сколько секунд (волна дойдёт позже).
    */
   kick(dx, dy, dz, amp, o) {
-    o = o || {}; const l = Math.hypot(dx, dy, dz) || 1;
+    o = o || {}; const l = hyp3(dx, dy, dz) || 1;
     this._push({ k: 0, x: dx / l * amp, y: dy / l * amp, z: dz / l * amp, rp: o.rp || 0, ry: o.ry || 0, rr: o.rr || 0, f: o.f || 4, d: o.d || 6, t: -(o.delay || 0), dur: o.dur || 1.2 });
   }
   /** Тряска: шум с огибающей - быстрый рост за att, спад к нулю за dur. amp - метры, o.rot - радианы, o.f - «частота» шума */
@@ -252,7 +253,7 @@ export class Cine {
   /* ---------- события от игры ---------- */
   /** отрыв от земли: прыжок с трамплина, через канал, с моста; падение после полёта */
   takeoff(car) {
-    const W = this.W, g = 25, vy = car.vy || 0, h0 = W.ground(car.x, car.z, car.y + 0.3), v = Math.hypot(car.vx, car.vz);
+    const W = this.W, g = 25, vy = car.vy || 0, h0 = W.ground(car.x, car.z, car.y + 0.3), v = hyp(car.vx, car.vz);
     const dh = clamp(car.y - h0, 0, 30), T = (Math.max(0, vy) + Math.sqrt(Math.max(0, vy * vy + 2 * g * dh))) / g;
     const mx = car.x + car.vx * T / 2, mz = car.z + car.vz * T / 2, water = W.water(mx, mz);
     const big = (T >= 0.62 && v >= 10) || (water && T >= 0.45 && v > 8) || T >= 1.1;
@@ -292,7 +293,7 @@ export class Cine {
   /** патрульную разнесло рядом (таран, взрыв): короткий ракурс на обломки с замедлением (только в соло) */
   takedown(car, me) {
     if (!this.on || !this.solo || this.cool.td > 0 || (this.shot && this.shot.pri > PRI.td)) return null;
-    const W = this.W, dx = car.x - me.x, dz = car.z - me.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d, P = this._v, up = car.y + 0.8;
+    const W = this.W, dx = car.x - me.x, dz = car.z - me.z, d = hyp(dx, dz) || 1, ux = dx / d, uz = dz / d, P = this._v, up = car.y + 0.8;
     const cands = [[-uz * 6.5 + ux * 2, 2.4, ux * 6.5 + uz * 2], [uz * 6.5 + ux * 2, 2.4, -ux * 6.5 + uz * 2], [ux * 8, 3.6, uz * 8], [-ux * 5 - uz * 3, 3, -uz * 5 + ux * 3]];
     for (const c of cands) {
       P.set(car.x + c[0], 0, car.z + c[2]); P.y = Math.max(car.y + c[1], W.ground(P.x, P.z, car.y + c[1]) + 1);
@@ -312,7 +313,7 @@ export class Cine {
   /** ядерка: общий план - огненный шар, ударная волна по земле и машина; камера дальше от взрыва, над крышами, если дома мешают */
   nuke(bx, bz, me) {
     if (!this.on) return null;
-    const W = this.W, d = Math.hypot(me.x - bx, me.z - bz);
+    const W = this.W, d = hyp(me.x - bx, me.z - bz);
     if (d > 260 || (!this.solo && d > 60)) return null;
     const ux = d > 1 ? (me.x - bx) / d : Math.sin(me.a || 0), uz = d > 1 ? (me.z - bz) / d : Math.cos(me.a || 0), P = this._v, by = W.ground(bx, bz, 0);
     let ok = false;
@@ -344,7 +345,7 @@ export class Cine {
       s.t += rdt;
       const c = s.car;
       // машину перенесло (возрождение, выход в меню) - ракурс прерываем сразу
-      if (!c || c.foot && s.kind !== 'nuke' && s.kind !== 'fin' || (s.cx !== undefined && Math.hypot(c.x - s.cx, c.z - s.cz) > 25)) { this.stop(true); return this.finish(base); }
+      if (!c || c.foot && s.kind !== 'nuke' && s.kind !== 'fin' || (s.cx !== undefined && hyp(c.x - s.cx, c.z - s.cz) > 25)) { this.stop(true); return this.finish(base); }
       s.cx = c.x; s.cz = c.z;
       const L = this._l;
       switch (s.kind) {

@@ -17,6 +17,7 @@ import { coopCp, coopCpIn, coopLook, coopNet } from './coop.js';
 import { raceRemoteLook } from '../garage/glue.js';
 import { sbxNet, sbxNetFields, sbxNetIn, sbxNetKey } from '../sbx/net.js';
 import { shareNet } from './share.js';
+import { hyp } from '../../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 
 
 
@@ -38,7 +39,7 @@ export var RNET = {
     if (this.role === 'gegich' ? Math.abs(this.ar - L.ar) > 0.04 : Math.abs(this.netGd() - L.gd) > 0.4) return true;
     return drDue(L, m, this.t - L.t); // досчёт - net/room.js
   },
-  netGd: function () { var g = this.geg, m = this.me; if (!g || g.local) return 99; var d = Math.hypot(g.x - m.x, g.z - m.z); return d < 30 ? Math.round(d * 10) / 10 : 99; },
+  netGd: function () { var g = this.geg, m = this.me; if (!g || g.local) return 99; var d = hyp(g.x - m.x, g.z - m.z); return d < 30 ? Math.round(d * 10) / 10 : 99; },
   send: function () {
     var m = this.me, r2 = function (v) { return Math.round(v * 100) / 100; }, r1 = function (v) { return Math.round(v * 10) / 10; };
     var p = { t: 'rs', x: r2(m.x), z: r2(m.z), y: r2(m.y), a: r2(m.a), vx: r1(m.vx), vz: r1(m.vz), st: Math.round(m.st * 100), tm: r2(this.t), ts: Math.round(performance.now()), hp: Math.round(m.hp) };
@@ -76,7 +77,7 @@ export var RNET = {
       netSendState(p, c.id);
     });
   },
-  netGdOf: function (c) { var g = this.geg; if (!g || g === c) return 99; var d = Math.hypot(g.x - c.x, g.z - c.z); return d < 30 ? Math.round(d * 10) / 10 : 99; },
+  netGdOf: function (c) { var g = this.geg; if (!g || g === c) return 99; var d = hyp(g.x - c.x, g.z - c.z); return d < 30 ? Math.round(d * 10) / 10 : 99; },
   /* этап 6.5: боты хоста толкаются с машинами друзей (свою машину друг толкает сам, как от любого игрока) и между собой */
   botContact: function () {
     var self = this, L = this.list;
@@ -84,7 +85,7 @@ export var RNET = {
       if (!(a.bot && a.nbot) || a.wreck > 0) return;
       L.forEach(function (b, ib) {
         if (b === a || b.local || b.foot || b.wreck > 0 || (b.bot && ib < ia)) return;
-        var dx = a.x - b.x, dz = a.z - b.z, d = Math.hypot(dx, dz), rr = CAR_R * 2;
+        var dx = a.x - b.x, dz = a.z - b.z, d = hyp(dx, dz), rr = CAR_R * 2;
         if (d >= rr || d < 1e-4 || Math.abs(a.y - b.y) > 1.4) return;
         var nx = dx / d, nz = dz / d, pen = rr - d, rv = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz, both = !!b.bot;
         var ma = Math.sqrt(carKg(a)), mb = Math.sqrt(carKg(b)), qa = 2 * mb / (ma + mb), qb = 2 * ma / (ma + mb);

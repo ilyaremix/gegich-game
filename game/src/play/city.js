@@ -6,6 +6,7 @@ import { RoadNet } from './roadnet.js';
 import { Wanted, WANT } from './wanted.js';
 import { Director, skillOf } from './director.js';
 import { policeDrive, unitState } from './police.js';
+import { hyp } from '../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 
 let K = { snd: {}, hap: function () {} };
 export function cityInit(k) { K = Object.assign(K, k); }
@@ -73,7 +74,7 @@ export function cityWash(R) {
 /* ---------- кадр ---------- */
 export function cityTick(R, dt) {
   const C = R.city; if (!C || !R.me) return;
-  const me = R.me, W = C.W, N = net(), live = !R.frozen && !R.ended, sp = Math.hypot(me.vx || 0, me.vz || 0);
+  const me = R.me, W = C.W, N = net(), live = !R.frozen && !R.ended, sp = hyp(me.vx || 0, me.vz || 0);
   // 1. кто видит Жигу: экипажи (по прямой, без домов), вертолёт сверху (не видит под деревьями)
   C.sightT -= dt;
   if (C.sightT <= 0) {
@@ -83,13 +84,13 @@ export function cityTick(R, dt) {
     const cy = me.y + 1;
     for (let i = 0; i < C.units.length; i++) {
       const u = C.units[i]; if (u.wreck > 0 || u.sunk) continue;
-      const d = Math.hypot(u.x - me.x, u.z - me.z), rng = u.calm ? 60 * tint : 95;
+      const d = hyp(u.x - me.x, u.z - me.z), rng = u.calm ? 60 * tint : 95;
       if (door && d > 7) continue; // в парадной видно, только если подошли вплотную
       if (d < rng && (d < 8 || K.los(u.x, u.y + 1.3, u.z, me.x, cy, me.z))) { C.seen = true; C.seenBy = u; break; }
     }
     if (C.footSeen > 0 && !C.seen) { C.seen = true; C.seenBy = null; } // этап 8: пеший патруль ППС/ОМОН видит игрока
     const H = C.heli; H.seen = false;
-    if (H.on && Math.hypot(H.x - me.x, H.z - me.z) < 120 && !canopy(me.x, me.z)) { H.seen = true; C.seen = true; }
+    if (H.on && hyp(H.x - me.x, H.z - me.z) < 120 && !canopy(me.x, me.z)) { H.seen = true; C.seen = true; }
     // укрытие: под деревьями, во дворе (дальше 10 м от проезжей части), стоишь тихо
     const cn = canopy(me.x, me.z), yard = K.roadDist(me.x, me.z) > 10, still = sp < 3;
     C.hide = (cn ? 2.5 : 1) * (yard ? 1.8 : 1) * (still ? 1.3 : 1) * (door ? 3 : 1); C.hideK = door ? 'в парадной' : (cn ? 'под деревьями' : (yard ? 'во дворе' : ''));
@@ -105,7 +106,7 @@ export function cityTick(R, dt) {
     C.maxStars = Math.max(C.maxStars, W.stars);
   }
   // 2. режиссёр: сколько машин, тактики, блокпосты и шипы
-  const us = C.units.map(function (u) { return { id: u.id, type: u.unit.type, d: Math.hypot(u.x - me.x, u.z - me.z), wreck: u.wreck > 0 }; });
+  const us = C.units.map(function (u) { return { id: u.id, type: u.unit.type, d: hyp(u.x - me.x, u.z - me.z), wreck: u.wreck > 0 }; });
   const plan = C.plan = C.D.update(dt, { stars: W.stars, state: W.state, ar: R.ar || 0, pT: W.pT, sp: sp, units: us });
   R.arK = plan.arrestK;
   if (live) { syncUnits(R, C, plan, dt); plan.req.forEach(function (k) { placeHaz(R, C, k); }); }
@@ -122,12 +123,12 @@ export function cityTick(R, dt) {
   if (H.on) {
     const tx = W.state === 'pursuit' ? me.x : W.lx + Math.sin(R.t * 0.4) * W.zoneR * 0.6, tz = W.state === 'pursuit' ? me.z : W.lz + Math.cos(R.t * 0.37) * W.zoneR * 0.6;
     if (!H.was) { H.x = me.x - 160; H.z = me.z - 120; H.was = true; R.toast('ВЕРТОЛЁТ', '#D9261C', 'b'); snd('radio'); }
-    const dx = tx - H.x, dz = tz - H.z, d = Math.hypot(dx, dz), v = Math.min(d, 26 * dt);
+    const dx = tx - H.x, dz = tz - H.z, d = hyp(dx, dz), v = Math.min(d, 26 * dt);
     if (d > 0.01) { H.x += dx / d * v; H.z += dz / d * v; H.a = Math.atan2(-dx, -dz); }
     H.y = (me.y || 0) + 38;
   } else H.was = false;
   // 5. машинам полиции - скорость по плану (дальние догоняют, ближние не душат)
-  for (let i = 0; i < C.units.length; i++) { const u = C.units[i], d = Math.hypot(u.x - me.x, u.z - me.z); u.spK = plan.speedK * (d > 140 ? plan.farK : (d < 30 ? plan.nearK : 1)) * (u.calm ? 0.7 : 1); }
+  for (let i = 0; i < C.units.length; i++) { const u = C.units[i], d = hyp(u.x - me.x, u.z - me.z); u.spK = plan.speedK * (d > 140 ? plan.farK : (d < 30 ? plan.nearK : 1)) * (u.calm ? 0.7 : 1); }
 }
 
 /* события розыска -> надписи, звук, деньги */
@@ -151,16 +152,16 @@ function spottedLine(k) {
 function syncUnits(R, C, plan, dt) {
   const me = R.me, N = net(), W = C.W, calm = W.state === 'calm';
   for (let i = C.units.length - 1; i >= 0; i--) {
-    const u = C.units[i], d = Math.hypot(u.x - me.x, u.z - me.z);
+    const u = C.units[i], d = hyp(u.x - me.x, u.z - me.z);
     u.calm = calm; u.unit.tac = calm ? 'patrol' : (plan.tac[u.id] || (W.state === 'search' ? 'search' : 'chase'));
     const gone = (u.wreck > 0 && u.wreck < 0.3) || u.sunk > 1 || (d > (calm ? 420 : 380) && !(C.seenBy === u)) || u.unit.st.stuckN >= 4 || u.gone;
     if (gone) { K.unitDrop(R, u); C.units.splice(i, 1); if (u.wreck > 0) C.spawnCd = Math.max(C.spawnCd, 5); }
   }
   // лишние по типу (звёзды упали): ближние остаются, лишние уезжают, когда далеко и не видят
   const want = plan.types.slice();
-  C.units.slice().sort(function (a, b) { return Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z); }).forEach(function (u) {
+  C.units.slice().sort(function (a, b) { return hyp(a.x - me.x, a.z - me.z) - hyp(b.x - me.x, b.z - me.z); }).forEach(function (u) {
     const k = want.indexOf(u.unit.type); if (k >= 0) { want.splice(k, 1); return; }
-    if (Math.hypot(u.x - me.x, u.z - me.z) > 110 && C.seenBy !== u) { K.unitDrop(R, u); C.units.splice(C.units.indexOf(u), 1); }
+    if (hyp(u.x - me.x, u.z - me.z) > 110 && C.seenBy !== u) { K.unitDrop(R, u); C.units.splice(C.units.indexOf(u), 1); }
   });
   // недостающие - по одной, за кадром
   C.spawnCd -= dt;
@@ -180,7 +181,7 @@ function syncUnits(R, C, plan, dt) {
 
 /* блокпост или шипы на вероятном пути Жиги, метрах в 80-110 впереди */
 function placeHaz(R, C, k) {
-  const me = R.me, N = net(), sp = Math.hypot(me.vx, me.vz); if (sp < 8 || me.foot) return;
+  const me = R.me, N = net(), sp = hyp(me.vx, me.vz); if (sp < 8 || me.foot) return;
   const pv = N.nearest(me.x, me.z, N.okMain, 200); if (pv < 0) return;
   const pr = N.predict(pv, me.vx, me.vz, k === 'spikes' ? 70 + sp * 1.2 : 85 + sp * 1.5, []); if (pr.left > 30) return;
   let v = pr.v; for (let i = pr.path.length - 1; i >= 0; i--) { const q = pr.path[i]; if (N.deg[q] === 2 && !N.bad[q]) { v = q; break; } }
@@ -202,7 +203,7 @@ export function cityAI(R, car, dt) {
   if ((tac === 'chase' || tac === 'pit' || tac === 'ram' || tac === 'intercept' || tac === 'block') && !ctx.fChase) tac = 'search';
   if (tac === 'search' && !ctx.fZone) tac = 'patrol';
   const inp = policeDrive(car, car.unit.st, tac, ctx);
-  if (tac === 'ram') inp.nitro = inp.nitro || (Math.hypot(me.x - car.x, me.z - car.z) < 40 && inp.ram);
+  if (tac === 'ram') inp.nitro = inp.nitro || (hyp(me.x - car.x, me.z - car.z) < 40 && inp.ram);
   return inp;
 }
 
