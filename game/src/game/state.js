@@ -10,10 +10,13 @@ import { TEX, loadTextures } from '../render/textures.js';
 import { P as PREF } from '../core/prefs.js';
 import { MODELS as PMODELS, pplLoad, PPL } from '../chars/people.js';
 import { modelStatusInit } from '../ui/modelstatus.js';
-import { BATCH_MATS, CM, FAC_RACE, FAC_SPB, FMAT, RACE, RW, applyTreeTex, personSlotsFill, toon } from '../legacy/game.js';
+import { CM, RACE, personSlotsFill, toon } from '../legacy/game.js';
 import { LOOK, PBR } from './boot/pre.js';
+import { FAC_RACE, FAC_SPB, FMAT } from './world/facades.js';
 import { netSessSave } from './net/transport.js';
 import { TGA } from './net/lobby.js';
+import { BATCH_MATS, RW } from './world/rw.js';
+import { applyTreeTex } from './world/props.js';
 
 export var renderer, PPL_T0, MENU_HERO, PFX, HDRI, scene, camera, GLOW;
 var MOBILE, FOG;
@@ -125,8 +128,6 @@ function mirrorTag(sc) {
     if (!keep) o.layers.set(NOMIR);
   });
 }
-/* 7.18: HDRI-окружение (Poly Haven) - ночь и рассвет белых ночей; мир гонки ждёт ночное до 8 с, иначе процедурное (bakeEnv) */
-export var LAMP_BULB = null; // 9.5: лампа фонаря - днём не горит
 export var DAY = { on: false, glow: 1 }; // 9.5: днём ореолы фар и мигалок слабее, пятно фар на асфальте не видно
 export var cam = { x: 0, y: 3.9, shake: 0 };
 export function resize() {
@@ -243,5 +244,4 @@ camera = new THREE.PerspectiveCamera(62, 16 / 9, 0.1, 500);
 window.addEventListener('resize', resize);
 GLOW = canvasTex(128, 128, function (c) { var g = c.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.3, 'rgba(255,255,255,0.45)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); });
 }
-export function set_LAMP_BULB(v) { return LAMP_BULB = v; }
 export function set_MENU_HERO(v) { return MENU_HERO = v; }

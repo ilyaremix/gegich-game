@@ -3,10 +3,12 @@
 import { svcSlim, svcProbe, stateRoute, SVC, stateBin, rosterKeyed, NV } from '../../net/room.js';
 import { signJson, tagBin, checkBin, checkJson, ekNew, hmacKey, kWrap, kUnwrap, b64, b64d } from '../../net/sign.js';
 import { RS_BIN, rsEncode, rsDecode } from '../../net/wire.js';
-import { RACE, UI, rwGroundH, setLobbyMode, showLobby } from '../../legacy/game.js';
+import { RACE, setLobbyMode, showLobby } from '../../legacy/game.js';
 import { MAPID } from '../boot/pre.js';
 import { $ } from '../state.js';
 import { afterRoster, chanStatus, hostJoin, netReset, onNet, roomBroadcast, roomUpdate, startChannels, startTimers } from './lobby.js';
+import { rwGroundH } from '../world/rwgraph.js';
+import { UI } from '../play/citycops.js';
 
 export var NET;
 /* ================= ОНЛАЙН: ГЕГИЧ ПРОТИВ ОХРАНЫ ================= */

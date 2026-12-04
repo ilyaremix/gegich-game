@@ -11,10 +11,13 @@ import { shortStreet } from '../../play/orders.js';
 import { SR, srNextIn, lossOf, RACERS, pickRacer, pickFinish, pathTo as srPath, remain as srRemain, lead as srLead, band as srBand } from '../../play/street.js';
 import { unitState, policeDrive } from '../../play/police.js';
 import { SHOP_BY, lookUnpack, modelKey, modelOpts } from '../../play/garage.js';
-import { CAR_R, RA, RACE, RW, Snd, VSPEC, bqBusy, buildCopCar, carDispose, carPrep, carRepair, garModel, geoMerge, heroLook, makeCarModel, questBeam, raceFreeModel, raceStreetAt, rwBaseY, rwClear, rwGroundH, rwInBuilding, rwInWater, rwLOS } from '../../legacy/game.js';
+import { CAR_R, RA, RACE, Snd, VSPEC, bqBusy, buildCopCar, carDispose, carPrep, carRepair, garModel, heroLook, makeCarModel, questBeam, raceFreeModel } from '../../legacy/game.js';
 import { PBR } from '../boot/pre.js';
 import { hap } from '../state.js';
 import { netSend, netStatePeers, netStateRoute } from './transport.js';
+import { RW, geoMerge, rwInBuilding, rwLOS } from '../world/rw.js';
+import { rwBaseY, rwClear, rwGroundH, rwInWater } from '../world/rwgraph.js';
+import { raceStreetAt } from '../play/citycops.js';
 
 
 /* =====================================================================

@@ -3,8 +3,11 @@
 import * as QL from '../../core/quality.js';
 import { FLAG as PFLAG, banditLook } from '../../chars/people.js';
 import { makeFoe, FOE_TYPES, foeTick, foeClip, foeDamage } from '../../play/foes.js';
-import { RA, pplNpcAnim, pplNpcClip, raceNpcSay, raceTracer, rwBaseY, rwGroundH, rwInBuilding, rwInWater, rwLOS, rwQuery, rwSegHit } from '../../legacy/game.js';
+import { RA, pplNpcAnim, pplNpcClip, raceTracer } from '../../legacy/game.js';
 import { clamp, pick } from '../state.js';
+import { rwInBuilding, rwLOS, rwQuery, rwSegHit } from '../world/rw.js';
+import { rwBaseY, rwGroundH, rwInWater } from '../world/rwgraph.js';
+import { raceNpcSay } from '../world/peds.js';
 import { coopBust } from '../net/coop.js';
 import { SBX, sbxAudio } from './core.js';
 import { sbxGangUp, sbxHurt, sbxLaw, sbxSpot, sbxTrace } from './shoot.js';

@@ -77,18 +77,16 @@ import * as THREE from 'three';
 import trackUrl from '../assets/track.mp3?url';
 import { DANCES } from '../play/dances.js';
 import * as QL from '../core/quality.js';
-import { renderFrame, POST, precompile, slowLook, bloomTune, punch as postPunch, focus as postFocus, resizePost, setupPost, sunLook, gradeLook } from '../render/post.js';
+import { renderFrame, precompile, slowLook, bloomTune, punch as postPunch, POST, focus as postFocus, resizePost, setupPost, sunLook, gradeLook } from '../render/post.js';
 import { ChaseRig, FootRig, Shaker, Cine, smooth01, FOOT_SBX as SBX_RIG } from '../render/camera.js';
 import { GpuFx } from '../render/particles.js';
 import { NukeFx } from '../render/nuke.js';
 import { bakeEnv } from '../render/env.js';
-import { makeFacadeKit } from '../world/facadeKit.js';
-import { makeCurbKit } from '../world/curbKit.js';
-import { facadePatch, GU, copyPatch, SKY_STARS, stoneMat, interiorMat, groundMat, waterMat, grimeMat, photoMat, noiseTex, makeStreaks, STONE_FL } from '../render/ground.js';
+import { GU, noiseTex, makeStreaks, STONE_FL } from '../render/ground.js';
 import { SKY_SUN } from '../render/hdri.js';
-import { GroundMirror, NOMIR, MIR } from '../render/mirror.js';
+import { NOMIR, MIR } from '../render/mirror.js';
 import { TEX } from '../render/textures.js';
-import { spbRoofH, spbInWater, spbBase, spbLayout, spbBuild, spbSpawns, spbFindPlace, spbOnRoad, spbWetMask, spbMinimap, SW as SPB_SW } from '../world/spb.js';
+import { spbBase, SW as SPB_SW, spbOnRoad, spbInWater, spbRoofH } from '../world/spb.js';
 import { P as PREF } from '../core/prefs.js';
 import * as Notify from '../ui/notify.js';
 import * as HUD from '../ui/hud.js';
@@ -102,10 +100,10 @@ import { vehType, vehCol, VEH } from '../vehicles/specs.js';
 import { driveAir, driveGround, bodyMotion, GEARS } from '../vehicles/drive.js';
 import { EngineVoice, SirenVoice, SquealVoice, NoiseVoice, starter, engineInput, engineProfile, spatial } from '../audio/cars.js';
 import { PPL, pplHero, pplRifle, pplCrowd, banditLook, npcLook, Rider, FLAG as PFLAG, PAL_MODELS, MODELS as PMODELS } from '../chars/people.js';
-import { playStart, playSlots, playEvent, playHit, playDeliver, playResult, playTick, playInit, playOrder } from '../play/race.js';
-import { cityStop, cityStart, starsTxt, cityOffense, cityAI, cityResult, cityBust, cityTick, cityHud, cityWash, cityNet, cityInit, cityRoadCut, cityBridgeJump } from '../play/city.js';
+import { playStart, playSlots, playHit, playEvent, playDeliver, playResult, playTick, playInit, playOrder } from '../play/race.js';
+import { cityStop, cityStart, starsTxt, cityOffense, cityAI, cityResult, cityBust, cityTick, cityHud, cityWash, cityNet, cityInit } from '../play/city.js';
 import { makeSkyline, makeFarMarks, skylineUpdate } from '../render/skyline.js';
-import { neonAtlas, makeNeon, makeHaze } from '../render/neon.js';
+import { neonAtlas, makeNeon } from '../render/neon.js';
 import { STASH_N } from '../play/stash.js';
 import { bqDent, line as bqLine, BQ, grannySpots, bqNextIn, pickGranny, GRANNY, sisterOrder, bqTime, bqPay } from '../play/babushka.js';
 import { shortStreet } from '../play/orders.js';
@@ -113,42 +111,54 @@ import { pathTo as srPath } from '../play/street.js';
 import { unitState, policeDrive } from '../play/police.js';
 import { WEAPONS } from '../play/arsenal.js';
 import { SKIN } from '../chars/skin.js';
-import { foliagePatch, makeTree, makeBush, GrassField, makeTuft } from '../world/trees.js';
 import { cosItem, SHOP_BY, modelOpts, modelKey, cosOf, lookPack, carSpec, lookUnpack } from '../play/garage.js';
 import { buildGarage } from '../render/garage.js';
-import { spanGround, findSpans, spanAt, spansTick, spanEdges, JUMPA, spanLocal } from '../world/bridges.js';
 import { ROUTES, routePath, checkpoints, Ghost, RallyRun, fmtT, fmtD, rallyPay } from '../play/rally.js';
 import { RoadNet } from '../play/roadnet.js';
 import { voiceUrl, voicePlay, voiceFx, voiceRegister, voiceList, voiceFiles, voiceLast, voiceState, voiceBuf, voiceChain } from '../audio/voices.js';
 import { keyId } from '../net/sign.js';
 import { bundle as cloudBundle, cloudMeta, decide as cloudDecide, cloudPull, applyBundle, cloudPush } from '../core/cloud.js';
-import { CLEARCOAT, GRASSF, LIGHT_K, LOOK, MAPID, PBR, POINT_K, SPB, TREE_TEX, set_MAPID, sunAt, sunDirSet } from '../game/boot/pre.js';
-import { $, BH, BL, CapG, ConeG, CylG, DAY, DRONE_Y, GLOW, GLOWM, GRAV, HDRI, JUMP_V, LAMP_BULB, LANE, MATS, MENU_HERO, NSEG, NVAR, PFX, PPL_T0, RAMP, RBox, ROAD, SEG, SPAWN_Z, SUPER_V, SphG, TEX_READY, TorG, WALK, applyTextures, cachedTex, cam, camera, canvasTex, clamp, emis, fmt, freeOnUpload, glow, grp, hap, hash, mat, mesh, perfMatFix, photoReg, pick, rbox, renderer, resize, rnd, scene, set_LAMP_BULB, set_MENU_HERO, shadowsOn, spotSync, staticCheck, staticFreeze, textTex } from '../game/state.js';
+import { CLEARCOAT, LIGHT_K, LOOK, MAPID, PBR, POINT_K, SPB, sunAt, sunDirSet } from '../game/boot/pre.js';
+import { $, BH, BL, CapG, ConeG, CylG, DAY, DRONE_Y, GLOW, GLOWM, GRAV, HDRI, JUMP_V, LANE, MATS, MENU_HERO, NSEG, NVAR, PFX, PPL_T0, RAMP, RBox, ROAD, SEG, SPAWN_Z, SUPER_V, SphG, TEX_READY, TorG, WALK, cachedTex, cam, camera, canvasTex, clamp, emis, fmt, freeOnUpload, glow, grp, hap, hash, mat, mesh, perfMatFix, pick, rbox, renderer, resize, rnd, scene, set_MENU_HERO, shadowsOn, spotSync, staticCheck, staticFreeze, textTex } from '../game/state.js';
+import { FACADES, FMAT, SIGNM, SIGNS, facadeGeo, makeFacadeMat } from '../game/world/facades.js';
 import { NET, RAND, VS, VS_LIMIT, VS_START_GAP, escH, lobbyStatus, netSend, netSessLoad, otherRole, raceRejoin, rndS, roleName, seededRand, set_RAND, set_VS } from '../game/net/transport.js';
 import { BOOT_ROOM, CMP, IS_TOUCH, TGA, goFullscreen, ketchupScreen, lobbyCreate, lobbyJoin, netBotsFree, netReset, renderPlayers, roomBroadcast, rotateRoles, set_BOOT_ROOM, vsHostStart, vsOverRefresh, vsStats, vsStatsSave, vsStatsText } from '../game/net/lobby.js';
 import { RNET } from '../game/net/racenet.js';
-import { carFarShadow, coopBust, coopCap, coopEv, coopFree, coopPalDrop, coopPalModel, coopPhanContact, coopPhanDrop, coopPhanTick, coopReset, coopSendPhan, coopSpawn, coopUnitContact, srOn, stashList, stashStart, stashStop, stashTick, streetAI, streetStart, streetStop, streetTick } from '../game/net/coop.js';
+import { BATCH_MATS, CAMW, RW, batchMat, boxG, geoMerge, rwBox, rwInBuilding, rwLOS, rwQuery, rwSeg, rwSegHit, rwSky } from '../game/world/rw.js';
+import { TL, rwBaseY, rwBridgeAngle, rwBridgeClosed, rwClear, rwGroundH, rwInWater, rwJuncNear, rwNearRound, rwNearV, rwRoadDist, rwVertsNear, tlNow, tlPhase } from '../game/world/rwgraph.js';
+import { rwBuild, rwCrossAt } from '../game/world/rwbuild.js';
+import { rwWetMask } from '../game/world/rwextras.js';
+import { RPROPS, grassTick, menuTreeParts, propCull, tlightTick } from '../game/world/props.js';
+import { RTRAF } from '../game/world/traffic.js';
+import { PEDS, raceNpcHit, raceNpcSpawn, raceNpcs } from '../game/world/peds.js';
+import { RACE_PREP, RHAZ, UI, cityUnitAdd, cityUnitDrop, raceStreetAt } from '../game/play/citycops.js';
+import { carFarShadow, coopBust, coopCap, coopEv, coopFree, coopPalDrop, coopPalModel, coopPhanContact, coopPhanDrop, coopPhanTick, coopReset, coopSendPhan, coopSpawn, coopUnitContact, srOn, stashStart, stashStop, stashTick, streetAI, streetStart, streetStop, streetTick } from '../game/net/coop.js';
+import { bridgeCar, bridgeLand, bridgePrep, bridgeTakeoff, bridgeTick } from '../game/world/rwbridges.js';
 import { SBX, raceSandbox, sbxAudio, sbxKey, sbxSelect, sbxStart, sbxStop, sbxTick, sbxViewModel } from '../game/sbx/core.js';
-import { sbxExplode, sbxHurt, sbxPedCalm, sbxPedSense, sbxSpot, sbxTrace } from '../game/sbx/shoot.js';
+import { sbxExplode, sbxHurt, sbxSpot, sbxTrace } from '../game/sbx/shoot.js';
 import { sbxFoeSpawn, sbxFoesDraw } from '../game/sbx/foes.js';
 import { sbxDraw } from '../game/sbx/hud.js';
 import { sbxJump, sbxLand, sbxPersonEv } from '../game/sbx/net.js';
-import { sbxBoard, sbxPalCar, sbxPassStep, sbxSeat, sbxUnboard, shareGuest, shareGuestPeds, shareGuestTraffic, shareHost, shareOn, sharePlayers, shareTick, trafSeedRoute } from '../game/net/share.js';
-import { DNC, danceHero, danceStart, danceStop, danceWatch, danceWheel } from '../game/sbx/dance.js';
+import { sbxBoard, sbxPalCar, sbxPassStep, sbxSeat, sbxUnboard, shareOn, shareTick } from '../game/net/share.js';
+import { DNC, danceHero, danceStart, danceStop, danceWheel } from '../game/sbx/dance.js';
 import { MILC, MIL_SEATS, milEnter, milExit, milFire, milMesh, milNearest, milOcc, milSeat, milSpots, milStep, milXZ } from '../game/sbx/mil.js';
 import { milCamera, milMinimap, milSound } from '../game/sbx/milbots.js';
 import { init as pre_init } from '../game/boot/pre.js';
 import { init as state_init } from '../game/state.js';
+import { init as facades_init } from '../game/world/facades.js';
 import { init as transport_init } from '../game/net/transport.js';
 import { init as lobby_init } from '../game/net/lobby.js';
+import { init as rw_init } from '../game/world/rw.js';
+import { init as citycops_init } from '../game/play/citycops.js';
+import { init as rwbridges_init } from '../game/world/rwbridges.js';
 import { init as core_init } from '../game/sbx/core.js';
 import { init as shoot_init } from '../game/sbx/shoot.js';
 import { init as hud_init } from '../game/sbx/hud.js';
 import { init as dance_init } from '../game/sbx/dance.js';
 import { init as mil_init } from '../game/sbx/mil.js';
 
-export var BATCH_MATS, RACE;
-var BUILDERS, SPB_COLS, TOON_GRAD, TODC, TC, menuEl, overEl, hudEl, sndBtn, carBtn, downPt, lastTap, tapTimer, glc, BATCH_GEO, CB_SV, CB_EMPTY, CB_M, CB_DARK, CB_DARKP, CB_WHITE, GB_V, GB_M, GB_C, PSH_M, PSH_S, QL_BOOT, fpsEl, fpsT, RACE_PREP, BQ_ZINA, BQV, BR_M, BR_Q, BR_P, BR_S, BR_X, BR_Y, BR_Z, BR_F, BR_L, GAR_SPEC;
+export var RACE;
+var BUILDERS, TOON_GRAD, TODC, TC, menuEl, overEl, hudEl, sndBtn, carBtn, downPt, lastTap, tapTimer, glc, CB_SV, CB_EMPTY, CB_M, CB_DARK, CB_DARKP, CB_WHITE, GB_V, GB_M, GB_C, PSH_M, PSH_S, QL_BOOT, fpsEl, fpsT, BQ_ZINA, BQV, GAR_SPEC;
 /* ================= МУЗЫКА И ЗВУКИ (всё генерируется) ================= */
 var STEP = 60 / 132 / 4;
 function mf(m) { return 440 * Math.pow(2, (m - 69) / 12); }
@@ -332,7 +342,7 @@ function buildPerson(o) { return personSlot(o && o.model); }
 
 /* ================= ВАЗ-2104 ================= */
 var PLATE = null;
-function buildCar(driver) {
+export function buildCar(driver) {
   var g = new THREE.Group();
   var body = paintMat('#8e1616'), dark = mat('#4a0b0b', { metalness: 0.3, roughness: 0.5 });
   var glass = new THREE.MeshStandardMaterial({ color: '#1f2f3f', metalness: 0.7, roughness: 0.08, transparent: true, opacity: 0.6 }); glass.userData.cached = true; glass.userData.glass = true;
@@ -629,66 +639,6 @@ function prewarm() {
   for (var k in BUILDERS) { var n = k.indexOf('coin') === 0 ? 30 : (k.indexOf('belaz') === 0 ? 6 : (k === 'bigarch' ? 1 : 4)); for (var i = 0; i < n; i++) { var m = getMesh(k); m.position.set((i % 5 - 2) * 3, 0, -20 - i); made.push(m); } }
   return made;
 }
-
-/* ================= ГОРОД (все кварталы собираются заранее) ================= */
-var FACADES = ['#e8c26a', '#d9a6a0', '#a9c2d4', '#c9d6b0', '#e6d3b3', '#b9a7c9', '#e0b48a', '#9fb8a8'];
-export var FAC_RACE = null, ROOF_M = [], FAC_SPB = null, ROOF_SPB = null; // SPB: дома Петербурга кусками, цвет - в вершинах
-function facCol(a, b) { return SPB_COLS[Math.floor(rwHash(a * 3 + 1, b * 7 + 2) * SPB_COLS.length)]; }
-var SIGNS = [['ПЫШКИ', '#ff4f8b'], ['ШАВЕРМА', '#ffd23f'], ['24 ЧАСА', '#3bd1ff'], ['ПРОДУКТЫ', '#7CFF4F'], ['КОФЕ', '#ff9a3c'], ['АПТЕКА', '#38f28b'], ['ПАКЕТЫ', '#ffd23f'], ['ЧЕБУРЕЧНАЯ', '#ff6a3d']];
-export var FMAT = [], SIGNM = [];
-var FAC_PLACE = null; // 1x1 штукатурка до загрузки атласа фасадов
-function makeFacadeMat(col, seed) {
-  if (PBR) {
-    if (!FAC_PLACE) { FAC_PLACE = new THREE.DataTexture(new Uint8Array([226, 224, 218, 255]), 1, 1); FAC_PLACE.colorSpace = THREE.SRGBColorSpace; FAC_PLACE.needsUpdate = true; }
-    var mp = litMat({ map: FAC_PLACE, color: col, emissive: '#ffffff', emissiveIntensity: 0.85, roughness: 0.86 }); mp.userData.cached = true; mp.userData.fac = true;
-    return facadePatch(mp);
-  }
-  // PBR: все окна в текстуре - тёмное стекло, какие горят и каким цветом - решает шейдер (facadePatch).
-  // Этап 2.2: петербургская штукатурка - междуэтажные карнизы, пилястры, наличники с замковым камнем, подоконники.
-  var map = canvasTex(256, 256, function (c, W, H) {
-    c.fillStyle = col; c.fillRect(0, 0, W, H);
-    var gr = c.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, 'rgba(255,255,255,0.06)'); gr.addColorStop(1, 'rgba(0,0,0,0.08)'); c.fillStyle = gr; c.fillRect(0, 0, W, H);
-    var rs = seed * 977 + 13; function rnd() { rs = (rs * 16807) % 2147483647; return rs / 2147483647; }
-    for (var q = 0; q < 900; q++) { c.fillStyle = rnd() < 0.5 ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.05)'; c.fillRect(rnd() * W, rnd() * H, 1 + rnd() * 3, 1 + rnd() * 2); }
-    for (var w0 = 0; w0 < 4; w0++) { var px0 = 14 + w0 * 62 - 10; c.fillStyle = 'rgba(255,255,255,0.13)'; c.fillRect(px0, 0, 6, H); c.fillStyle = 'rgba(0,0,0,0.12)'; c.fillRect(px0 + 6, 0, 1, H); }
-    for (var y = 0; y < H; y += 64) { c.fillStyle = 'rgba(255,255,255,0.2)'; c.fillRect(0, y + 55, W, 4); c.fillStyle = 'rgba(0,0,0,0.16)'; c.fillRect(0, y + 59, W, 3); }
-    for (var f = 0; f < 4; f++) for (var w = 0; w < 4; w++) {
-      var x = 14 + w * 62, y2 = 10 + f * 64;
-      c.fillStyle = 'rgba(0,0,0,0.12)'; c.beginPath(); c.moveTo(x - 7, y2 + 4); c.arc(x + 16, y2 + 4, 23, Math.PI, 0); c.lineTo(x + 39, y2 + 48); c.lineTo(x - 7, y2 + 48); c.fill();
-      c.fillStyle = 'rgba(255,255,255,0.45)'; c.beginPath(); c.moveTo(x - 5, y2 + 4); c.arc(x + 16, y2 + 4, 21, Math.PI, 0); c.lineTo(x + 37, y2 + 48); c.lineTo(x - 5, y2 + 48); c.fill();
-      var lit = !PBR && hash(seed * 31 + f, w) > 0.58;
-      c.fillStyle = lit ? '#ffd98a' : (PBR ? '#232a40' : '#2a3150'); c.beginPath(); c.moveTo(x, y2 + 6); c.arc(x + 16, y2 + 6, 16, Math.PI, 0); c.lineTo(x + 32, y2 + 44); c.lineTo(x, y2 + 44); c.fill();
-      c.fillStyle = 'rgba(255,255,255,0.5)'; c.fillRect(x + 15, y2 - 8, 2, 52); c.fillRect(x, y2 + 20, 32, 2);
-      c.fillStyle = 'rgba(255,255,255,0.6)'; c.beginPath(); c.moveTo(x + 12, y2 - 18); c.lineTo(x + 20, y2 - 18); c.lineTo(x + 19, y2 - 10); c.lineTo(x + 13, y2 - 10); c.fill();
-      c.fillStyle = 'rgba(255,255,255,0.55)'; c.fillRect(x - 8, y2 + 45, 48, 3);
-      c.fillStyle = 'rgba(0,0,0,0.2)'; c.fillRect(x - 6, y2 + 48, 44, 4);
-    }
-  });
-  var em = PBR ? cachedTex('winmask', function () { return winMaskTex(true); }) : canvasTex(256, 256, function (c, W, H) {
-    c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
-    for (var f = 0; f < 4; f++) for (var w = 0; w < 4; w++) if (hash(seed * 31 + f, w) > 0.58) { var x = 14 + w * 62, y2 = 10 + f * 64; c.fillStyle = '#ffcf7a'; c.beginPath(); c.moveTo(x, y2 + 6); c.arc(x + 16, y2 + 6, 16, Math.PI, 0); c.lineTo(x + 32, y2 + 44); c.lineTo(x, y2 + 44); c.fill(); }
-  });
-  map.wrapS = map.wrapT = em.wrapS = em.wrapT = THREE.RepeatWrapping;
-  map.repeat.set(0.25, 0.25); em.repeat.set(0.25, 0.25); // UV фасада - в пролётах и этажах, старый рисунок - 4x4 окна на повтор
-  var m = litMat({ map: map, emissiveMap: em, emissive: PBR ? '#ffffff' : '#ffcf7a', emissiveIntensity: 0.85, roughness: 0.86 }); m.userData.cached = true;
-  if (PBR) facadePatch(m);
-  return m;
-}
-/* маска всех окон фасада (белым по чёрному) - общая для всех цветов домов */
-function winMaskTex() {
-  return canvasTex(256, 256, function (c, W, H) {
-    c.fillStyle = '#000'; c.fillRect(0, 0, W, H); c.fillStyle = '#fff';
-    for (var f = 0; f < 4; f++) for (var w = 0; w < 4; w++) { var x = 14 + w * 62, y2 = 10 + f * 64; c.beginPath(); c.moveTo(x, y2 + 6); c.arc(x + 16, y2 + 6, 16, Math.PI, 0); c.lineTo(x + 32, y2 + 44); c.lineTo(x, y2 + 44); c.fill(); }
-    c.fillStyle = '#000'; for (f = 0; f < 4; f++) for (w = 0; w < 4; w++) { x = 14 + w * 62; y2 = 10 + f * 64; c.fillRect(x + 15, y2 - 8, 2, 52); c.fillRect(x, y2 + 20, 32, 2); }
-  });
-}
-function facadeGeo(w, h, d) {
-  // этап 2.4: UV в пролётах (~3,3 м) и этажах (~3,6 м), целое число на грань - окна не режутся на углах
-  var geo = new THREE.BoxGeometry(w, h, d), uv = geo.attributes.uv;
-  var dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
-  for (var f = 0; f < 6; f++) for (var v = 0; v < 4; v++) { var i = f * 4 + v; uv.setXY(i, uv.getX(i) * Math.max(1, Math.round(dims[f][0] / 3.3)), uv.getY(i) * Math.max(1, Math.round(dims[f][1] / 3.6))); }
-  return geo;
-}
 var CITY = { slots: [], variants: [] };
 function buildVariant(vi) {
   var g = new THREE.Group(); g.visible = false; scene.add(g);
@@ -868,7 +818,7 @@ export function toon(color, o) {
   return MATS[key];
 }
 /* освещаемый материал: PBR (шероховатость по умолчанию матовая) или Ламберт на «Низко» */
-function litMat(p) {
+export function litMat(p) {
   p = Object.assign({}, p); delete p.gradientMap;
   if (PBR) { if (p.roughness === undefined) p.roughness = 0.82; if (p.metalness === undefined) p.metalness = 0; return new THREE.MeshStandardMaterial(p); }
   delete p.roughness; delete p.metalness; return new THREE.MeshLambertMaterial(p);
@@ -2281,1347 +2231,6 @@ export function setLobbyMode(m) {
   if (NET.connected) renderPlayers();
 }
 function updSnd() { sndBtn.classList.toggle('off', !Snd.on); }
-
-/* =====================================================================
-   ГОНКА v3: БОЛЬШАЯ ОТКРЫТАЯ КАРТА - порт с причалами, центр с кольцами,
-   бульвар, огромный парк с озёрами в кольцевой, окраины. Всё мелкое - ломается.
-   ===================================================================== */
-export var RW = {
-  W: 18, CW: 9, built: false, LIMX: 430, LIMZ: 268, LIM: 430, canalEnd: -141,
-  GX: [-268, -200, -130, -60, 10], GZ: [-245, -165, -85, -20, 20, 85, 165, 245],
-  PC: [225, 0], PR: 165, PIERS: [-205, -125, 60, 140, 215],
-  boxes: [], circles: [], grid: {}, cell: 16, ramps: [], spots: [], nitroSpots: [], canSpots: [], crateSpots: [], cams: [], puddles: [], pits: [],
-  shooters: [], arches: [], rounds: [], parks: [], props: [], blocks: [], parkedSpots: [], roads: [], gv: [], junc: [], lakes: [], piers: [], bridges: [], leaves: [], bridgeAng: 0
-};
-function rwHash(a, b) { return hash(a * 13.17 + 5.3, b * 7.71 + 220); }
-var RW_TAGH = { parapet: 0.9, rail: 1.0, booth: 3.6, lamp: 5, tree: 6, fountain: 1.0, column: 30, fence: 2.2, pipe: 1.6, statue: 6, crane: 40, garage: 2.4, pole: 2.5 };
-
-/* --- слияние геометрии --- */
-export function geoMerge(parts) {
-  var nV = 0, nI = 0;
-  parts.forEach(function (p) { nV += p.geo.attributes.position.count; nI += p.geo.index ? p.geo.index.count : p.geo.attributes.position.count; });
-  var pos = new Float32Array(nV * 3), nor = new Float32Array(nV * 3), uv = new Float32Array(nV * 2), idx = new Uint32Array(nI), hasC = parts.every(function (p) { return !!p.geo.attributes.color; }), col = hasC ? new Float32Array(nV * 3) : null;
-  var vo = 0, io = 0, m = new THREE.Matrix4(), nm = new THREE.Matrix3(), v = new THREE.Vector3();
-  parts.forEach(function (p) {
-    var g = p.geo, P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, i;
-    if (p.m) m.copy(p.m);
-    else { m.makeRotationY(p.ry || 0); if (p.rx) m.multiply(new THREE.Matrix4().makeRotationX(p.rx)); if (p.rz) m.multiply(new THREE.Matrix4().makeRotationZ(p.rz)); m.setPosition(p.x || 0, p.y || 0, p.z || 0); }
-    nm.getNormalMatrix(m);
-    for (i = 0; i < P.count; i++) {
-      v.fromBufferAttribute(P, i).applyMatrix4(m); pos[(vo + i) * 3] = v.x; pos[(vo + i) * 3 + 1] = v.y; pos[(vo + i) * 3 + 2] = v.z;
-      v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); nor[(vo + i) * 3] = v.x; nor[(vo + i) * 3 + 1] = v.y; nor[(vo + i) * 3 + 2] = v.z;
-      if (U) { uv[(vo + i) * 2] = U.getX(i); uv[(vo + i) * 2 + 1] = U.getY(i); }
-      if (col) { var Cc = g.attributes.color; col[(vo + i) * 3] = Cc.getX(i); col[(vo + i) * 3 + 1] = Cc.getY(i); col[(vo + i) * 3 + 2] = Cc.getZ(i); }
-    }
-    if (g.index) for (i = 0; i < g.index.count; i++) idx[io + i] = g.index.getX(i) + vo;
-    else for (i = 0; i < P.count; i++) idx[io + i] = vo + i;
-    vo += P.count; io += g.index ? g.index.count : P.count;
-  });
-  var out = new THREE.BufferGeometry();
-  out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  if (col) out.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  out.setIndex(new THREE.BufferAttribute(idx, 1)); out.computeBoundingSphere();
-  return out;
-}
-function Batch() { this.list = {}; this.mats = {}; }
-/* «простой» материал (без текстур, правок шейдера, прозрачности) - можно слить с такими же, отличающимися цветом */
-function plainClass(m) {
-  if (!(m.isMeshStandardMaterial || m.isMeshLambertMaterial) || m.isMeshPhysicalMaterial) return null;
-  if (m.map || m.emissiveMap || m.normalMap || m.roughnessMap || m.metalnessMap || m.alphaMap || m.aoMap || m.lightMap || m.envMap) return null;
-  if (m.transparent || m.vertexColors || m.alphaTest > 0 || m.userData.paint || m.userData.gk) return null;
-  if (m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile && !m.userData.keepPatch) return null; // 7.12: камень с текстурой - сливается по своему классу
-  return [m.userData.keepPatch ? 'stone' + m.userData.sk : '', m.type, m.roughness, m.metalness, m.emissive ? m.emissive.getHexString() : '', m.emissiveIntensity, m.side, m.flatShading, m.envMapIntensity, m.fog, m.opacity].join('|');
-}
-var BATCH_WHITE = {};
-function batchMat(m) { var c = BATCH_MATS.get(m); if (!c) { c = m.clone(); copyPatch(m, c); BATCH_MATS.set(m, c); } return c; }
-function batchGeo(g) {
-  var n = BATCH_GEO.get(g); if (n) return n;
-  n = new THREE.BufferGeometry(); var cnt = g.attributes.position.count;
-  n.setAttribute('position', g.attributes.position);
-  n.setAttribute('normal', g.attributes.normal || (g.computeVertexNormals(), g.attributes.normal));
-  n.setAttribute('uv', g.attributes.uv || new THREE.BufferAttribute(new Float32Array(cnt * 2), 2));
-  if (g.attributes.color) n.setAttribute('color', g.attributes.color);
-  if (g.index) n.setIndex(g.index); else { var ix = new Uint32Array(cnt); for (var i = 0; i < cnt; i++) ix[i] = i; n.setIndex(new THREE.BufferAttribute(ix, 1)); }
-  BATCH_GEO.set(g, n); return n;
-}
-function batchBuild(items, material, colored) {
-  var ids = new Map(), vC = 0, iC = 0;
-  items.forEach(function (p) { var g = batchGeo(p.geo); if (!ids.has(g)) { ids.set(g, -1); vC += g.attributes.position.count; iC += g.index.count; } });
-  var bm = new THREE.BatchedMesh(items.length, vC, iC, material);
-  bm.sortObjects = false; bm.perObjectFrustumCulled = true;
-  var m = new THREE.Matrix4(), t = new THREE.Matrix4();
-  items.forEach(function (p) {
-    var g = batchGeo(p.geo), id = ids.get(g); if (id < 0) { id = bm.addGeometry(g); ids.set(g, id); }
-    if (p.m) m.copy(p.m);
-    else { m.makeRotationY(p.ry || 0); if (p.rx) m.multiply(t.makeRotationX(p.rx)); if (p.rz) m.multiply(t.makeRotationZ(p.rz)); m.setPosition(p.x || 0, p.y || 0, p.z || 0); }
-    var ii = bm.addInstance(id); bm.setMatrixAt(ii, m);
-    if (colored) bm.setColorAt(ii, p.col);
-  });
-  return bm;
-}
-var BOXG = {};
-function boxG(w, h, d) { var k = w + '_' + h + '_' + d; return BOXG[k] || (BOXG[k] = new THREE.BoxGeometry(w, h, d)); }
-
-/* --- коллизии --- */
-function rwCellKeys(x0, z0, x1, z1) { var c = RW.cell, out = []; for (var i = Math.floor(x0 / c); i <= Math.floor(x1 / c); i++) for (var j = Math.floor(z0 / c); j <= Math.floor(z1 / c); j++) out.push(i + ',' + j); return out; }
-/** 11: сетка «зебр» с числовыми ключами (строится один раз из RW.xgrid; та же клетка 32 м, те же списки) */
-function xgN() {
-  var G = RW.xgrid; if (!G) return null;
-  if (RW.xgridN && RW.xgridSrc === G) return RW.xgridN;
-  var M = new Map(); for (var k in G) { var c = k.indexOf(','); M.set(rwGK(+k.slice(0, c), +k.slice(c + 1)), G[k]); }
-  RW.xgridN = M; RW.xgridSrc = G; return M;
-}
-function rwGK(i, j) { return (i + 2048) * 4096 + (j + 2048); } // 11: числовой ключ клетки (строка «i,j» в каждом запросе - мусор)
-function rwAdd(col) { var c = RW.cell; for (var i = Math.floor(col.x0 / c); i <= Math.floor(col.x1 / c); i++) for (var j = Math.floor(col.z0 / c); j <= Math.floor(col.z1 / c); j++) { var k = i + ',' + j, L = RW.grid[k]; if (!L) { L = RW.grid[k] = []; (RW.gridN || (RW.gridN = new Map())).set(rwGK(i, j), L); } L.push(col); } }
-function rwBox(x0, z0, x1, z1, tag, h, plat, y0) { var b = { box: true, x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), tag: tag || 'wall', h: h || RW_TAGH[tag] || 99, plat: !!plat, y0: y0 || 0 }; RW.boxes.push(b); rwAdd(b); return b; }
-function rwCircle(x, z, r, tag, h) { var c = { box: false, x: x, z: z, r: r, x0: x - r, x1: x + r, z0: z - r, z1: z + r, tag: tag || 'pole', h: h || RW_TAGH[tag] || 99, y0: 0 }; RW.circles.push(c); rwAdd(c); return c; }
-/* этап 2.5: стена-отрезок. С нормалью (nx, nz) - односторонняя (стена дома: выталкивает наружу, даже если машина
-   заехала за линию на пару метров), без нормали - двусторонняя (парапет, перила, граница карты). */
-function rwSeg(ax, az, bx, bz, r, tag, h, nx, nz) {
-  var p = (nx || nz) ? r + 2 : r;
-  var c = { box: false, seg: true, ax: ax, az: az, bx: bx, bz: bz, r: r, nx: nx || 0, nz: nz || 0, x: (ax + bx) / 2, z: (az + bz) / 2, x0: Math.min(ax, bx) - p, x1: Math.max(ax, bx) + p, z0: Math.min(az, bz) - p, z1: Math.max(az, bz) + p, tag: tag || 'wall', h: h || RW_TAGH[tag] || 99, y0: 0 };
-  rwAdd(c); return c;
-}
-var SEGH = { nx: 0, nz: 0, pen: 0 };
-/* касание круга (x, z, rad) со стеной-отрезком: нормаль выталкивания и глубина или null */
-export function rwSegHit(c, x, z, rad) {
-  var dx = c.bx - c.ax, dz = c.bz - c.az, L2 = dx * dx + dz * dz, t = L2 > 1e-9 ? ((x - c.ax) * dx + (z - c.az) * dz) / L2 : 0, rr = rad + c.r;
-  if (c.nx || c.nz) {
-    var sd = (x - c.ax) * c.nx + (z - c.az) * c.nz;
-    if (sd >= rr || sd < -3) return null;
-    if (t >= 0 && t <= 1) { SEGH.nx = c.nx; SEGH.nz = c.nz; SEGH.pen = rr - sd; return SEGH; }
-    if (sd <= 0) return null;
-  }
-  var tc = t < 0 ? 0 : (t > 1 ? 1 : t), ex = x - c.ax - dx * tc, ez = z - c.az - dz * tc, d2 = ex * ex + ez * ez;
-  if (d2 >= rr * rr) return null;
-  var d = Math.sqrt(d2);
-  if (d < 1e-5) { var L = Math.sqrt(L2) || 1; ex = -dz / L; ez = dx / L; d = 1; SEGH.pen = rr; } else SEGH.pen = rr - d;
-  SEGH.nx = ex / d; SEGH.nz = ez / d; return SEGH;
-}
-var RW_STAMP = 0;
-export function rwQuery(x, z, r, into) {
-  RW_STAMP++; var out = into || [], G = RW.gridN, cs = RW.cell; if (into) into.length = 0; if (!G) return out;
-  for (var i = Math.floor((x - r) / cs), i1 = Math.floor((x + r) / cs); i <= i1; i++) for (var k = Math.floor((z - r) / cs), k1 = Math.floor((z + r) / cs); k <= k1; k++) {
-    var L = G.get(rwGK(i, k)); if (!L) continue; for (var j = 0; j < L.length; j++) { var c = L[j]; if (c._s !== RW_STAMP) { c._s = RW_STAMP; out.push(c); } } }
-  return out;
-}
-var RWQ_B = [], RWQ_G = []; // 11: общие списки для частых проверок (дом, земля) - результат читается сразу, вложенных запросов нет
-var SPB_IN = { spb: true };
-export function rwInBuilding(x, z, y) { if (RW.spb) { var hb = spbRoofH(RW, x, z); if (hb > 3 && y < hb && y > -0.5) return SPB_IN; } var L = rwQuery(x, z, 0.1, RWQ_B); for (var i = 0; i < L.length; i++) { var c = L[i]; if (c.box && c.h > 3 && x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1 && y < c.h && y > c.y0 - 0.5) return c; } return null; }
-/* видимость по прямой (дома перекрывают) */
-export function rwLOS(x0, y0, z0, x1, y1, z1) {
-  var d = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(d / 3);
-  for (var k = 1; k < n; k++) { var f = k / n, x = x0 + (x1 - x0) * f, z = z0 + (z1 - z0) * f, y = y0 + (y1 - y0) * f; if (rwInBuilding(x, z, y)) return false; }
-  return true;
-}
-/* мир для кино-камеры (этап 4.2, render/camera.js): дома, край карты, земля, вода, видимость */
-var CAMW = {
-  blocked: function (x, y, z) { return Math.abs(x) > RW.LIMX + 1 || Math.abs(z) > RW.LIMZ + 1 || !!rwInBuilding(x, z, y); },
-  ground: function (x, z, y) { return rwGroundH(x, z, y); },
-  water: function (x, z) { return rwInWater(x, z); },
-  los: function (x0, y0, z0, x1, y1, z1) { return rwLOS(x0, y0, z0, x1, y1, z1); }
-};
-
-/* --- небо --- */
-function rwSky(sc) {
-  var m = new THREE.ShaderMaterial({
-    uniforms: { top: { value: new THREE.Color(LOOK.raceSky[0]) }, mid: { value: new THREE.Color(LOOK.raceSky[1]) }, bot: { value: new THREE.Color(LOOK.raceSky[2]) } },
-    vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: 'uniform vec3 top; uniform vec3 mid; uniform vec3 bot; varying vec3 vP; void main(){ float h = normalize(vP).y; vec3 c = h > 0.06 ? mix(mid, top, smoothstep(0.06, 0.5, h)) : mix(bot, mid, smoothstep(-0.02, 0.06, h));' + (PBR ? SKY_STARS : '') + ' gl_FragColor = vec4(c, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}',
-    side: THREE.BackSide, depthWrite: false, fog: false
-  });
-  var s = new THREE.Mesh(new THREE.SphereGeometry(470, 32, 16), m); s.renderOrder = -10; sc.add(s);
-  var moon = new THREE.Mesh(new THREE.SphereGeometry(9, 24, 16), new THREE.MeshBasicMaterial({ color: '#fff3d6', fog: false })); moon.position.set(-160, 120, -340); s.add(moon);
-  var mg = glow('#ffd9a0', 70, s, 0.45, null, true); mg.position.copy(moon.position); mg.material.fog = false;
-  return s;
-}
-
-/* --- трамплин (может стоять на крыше: base) --- */
-function rwRampMake(x, z, ang, len, w, h, base, col) {
-  var fx = -Math.sin(ang), fz = -Math.cos(ang), r = { x: x, z: z, fx: fx, fz: fz, len: len, w: w, h: h, b: base || 0, ang: ang };
-  var shape = new THREE.Shape(); shape.moveTo(-len / 2, 0); shape.lineTo(len / 2, 0); shape.lineTo(len / 2, h); shape.lineTo(-len / 2, 0);
-  var geo = new THREE.ExtrudeGeometry(shape, { depth: w, bevelEnabled: false }); geo.translate(0, 0, -w / 2);
-  var m = new THREE.Mesh(geo, mat(col || '#f4bd00')); m.rotation.y = Math.atan2(-fz, fx); m.position.set(x, (base || 0) + 0.02, z); m.castShadow = m.receiveShadow = true; RW.scene.add(m);
-  var st = new THREE.Mesh(new THREE.PlaneGeometry(Math.hypot(len, h) * 0.96, w * 0.86), new THREE.MeshBasicMaterial({ map: cachedTex('rampst', function () { return canvasTex(128, 64, function (c) { c.fillStyle = '#f4bd00'; c.fillRect(0, 0, 128, 64); c.fillStyle = '#1d2026'; for (var k = -4; k < 12; k++) { c.beginPath(); c.moveTo(k * 16, 64); c.lineTo(k * 16 + 8, 64); c.lineTo(k * 16 + 40, 0); c.lineTo(k * 16 + 32, 0); c.fill(); } }); }) }));
-  var holder = new THREE.Group(); holder.position.set(x, (base || 0) + h / 2 + 0.06, z); holder.rotation.y = Math.atan2(-fz, fx); RW.scene.add(holder);
-  var tilt = new THREE.Group(); tilt.rotation.z = Math.atan2(h, len); holder.add(tilt); st.rotation.x = -Math.PI / 2; tilt.add(st);
-  RW.ramps.push(r); return r;
-}
-
-/* --- обычный квартал --- */
-function rwBuildingsBlock(bt, b) {
-  var i = b.i, j = b.j, ins = 3, X0 = b.x0 + ins, X1 = b.x1 - ins, Z0 = b.z0 + ins, Z1 = b.z1 - ins, h0 = rwHash(i, j), al = 6, parts = [];
-  if (h0 < 0.3) { var mx = (X0 + X1) / 2; parts.push([X0, Z0, mx - al / 2, Z1], [mx + al / 2, Z0, X1, Z1]); }
-  else if (h0 < 0.6) { var mz = (Z0 + Z1) / 2; parts.push([X0, Z0, X1, mz - al / 2], [X0, mz + al / 2, X1, Z1]); }
-  else if (h0 < 0.85) { var mx2 = (X0 + X1) / 2, mz2 = (Z0 + Z1) / 2; parts.push([X0, Z0, mx2 - al / 2, mz2 - al / 2], [mx2 + al / 2, Z0, X1, mz2 - al / 2], [X0, mz2 + al / 2, mx2 - al / 2, Z1], [mx2 + al / 2, mz2 + al / 2, X1, Z1]); }
-  else parts.push([X0, Z0, X1, Z1]);
-  parts.forEach(function (p, n) {
-    if (rwRectHitsRound(p[0], p[1], p[2], p[3], 17)) {
-      var R = rwNearRound((p[0] + p[2]) / 2, (p[1] + p[3]) / 2, 90);
-      if (R) { if (Math.abs(R.x - p[0]) < Math.abs(R.x - p[2])) p[0] = Math.max(p[0], R.x + 17); else p[2] = Math.min(p[2], R.x - 17); }
-      if (p[2] - p[0] < 6 || rwRectHitsRound(p[0], p[1], p[2], p[3], 17)) return;
-    }
-    rwHouse(bt, p, i * 7 + n, j + 3, true);
-  });
-  for (var q = 0; q < 3; q++) {
-    var ex = rwHash(q, i * 9 + j) > 0.5, px = ex ? (rwHash(q + 1, j) > 0.5 ? b.x0 + 1.2 : b.x1 - 1.2) : b.x0 + 4 + rwHash(q, j * 3 + i) * (b.w - 8);
-    var pz = ex ? b.z0 + 4 + rwHash(q + 2, i) * (b.d - 8) : (rwHash(q + 3, i) > 0.5 ? b.z0 + 1.2 : b.z1 - 1.2);
-    if (!rwNearRound(px, pz, 16)) RW.props.push({ x: px, z: pz, kind: q % 3 });
-  }
-}
-function rwHouse(bt, p, s1, s2, signs, hOver) {
-  var w = p[2] - p[0], d = p[3] - p[1], cx = (p[0] + p[2]) / 2, cz = (p[1] + p[3]) / 2;
-  var h = hOver || (10 + Math.floor(rwHash(s1, s2) * 6) * 2.4), fv = Math.floor(rwHash(s1 + 3, s2 * 5) * 8);
-  if (FAC_RACE) bt.addC('fac', FAC_RACE, facadeGeo(w, h, d), cx, h / 2, cz, facCol(s1, s2)); else bt.add('fac' + fv, FMAT[fv], facadeGeo(w, h, d), cx, h / 2, cz);
-  bt.add('roof', ROOF_M[Math.floor(rwHash(cx * 0.37 + 5, cz * 0.53) * ROOF_M.length)] || RW.mats.roof, boxG(w + 0.8, 0.5, d + 0.8), cx, h + 0.25, cz);
-  bt.add('trim', RW.mats.trim, boxG(w + 0.5, 0.4, d + 0.5), cx, h - 0.4, cz);
-  bt.add('trim', RW.mats.trim, boxG(w + 0.3, 0.25, d + 0.3), cx, 3.0, cz);
-  if (rwHash(s1, s2 + 1) > 0.4) bt.add('chim', mat('#7a5c50'), boxG(0.8, 1.6, 0.8), cx + w * 0.25, h + 1.0, cz - d * 0.2);
-  rwBox(p[0], p[1], p[2], p[3], 'building', h + 0.5, true);
-  if (signs) {
-    var si = Math.floor(rwHash(s1 * 3, s2 * 11) * SIGNS.length);
-    if (SIGNM[si] && rwHash(s1 + 4, s2) > 0.25) {
-      bt.add('sign' + si, SIGNM[si], new THREE.PlaneGeometry(Math.min(w * 0.6, 9), 1.1), cx, 3.7, p[3] + 0.06, 0);
-      bt.add('sign' + si, SIGNM[si], new THREE.PlaneGeometry(Math.min(w * 0.6, 9), 1.1), cx, 3.7, p[1] - 0.06, Math.PI);
-    }
-  }
-  return h;
-}
-/* --- двор-колодец с арками --- */
-function rwYard(bt, b) {
-  var D = 9, AW = 6.6, AH = 4.6, ns = (b.i + b.j) % 2 === 0, h = 12 + Math.floor(rwHash(b.i, b.j) * 4) * 2.4, fv = Math.floor(rwHash(b.j, b.i) * 8);
-  var x0 = b.x0 + 2, x1 = b.x1 - 2, z0 = b.z0 + 2, z1 = b.z1 - 2, ax = (x0 + x1) / 2, az = (z0 + z1) / 2;
-  function house(p) { if (p[2] - p[0] > 1 && p[3] - p[1] > 1) rwHouse(bt, p, b.i * 11 + Math.round(p[0]), b.j, false, h); }
-  function arch(cx, cz, alongZ, outer) {
-    var w = alongZ ? AW : D, d = alongZ ? D : AW;
-    bt.add('fac' + fv, FMAT[fv], facadeGeo(w, h - AH, d), cx, AH + (h - AH) / 2, cz);
-    bt.add('roof', ROOF_M[Math.floor(rwHash(cx * 0.37 + 5, cz * 0.53) * ROOF_M.length)] || RW.mats.roof, boxG(w + 0.8, 0.5, d + 0.8), cx, h + 0.25, cz);
-    bt.add('archin', mat('#3a3440'), boxG(w - 0.2, 0.3, d - 0.2), cx, AH - 0.1, cz);
-    rwBox(cx - w / 2, cz - d / 2, cx + w / 2, cz + d / 2, 'archtop', h + 0.5, true, AH);
-    RW.arches.push({ x: cx, z: cz, alongZ: alongZ, w: w, d: d, gx: alongZ ? cx : outer, gz: alongZ ? outer : cz });
-  }
-  if (ns) {
-    house([x0, z0, ax - AW / 2, z0 + D]); house([ax + AW / 2, z0, x1, z0 + D]); arch(ax, z0 + D / 2, true, z0 + 0.4);
-    house([x0, z1 - D, ax - AW / 2, z1]); house([ax + AW / 2, z1 - D, x1, z1]); arch(ax, z1 - D / 2, true, z1 - 0.4);
-    house([x0, z0 + D, x0 + D, z1 - D]); house([x1 - D, z0 + D, x1, z1 - D]);
-  } else {
-    house([x0, z0, x0 + D, az - AW / 2]); house([x0, az + AW / 2, x0 + D, z1]); arch(x0 + D / 2, az, false, x0 + 0.4);
-    house([x1 - D, z0, x1, az - AW / 2]); house([x1 - D, az + AW / 2, x1, z1]); arch(x1 - D / 2, az, false, x1 - 0.4);
-    house([x0 + D, z0, x1 - D, z0 + D]); house([x0 + D, z1 - D, x1 - D, z1]);
-  }
-  var ix0 = x0 + D, ix1 = x1 - D, iz0 = z0 + D, iz1 = z1 - D;
-  if (ix1 - ix0 > 12 && iz1 - iz0 > 12) {
-    var gm = mat('#7d8a96');
-    for (var g = 0; g < 3; g++) { var gx = ix0 + 1 + g * 3.4, gz = iz0 + 2.6; rbox(3.2, 2.4, 4.2, 0.15, gm, gx + 1.6, 1.2, gz, RW.scene); rwBox(gx, gz - 2.1, gx + 3.2, gz + 2.1, 'garage', 2.4, true); }
-    var sw = mat('#e63946'); rbox(0.15, 2.4, 0.15, 0.05, sw, ix1 - 3, 1.2, iz1 - 4, RW.scene); rbox(0.15, 2.4, 0.15, 0.05, sw, ix1 - 3, 1.2, iz1 - 1.6, RW.scene); rbox(0.15, 0.15, 2.6, 0.05, sw, ix1 - 3, 2.4, iz1 - 2.8, RW.scene);
-    rwCircle(ix1 - 3, iz1 - 2.8, 1.3, 'pole', 2.5);
-    for (var q = 0; q < 4; q++) RW.props.push({ x: ix0 + 2 + q * 1.4, z: iz1 - 1.5, kind: q % 2 ? 0 : 3 });
-    RW.crateSpots.push([(ix0 + ix1) / 2, (iz0 + iz1) / 2]);
-    RW.shooters.push({ x: ix1 - 2, z: iz0 + 2, y: 0 });
-  }
-}
-/* --- паркинг с выездом на крышу --- */
-function rwGarage(bt, b) {
-  var top = 6, px0 = b.x0 + 3, px1 = b.x1 - 3, pz0 = b.z0 + 5, pz1 = b.z0 + 23, gm = mat('#8a8f98'), dark = mat('#4a4f58');
-  bt.add('garage', gm, boxG(px1 - px0, top, pz1 - pz0), (px0 + px1) / 2, top / 2, (pz0 + pz1) / 2);
-  for (var f = 0; f < 2; f++) bt.add('gstrip', dark, boxG(px1 - px0 + 0.1, 0.9, pz1 - pz0 + 0.1), (px0 + px1) / 2, 1.5 + f * 2.6, (pz0 + pz1) / 2);
-  bt.add('groof', mat('#55585f'), boxG(px1 - px0, 0.1, pz1 - pz0), (px0 + px1) / 2, top + 0.05, (pz0 + pz1) / 2);
-  for (var m = px0 + 10; m < px1 - 2; m += 4) bt.add('mark', RW.mats.white, boxG(0.15, 0.02, 4), m, top + 0.11, pz1 - 3);
-  rwBox(px0, pz0, px1, pz1, 'building', top, true);
-  var lbl = new THREE.Mesh(new THREE.PlaneGeometry(10, 1.6), new THREE.MeshBasicMaterial({ map: textTex(['ПАРКИНГ · ЗАЕЗД НА КРЫШУ'], '#1f4fd1', '#ffffff', 512, 96, 36) })); lbl.position.set((px0 + px1) / 2 + 6, 4.6, pz1 + 0.06); RW.scene.add(lbl);
-  rwRampMake(px0 + 4, (pz1 + b.z1) / 2 + 3, 0, b.z1 - pz1 + 6, 6.5, top, 0, '#9aa0a8');
-  bt.add('rrail', mat('#e63946'), boxG(0.25, 0.6, pz1 - pz0), px1 - 0.1, top + 0.3, (pz0 + pz1) / 2);
-  rwRampMake((px0 + px1) / 2 + 6, pz0 + 3.2, 0, 6, 5, 1.7, top, '#ff8c42');
-  var kick = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.2), new THREE.MeshBasicMaterial({ map: textTex(['ПРЫГАЙ ЧЕРЕЗ КАНАЛ!'], '#ff8c42', '#1d2026', 512, 64, 34), side: THREE.DoubleSide })); kick.position.set((px0 + px1) / 2 + 6, top + 3.4, pz0 + 7); RW.scene.add(kick);
-  RW.spots.push([(px0 + px1) / 2 - 8, (pz0 + pz1) / 2, top]);
-  RW.shooters.push({ x: px1 - 3, z: pz1 - 2, y: top });
-  RW.crateSpots.push([px1 - 6, (pz0 + pz1) / 2, top]);
-  for (var c = 0; c < 3; c++) RW.parkedSpots.push([px0 + 16 + c * 4.2, b.z1 - 5, Math.PI]);
-}
-/* --- стройка --- */
-function rwConstruction(bt, b) {
-  var fence = mat('#2f6b3a'), pipeM = mat('#c75b39'), conc = mat('#a7a29a');
-  var x0 = b.x0 + 1, x1 = b.x1 - 1, z0 = b.z0 + 1, z1 = b.z1 - 1, gx = (x0 + x1) / 2, gz = (z0 + z1) / 2;
-  function fenceSeg(ax, az, bx2, bz2) { var w = Math.abs(bx2 - ax) || 0.2, d = Math.abs(bz2 - az) || 0.2; bt.add('fence', fence, boxG(w, 2.2, d), (ax + bx2) / 2, 1.1, (az + bz2) / 2); rwBox(ax - 0.1, az - 0.1, bx2 + 0.1, bz2 + 0.1, 'fence'); }
-  fenceSeg(x0, z0, gx - 7, z0); fenceSeg(gx + 7, z0, x1, z0); fenceSeg(x0, z1, gx - 7, z1); fenceSeg(gx + 7, z1, x1, z1); fenceSeg(x0, z0, x0, z1); fenceSeg(x1, z0, x1, gz - 7); fenceSeg(x1, gz + 7, x1, z1);
-  var sign = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.4), new THREE.MeshBasicMaterial({ map: textTex(['СТРОЙКА · ЖК «ГЕГИЧ-ПАРК»'], '#ffd23f', '#1d2026', 512, 80, 34), side: THREE.DoubleSide })); sign.position.set(x0 + 12, 2.9, z0 - 0.1); RW.scene.add(sign);
-  var sx0 = x0 + 4, sx1 = x0 + 26, sz0 = z1 - 22, sz1 = z1 - 4, top = 3.2;
-  bt.add('slabC', conc, boxG(sx1 - sx0, 0.6, sz1 - sz0), (sx0 + sx1) / 2, top - 0.3, (sz0 + sz1) / 2);
-  for (var cx = sx0 + 1; cx <= sx1 - 1; cx += 6.6) for (var cz = sz0 + 1; cz <= sz1 - 1; cz += 5.6) { bt.add('colC', conc, boxG(0.7, top - 0.6, 0.7), cx, (top - 0.6) / 2, cz); bt.add('colC', conc, boxG(0.6, 3, 0.6), cx, top + 1.5, cz); rwCircle(cx, cz, 0.5, 'pole', top - 0.6); }
-  rwBox(sx0, sz0, sx1, sz1, 'slab', top, true, top - 0.6);
-  rwRampMake(sx1 + 4.5, (sz0 + sz1) / 2, Math.PI / 2, 9, 5, top, 0, '#b08850');
-  RW.spots.push([(sx0 + sx1) / 2, (sz0 + sz1) / 2, top]);
-  RW.shooters.push({ x: sx0 + 3, z: sz0 + 3, y: top });
-  rwRampMake(x1 - 12, gz - 8, Math.PI / 2, 7, 5, 1.6, 0, '#d9b36c'); rwRampMake(x1 - 19, gz - 8, -Math.PI / 2, 7, 5, 1.6, 0, '#d9b36c');
-  for (var p = 0; p < 4; p++) { var pp = mesh(CylG(0.55, 0.55, 7, 14), pipeM, x1 - 15, 0.55 + (p > 2 ? 1 : 0), z0 + 5 + p * 1.15, RW.scene); pp.rotation.z = Math.PI / 2; }
-  rwBox(x1 - 18.5, z0 + 4.4, x1 - 11.5, z0 + 9.2, 'pipe', 1.6);
-  var cr = mat('#ffcc00'); bt.add('crane', cr, boxG(1.6, 30, 1.6), gx + 4, 15, gz + 2); bt.add('crane', cr, boxG(26, 1.2, 1.2), gx + 10, 29.5, gz + 2); bt.add('crane', mat('#33363d'), boxG(3, 2, 3), gx + 4, 31, gz + 2);
-  bt.add('crane', mat('#5a5f69'), boxG(3, 1.5, 3), gx + 4, 0.75, gz + 2); rwBox(gx + 2.5, gz + 0.5, gx + 5.5, gz + 3.5, 'crane');
-  mesh(CylG(0.04, 0.04, 14, 6), mat('#222'), gx + 18, 22, gz + 2, RW.scene); mesh(RBox(1.6, 1.2, 1.6, 0.1), mat('#7a5c50'), gx + 18, 14.5, gz + 2, RW.scene);
-  for (var q = 0; q < 8; q++) RW.props.push({ x: x0 + 30 + (q % 4) * 2.2, z: z0 + 8 + Math.floor(q / 4) * 3, kind: q % 2 ? 3 : 1 });
-  RW.crateSpots.push([gx + 8, gz + 10]);
-}
-/* --- рынок --- */
-function rwMarket(bt, b) {
-  var cols = ['#e63946', '#2a9d8f', '#f4a261', '#3d5a80', '#e9c46a'];
-  for (var r = 0; r < 3; r++) for (var c = 0; c < 4; c++) {
-    var x = b.x0 + 7 + c * ((b.w - 14) / 3), z = b.z0 + 8 + r * ((b.d - 16) / 2), col = cols[(r * 4 + c) % cols.length];
-    bt.add('awn' + col, mat(col), boxG(4.2, 0.12, 3), x, 2.6, z, 0, 0, 0.12);
-    for (var k = 0; k < 4; k++) bt.add('mpost', mat('#555555'), CylG(0.05, 0.05, 2.6, 6), x + (k % 2 ? 1.9 : -1.9), 1.3, z + (k > 1 ? 1.3 : -1.3));
-    RW.props.push({ x: x - 1, z: z, kind: 2 }, { x: x + 1, z: z, kind: 2 }, { x: x, z: z + 0.9, kind: 3 });
-  }
-  var sign = new THREE.Mesh(new THREE.PlaneGeometry(10, 1.6), new THREE.MeshBasicMaterial({ map: textTex(['РЫНОК «У ВАСИ»'], '#e63946', '#ffffff', 512, 80, 40), side: THREE.DoubleSide })); sign.position.set(b.cx, 4.2, b.z1 - 0.5);
-  RW.scene.add(sign); bt.add('mpost', mat('#555555'), CylG(0.12, 0.12, 4, 8), b.cx - 5, 2, b.z1 - 0.5); bt.add('mpost', mat('#555555'), CylG(0.12, 0.12, 4, 8), b.cx + 5, 2, b.z1 - 0.5);
-  RW.shooters.push({ x: b.x1 - 3, z: b.z0 + 3, y: 0 }); RW.crateSpots.push([b.cx, b.cz]);
-}
-function rwPark(bt, b) {
-  var cx = b.cx, cz = b.cz, i = b.i, j = b.j;
-  bt.add('path', mat('#c8b48e'), boxG(b.w - 2, 0.16, 5), cx, 0.08, cz); bt.add('path', mat('#c8b48e'), boxG(5, 0.16, b.d - 2), cx, 0.08, cz);
-  var trees = [];
-  for (var n = 0; n < 22; n++) {
-    var tx = b.x0 + 3 + rwHash(n, i * 31 + j) * (b.w - 6), tz = b.z0 + 3 + rwHash(n + 50, j * 17 + i) * (b.d - 6);
-    if (Math.abs(tx - cx) < 5 || Math.abs(tz - cz) < 5 || rwNearRound(tx, tz, 17)) continue;
-    trees.push([tx, tz, 0.8 + rwHash(n, 9) * 0.5]);
-  }
-  trees.forEach(function (t) { RW.props.push({ x: t[0], z: t[1], kind: 'tree', s: t[2] }); });
-  if ((i + j) % 2 === 0) {
-    var fm = mat('#a7a29a');
-    mesh(CylG(3, 3.2, 0.7, 28), fm, cx, 0.35, cz, RW.scene); mesh(CylG(2.6, 2.6, 0.1, 28), new THREE.MeshPhongMaterial({ color: '#4fa3d8', emissive: '#103a5a', shininess: 80 }), cx, 0.66, cz, RW.scene);
-    mesh(CylG(0.4, 0.6, 2.2, 14), fm, cx, 1.4, cz, RW.scene); mesh(SphG(0.7, 16, 10), mat('#d8c46a', { emissive: '#4a3a00', emissiveIntensity: 0.4 }), cx, 2.7, cz, RW.scene);
-    rwCircle(cx, cz, 3.2, 'fountain');
-  } else rwRampMake(cx, cz + 0.001, (i % 2) ? 0 : Math.PI / 2, 9, 4.6, 1.9);
-  var o = Math.min(b.w, b.d) / 2 - 8;
-  rwRampMake(cx + o, cz, -Math.PI / 2, 7, 4.4, 1.7); rwRampMake(cx - o, cz, Math.PI / 2, 7, 4.4, 1.7);
-  rwRampMake(cx, cz - o, 0, 7, 4.4, 1.7); rwRampMake(cx, cz + o, Math.PI, 7, 4.4, 1.7);
-  RW.crateSpots.push([cx + 8, cz + 8]);
-}
-function rwSquare(bt, b) {
-  var cx = b.cx, cz = b.cz, st = mat('#9b8778'), gold = mat('#e7b53c', { emissive: '#5a3c00', emissiveIntensity: 0.5 });
-  mesh(CylG(3.2, 3.6, 2.4, 8), st, cx, 1.2, cz, RW.scene); mesh(CylG(1.1, 1.3, 22, 24), mat('#b5463d'), cx, 13.4, cz, RW.scene);
-  mesh(CylG(1.6, 1.3, 1.4, 16), st, cx, 25, cz, RW.scene); mesh(CylG(0.5, 0.8, 1.6, 12), gold, cx, 26.5, cz, RW.scene); mesh(SphG(0.6, 14, 10), gold, cx, 27.8, cz, RW.scene);
-  mesh(RBox(0.25, 2.2, 0.25, 0.08), gold, cx, 29.4, cz, RW.scene); mesh(RBox(1.2, 0.25, 0.25, 0.08), gold, cx, 29.8, cz, RW.scene);
-  rwCircle(cx, cz, 3.6, 'column');
-  for (var r = 6; r < 18; r += 4) { var ring = new THREE.Mesh(new THREE.RingGeometry(r, r + 0.4, 48), mat('#8d7b68')); ring.rotation.x = -Math.PI / 2; ring.position.set(cx, 0.15, cz); RW.scene.add(ring); }
-  rwRampMake(cx, cz + 12, Math.PI, 8, 5, 2.2); rwRampMake(cx, cz - 12, 0, 8, 5, 2.2);
-  RW.shooters.push({ x: b.x0 + 3, z: b.z1 - 3, y: 0 });
-}
-function rwAdmiralty(bt, b) {
-  var yel = mat('#e8c26a'), white = mat('#f4efe4'), gold = mat('#e7b53c', { emissive: '#6a4800', emissiveIntensity: 0.6 });
-  var cx = b.cx, w = b.w - 4, d = 12, h = 12, z = b.z0 + 4 + d / 2;
-  rbox(w, h, d, 0.3, yel, cx, h / 2, z, RW.scene); rbox(w + 1, 0.8, d + 1, 0.2, white, cx, h + 0.4, z, RW.scene);
-  for (var k = -Math.floor(w / 4.4); k <= Math.floor(w / 4.4); k++) mesh(CylG(0.35, 0.35, 8, 12), white, cx + k * 2.2, 4.4, z + d / 2 + 0.6, RW.scene);
-  rbox(8, 10, 8, 0.3, yel, cx, h + 5, z, RW.scene); rbox(8.8, 0.8, 8.8, 0.2, white, cx, h + 10.4, z, RW.scene);
-  mesh(CylG(2.6, 3.4, 4, 8), gold, cx, h + 12.8, z, RW.scene); mesh(ConeG(1.4, 22), gold, cx, h + 25.8, z, RW.scene); mesh(SphG(0.8, 12, 8), gold, cx, h + 37.2, z, RW.scene);
-  rwBox(cx - w / 2, z - d / 2, cx + w / 2, z + d / 2, 'building', h + 0.8, true);
-  rbox(w, 0.2, b.z1 - z - d / 2 - 2, 0.05, mat('#4f8a3c'), cx, 0.18, (z + d / 2 + b.z1) / 2, RW.scene);
-  RW.shooters.push({ x: b.x1 - 3, z: b.z1 - 3, y: 0 });
-}
-function rwRoundabouts(bt) {
-  RW.rounds.forEach(function (R) {
-    bt.add('rgrass', mat('#4f8a3c'), new THREE.CylinderGeometry(R.r, R.r + 0.3, 0.4, 32), R.x, 0.2, R.z);
-    var ring = new THREE.Mesh(new THREE.RingGeometry(10.2, 10.45, 56), RW.mats.white); ring.rotation.x = -Math.PI / 2; ring.position.set(R.x, 0.014, R.z); RW.scene.add(ring);
-    var gold = mat('#e7b53c', { emissive: '#6a4800', emissiveIntensity: 0.6 });
-    mesh(CylG(1.6, 2, 2.4, 12), mat('#9b8778'), R.x, 1.4, R.z, RW.scene);
-    if (R.kind === 'pyshka') { var t = mesh(TorG(1.6, 0.8), gold, R.x, 5, R.z, RW.scene); t.rotation.y = 0.6; var lb = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.6), new THREE.MeshBasicMaterial({ map: textTex(['ПЫШКА ВЕЧНА'], '#3a2a10', '#ffd23f', 256, 48, 26) })); lb.position.set(R.x, 1.5, R.z + 2.05); RW.scene.add(lb); }
-    else { var z = mergeModel(buildCar(false), null); z.traverse(function (o) { if (o.isMesh) o.material = gold; }); z.scale.setScalar(0.75); z.position.set(R.x, 3.2, R.z); z.rotation.set(-0.35, 0.8, 0); RW.scene.add(z); }
-    rwCircle(R.x, R.z, R.r + 0.4, 'statue');
-  });
-}
-/* ---------- вода и земля ---------- */
-function rwCoast(z) { return -335 + 8 * Math.sin(z * 0.035) + 5 * Math.sin(z * 0.011 + 1); }
-export function rwInWater(x, z) {
-  if (RW.spanOn) { var sg = spanGround(RW.spans, x, z); if (sg && sg.gap) return true; }
-  if (RW.spb) return spbInWater(RW, x, z);
-  var i;
-  for (i = 0; i < RW.piers.length; i++) { var p = RW.piers[i]; if (x > p.x0 && x < p.x1 && Math.abs(z - p.z) < p.w / 2) return false; }
-  if (x < rwCoast(z)) return true;
-  if (Math.abs(z) < RW.CW && x < RW.canalEnd) { for (i = 0; i < RW.bridges.length; i++) if (Math.abs(x - RW.bridges[i].x) < RW.bridges[i].w / 2) return false; return true; }
-  for (i = 0; i < RW.lakes.length; i++) { var L = RW.lakes[i], dx = (x - L.x) / L.rx, dz = (z - L.z) / L.rz; if (dx * dx + dz * dz < 1) return !(L.isl && Math.hypot(x - L.x, z - L.z) < L.isl); }
-  return false;
-}
-/** Уровень земли без построек и трамплинов: в Петербурге тротуар выше проезжей части на бордюр. */
-export function rwBaseY(x, z) { return RW.spb ? spbBase(RW, x, z) : 0; }
-export function rwGroundH(x, z, y) {
-  var i, yy = y === undefined ? 0 : y;
-  if (RW.spanOn) { var sg = spanGround(RW.spans, x, z); if (sg) { if (sg.gap) return -1.3; return sg.steep && yy < 0.3 && sg.h > 0.15 ? sg.h + 3 : sg.h; } } // этап 5.4: крыло разводного моста или Нева между крыльями
-  var h = RW.spb ? spbBase(RW, x, z) : 0; // Петербург: тротуары и дворы на бордюр выше
-  for (i = 0; i < RW.ramps.length; i++) {
-    var r = RW.ramps[i], dx = x - r.x, dz = z - r.z;
-    if (dx * dx + dz * dz > r.len * r.len) continue;
-    var al = dx * r.fx + dz * r.fz, sd = dx * r.fz - dz * r.fx;
-    if (Math.abs(sd) < r.w / 2 && al > -r.len / 2 && al < r.len / 2) { if (r.b && yy < r.b - 0.8) continue; h = Math.max(h, r.b + r.h * (al + r.len / 2) / r.len); }
-  }
-  var L = rwQuery(x, z, 0.1, RWQ_G);
-  for (i = 0; i < L.length; i++) { var c = L[i]; if (c.plat && c.box && x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1 && yy >= c.h - 0.8) h = Math.max(h, c.h); }
-  if (RW.spb) { var hb = spbRoofH(RW, x, z); if (hb > h && yy >= hb - 0.8) h = hb; } // крыши Петербурга
-  if (h < 0.01 && rwInWater(x, z)) h = -1.3;
-  return h;
-}
-function rwBridgeClosed() { return false; }
-function rwBridgeAngle() { return 0; }
-function rwNearRound(x, z, r) { for (var i = 0; i < RW.rounds.length; i++) if (Math.hypot(x - RW.rounds[i].x, z - RW.rounds[i].z) < r) return RW.rounds[i]; return null; }
-function rwRectHitsRound(x0, z0, x1, z1, r) { for (var i = 0; i < RW.rounds.length; i++) { var R = RW.rounds[i], qx = clamp(R.x, x0, x1), qz = clamp(R.z, z0, z1); if (Math.hypot(R.x - qx, R.z - qz) < r) return true; } return false; }
-function rwIsRoundNode() { return false; }
-/* совместимость со старой сеткой */
-function rwLX(i) { return RW.GX[clamp(i, 0, RW.GX.length - 1)]; }
-function rwLZ(j) { return RW.GZ[clamp(j, 0, RW.GZ.length - 1)]; }
-
-/* ---------- дорожный граф ---------- */
-function rwRoad(pts, w, kind, closed) { var r = { pts: pts, w: w, kind: kind || 'st', closed: !!closed }; RW.roads.push(r); return r; }
-function rwRingPt(a, R) { R = R || RW.PR; return [RW.PC[0] + Math.cos(a) * R, RW.PC[1] + Math.sin(a) * R]; }
-function rwLoopR(a) { return 85 + 20 * Math.sin(4 * a); }
-function rwNormA(a) { a %= Math.PI * 2; if (a < 0) a += Math.PI * 2; return a; }
-function rwDensify(P, closed, step) {
-  var out = [], n = P.length, m = closed ? n : n - 1;
-  for (var i = 0; i < m; i++) { var a = P[i], b = P[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]), k = Math.max(1, Math.ceil(L / step)); for (var s = 0; s < k; s++) out.push([a[0] + (b[0] - a[0]) * s / k, a[1] + (b[1] - a[1]) * s / k]); }
-  if (!closed) out.push(P[n - 1]);
-  return out;
-}
-function rwLayout() {
-  var GX = RW.GX, GZ = RW.GZ, k;
-  var a85 = Math.atan2(-85, -Math.sqrt(RW.PR * RW.PR - 85 * 85));
-  RW.SPOKES = [22.5, 112.5, 202.5, 292.5].map(function (d) { return d * Math.PI / 180; });
-  GX.forEach(function (x, i) {
-    var zs = GZ.slice(); if (i === 0) zs = zs.concat(RW.PIERS); if (x === 10) zs.push(0);
-    zs.sort(function (a, b) { return a - b; });
-    rwRoad(zs.map(function (z) { return [x, z]; }), i === 0 ? 16 : (x === 10 ? 22 : 18), i === 0 ? 'quay' : (x === 10 ? 'ave' : 'st'));
-  });
-  GZ.forEach(function (z) {
-    var xs = GX.slice(); if (Math.abs(z) === 245) xs.push(225, 410);
-    var pts = xs.map(function (x) { return [x, z]; });
-    if (Math.abs(z) === 85) pts.push(rwRingPt(z < 0 ? a85 : -a85));
-    rwRoad(pts, 18, 'st');
-  });
-  var ja = [Math.PI, a85, -a85, -Math.PI / 2, Math.PI / 2, 0].concat(RW.SPOKES).map(rwNormA), angs = ja.slice();
-  for (k = 0; k < 90; k++) { var a = k * Math.PI * 2 / 90; if (!ja.some(function (b) { var d = Math.abs(a - b); return Math.min(d, Math.PI * 2 - d) < 0.035; })) angs.push(a); }
-  angs.sort(function (a, b) { return a - b; });
-  rwRoad(angs.map(function (a) { return rwRingPt(a); }), 20, 'ring', true);
-  var la = RW.SPOKES.map(rwNormA); for (k = 0; k < 120; k++) { var b2 = k * Math.PI * 2 / 120; if (!la.some(function (b) { var d = Math.abs(b2 - b); return Math.min(d, Math.PI * 2 - d) < 0.026; })) la.push(b2); }
-  la.sort(function (a, b) { return a - b; });
-  rwRoad(la.map(function (a) { return rwRingPt(a, rwLoopR(a)); }), 12, 'park', true);
-  RW.SPOKES.forEach(function (a) { rwRoad([rwRingPt(a, rwLoopR(a)), rwRingPt(a)], 11, 'park'); });
-  rwRoad([[10, 0], rwRingPt(Math.PI)], 18, 'st');
-  rwRoad([rwRingPt(-Math.PI / 2), [225, -245]], 18, 'st'); rwRoad([rwRingPt(Math.PI / 2), [225, 245]], 18, 'st');
-  rwRoad([rwRingPt(0), [410, 0]], 18, 'st'); rwRoad([[410, -245], [410, 0], [410, 245]], 18, 'st');
-  RW.PIERS.forEach(function (pz) { rwRoad([[-268, pz], [-428, pz]], 12, 'pier'); RW.piers.push({ x0: -442, x1: rwCoast(pz) + 3, z: pz, w: 26 }); });
-  RW.lakes.push({ x: 225, z: 0, rx: 30, rz: 30, isl: 9 });
-  [[67.5, 24, 16], [157.5, 24, 13], [337.5, 22, 16]].forEach(function (l) { var p = rwRingPt(l[0] * Math.PI / 180, 120); RW.lakes.push({ x: p[0], z: p[1], rx: l[1], rz: l[2] }); });
-  RW.bridges.push({ x: -268, w: 17.6 }, { x: -200, w: 19.6 });
-  RW.rounds.push({ x: -130, z: -85, r: 5.2, kind: 'pyshka' }, { x: -60, z: 165, r: 5.2, kind: 'zhiga' });
-  RW.spawnG = [14, 60, 0];
-  RW.spawnC = [[-90, -81, -Math.PI / 2], [225, -161, Math.PI / 2], [-264, 120, 0], [225, 161, -Math.PI / 2]];
-}
-function rwBuildGraph() {
-  var V = RW.gv = [], H = {};
-  function vid(x, z) {
-    var kx = Math.round(x / 5), kz = Math.round(z / 5), a, b, q;
-    for (a = -1; a <= 1; a++) for (b = -1; b <= 1; b++) { var L = H[(kx + a) + ',' + (kz + b)]; if (L) for (q = 0; q < L.length; q++) { var v = V[L[q]]; if (Math.abs(v.x - x) < 2.5 && Math.abs(v.z - z) < 2.5) return L[q]; } }
-    V.push({ x: x, z: z, n: [], w: 0, k: '' }); (H[kx + ',' + kz] = H[kx + ',' + kz] || []).push(V.length - 1); return V.length - 1;
-  }
-  function link(a, b) { if (a === b) return; if (V[a].n.indexOf(b) < 0) V[a].n.push(b); if (V[b].n.indexOf(a) < 0) V[b].n.push(a); }
-  /* 9.6: у ребра - ширина своей улицы (у узла w - самая широкая из сходящихся) и одностороннее движение (OSM oneway, по порядку точек) */
-  RW.ew = new Map(); RW.owF = new Set();
-  function edge(a, b, r) { if (a === b) return; var k = a < b ? a * 1e6 + b : b * 1e6 + a; if (!RW.ew.has(k) || RW.ew.get(k) < r.w) RW.ew.set(k, r.w); if (r.oneway) RW.owF.add(b * 1e6 + a); }
-  RW.segs = []; RW.sgrid = {};
-  RW.roads.forEach(function (r) {
-    var D = rwDensify(r.pts, r.closed, 22), ids = D.map(function (p) { var i = vid(p[0], p[1]); if (r.w > V[i].w) { V[i].w = r.w; V[i].k = r.kind; } return i; });
-    r.ids = ids;
-    for (var i = 0; i < ids.length - 1; i++) { link(ids[i], ids[i + 1]); edge(ids[i], ids[i + 1], r); } if (r.closed) { link(ids[ids.length - 1], ids[0]); edge(ids[ids.length - 1], ids[0], r); }
-    var n = r.pts.length, m = r.closed ? n : n - 1;
-    for (i = 0; i < m; i++) {
-      var A = r.pts[i], B = r.pts[(i + 1) % n], s = { ax: A[0], az: A[1], bx: B[0], bz: B[1], w: r.w, r: r };
-      RW.segs.push(s);
-      for (var cx = Math.floor((Math.min(A[0], B[0]) - r.w) / 40); cx <= Math.floor((Math.max(A[0], B[0]) + r.w) / 40); cx++)
-        for (var cz = Math.floor((Math.min(A[1], B[1]) - r.w) / 40); cz <= Math.floor((Math.max(A[1], B[1]) + r.w) / 40); cz++) (RW.sgrid[cx + ',' + cz] = RW.sgrid[cx + ',' + cz] || []).push(s);
-    }
-  });
-  V.forEach(function (v, i) { v.i = i; v.round = !!rwNearRound(v.x, v.z, 3); v.j = v.n.length >= 3; });
-  RW.owF.forEach(function (k) { var a = Math.floor(k / 1e6), b = k - a * 1e6; if (!RW.owF.has(b * 1e6 + a)) return; RW.owF.delete(k); RW.owF.delete(b * 1e6 + a); }); // встречные одностороннние на одном ребре - двустороннее
-  RW.junc = V.filter(function (v) { return v.j || v.n.length === 1; });
-  // этап 2.5: сетки для быстрых запросов на большой карте
-  RW.jgrid = {}; RW.junc.forEach(function (J) { var k = Math.floor(J.x / 32) + ',' + Math.floor(J.z / 32); (RW.jgrid[k] = RW.jgrid[k] || []).push(J); });
-  RW.vgrid = V.length > 3000 ? {} : null; if (RW.vgrid) V.forEach(function (v, i) { var k = Math.floor(v.x / 64) + ',' + Math.floor(v.z / 64); (RW.vgrid[k] = RW.vgrid[k] || []).push(i); });
-}
-function rwJuncNear(x, z, pad) {
-  var cx = Math.floor(x / 32), cz = Math.floor(z / 32);
-  for (var i = cx - 1; i <= cx + 1; i++) for (var j = cz - 1; j <= cz + 1; j++) { var L = RW.jgrid[i + ',' + j]; if (L) for (var q = 0; q < L.length; q++) { var J = L[q]; if (Math.hypot(J.x - x, J.z - z) < J.w / 2 + pad) return true; } }
-  return false;
-}
-function rwEdgeW(a, b) { var w = RW.ew && RW.ew.get(a < b ? a * 1e6 + b : b * 1e6 + a); return w || Math.min(RW.gv[a].w, RW.gv[b].w); }
-function rwEdgeOk(a, b) { return !RW.owF || !RW.owF.has(a * 1e6 + b); } // можно ли ехать a -> b
-function rwEdgeOw(a, b) { return !!RW.owF && RW.owF.has(b * 1e6 + a); } // a -> b - улица с односторонним движением
-/* 9.6: фаза светофоров (все светофоры города - одна фаза, как tlightTick): 0-15 машинам зелёный, 15-18 жёлтый, 18-32 красный (пешеходам зелёный), 32-34 жёлтый */
-var TL = { off: 0 }; // сдвиг часов светофоров (тест крутит время вперёд)
-function tlNow() { return performance.now() / 1000 + TL.off; }
-function tlPhase() { return tlNow() % 34; }
-export function rwVertsNear(x, z, rad) {
-  var out = [], V = RW.gv;
-  for (var i = Math.floor((x - rad) / 64); i <= Math.floor((x + rad) / 64); i++) for (var j = Math.floor((z - rad) / 64); j <= Math.floor((z + rad) / 64); j++) { var L = RW.vgrid[i + ',' + j]; if (L) for (var q = 0; q < L.length; q++) { var v = V[L[q]]; if (Math.hypot(v.x - x, v.z - z) <= rad) out.push(L[q]); } }
-  return out;
-}
-/* проезды (во дворах, вдоль домов) - не в графе, но фонари и деревья на них не ставим */
-function rwMinorNear(x, z, pad) {
-  var S = RW.spb; if (!S) return false;
-  if (!S.mg) { S.mg = {}; S.minor.concat(S.ped).forEach(function (r) { for (var i = 0; i < r.pts.length - 1; i++) { var a = r.pts[i], b = r.pts[i + 1], sg = [a[0], a[1], b[0], b[1], r.w / 2]; for (var gx = Math.floor((Math.min(a[0], b[0]) - 8) / 32); gx <= Math.floor((Math.max(a[0], b[0]) + 8) / 32); gx++) for (var gz = Math.floor((Math.min(a[1], b[1]) - 8) / 32); gz <= Math.floor((Math.max(a[1], b[1]) + 8) / 32); gz++) (S.mg[gx + ',' + gz] = S.mg[gx + ',' + gz] || []).push(sg); } }); }
-  var L = S.mg[Math.floor(x / 32) + ',' + Math.floor(z / 32)]; if (!L) return false;
-  for (var i = 0; i < L.length; i++) { var g = L[i], dx = g[2] - g[0], dz = g[3] - g[1], L2 = dx * dx + dz * dz, t = L2 > 0 ? clamp(((x - g[0]) * dx + (z - g[1]) * dz) / L2, 0, 1) : 0; if (Math.hypot(x - g[0] - dx * t, z - g[1] - dz * t) < g[4] + pad) return true; }
-  return false;
-}
-function rwSegDist(s, x, z) {
-  var dx = s.bx - s.ax, dz = s.bz - s.az, L2 = dx * dx + dz * dz, t = L2 > 0 ? clamp(((x - s.ax) * dx + (z - s.az) * dz) / L2, 0, 1) : 0;
-  return Math.hypot(x - s.ax - dx * t, z - s.az - dz * t);
-}
-/* расстояние от точки до края ближайшей дороги (<0 - на дороге) */
-function rwRoadDist(x, z) {
-  var L = RW.sgrid[Math.floor(x / 40) + ',' + Math.floor(z / 40)], best = 99;
-  if (L) for (var i = 0; i < L.length; i++) { var d = rwSegDist(L[i], x, z) - L[i].w / 2; if (d < best) best = d; }
-  return best;
-}
-function rwNearV(x, z, filt) {
-  var V = RW.gv, b = -1, bd = 1e9;
-  if (RW.vgrid) { // этап 2.5: по сетке, кольцами от ближней клетки
-    var cx = Math.floor(x / 64), cz = Math.floor(z / 64), G = RW.vgrid;
-    for (var r = 0; r < 70; r++) {
-      for (var gi = cx - r; gi <= cx + r; gi++) for (var gj = cz - r; gj <= cz + r; gj++) {
-        if (Math.max(Math.abs(gi - cx), Math.abs(gj - cz)) !== r) continue;
-        var L = G[gi + ',' + gj]; if (!L) continue;
-        for (var q = 0; q < L.length; q++) { var v = V[L[q]], d = (v.x - x) * (v.x - x) + (v.z - z) * (v.z - z); if (d < bd && (!filt || filt(v))) { bd = d; b = L[q]; } }
-      }
-      if (b >= 0 && Math.sqrt(bd) <= r * 64) break;
-    }
-    if (b >= 0) return b;
-  }
-  for (var i = 0; i < V.length; i++) { var d = (V[i].x - x) * (V[i].x - x) + (V[i].z - z) * (V[i].z - z); if (d < bd && (!filt || filt(V[i]))) { bd = d; b = i; } }
-  return b;
-}
-/* нет ли на прямой воды и стен (для ботов) */
-export function rwClear(x0, z0, x1, z1) {
-  var d = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(d / 3);
-  for (var k = 1; k <= n; k++) {
-    var f = k / n, x = x0 + (x1 - x0) * f, z = z0 + (z1 - z0) * f;
-    if (rwInWater(x, z) || (RW.spb && spbRoofH(RW, x, z) > 1.2)) return false;
-    var L = rwQuery(x, z, 1.8);
-    for (var i = 0; i < L.length; i++) { var c = L[i]; if ((c.y0 || 0) > 1.5 || (c.h || 99) < 1.2) continue; if (c.box ? (x > c.x0 - 1.8 && x < c.x1 + 1.8 && z > c.z0 - 1.8 && z < c.z1 + 1.8) : (c.seg ? rwSegHit(c, x, z, 1.8) : Math.hypot(x - c.x, z - c.z) < c.r + 1.8)) return false; }
-  }
-  return true;
-}
-
-/* ---------- весь мир ---------- */
-/*
- * Этап 2.2: одиночные неподвижные меши мира (Адмиралтейство, колонны, рампы, памятники, гаражи, фонтаны,
- * земля...) после постройки перекладываются в батчи по материалу: было ~140 вызовов отрисовки, по одному на меш.
- * Берётся только то, что добавлено в сцену за время rwBuild; прозрачное, шейдерное, одиночки по материалу -
- * остаются как есть. Подвижное помечать userData.dyn = true.
- */
-function rwStaticBatch(sc, bt, before) {
-  sc.updateMatrixWorld(true);
-  var groups = {}, n = 0;
-  function key(o) {
-    var m = o.material;
-    if (m.isMeshBasicMaterial) return 'b' + (m.map ? m.map.uuid : '') + m.color.getHexString() + m.side + m.opacity + (m.toneMapped ? 1 : 0) + (m.fog ? 1 : 0);
-    return 'm' + m.uuid;
-  }
-  function visibleChain(o) { for (var q = o; q && q !== sc; q = q.parent) { if (!q.visible || q.userData.dyn) return false; } return true; }
-  sc.children.forEach(function (root) {
-    if (before.has(root)) return;
-    root.traverse(function (o) {
-      if (!o.isMesh || o.isInstancedMesh || o.isBatchedMesh || o.isSkinnedMesh || !o.geometry || !o.geometry.attributes.position) return;
-      var m = o.material;
-      if (Array.isArray(m) || m.transparent || m.isShaderMaterial || m.alphaTest > 0 || o.renderOrder || o.morphTargetInfluences) return;
-      if (!(m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshBasicMaterial || m.isMeshPhongMaterial)) return;
-      if (!visibleChain(o)) return;
-      var k = (o.castShadow ? 'st' : 'slabst') + key(o);
-      (groups[k] = groups[k] || []).push(o);
-    });
-  });
-  for (var k in groups) {
-    var L = groups[k]; if (L.length < 2) continue;
-    L.forEach(function (o) { bt.addM(k, o.material, o.geometry, o.matrixWorld.clone()); o.parent.remove(o); n++; });
-  }
-  // пустые группы после переноса (держатели рамп и т.п.) - из сцены
-  var empty = []; sc.traverse(function (o) { if (o.isGroup && o !== sc && !before.has(o) && !o.children.length) empty.push(o); });
-  empty.forEach(function (o) { o.parent.remove(o); });
-  return n;
-}
-/* ---------- этап 2.5: центр Петербурга (src/world/spb.js) ---------- */
-var MATC = {}, COLC = {};
-function normCol(c) { return /^([0-9a-f]{3}){1,2}$/i.test(c) ? '#' + c : c; } // в OSM цвет бывает без #
-function matC(c, rough, metal) { c = normCol(c); var k = c + '|' + rough + '|' + metal; return MATC[k] || (MATC[k] = mat(c, { roughness: rough === undefined ? 0.8 : rough, metalness: metal || 0 })); }
-/* подсвеченный фасад (вечерняя архитектурная подсветка): общий тёплый оттенок свечения - материалы сливаются в один батч */
-function matE(c, rough, metal, k, ec) { c = normCol(c); ec = ec || '#ffcf96'; if (!PBR && k < 0.2) k = 0.07; // на «Низко» (Ламберт) слабое свечение одно - материалы сливаются в один батч
- var key = 'E' + c + '|' + rough + '|' + metal + '|' + k + '|' + ec; return MATC[key] || (MATC[key] = mat(c, { roughness: rough === undefined ? 0.8 : rough, metalness: metal || 0, emissive: ec, emissiveIntensity: k || 0 })); }
-/* этап 7.12: камень знаковых зданий с фото-текстурой (PBR); на «Низко» - прежний matE */
-function stoneM(c, rough, metal, kind, ec, k) { c = normCol(c); if (!PBR) return matE(c, rough, metal, k || 0, ec); var key = 'S' + c + '|' + rough + '|' + metal + '|' + kind + '|' + (ec || '') + '|' + (k || 0); return MATC[key] || (MATC[key] = stoneMat(c, rough, metal, kind, ec, k)); }
-function intM(kind, k) { if (!PBR) return kind === 'shop' ? matE('#3a2a1a', 0.22, 0.25, 0.62, '#ffad5c') : matE('#2a2420', 0.2, 0.3, 0.3, '#ffb36b'); var key = 'I' + kind + '|' + (k || 1); return MATC[key] || (MATC[key] = interiorMat(kind, k)); }
-function colOf(c) { c = normCol(c); return COLC[c] || (COLC[c] = new THREE.Color(c)); }
-function rwBuildSpb(sc, bt, whiteM) {
-  var D = SPB.data, gm = RW.gm, t0 = performance.now();
-  gm.road = PBR ? groundMat('#3e414b', 1, 0.62) : mat('#3b3e48'); // асфальт: и вся проезжая часть, и мосты, и проезды во дворах
-  gm.path = PBR ? groundMat('#9a6f5a', 7, 0.95) : mat('#9a6f5a'); // дорожки садов - гранитная крошка
-  var K = { RW: RW, bt: bt, textTex: textTex, stoneM: stoneM, intM: intM, photo: photoReg, rr: RW.rr, rwRoad: rwRoad, rwSeg: rwSeg, rwCircle: rwCircle, rwRoadDist: rwRoadDist, rwFreeRect: rwFreeRect, facCol: facCol, colOf: colOf, matC: matC, matE: matE, mat: mat, lod: Math.min(2, QL.Q.p.post || 0),
-    geoMerge: geoMerge, facadeGeo: facadeGeo, boxG: boxG, unitBox: boxG(1, 1, 1),
-    mats: { water: PBR ? waterMat((2 * D.R + 1200) / 16) : new THREE.MeshPhongMaterial({ color: '#2b5f86', emissive: '#0d2236', shininess: 90, specular: '#9fd0ff', transparent: true, opacity: 0.92 }),
-      land: gm.walk, grass: gm.grass, cobble: gm.cobble, granite: gm.granite, road: gm.road, path: gm.path, curb: gm.curb || gm.granite, grime: PBR ? grimeMat() : null, bridge: mat('#55585f'), rail: mat('#2b2d35'), facade: FAC_RACE, fmat: FMAT, roofs: ROOF_M,
-      facadeV: FAC_SPB, roofV: ROOF_SPB, roofCols: ROOF_M.map(function (m) { return m.color; }) } };
-  spbLayout(D, K); rwBuildGraph();
-  RW.spans = findSpans(RW.spb.bridges, function (x, z) { return spbInWater(RW, x, z); }); // этап 5.4: разводные пролёты
-  RW.spb.stat = spbBuild(sc, K);
-  // этап 7.16: ливнёвки у поребриков и люки - чугун с рельефом (2 вызова на весь город)
-  if (PBR && RW.grates && RW.grates.length) {
-    // 7.18: фото-сканы ambientCG (CC0): ливнёвка Grate001 (решётка в бетонной обойме), люк ManholeCover005; края - по альфе
-    var gr = RW.grates, ng = 0, nh = 0, q, Mt = new THREE.Matrix4(), Qr = new THREE.Quaternion(), Vp = new THREE.Vector3(), Vs = new THREE.Vector3(1, 1, 1), Eu = new THREE.Euler();
-    for (q = 0; q < gr.length; q += 4) { if (gr[q + 3]) nh++; else ng++; }
-    var mkI = function (geo, key, n) { var m = photoMat(key, { metalness: 0.5, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); photoReg(m, key, 1); var im = new THREE.InstancedMesh(geo, m, Math.max(1, n)); im.count = 0; im.receiveShadow = true; sc.add(im); return im; };
-    var gG = new THREE.PlaneGeometry(0.95, 0.95); gG.rotateX(-Math.PI / 2); var hG = new THREE.PlaneGeometry(0.95, 0.95); hG.rotateX(-Math.PI / 2);
-    var Ig = mkI(gG, 'grate', ng), Ih = mkI(hG, 'manhole', nh);
-    for (q = 0; q < gr.length; q += 4) { var I = gr[q + 3] ? Ih : Ig; Qr.setFromEuler(Eu.set(0, gr[q + 2], 0)); Vp.set(gr[q], 0.024, gr[q + 1]); Mt.compose(Vp, Qr, Vs); I.setMatrixAt(I.count++, Mt); }
-    RW.grateM = [Ig, Ih];
-  }
-  // этап 7.15: объёмные детали фасадов у камеры (наличники, балконы, карнизы, цоколь, трубы) - Средне и выше
-  if (PBR && RW.facE && RW.facE.length && (QL.Q.p.post || 0) >= 1) {
-    var fq = QL.Q.p.post || 1, fkM = stoneMat('#ffffff', 0.8, 0, 'q', '#000000', 0); fkM.vertexColors = true;
-    RW.fkit = makeFacadeKit(RW.facE, fkM, { r: fq >= 3 ? 125 : (fq >= 2 ? 95 : 60), max: fq >= 3 ? 14000 : (fq >= 2 ? 9000 : 3000), bal: fq >= 2 });
-    sc.add(RW.fkit.mesh);
-    if (fq >= 2 && POST.composer && QL.Q.p.mirror !== false && !/[#&]nomir\b/.test(location.hash)) { /* 11: на телефоне без планарных отражений */ RW.mirror = new GroundMirror(renderer, { scale: fq >= 3 ? 0.6 : 0.45, half: !!POST.hdr, h: 0.03, far: fq >= 3 ? 260 : 170 }); RW.mirT = -1e9; } // 7.18: отражения в мокром асфальте и воде
-    if (RW.curbE && RW.curbE.length) { RW.ckit = makeCurbKit(RW.curbE, stoneMat('#a7a29d', 0.72, 0, 'k'), { r: fq >= 3 ? 90 : (fq >= 2 ? 70 : 40), max: fq >= 3 ? 6000 : (fq >= 2 ? 4500 : 2000), sw: 0.12 }); sc.add(RW.ckit.mesh); } // 7.17
-  }
-  RW.spbBt = bt; rwRoadMeshes(sc, whiteM, RW.spb.minor); RW.spbBt = null;
-  spbSpawns(K);
-  // автомойки - у площади Восстания и у Финляндского вокзала, дискотека - на Дворцовой площади
-  RW.washSpots = [[980, 1180], [760, -1180]].map(function (p) { return spbFindPlace(K, p[0], p[1], 10, 11, 6); }).filter(Boolean);
-  if (!RW.washSpots.length) RW.washSpots = null;
-  RW.discoSpot = spbFindPlace(K, -1395, 610, 32, 20, 0);
-  // этап 5.4: шаверма-ларьки (ремонт) - на тротуарах у больших улиц
-  RW.shawaSpots = [[640, 1080], [210, 960], [-280, 830], [-820, 690], [-1180, 540], [420, 260], [180, -420], [-640, -640], [560, -930], [-260, 300]].map(function (p) { return spbFindPlace(K, p[0], p[1], 4, 4, 3); }).filter(Boolean);
-  rwSpbParked();
-  rwSpbExtras(K);
-  RW.spb.stat.ms = Math.round(performance.now() - t0);
-}
-/* трамплины через каналы (с набережной на другой берег), трамплины на площадях, бандиты на тротуарах */
-function rwSpbExtras(K) {
-  var S = RW.spb, rr = RW.rr, cand = [], RL = 10, RH = 3.4;
-  RW.roads.concat(S.minor).forEach(function (r) {
-    if (!r.name || r.name.indexOf('набережная') < 0 || r.bridge) return;
-    for (var i = 0; i < r.pts.length - 1; i++) {
-      var a = r.pts[i], b = r.pts[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 20) continue;
-      var ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L;
-      for (var s0 = 10; s0 < L - 10; s0 += 25) for (var sd = -1; sd <= 1; sd += 2) {
-        var nx = -uz * sd, nz = ux * sd, px = a[0] + ux * s0, pz = a[1] + uz * s0, e = r.w / 2 + 1, d0 = -1, d1 = -1, k;
-        for (k = 0; k < 12; k++) if (rwInWater(px + nx * (e + k), pz + nz * (e + k))) { d0 = k; break; }
-        if (d0 < 2) continue;
-        for (k = d0; k < d0 + 40; k++) if (!rwInWater(px + nx * (e + k), pz + nz * (e + k))) { d1 = k; break; }
-        if (d1 < 0 || d1 - d0 < 14 || d1 - d0 > 26) continue;
-        var lx = px + nx * (e + d1 + 9), lz = pz + nz * (e + d1 + 9);
-        if (rwInWater(lx, lz) || spbRoofH(RW, lx, lz) || spbRoofH(RW, lx + nx * 8, lz + nz * 8)) continue; // за каналом - есть куда приземлиться
-        var hx = px + nx * (e + d0 - 1.2 - RL / 2), hz = pz + nz * (e + d0 - 1.2 - RL / 2);
-        if (spbRoofH(RW, hx, hz)) continue;
-        cand.push({ x: hx, z: hz, ang: Math.atan2(-nx, -nz), w: d1 - d0 });
-      }
-    }
-  });
-  for (var i = cand.length - 1; i > 0; i--) { var j = Math.floor(rr() * (i + 1)), t = cand[i]; cand[i] = cand[j]; cand[j] = t; }
-  var got = [];
-  cand.forEach(function (c) { if (got.length >= 7 || got.some(function (g) { return Math.hypot(g.x - c.x, g.z - c.z) < 380; })) return; got.push(c); rwRampMake(c.x, c.z, c.ang, RL, 5.5, RH, spbBase(RW, c.x, c.z), '#ff8c42'); });
-  S.canalRamps = got.length;
-  // трамплины на площадях: Дворцовая, Марсово поле, площадь Ленина
-  [[59.9386, 30.3149, 0.4], [59.9433, 30.3312, 2.2], [59.9553, 30.3551, -1.1]].forEach(function (q) {
-    var x = (q[1] - 30.34082) * 111320 * Math.cos(59.94396 * Math.PI / 180), z = -(q[0] - 59.94396) * 110574, p = spbFindPlace(K, x, z, 14, 14, 0);
-    if (p) { rwRampMake(p[0], p[1], q[2], 9, 5.5, 2.8, spbBase(RW, p[0], p[1]), '#f4bd00'); RW.spots.push([p[0] + Math.sin(q[2]) * 14, p[1] + Math.cos(q[2]) * 14, 0]); }
-  });
-  // бандиты с пулемётами - на тротуарах, по одному на район
-  var V = RW.gv.filter(function (v) { return v.n.length === 2 && v.w >= 8 && !rwInWater(v.x, v.z); });
-  for (i = V.length - 1; i > 0; i--) { j = Math.floor(rr() * (i + 1)); t = V[i]; V[i] = V[j]; V[j] = t; }
-  V.forEach(function (v) {
-    if (RW.shooters.length >= 14) return;
-    var nb = RW.gv[v.n[0]], dx = nb.x - v.x, dz = nb.z - v.z, l = Math.hypot(dx, dz) || 1, sd = rr() < 0.5 ? 1 : -1, o = v.w / 2 + 2.2, x = v.x - dz / l * o * sd, z = v.z + dx / l * o * sd;
-    if (RW.shooters.some(function (s) { return Math.hypot(s.x - x, s.z - z) < 260; })) return;
-    if (rwInWater(x, z) || spbRoofH(RW, x, z) || spbRoofH(RW, x + 1.5, z) || spbRoofH(RW, x - 1.5, z) || spbRoofH(RW, x, z + 1.5) || spbRoofH(RW, x, z - 1.5) || rwMinorNear(x, z, 0.6)) return;
-    RW.shooters.push({ x: x, z: z, y: spbBase(RW, x, z) });
-  });
-}
-/* машины, припаркованные по-питерски - на краю тротуара, вдоль улиц */
-function rwSpbParked() {
-  var rr = RW.rr, V = RW.gv, used = [];
-  var cand = V.filter(function (v) { return v.n.length === 2 && v.k === 'st' && v.w >= 8 && !rwInWater(v.x, v.z) && !rwJuncNear(v.x, v.z, 14); });
-  for (var i = cand.length - 1; i > 0; i--) { var j = Math.floor(rr() * (i + 1)), t = cand[i]; cand[i] = cand[j]; cand[j] = t; }
-  cand.forEach(function (v) {
-    if (RW.parkedSpots.length >= 16 || used.some(function (u) { return Math.hypot(u.x - v.x, u.z - v.z) < 110; })) return;
-    var nb = V[v.n[0]], dx = nb.x - v.x, dz = nb.z - v.z, l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
-    var sd = rr() < 0.5 ? 1 : -1, o = v.w / 2 + 0.9, x = v.x - dz * o * sd, z = v.z + dx * o * sd;
-    for (var a = -2.4; a <= 2.4; a += 1.2) for (var b = -1.2; b <= 1.2; b += 1.2) { var px = x + dx * a - dz * b, pz = z + dz * a + dx * b; if (rwInWater(px, pz) || spbRoofH(RW, px, pz) || rwMinorNear(px, pz, 0.5)) return; }
-    used.push(v); RW.parkedSpots.push([x, z, Math.atan2(-dx, -dz)]);
-  });
-}
-function rwBuild(sc) {
-  if (RW.built) return; RW.built = true; RW.scene = sc;
-  var before = new Set(sc.children);
-  if (!FMAT.length) { for (var v = 0; v < 8; v++) FMAT.push(makeFacadeMat(FACADES[v], v + 1)); }
-  if (PBR && !FAC_RACE) FAC_RACE = makeFacadeMat('#ffffff', 0); // гонка: один материал на все дома, цвет - у экземпляра
-  if (MAPID === 'spb' && !FAC_SPB) { FAC_SPB = makeFacadeMat('#ffffff', 3); FAC_SPB.vertexColors = true; if (PBR) FAC_SPB.defines.FAC_BID = 1; ROOF_SPB = mat('#ffffff', { roughness: 0.55, metalness: 0.35 }); ROOF_SPB.vertexColors = true; }
-  if (!ROOF_M.length) ROOF_M = ['#5e3a33', '#3f4c45', '#55585f', '#4a3f3a', '#6a4a3a'].map(function (c) { return mat(c, { roughness: 0.55, metalness: 0.35 }); }); // крашеное кровельное железо
-  var bt = new Batch(), i, j, k, rr = seededRand(0xC0FFEE);
-  RW.rr = rr;
-  // PBR: узоры и лужи в шейдере (render/ground.js); Низко - плоские цвета, как раньше
-  var G = PBR ? groundMat : function (c) { return mat(c); };
-  var walkM = G('#8a8582', 3, 0.82), grass = G(PBR ? '#3f6b34' : '#4f8a3c', 5, 0.95), cobble = G('#ad9a82', 4, 0.72), dirt = G('#8f714e', 7, 0.95), conc = G('#8a8c90', 6, 0.86), paved = G('#77757a', 6, 0.84);
-  var granite = G('#7d6f6a', 8, 0.72), curbM = G('#8e8a88', 9, 0.68); RW.gm = { walk: walkM, grass: grass, cobble: cobble, conc: conc, paved: paved, granite: granite, curb: curbM };
-  var water = PBR ? waterMat(3000 / 16) : new THREE.MeshPhongMaterial({ color: '#2b5f86', emissive: '#0d2236', shininess: 90, specular: '#9fd0ff', transparent: true, opacity: 0.92 });
-  var whiteM = mat('#eeeeee', { emissive: '#777777', emissiveIntensity: 0.25 });
-  RW.mats = { roof: mat('#4a4458'), trim: mat('#f4e8c8'), white: whiteM };
-  if (MAPID === 'spb' && !SPB.data) set_MAPID('old'); // карта не загрузилась - играем на старой (и в старых комнатах)
-  if (MAPID === 'spb') rwBuildSpb(sc, bt, whiteM);
-  else {
-  rwLayout(); rwBuildGraph();
-  /* вода */
-  var wtr = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), water); wtr.rotation.x = -Math.PI / 2; wtr.position.y = -1.3; wtr.renderOrder = 1; sc.add(wtr); // после земли: скрытые пиксели воды не считаются
-  /* земля */
-  function shapeMesh(pts, holes, m, y) {
-    var s = new THREE.Shape(); pts.forEach(function (p, n) { if (n) s.lineTo(p[0], -p[1]); else s.moveTo(p[0], -p[1]); });
-    (holes || []).forEach(function (h) { var hp = new THREE.Path(); h.forEach(function (p, n) { if (n) hp.lineTo(p[0], -p[1]); else hp.moveTo(p[0], -p[1]); }); s.holes.push(hp); });
-    var ms = new THREE.Mesh(new THREE.ShapeGeometry(s), m); ms.rotation.x = -Math.PI / 2; ms.position.y = y || 0; ms.receiveShadow = true; sc.add(ms); return ms;
-  }
-  function coastPoly(z0, z1, xE) { var p = [], z; for (z = z0; z <= z1 + 0.01; z += 6) p.push([rwCoast(Math.min(z, z1)), Math.min(z, z1)]); p.push([xE, z1], [xE, z0]); return p; }
-  shapeMesh(coastPoly(-340, -RW.CW, 24), null, paved, 0); shapeMesh(coastPoly(RW.CW, 340, 24), null, paved, 0);
-  shapeMesh([[RW.canalEnd, -RW.CW - 0.5], [24, -RW.CW - 0.5], [24, RW.CW + 0.5], [RW.canalEnd, RW.CW + 0.5]], null, paved, 0);
-  shapeMesh(coastPoly(-340, -RW.CW, -277), null, conc, 0.004); shapeMesh(coastPoly(RW.CW, 340, -277), null, conc, 0.004);
-  var holes = RW.lakes.map(function (L) { var h = []; for (var a = 0; a < 48; a++) { var t = -a / 48 * Math.PI * 2; h.push([L.x + Math.cos(t) * L.rx, L.z + Math.sin(t) * L.rz]); } return h; });
-  shapeMesh([[23.9, -340], [560, -340], [560, 340], [23.9, 340]], holes, grass, 0);
-  /* набережные */
-  var cw = []; for (var z = -340; z < 340; z += 6) { if (z + 6 > -RW.CW && z < RW.CW) continue; cw.push([z, z + 6]); }
-  cw.forEach(function (s) { var x0 = rwCoast(s[0]), x1 = rwCoast(s[1]), len = Math.hypot(x1 - x0, 6); bt.add('quay', granite, boxG(1.2, 3.2, len + 0.3), (x0 + x1) / 2 - 0.5, -1.5, (s[0] + s[1]) / 2, Math.atan2(x1 - x0, 6)); });
-  var cx0 = rwCoast(0) - 4, clen = RW.canalEnd - cx0;
-  for (var sd = -1; sd <= 1; sd += 2) {
-    bt.add('canal', granite, boxG(clen, 3.2, 1.2), cx0 + clen / 2, -1.5, sd * (RW.CW + 0.6));
-    var gaps = RW.bridges.map(function (b) { return [b.x - b.w / 2, b.x + b.w / 2]; }), prev = cx0;
-    gaps.concat([[RW.canalEnd, RW.canalEnd]]).forEach(function (g) { var len = g[0] - prev; if (len > 1) { bt.add('parapet', granite, boxG(len, 0.9, 0.6), prev + len / 2, 0.45, sd * (RW.CW + 0.3)); rwBox(prev, sd * RW.CW, g[0], sd * (RW.CW + 0.6), 'parapet'); } prev = g[1]; });
-  }
-  bt.add('canal', granite, boxG(1.2, 3.2, RW.CW * 2 + 2), RW.canalEnd + 0.6, -1.5, 0); rwBox(RW.canalEnd - 0.3, -RW.CW, RW.canalEnd + 0.6, RW.CW, 'parapet');
-  RW.bridges.forEach(function (b) {
-    bt.add('bridge', mat('#55585f'), boxG(b.w, 1.0, RW.CW * 2 + 1.4), b.x, -0.506, 0);
-    for (var s2 = -1; s2 <= 1; s2 += 2) { bt.add('rail', mat('#2b2d35'), boxG(0.35, 1.0, RW.CW * 2), b.x + s2 * (b.w / 2 - 0.2), 0.5, 0); rwBox(b.x + s2 * (b.w / 2) - 0.3, -RW.CW, b.x + s2 * (b.w / 2) + 0.3, RW.CW, 'rail'); }
-  });
-  rwRampMake(-235, -16.5, Math.PI, 9, 5.5, 2.6); rwRampMake(-165, 16.5, 0, 9, 5.5, 2.6);
-  /* причалы */
-  RW.piers.forEach(function (p, n) {
-    var len = p.x1 - p.x0; bt.add('pier', mat('#5b5e66'), boxG(len, 1.6, p.w), p.x0 + len / 2, -0.8, p.z);
-    for (var q = p.x0 + 6; q < p.x1 - 4; q += 12) for (var e = -1; e <= 1; e += 2) bt.add('pile', mat('#3b3d44'), boxG(1, 4, 1), q, -2.8, p.z + e * (p.w / 2 - 1));
-    for (q = p.x0 + 3; q < p.x1 - 8; q += 9) for (e = -1; e <= 1; e += 2) bt.add('bollard', mat('#f4bd00'), CylG(0.3, 0.35, 0.6, 10), q, 0.3, p.z + e * (p.w / 2 - 0.6));
-    RW.spots.push([p.x0 + 26, p.z + (n % 2 ? 4 : -4), 0]);
-    for (q = -1; q <= 1; q++) RW.props.push({ x: p.x0 + 12, z: p.z + q * 2.6, kind: 'barrier', ry: Math.PI / 2 });
-  });
-  [60, -125].forEach(function (pz) { rwCrane(bt, -385, pz); });
-  rwPort(bt);
-  /* дороги, разметка */
-  rwRoadMeshes(sc, whiteM);
-  rwRoundabouts(bt);
-  /* центр: кварталы */
-  var TYPES = { '0,0': 'yard', '0,1': 'build', '0,2': 'market', '0,4': 'garage', '0,5': 'build', '0,6': 'yard', '1,0': 'build', '1,1': 'park', '1,2': 'build', '1,4': 'yard', '1,5': 'construction', '1,6': 'build',
-    '2,0': 'square', '2,1': 'build', '2,2': 'yard', '2,3': 'plaza', '2,4': 'build', '2,5': 'park', '2,6': 'build', '3,0': 'build', '3,1': 'admiralty', '3,2': 'park', '3,3': 'plaza', '3,4': 'market', '3,5': 'build', '3,6': 'construction' };
-  for (i = 0; i < RW.GX.length - 1; i++) for (j = 0; j < RW.GZ.length - 1; j++) {
-    var ty = TYPES[i + ',' + j]; if (!ty) continue;
-    var wx0 = i === 0 ? 8 : 9, wx1 = i === 3 ? 11 : 9;
-    var x0 = RW.GX[i] + wx0 + 0.5, x1 = RW.GX[i + 1] - wx1 - 0.5, z0 = RW.GZ[j] + 9.5, z1 = RW.GZ[j + 1] - 9.5;
-    var b = { i: i, j: j, x0: x0, x1: x1, z0: z0, z1: z1, cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, type: ty };
-    RW.blocks.push(b);
-    bt.add('slab' + ty, ty === 'park' ? grass : (ty === 'square' || ty === 'market' || ty === 'plaza' ? cobble : (ty === 'construction' ? dirt : walkM)), boxG(b.w, 0.14, b.d), b.cx, 0.07, b.cz);
-    if (ty === 'plaza') { rwPlaza(bt, b); continue; }
-    ({ build: rwBuildingsBlock, park: rwPark, square: rwSquare, admiralty: rwAdmiralty, yard: rwYard, garage: rwGarage, construction: rwConstruction, market: rwMarket })[ty](bt, b);
-  }
-  /* парк и окрестности */
-  rwParkBig(bt);
-  rwSuburbs(bt);
-  /* край карты */
-  var LX = RW.LIMX, LZ = RW.LIMZ, ring = [];
-  for (k = -300; k < 480; k += 24) { ring.push([k, -LZ - 26]); ring.push([k, LZ + 26]); }
-  for (k = -LZ - 26; k <= LZ + 26; k += 24) ring.push([LX + 26, k]);
-  ring.forEach(function (p, n) { var h = 14 + rwHash(n, 3) * 22, fv = Math.floor(rwHash(n, 4) * 8); if (FAC_RACE) bt.addC('fac', FAC_RACE, facadeGeo(23, h, 23), p[0], h / 2, p[1], facCol(n, 77)); else bt.add('fac' + fv, FMAT[fv], facadeGeo(23, h, 23), p[0], h / 2, p[1]); bt.add('roof', RW.mats.roof, boxG(23.6, 0.6, 23.6), p[0], h + 0.3, p[1]); });
-  for (k = -LZ; k <= LZ; k += 4) bt.add('edgewall', conc, boxG(0.5, 1.6, 4.05), LX + 2, 0.8, k);
-  for (k = -278; k <= LX + 2; k += 4) for (var e2 = -1; e2 <= 1; e2 += 2) bt.add('edgewall', conc, boxG(4.05, 1.6, 0.5), k, 0.8, e2 * (LZ + 2));
-  rwBox(-470, -LZ - 60, LX + 60, -LZ - 1.5, 'edge'); rwBox(-470, LZ + 1.5, LX + 60, LZ + 60, 'edge');
-  rwBox(-500, -LZ - 60, -446, LZ + 60, 'edge'); rwBox(LX + 1.5, -LZ - 60, LX + 60, LZ + 60, 'edge');
-  for (k = 0; k < 5; k++) { var shx = -560 - rwHash(k, 9) * 120, shz = -240 + k * 120; bt.add('ship', mat('#2a2e38'), boxG(60, 8, 14), shx, 2, shz); bt.add('ship', mat('#c8553d'), boxG(14, 10, 12), shx + 18, 9, shz); }
-  }
-  rwLampsAndSigns();
-  rwRoadStuff(bt);
-  RW.staticBatched = rwStaticBatch(sc, bt, before);
-  bt.flush(sc);
-  applyTextures();
-  FMAT.concat(FAC_RACE ? [FAC_RACE] : [], FAC_SPB ? [FAC_SPB] : []).forEach(function (m) { var c = BATCH_MATS.get(m); if (c) c.emissiveIntensity = LOOK.winK; });
-  SIGNM.forEach(function (m) { var c = BATCH_MATS.get(m); if (c) c.color.setScalar(LOOK.signK); });
-  rwSpots();
-  rwMinimap();
-  BATCH_GEO.clear(); // исходные геометрии уже скопированы в батчи
-  if (RW.spb) { rwWetMask(); stashList(); /* этап 7.4: места заначек - пока дорожки садов ещё в памяти */ var S = RW.spb; S.D = S.b = S.parts = S.land = S.walk = S.grass = S.paths = S.cob = S.trees = null; SPB.data = null; } // данные карты больше не нужны - память телефона
-}
-/* разметка и асфальт по графу */
-/* 9.6: перекрёсток по геометрии - точка лежит на поперечной улице (не параллельной dx,dz, не проезд) в пределах её ширины + pad.
-   Узлы графа у широких перекрёстков стоят не по центру и по несколько - по ним разметка «пролезала» через перекрёсток. */
-function rwCrossAt(x, z, dx, dz, pad, self) {
-  var L = RW.sgrid[Math.floor(x / 40) + ',' + Math.floor(z / 40)];
-  if (L) for (var i = 0; i < L.length; i++) { var g = L[i]; if (g.r === self || g.r.minor) continue;
-    var ex = g.bx - g.ax, ez = g.bz - g.az, el = Math.hypot(ex, ez) || 1; if (Math.abs((ex * dx + ez * dz) / el) > 0.82) continue;
-    if (rwSegDist(g, x, z) < g.w / 2 + pad) return true; }
-  return false;
-}
-/* сегмент своей улицы (почти параллельный направлению), ближайший к точке */
-function rwSegAlong(x, z, dx, dz) {
-  var L = RW.sgrid[Math.floor(x / 40) + ',' + Math.floor(z / 40)], b = null, bd = 1e9;
-  if (L) for (var i = 0; i < L.length; i++) { var g = L[i], ex = g.bx - g.ax, ez = g.bz - g.az, el = Math.hypot(ex, ez) || 1;
-    if (Math.abs((ex * dx + ez * dz) / el) < 0.9) continue; var d = rwSegDist(g, x, z); if (d < bd) { bd = d; b = g; } }
-  return bd < 3 ? b : null;
-}
-/* у «зебры»: точка на её полосе (вдоль дороги ±along, поперёк - ширина + 1 м) */
-function rwXwalkNear(x, z, along) {
-  var G = xgN(); if (!G) return false; var cx = Math.floor(x / 32), cz = Math.floor(z / 32);
-  for (var i = cx - 1; i <= cx + 1; i++) for (var j = cz - 1; j <= cz + 1; j++) { var L = G.get(rwGK(i, j)); if (L) for (var q = 0; q < L.length; q++) { var X = L[q], ox = x - X.x, oz = z - X.z;
-    if (Math.abs(ox * X.dx + oz * X.dz) < along && Math.abs(-ox * X.dz + oz * X.dx) < X.w / 2 + 1) return true; } }
-  return false;
-}
-function rwRoadMeshes(sc, whiteM, extra) {
-  var pos = [], idx = [], mk = [], mi = [];
-  function addQuad(P, I, a, b, c, d, y) { var o = P.length / 3; P.push(a[0], y, a[1], b[0], y, b[1], c[0], y, c[1], d[0], y, d[1]); I.push(o, o + 2, o + 1, o + 1, o + 2, o + 3); }
-  // порядок углов как у полосы дороги (левый, правый, ...): лицом вверх - иначе разметку отсекает (была невидима с этапа 2.1)
-  function rect(P, I, cx, cz, dx, dz, len, wid, y) { var px = -dz, pz = dx, l = len / 2, w = wid / 2; addQuad(P, I, [cx - dx * l + px * w, cz - dz * l + pz * w], [cx - dx * l - px * w, cz - dz * l - pz * w], [cx + dx * l + px * w, cz + dz * l + pz * w], [cx + dx * l - px * w, cz + dz * l - pz * w], y); }
-  var DS = RW.spb ? 10 : 20;
-  function disc(P, I, cx, cz, r, y) { var o = P.length / 3; P.push(cx, y, cz); for (var a = 0; a <= DS; a++) { var t = a / DS * Math.PI * 2; P.push(cx + Math.cos(t) * r, y, cz + Math.sin(t) * r); if (a) I.push(o, o + a + 1, o + a); } }
-  /* 9.6: «зебры» и стоп-линии - до продольной разметки (она их обходит). От узла идём по улице, пока точка лежит на поперечной
-     улице, - «зебра» сразу за перекрёстком, по ширине своей улицы; рядом с уже поставленной (другой узел того же перекрёстка) - не ставим. */
-  RW.xwalks = []; RW.xgrid = {};
-  if (!RW.spb) RW.gv.forEach(function (J) { // старая карта - как было
-    if (!J.j || J.round || J.x > 14 || J.x < -270) return;
-    J.n.forEach(function (ni) {
-      var N = RW.gv[ni], dx = N.x - J.x, dz = N.z - J.z, l = Math.hypot(dx, dz); dx /= l; dz /= l;
-      var cx = J.x + dx * (J.w / 2 + 2.4), cz = J.z + dz * (J.w / 2 + 2.4), w = Math.min(J.w, N.w);
-      if (rwInWater(cx, cz)) return;
-      for (var s = -w / 2 + 1; s <= w / 2 - 1; s += 1.1) rect(mk, mi, cx - dz * s, cz + dx * s, dx, dz, 2.8, 0.55, 0.036);
-    });
-  });
-  if (RW.spb) RW.gv.forEach(function (J) {
-    if (!J.j || J.round || J.w < 9 || rwHash(Math.round(J.x), Math.round(J.z)) < 0.12) return; // 9.6: «зебры» почти на всех перекрёстках (было - треть пропускали, и только от 11 м)
-    J.n.forEach(function (ni) {
-      var N = RW.gv[ni], dx = N.x - J.x, dz = N.z - J.z, l = Math.hypot(dx, dz); if (l < 1) return; dx /= l; dz /= l;
-      var sg0 = rwSegAlong(J.x + dx * 3, J.z + dz * 3, dx, dz); if (!sg0 || sg0.r.minor || sg0.w < 7) return;
-      var self = sg0.r, s0 = 0;
-      while (s0 < 40 && rwCrossAt(J.x + dx * s0, J.z + dz * s0, dx, dz, 0.6, self)) s0 += 0.5;
-      if (s0 >= 40) return;
-      var cx = J.x + dx * (s0 + 1.8), cz = J.z + dz * (s0 + 1.8), sx = J.x + dx * (s0 + 4.6), sz = J.z + dz * (s0 + 4.6);
-      var sg = rwSegAlong(cx, cz, dx, dz) || sg0, w = sg.w;
-      if (rwInWater(cx, cz) || !spbOnRoad(RW, cx, cz) || !spbOnRoad(RW, sx, sz) || rwCrossAt(sx, sz, dx, dz, 0.3, self) || rwJuncNear(sx, sz, -2)) return;
-      // за «зеброй» улица идёт дальше (не перемычка между двумя проезжими частями внутри перекрёстка)
-      for (var e2 = 9; e2 <= 15; e2 += 3) { var fx = J.x + dx * (s0 + e2), fz = J.z + dz * (s0 + e2); if (!spbOnRoad(RW, fx, fz) || rwCrossAt(fx, fz, dx, dz, 0.3, self) || !rwSegAlong(fx, fz, dx, dz)) return; }
-      if (RW.xwalks.some(function (X) { return Math.hypot(X.x - cx, X.z - cz) < 9 || (Math.abs(X.dx * dx + X.dz * dz) > 0.7 && Math.abs((cx - X.x) * X.dx + (cz - X.z) * X.dz) < 9 && Math.abs(-(cx - X.x) * X.dz + (cz - X.z) * X.dx) < (X.w + w) / 2 + 1); })) return;
-      // «зебра» ложится по оси сегмента своей улицы (узел может стоять сбоку от оси)
-      var ex = sg.bx - sg.ax, ez = sg.bz - sg.az, el = Math.hypot(ex, ez) || 1, t = ((cx - sg.ax) * ex + (cz - sg.az) * ez) / (el * el);
-      if (t > 0 && t < 1) { var ox = sg.ax + ex * t, oz = sg.az + ez * t; sx += ox - cx; sz += oz - cz; cx = ox; cz = oz; }
-      for (var s = -w / 2 + 0.9; s <= w / 2 - 0.9; s += 1.1) rect(mk, mi, cx - dz * s, cz + dx * s, dx, dz, 2.8, 0.55, 0.036);
-      // стоп-линия - на полосах, которые едут к перекрёстку (правостороннее движение: справа от направления к J)
-      for (var q = 0.3; q < w / 2 - 0.5; q += 0.5) rect(mk, mi, sx + dz * (q + 0.25), sz - dx * (q + 0.25), dx, dz, 0.4, 0.52, 0.036);
-      var X = { x: cx, z: cz, dx: dx, dz: dz, w: w }; RW.xwalks.push(X);
-      var k = Math.floor(cx / 32) + ',' + Math.floor(cz / 32); (RW.xgrid[k] = RW.xgrid[k] || []).push(X); RW.xgridN = null; // 11: числовую сетку - заново
-    });
-  });
-  RW.roads.concat(extra || []).forEach(function (r) {
-    var P = r.pts, n = P.length, hw = r.w / 2, L = [], R = [], i;
-    for (i = 0; i < n; i++) {
-      var cur = P[i], hasP = i > 0 || r.closed, hasN = i < n - 1 || r.closed, d1 = null, d2 = null;
-      if (hasP) { var pv = P[(i - 1 + n) % n], l1 = Math.hypot(cur[0] - pv[0], cur[1] - pv[1]); d1 = [(cur[0] - pv[0]) / l1, (cur[1] - pv[1]) / l1]; }
-      if (hasN) { var nx = P[(i + 1) % n], l2 = Math.hypot(nx[0] - cur[0], nx[1] - cur[1]); d2 = [(nx[0] - cur[0]) / l2, (nx[1] - cur[1]) / l2]; }
-      var t = d1 && d2 ? [d1[0] + d2[0], d1[1] + d2[1]] : (d1 || d2), tl = Math.hypot(t[0], t[1]) || 1; t = [t[0] / tl, t[1] / tl];
-      var px = -t[1], pz = t[0], mit = d1 && d2 ? 1 / Math.max(0.5, px * -d1[1] + pz * d1[0]) : 1;
-      L.push([cur[0] + px * hw * mit, cur[1] + pz * hw * mit]); R.push([cur[0] - px * hw * mit, cur[1] - pz * hw * mit]);
-    }
-    var m = r.closed ? n : n - 1;
-    if (!RW.spb || r.bridge) for (i = 0; i < m; i++) { var b2 = (i + 1) % n; addQuad(pos, idx, L[i], R[i], L[b2], R[b2], 0.02); }
-    if (r.minor) return; // проезды - без кругов на концах и без разметки
-    if (!r.closed && !RW.spb) { disc(pos, idx, P[0][0], P[0][1], hw, 0.021); disc(pos, idx, P[n - 1][0], P[n - 1][1], hw, 0.021); } // проезды - без разметки
-    /* 7.16: разметка по ГОСТу - широкие улицы (2+ полосы в сторону): двойная сплошная 1.3 по оси и прерывистые 1.5 между полосами
-       (штрих 3 м, разрыв 9 м); узкие - одна прерывистая по оси. У перекрёстков разметки нет (там стоп-линии и «зебры» ниже). */
-    var lanes = RW.spb ? Math.max(1, Math.floor((hw - 0.3) / 3.4)) : 1, wide = RW.spb && r.w >= 13 && lanes >= 2;
-    for (i = 0; i < m; i++) {
-      var A = P[i], B = P[(i + 1) % n], len = Math.hypot(B[0] - A[0], B[1] - A[1]), dx = (B[0] - A[0]) / len, dz = (B[1] - A[1]) / len;
-      if (wide) {
-        var run0 = -1, flush = function (a, b) { if (b - a < 0.5) return; var mx0 = A[0] + dx * (a + b) / 2, mz0 = A[1] + dz * (a + b) / 2;
-          rect(mk, mi, mx0 + dz * 0.13, mz0 - dx * 0.13, dx, dz, b - a, 0.12, 0.035); rect(mk, mi, mx0 - dz * 0.13, mz0 + dx * 0.13, dx, dz, b - a, 0.12, 0.035); };
-        for (var s0 = 0; s0 <= len; s0 += 1.5) { // двойная сплошная - отрезками (обрывается у перекрёстков, вне проезжей части, над водой)
-          var qx = A[0] + dx * Math.min(s0, len), qz = A[1] + dz * Math.min(s0, len), good = !(rwJuncNear(qx, qz, 2) || rwCrossAt(qx, qz, dx, dz, 4, r) || rwXwalkNear(qx, qz, 6) || (RW.spb && !spbOnRoad(RW, qx, qz)) || rwInWater(qx, qz));
-          if (good && run0 < 0) run0 = s0; if ((!good || s0 + 1.5 > len) && run0 >= 0) { flush(run0, good ? len : s0); run0 = -1; }
-        }
-        for (var ln = 1; ln < lanes; ln++) for (var sg = -1; sg <= 1; sg += 2) {
-          var off = ln * (hw / lanes) * sg;
-          for (var s = 2; s < len - 1.5; s += 12) { var cx = A[0] + dx * s + dz * off, cz = A[1] + dz * s - dx * off; if (rwJuncNear(cx, cz, 2) || rwCrossAt(cx, cz, dx, dz, 4, r) || rwXwalkNear(cx, cz, 6) || !spbOnRoad(RW, cx, cz) || !spbOnRoad(RW, cx - dx * 1.6, cz - dz * 1.6) || !spbOnRoad(RW, cx + dx * 1.6, cz + dz * 1.6) || rwInWater(cx, cz)) continue; rect(mk, mi, cx, cz, dx, dz, 3, 0.12, 0.035); }
-        }
-        continue;
-      }
-      for (var s = 3; s < len - 1.5; s += 6.5) {
-        var cx = A[0] + dx * s, cz = A[1] + dz * s;
-        if (rwJuncNear(cx, cz, RW.spb ? 1 : 4) || (RW.spb && (rwCrossAt(cx, cz, dx, dz, 5, r) || rwXwalkNear(cx, cz, 6)))) continue;
-        if ((rwInWater(cx, cz) && r.kind !== 'pier') || (RW.spb && (!spbOnRoad(RW, cx, cz) || !spbOnRoad(RW, cx - dx * 1.6, cz - dz * 1.6) || !spbOnRoad(RW, cx + dx * 1.6, cz + dz * 1.6)))) continue;
-        rect(mk, mi, cx, cz, dx, dz, 3, 0.2, 0.035);
-        if (r.w >= 20) { rect(mk, mi, cx + dz * (hw - 1.2), cz - dx * (hw - 1.2), dx, dz, 6.5, 0.16, 0.035); rect(mk, mi, cx - dz * (hw - 1.2), cz + dx * (hw - 1.2), dx, dz, 6.5, 0.16, 0.035); }
-      }
-    }
-  });
-  function geo(P, I) { var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g; }
-  var roadM = (RW.gm && RW.gm.road) || (PBR ? groundMat('#3e414b', 1, 0.62) : mat('#3b3e48'));
-  if (RW.spb && RW.spbBt) RW.spbBt.add('slabroad', roadM, geo(pos, idx), 0, 0, 0); // Петербург: асфальт мостов - в одном батче со всей проезжей частью
-  else { var road = new THREE.Mesh(geo(pos, idx), roadM); road.receiveShadow = true; sc.add(road); }
-  if (RW.gm) RW.gm.road = roadM;
-  var marks = new THREE.Mesh(geo(mk, mi), PBR ? groundMat('#d9d7cf', 2, 0.6, { emissive: '#777777', emissiveIntensity: 0.07 }) : whiteM); marks.receiveShadow = true; sc.add(marks);
-  if (RW.spb && PBR) { rwRuts(sc); rwGuardrails(sc); } // 9.5: колея и отбойники - Средне и выше
-}
-/* 9.5: колея - тёмные накатанные следы шин по два на каждую полосу движения (мягкие края, пятнами вдоль), одной сеткой на город */
-function rwRuts(sc) {
-  var P = [], U = [], I = [], pieces = 0;
-  RW.roads.forEach(function (r) {
-    if (r.minor || r.bridge) return;
-    var pts = r.pts, n = pts.length, hw = r.w / 2, lanes = Math.max(1, Math.floor((hw - 0.3) / 3.4)), m = r.closed ? n : n - 1;
-    for (var i = 0; i < m; i++) {
-      var A = pts[i], B = pts[(i + 1) % n], len = Math.hypot(B[0] - A[0], B[1] - A[1]); if (len < 2) continue;
-      var dx = (B[0] - A[0]) / len, dz = (B[1] - A[1]) / len;
-      for (var sg = -1; sg <= 1; sg += 2) for (var ln = 0; ln < lanes; ln++) for (var tk = -1; tk <= 1; tk += 2) {
-        var off = ((ln + 0.5) * (hw / lanes) + tk * 0.78) * sg;
-        for (var s0 = 0; s0 < len; s0 += 8) {
-          var s1 = Math.min(len, s0 + 8), mx = A[0] + dx * (s0 + s1) / 2 + dz * off, mz = A[1] + dz * (s0 + s1) / 2 - dx * off;
-          if (rwJuncNear(mx, mz, 5) || !spbOnRoad(RW, mx, mz) || rwInWater(mx, mz)) continue;
-          var o = P.length / 3, w = 0.3, y = rwBaseY(mx, mz) + 0.032;
-          var ax = A[0] + dx * s0 + dz * off, az = A[1] + dz * s0 - dx * off, bx = A[0] + dx * s1 + dz * off, bz = A[1] + dz * s1 - dx * off;
-          P.push(ax + dz * w, y, az - dx * w, ax - dz * w, y, az + dx * w, bx + dz * w, y, bz - dx * w, bx - dz * w, y, bz + dx * w);
-          var v0 = (s0 + i * 13.7 + off * 3.1) / 6, v1 = v0 + (s1 - s0) / 6;
-          U.push(0, v0, 1, v0, 0, v1, 1, v1); I.push(o, o + 2, o + 1, o + 1, o + 2, o + 3); pieces++;
-        }
-      }
-    }
-  });
-  if (!pieces) return;
-  var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals();
-  var tex = cachedTex('ruts', function () { return canvasTex(64, 512, function (c) {
-    var im = c.createImageData(64, 512), d = im.data;
-    for (var y = 0; y < 512; y++) { var along = 0.55 + 0.45 * Math.sin(y * 0.031) * Math.sin(y * 0.0117 + 1.3) + 0.2 * Math.sin(y * 0.29);
-      for (var x = 0; x < 64; x++) { var u = x / 63, e = Math.pow(Math.sin(u * Math.PI), 1.4), n = 0.75 + 0.25 * Math.random(), a = Math.max(0, Math.min(1, e * along * n));
-        var k = (y * 64 + x) * 4; d[k] = d[k + 1] = d[k + 2] = Math.round(a * 255); d[k + 3] = 255; } }
-    c.putImageData(im, 0, 0); }); });
-  tex.wrapS = THREE.ClampToEdgeWrapping; tex.wrapT = THREE.RepeatWrapping;
-  var m = new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.42, alphaMap: tex, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
-  var M = new THREE.Mesh(g, m); M.receiveShadow = true; M.renderOrder = 1; M.userData.dyn = true; M.frustumCulled = false; sc.add(M); RW.ruts = pieces; RW.rutM = M;
-}
-/* 9.5: металлические дорожные отбойники (оцинкованная «волна» на стойках) вдоль самых широких проспектов и набережных - по краю
-   тротуара, с разрывами у перекрёстков, «зебр», въездов и над водой. Только для вида (машины и люди сквозь них проходят, как сквозь кусты) */
-function rwGuardrails(sc) {
-  var segs = [];
-  RW.roads.forEach(function (r) {
-    if (r.minor || r.bridge || r.w < 15.5) return;
-    var pts = r.pts, n = pts.length, hw = r.w / 2, m = r.closed ? n : n - 1;
-    for (var i = 0; i < m; i++) {
-      var A = pts[i], B = pts[(i + 1) % n], len = Math.hypot(B[0] - A[0], B[1] - A[1]); if (len < 4) continue;
-      var dx = (B[0] - A[0]) / len, dz = (B[1] - A[1]) / len;
-      for (var sg = -1; sg <= 1; sg += 2) for (var s0 = 2; s0 + 4 <= len - 2; s0 += 4) {
-        var off = (hw + 0.55) * sg, mx = A[0] + dx * (s0 + 2) + dz * off, mz = A[1] + dz * (s0 + 2) - dx * off, rx = A[0] + dx * (s0 + 2) + dz * (hw - 0.8) * sg, rz = A[1] + dz * (s0 + 2) - dx * (hw - 0.8) * sg;
-        if (rwJuncNear(mx, mz, 9) || spbOnRoad(RW, mx, mz) || !spbOnRoad(RW, rx, rz) || rwInWater(mx, mz) || rwInBuilding(mx, mz, 1)) continue;
-        var nearX = (RW.xwalks || []).some(function (X) { return Math.hypot(X.x - mx, X.z - mz) < 9; }); if (nearX) continue;
-        segs.push(mx, rwBaseY(mx, mz), mz, Math.atan2(dx, dz));
-      }
-    }
-  });
-  var N = segs.length / 4; if (!N) return;
-  // профиль «волны» (сечение 0,31 м), вытянут на 4 м; стойка - швеллер 1 м
-  var sh = new THREE.Shape(); sh.moveTo(0, -0.155); [[0.03, -0.12], [0.0, -0.06], [0.03, 0], [0.0, 0.06], [0.03, 0.12], [0, 0.155], [-0.005, 0.155], [0.025, 0.12], [-0.005, 0.06], [0.025, 0], [-0.005, -0.06], [0.025, -0.12], [-0.005, -0.155]].forEach(function (q) { sh.lineTo(q[0], q[1]); });
-  var beam = new THREE.ExtrudeGeometry(sh, { depth: 4.02, bevelEnabled: false, curveSegments: 1 }); beam.translate(0, 0.62, -2.01);
-  var post = new THREE.BoxGeometry(0.08, 0.78, 0.12); post.translate(-0.07, 0.39, 0);
-  var metal = new THREE.MeshStandardMaterial({ color: '#a2a7ad', metalness: 0.75, roughness: 0.42, envMapIntensity: 1.1 }), dark = new THREE.MeshStandardMaterial({ color: '#56595e', metalness: 0.5, roughness: 0.6 });
-  var IB = new THREE.InstancedMesh(beam, metal, N), IP = new THREE.InstancedMesh(post, dark, N), Mx = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), S1 = new THREE.Vector3(1, 1, 1), Pp = new THREE.Vector3();
-  for (var k = 0; k < N; k++) { Q.setFromAxisAngle(Y, segs[k * 4 + 3]); Pp.set(segs[k * 4], segs[k * 4 + 1], segs[k * 4 + 2]); Mx.compose(Pp, Q, S1); IB.setMatrixAt(k, Mx); IP.setMatrixAt(k, Mx); }
-  [IB, IP].forEach(function (M) { M.castShadow = !!QL.Q.p.detailShadows; M.receiveShadow = true; M.userData.dyn = true; M.computeBoundingSphere(); sc.add(M); });
-  RW.rails = N;
-}
-/* портальный кран на причале */
-function rwCrane(bt, x, z) {
-  var y = mat('#f4bd00'), d = mat('#2b2d35');
-  for (var a = -1; a <= 1; a += 2) for (var b = -1; b <= 1; b += 2) { bt.add('crane', y, boxG(1.2, 22, 1.2), x + a * 5, 11, z + b * 11); rwCircle(x + a * 5, z + b * 11, 0.9, 'crane'); }
-  for (b = -1; b <= 1; b += 2) bt.add('crane', y, boxG(12, 1.4, 1.4), x, 22, z + b * 11);
-  bt.add('crane', y, boxG(1.6, 1.6, 24), x - 5, 23.4, z); bt.add('crane', y, boxG(1.6, 1.6, 24), x + 5, 23.4, z);
-  bt.add('crane', y, boxG(46, 1.2, 2.4), x - 14, 25, z); bt.add('cranec', d, boxG(6, 4, 5), x + 4, 27, z);
-  bt.add('cranec', d, boxG(0.15, 14, 0.15), x - 28, 17.5, z); bt.add('crane', mat('#c8553d'), boxG(12.2, 2.6, 2.45), x - 28, 9.5, z);
-}
-/* порт: контейнеры */
-function rwPort(bt) {
-  var cols = ['#c8553d', '#2f6b9a', '#3d8a5a', '#d9a13b', '#7a4fa0', '#a8aeb8'], rows = 0, rr = RW.rr;
-  for (var z = -248; z <= 248; z += 3.2) {
-    rows++;
-    if (rows % 4 === 0) continue;
-    if (Math.abs(z) < 18 || RW.PIERS.some(function (pz) { return Math.abs(z - pz) < 15; })) { rows = 0; continue; }
-    for (var c = 0; c < 2; c++) {
-      var x = -318 + c * 17; if (x - 6.4 < rwCoast(z) + 3 || rwCoast(z - 1.6) + 3 > x - 6.4 || rr() < 0.18) continue;
-      var n = 1 + Math.floor(rr() * 3);
-      for (var s = 0; s < n; s++) { var ci = Math.floor(rr() * cols.length); bt.add('cont' + ci, mat(cols[ci]), boxG(12.2, 2.55, 2.45), x, 1.3 + s * 2.6, z); }
-      rwBox(x - 6.1, z - 1.25, x + 6.1, z + 1.25, 'cont', n * 2.6);
-    }
-  }
-  [[-285, -40], [-285, 100], [-285, -165], [-285, 180]].forEach(function (p) { if (!rwInBuilding(p[0], p[1], 0.5)) RW.shooters.push({ x: p[0], z: p[1], y: 0 }); });
-  RW.crateSpots.push([-285, 35], [-285, -90]);
-}
-/* площадь у канала */
-function rwPlaza(bt, b) {
-  for (var q = 0; q < 6; q++) RW.props.push({ x: b.x0 + 5 + q * (b.w - 10) / 5, z: b.z0 + 2.5, kind: q % 2 ? 'bench' : 'urn', ry: 0 }, { x: b.x0 + 5 + q * (b.w - 10) / 5, z: b.z1 - 2.5, kind: q % 2 ? 'urn' : 'bench', ry: Math.PI });
-  RW.spots.push([b.cx, b.cz, 0]);
-}
-/* большой парк в кольце */
-function rwParkBig(bt) {
-  var rr = RW.rr, i, C = RW.PC;
-  RW.lakes.forEach(function (L, n) {
-    var wall = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 3.2, 48, 1, true), mat('#6f6a63', { side: THREE.DoubleSide })); wall.scale.set(L.rx, 1, L.rz); wall.position.set(L.x, -1.5, L.z); RW.scene.add(wall);
-    var rim = new THREE.Mesh(new THREE.RingGeometry(1, 1.06, 48), mat('#b9a58c')); rim.rotation.x = -Math.PI / 2; rim.scale.set(L.rx, L.rz, 1); rim.position.set(L.x, 0.03, L.z); RW.scene.add(rim);
-    if (L.isl) {
-      bt.add('isl', mat('#4f8a3c'), CylG(L.isl, L.isl + 0.4, 3.3, 32), L.x, -1.63, L.z);
-      bt.add('isl', mat('#9b8778'), CylG(2.2, 2.8, 2.6, 16), L.x, 1.3, L.z);
-      var z2 = mergeModel(buildCar(false), null), gold = mat('#e7b53c', { emissive: '#6a4800', emissiveIntensity: 0.6 }); z2.traverse(function (o) { if (o.isMesh) o.material = gold; }); z2.scale.setScalar(1.1); z2.position.set(L.x, 4.2, L.z); z2.rotation.set(-0.3, 0.6, 0); RW.scene.add(z2);
-      var lb = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 0.7), new THREE.MeshBasicMaterial({ map: textTex(['ПАМЯТНИК ЖИГЕ'], '#3a2a10', '#ffd23f', 256, 40, 22), side: THREE.DoubleSide })); lb.position.set(L.x, 1.4, L.z + 2.9); RW.scene.add(lb);
-      rwCircle(L.x, L.z, 3, 'statue');
-    }
-  });
-  var L1 = RW.lakes[2]; rwRampMake(L1.x, L1.z + L1.rz + 7, 0, 9, 5.5, 3, 0, '#ff8c42');
-  var L2 = RW.lakes[3]; rwRampMake(L2.x, L2.z - L2.rz - 7, Math.PI, 9, 5.5, 3, 0, '#ff8c42');
-  /* деревья */
-  var trees = [], tries = 0;
-  while (trees.length < 240 && tries < 6000) {
-    tries++;
-    var a = rr() * Math.PI * 2, rad = 34 + rr() * 118, x = C[0] + Math.cos(a) * rad, z = C[1] + Math.sin(a) * rad;
-    if (rwRoadDist(x, z) < 3 || rwInWater(x, z) || rwLakeNear(x, z, 3) || RW.ramps.some(function (r) { return Math.hypot(r.x - x, r.z - z) < 10; })) continue;
-    if (trees.some(function (t) { return Math.abs(t[0] - x) < 7 && Math.abs(t[1] - z) < 7; })) continue;
-    trees.push([x, z]); RW.props.push({ x: x, z: z, kind: 'tree', s: 0.8 + rr() * 0.55, ry: rr() * 6 });
-  }
-  /* лавочки вдоль петли */
-  var lp = RW.roads.filter(function (r) { return r.kind === 'park' && r.closed; })[0];
-  for (i = 0; i < lp.pts.length; i += 9) {
-    var p = lp.pts[i], an = Math.atan2(p[1] - C[1], p[0] - C[0]), o = 8.5, bx = p[0] + Math.cos(an) * o, bz = p[1] + Math.sin(an) * o;
-    if (rwInWater(bx, bz) || rwRoadDist(bx, bz) < 1) continue;
-    RW.props.push({ x: bx, z: bz, kind: 'bench', ry: Math.atan2(-Math.cos(an), -Math.sin(an)) }, { x: bx + Math.sin(an) * 1.6, z: bz - Math.cos(an) * 1.6, kind: 'urn' });
-  }
-  RW.spots.push([C[0] + 104, C[1] - 60, 0], [C[0] - 60, C[1] + 100, 0]);
-  RW.shooters.push({ x: C[0] + 45, z: C[1] + 42, y: 0 }, { x: C[0] - 120, z: C[1] - 55, y: 0 });
-  RW.crateSpots.push([C[0] + 30, C[1] - 40], [C[0] - 40, C[1] + 35], [C[0] + 120, C[1] + 70]);
-}
-function rwLakeNear(x, z, m) { for (var i = 0; i < RW.lakes.length; i++) { var L = RW.lakes[i], dx = (x - L.x) / (L.rx + m), dz = (z - L.z) / (L.rz + m); if (dx * dx + dz * dz < 1) return true; } return false; }
-function rwFreeRect(x0, z0, x1, z1, m) {
-  for (var x = x0; x <= x1 + 0.01; x += Math.max(2, (x1 - x0) / 6)) for (var z = z0; z <= z1 + 0.01; z += Math.max(2, (z1 - z0) / 6)) {
-    if (rwRoadDist(x, z) < m || rwInWater(x, z) || (RW.spb && spbRoofH(RW, x, z) > 0) || Math.hypot(x - RW.PC[0], z - RW.PC[1]) < RW.PR + 10 + m || Math.abs(x) > RW.LIMX - 4 || Math.abs(z) > RW.LIMZ - 4) return false;
-  }
-  return !rwQuery((x0 + x1) / 2, (z0 + z1) / 2, Math.max(x1 - x0, z1 - z0) / 2 + 1).some(function (c) { return c.box || c.seg ? !(c.x1 < x0 || c.x0 > x1 || c.z1 < z0 || c.z0 > z1) : (c.x > x0 - c.r && c.x < x1 + c.r && c.z > z0 - c.r && c.z < z1 + c.r); });
-}
-/* окраины: заправка, ТЦ, частный сектор, трамплины */
-function rwSuburbs(bt) {
-  var rr = RW.rr, k;
-  /* заправка */
-  var gx = 62, gz = -205;
-  bt.add('gasroof', mat('#e63946'), boxG(26, 0.8, 14), gx, 5.6, gz); bt.add('gasroof', mat('#f4f1de'), boxG(26.2, 0.3, 14.2), gx, 5.1, gz);
-  for (var a = -1; a <= 1; a += 2) for (var b = -1; b <= 1; b += 2) { bt.add('gascol', mat('#d8d8d8'), boxG(0.5, 5, 0.5), gx + a * 11, 2.5, gz + b * 5); rwCircle(gx + a * 11, gz + b * 5, 0.4, 'pole', 5); }
-  for (k = 0; k < 4; k++) RW.props.push({ x: gx - 7.5 + k * 5, z: gz, kind: 'pump', ry: 0 });
-  rwHouse(bt, [gx - 10, gz - 26, gx + 10, gz - 16], 77, 3, true, 5);
-  var gs = new THREE.Mesh(new THREE.PlaneGeometry(10, 1.6), new THREE.MeshBasicMaterial({ map: textTex(['АЗС ЖИГУЛИ-ОЙЛ'], '#e63946', '#ffffff', 512, 80, 40), side: THREE.DoubleSide })); gs.position.set(gx, 6.6, gz + 7.2); RW.scene.add(gs);
-  RW.spots.push([gx, gz + 10, 0]); RW.crateSpots.push([gx + 18, gz + 8]);
-  /* ТЦ с парковкой */
-  var mx = 62, mz = 218;
-  rwHouse(bt, [mx - 26, mz - 9, mx + 26, mz + 13], 91, 5, false, 13);
-  var ms = new THREE.Mesh(new THREE.PlaneGeometry(22, 3), new THREE.MeshBasicMaterial({ map: textTex(['ТЦ «ГЕГИЧ-МОЛЛ»'], '#1f4fd1', '#ffffff', 512, 80, 44) })); ms.position.set(mx, 10, mz - 9.1); ms.rotation.y = Math.PI; RW.scene.add(ms);
-  for (k = 0; k < 7; k++) { if (k === 3) continue; RW.parkedSpots.push([mx - 24 + k * 8, mz - 30, 0]); }
-  for (k = 0; k < 6; k++) RW.props.push({ x: mx - 22 + k * 9, z: mz - 16, kind: k % 2 ? 'urn' : 'bench', ry: Math.PI });
-  RW.spots.push([mx - 12, mz - 40, 0]); RW.shooters.push({ x: mx + 30, z: mz - 20, y: 0 });
-  /* частный сектор с заборами */
-  var lots = [], tries = 0;
-  while (lots.length < 26 && tries < 900) {
-    tries++;
-    var hx = 120 + rr() * 285, hz = (rr() < 0.5 ? -1 : 1) * (95 + rr() * 150), w = 10 + rr() * 5, d = 9 + rr() * 4;
-    if (hz > 150 && hx > 110 && hx < 320) continue;
-    var X0 = hx - w / 2 - 3, X1 = hx + w / 2 + 3, Z0 = hz - d / 2 - 3, Z1 = hz + d / 2 + 3;
-    if (!rwFreeRect(X0 - 1, Z0 - 1, X1 + 1, Z1 + 1, 2.5)) continue;
-    if (lots.some(function (l) { return !(l[2] + 3 < X0 || l[0] - 3 > X1 || l[3] + 3 < Z0 || l[1] - 3 > Z1); })) continue;
-    lots.push([X0, Z0, X1, Z1]);
-    rwHouse(bt, [hx - w / 2, hz - d / 2, hx + w / 2, hz + d / 2], 200 + lots.length, 9, false, 6 + Math.floor(rr() * 3) * 1.2);
-    var gate = Math.floor(rr() * 4);
-    [[X0, Z0, X1, Z0], [X1, Z0, X1, Z1], [X1, Z1, X0, Z1], [X0, Z1, X0, Z0]].forEach(function (e, ei) {
-      var L = Math.hypot(e[2] - e[0], e[3] - e[1]), n = Math.max(1, Math.round(L / 3)), ry = Math.atan2(-(e[3] - e[1]), e[2] - e[0]);
-      for (var s = 0; s < n; s++) { if (ei === gate && (s === Math.floor(n / 2) || s === Math.floor(n / 2) - 1)) continue; var f = (s + 0.5) / n; RW.props.push({ x: e[0] + (e[2] - e[0]) * f, z: e[1] + (e[3] - e[1]) * f, kind: 'fence', ry: ry, sx: L / n / 3 }); }
-    });
-    if (lots.length % 3 === 0) RW.props.push({ x: X0 + 1.5, z: Z0 - 1.5, kind: 'hydrant' });
-  }
-  /* площадка с трамплинами */
-  var sx = 215, sz = 205;
-  bt.add('dirt', mat('#9a7b55'), new THREE.CylinderGeometry(36, 36, 0.1, 40), sx, 0.05, sz);
-  rwRampMake(sx - 18, sz, -Math.PI / 2, 8, 6, 2.4, 0, '#d9b36c'); rwRampMake(sx + 18, sz, Math.PI / 2, 8, 6, 2.4, 0, '#d9b36c');
-  rwRampMake(sx, sz - 14, 0, 7, 5, 1.8, 0, '#d9b36c'); rwRampMake(sx + 2, sz + 16, Math.PI, 10, 6, 3.4, 0, '#ff8c42');
-  for (k = 0; k < 10; k++) { var an = k / 10 * Math.PI * 2; RW.props.push({ x: sx + Math.cos(an) * 30, z: sz + Math.sin(an) * 30, kind: k % 2 ? 'barrel' : 'crate' }); }
-  RW.spots.push([sx, sz, 0]); RW.crateSpots.push([sx + 6, sz - 6]);
-}
-/* фонари, знаки, гидранты */
-function rwSignOK(x, z, m) {
-  if (rwRoadDist(x, z) < m || rwInWater(x, z) || rwLakeNear(x, z, 1.5) || Math.abs(x) > RW.LIMX - 2 || Math.abs(z) > RW.LIMZ - 2) return false;
-  if (RW.spb && (spbRoofH(RW, x, z) || spbRoofH(RW, x + 1.2, z) || spbRoofH(RW, x - 1.2, z) || spbRoofH(RW, x, z + 1.2) || spbRoofH(RW, x, z - 1.2) || rwMinorNear(x, z, 0.8))) return false;
-  if (rwQuery(x, z, 1.4).some(function (c) { return c.box ? (x > c.x0 - 1.2 && x < c.x1 + 1.2 && z > c.z0 - 1.2 && z < c.z1 + 1.2) : (c.seg ? !!rwSegHit(c, x, z, 1.2) : Math.hypot(x - c.x, z - c.z) < c.r + 1.2); })) return false;
-  if (RW.ramps.some(function (r) { return Math.hypot(r.x - x, r.z - z) < r.len / 2 + 3; })) return false;
-  var key = Math.floor(x / 4) + ',' + Math.floor(z / 4); if (RW.pgrid[key]) return false; RW.pgrid[key] = 1;
-  return true;
-}
-function rwLampsAndSigns() {
-  var rr = RW.rr; RW.pgrid = {};
-  RW.props.forEach(function (p) { RW.pgrid[Math.floor(p.x / 4) + ',' + Math.floor(p.z / 4)] = 1; });
-  RW.parkedSpots.forEach(function (p) { for (var a = -2.4; a <= 2.4; a += 2.4) RW.pgrid[Math.floor((p[0] - Math.sin(p[2]) * a) / 4) + ',' + Math.floor((p[1] - Math.cos(p[2]) * a) / 4)] = 1; });
-  RW.roads.forEach(function (r) {
-    var P = r.pts, n = P.length, m = r.closed ? n : n - 1, step = RW.spb ? 34 : (r.kind === 'park' ? 36 : 30), acc = 12, sides = r.kind === 'park' || (RW.spb && r.w < 14) ? [1] : [-1, 1];
-    for (var i = 0; i < m; i++) {
-      var A = P[i], B = P[(i + 1) % n], len = Math.hypot(B[0] - A[0], B[1] - A[1]), dx = (B[0] - A[0]) / len, dz = (B[1] - A[1]) / len;
-      for (; acc < len; acc += step) {
-        var cx = A[0] + dx * acc, cz = A[1] + dz * acc;
-        if (rwJuncNear(cx, cz, 6)) continue;
-        sides.forEach(function (sd) {
-          var off = r.w / 2 + (r.kind === 'pier' ? 1.6 : 1.3), x = cx - dz * off * sd, z = cz + dx * off * sd;
-          if (!rwSignOK(x, z, 0.6)) return;
-          RW.props.push({ x: x, z: z, kind: 'lamp', ry: Math.atan2(dz * sd, -dx * sd) });
-          if (RW.spb && r.w >= 12 && rr() < 0.14) { var nx2 = x + dx * 4, nz2 = z + dz * 4; if (rwSignOK(nx2, nz2, 0.5)) RW.props.push({ x: nx2, z: nz2, kind: 'sign5', ry: Math.atan2(-dx * sd, -dz * sd) }); }
-          if (r.kind === 'st' && x < 10 && rr() < 0.18) { var hx = x + dx * 3, hz = z + dz * 3; if (rwSignOK(hx, hz, 0.6)) RW.props.push({ x: hx, z: hz, kind: 'hydrant' }); }
-        });
-      }
-      acc -= len;
-    }
-  });
-  RW.gv.forEach(function (J) {
-    if (!J.j || J.round) return;
-    J.n.forEach(function (ni) {
-      if (rr() < (RW.spb ? 0.8 : 0.45)) return;
-      var N = RW.gv[ni], dx = N.x - J.x, dz = N.z - J.z, l = Math.hypot(dx, dz); dx /= l; dz /= l;
-      var along = J.w / 2 + 5, off = N.w / 2 + 1.3, x = J.x + dx * along + dz * off, z = J.z + dz * along - dx * off;
-      if (!rwSignOK(x, z, 0.5)) return;
-      var h = rwHash(Math.round(x), Math.round(z)), t = h < 0.3 ? 'sign0' : (h < 0.55 ? 'sign1' : (h < 0.8 ? 'sign3' : 'sign2'));
-      RW.props.push({ x: x, z: z, kind: t, ry: Math.atan2(dx, dz) });
-    });
-  });
-  // 7.16: у «зебр» - знаки «Пешеходный переход», светофоры (справа по ходу к перекрёстку), чугунные ограждения на широких улицах
-  if (RW.spb && RW.xwalks) RW.xwalks.forEach(function (X) {
-    var dx = X.dx, dz = X.dz, hw = X.w / 2, ok = function (x, z) { return !rwInWater(x, z) && !spbRoofH(RW, x, z) && !spbOnRoad(RW, x, z) && rwRoadDist(x, z) > 0.4; };
-    [-1, 1].forEach(function (sg) {
-      var x = X.x - dz * (hw + 1.0) * sg, z = X.z + dx * (hw + 1.0) * sg;
-      if (rwSignOK(x, z, 0.5)) RW.props.push({ x: x, z: z, kind: 'sign4', ry: Math.atan2(dx, dz) + (sg > 0 ? 0 : Math.PI) });
-    });
-    var tx = X.x + dz * (hw + 0.8) + dx * 1.8, tz = X.z - dx * (hw + 0.8) + dz * 1.8;
-    if (ok(tx, tz)) { RW.props.push({ x: tx, z: tz, kind: 'tlight', ry: Math.atan2(dx, dz) }); X.tl = true; } // 9.6: у этой «зебры» светофор - машины стоят на красный, люди идут на зелёный
-    if (X.w >= 13) [-1, 1].forEach(function (sg) { for (var k = 0; k < 5; k++) {
-      var a = 3.2 + k * 2.5, fx = X.x + dx * a - dz * (hw + 0.45) * sg, fz = X.z + dz * a + dx * (hw + 0.45) * sg;
-      if (!ok(fx, fz)) break; RW.props.push({ x: fx, z: fz, kind: 'ifence', ry: Math.atan2(-dz, dx) });
-    } });
-  });
-}
-/* лужи, ремонт, камеры */
-function rwRoadStuff(bt) {
-  var rr = RW.rr, cand = RW.gv.filter(function (v) { return v.n.length === 2 && !v.round && v.k !== 'park' && v.k !== 'pier' && !rwInWater(v.x, v.z) && !rwJuncNear(v.x, v.z, 8); });
-  for (var i = cand.length - 1; i > 0; i--) { var j = Math.floor(rr() * (i + 1)), t = cand[i]; cand[i] = cand[j]; cand[j] = t; }
-  var puddleTex = cachedTex('puddle', function () { return canvasTex(128, 128, function (c) { var g = c.createRadialGradient(64, 64, 10, 64, 64, 62); g.addColorStop(0, 'rgba(20,24,40,0.95)'); g.addColorStop(0.8, 'rgba(40,60,110,0.7)'); g.addColorStop(1, 'rgba(40,60,110,0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); }); });
-  var pm = new THREE.MeshPhongMaterial({ map: puddleTex, transparent: true, shininess: 140, specular: '#bfa0ff', depthWrite: false }), used = [];
-  function far(v, d) { return !used.some(function (u) { return Math.hypot(u.x - v.x, u.z - v.z) < d; }); }
-  cand.forEach(function (v) {
-    if (!far(v, 70)) return;
-    var nb = RW.gv[v.n[0]], dx = nb.x - v.x, dz = nb.z - v.z, l = Math.hypot(dx, dz); dx /= l; dz /= l;
-    var sd = rr() < 0.5 ? 1 : -1, x = v.x - dz * 3.5 * sd, z = v.z + dx * 3.5 * sd;
-    if (RW.puddles.length < (RW.spb ? 30 : 10)) { used.push(v); var p = new THREE.Mesh(new THREE.PlaneGeometry(6, 4.4), pm); p.rotation.x = -Math.PI / 2; p.rotation.z = Math.atan2(dz, dx); p.position.set(x, 0.04, z); RW.scene.add(p); RW.puddles.push({ x: x, z: z, r: 2.6 }); }
-    else if (RW.pits.length < (RW.spb ? 18 : 7)) {
-      used.push(v); bt.add('pit', mat('#6b4f33'), new THREE.CylinderGeometry(3.6, 3.8, 0.1, 20), x, 0.05, z);
-      for (var k = 0; k < 8; k++) { var a = k / 8 * Math.PI * 2; RW.props.push({ x: x + Math.cos(a) * 4.4, z: z + Math.sin(a) * 4.4, kind: 'cone' }); }
-      var sg = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.6), new THREE.MeshBasicMaterial({ map: textTex(['РЕМОНТ', 'ДОРОГИ'], '#e63946', '#ffffff', 256, 160, 40), side: THREE.DoubleSide })); sg.position.set(x - dz * 5.4 * sd, 1.6, z + dx * 5.4 * sd); sg.rotation.y = Math.atan2(dx, dz); RW.scene.add(sg);
-      RW.pits.push({ x: x, z: z, r: 3.7 });
-    } else if (RW.cams.length < (RW.spb ? 36 : 9) && v.w >= 18) {
-      used.push(v); var off = v.w / 2 + 1.3, px = v.x - dz * off, pz = v.z + dx * off;
-      bt.add('campole', mat('#2b2d35'), boxG(0.2, 5, 0.2), px, 2.5, pz); bt.add('cambox', mat('#e0e0e0'), boxG(0.7, 0.5, 0.7), px + dz * 1, 5, pz - dx * 1);
-      var fl = glow('#ffffff', 5, RW.scene, 0, null, true); fl.position.set(px + dz * 1, 5, pz - dx * 1);
-      RW.cams.push({ x: v.x, z: v.z, fl: fl, cd: 0 });
-    }
-  });
-}
-/* точки пакетов, нитро, банок, ящиков */
-function rwSpots() {
-  var rr = RW.rr, V = RW.gv.filter(function (v) { return !v.round && !rwInWater(v.x, v.z) && v.n.length === 2 && !rwJuncNear(v.x, v.z, 6); });
-  for (var i = V.length - 1; i > 0; i--) { var j = Math.floor(rr() * (i + 1)), t = V[i]; V[i] = V[j]; V[j] = t; }
-  function pickSpread(d, max, fn) { var got = []; V.forEach(function (v) { if (got.length >= max || got.some(function (u) { return Math.hypot(u.x - v.x, u.z - v.z) < d; })) return; got.push(v); fn(v, got.length); }); }
-  function lane(v, o) { var nb = RW.gv[v.n[0]], dx = nb.x - v.x, dz = nb.z - v.z, l = Math.hypot(dx, dz); return [v.x - dz / l * o, v.z + dx / l * o]; }
-  var big = RW.spb ? 9 : 1; // большая карта - больше точек, плотность как раньше
-  pickSpread(58, 50 * big, function (v, n) { var p = lane(v, n % 2 ? 3.5 : -3.5); RW.spots.push([p[0], p[1], 0]); });
-  pickSpread(80, 40 * big * 0.7, function (v, n) { var p = lane(v, n % 2 ? 2.2 : -2.2); RW.nitroSpots.push(p); });
-  pickSpread(26, 150 * (RW.spb ? 5 : 1), function (v) { var p = lane(v, (rr() - 0.5) * (v.w - 5)); if (!rwInBuilding(p[0], p[1], 0.5)) RW.canSpots.push(p); });
-  pickSpread(110, 12 * (RW.spb ? 5 : 1), function (v) { var p = lane(v, 0); RW.crateSpots.push(p); });
-  RW.spots = RW.spots.filter(function (s) { return !rwInWater(s[0], s[1]) && !(s[2] < 0.5 && rwInBuilding(s[0], s[1], 0.5)); });
-  if (RW.spb) RW.spots.concat(RW.crateSpots).forEach(function (s) { s[2] = Math.max(s[2] || 0, rwBaseY(s[0], s[1])); }); // точки на тротуаре - на высоте бордюра
-}
-/* мини-карта (вся карта; в игре показываем окно вокруг машины) */
-/* где асфальт мокрый и отражает огни: дороги, площади, тротуары, бетон; трава и вода - нет. 2 м на пиксель */
-function rwWetMask() {
-  if (RW.wetMask) return RW.wetMask;
-  if (RW.spb) return (RW.wetMask = spbWetMask(RW));
-  var N = 512, X0 = -470, S = 940, k = N / S, c = document.createElement('canvas'); c.width = c.height = N; var x = c.getContext('2d');
-  function X(v) { return (v - X0) * k; } function Y(v) { return (v - X0) * k; }
-  x.fillStyle = '#000'; x.fillRect(0, 0, N, N);
-  x.fillStyle = '#999'; x.beginPath(); x.moveTo(X(rwCoast(-340)), Y(-340)); for (var z = -340; z <= 340; z += 6) x.lineTo(X(rwCoast(z)), Y(z)); x.lineTo(X(24), Y(340)); x.lineTo(X(24), Y(-340)); x.fill();
-  x.fillStyle = '#000'; x.fillRect(X(rwCoast(0) - 4), Y(-RW.CW), (RW.canalEnd - rwCoast(0) + 4) * k, RW.CW * 2 * k);
-  RW.piers.forEach(function (p) { x.fillStyle = '#999'; x.fillRect(X(p.x0), Y(p.z - p.w / 2), (p.x1 - p.x0) * k, p.w * k); });
-  var v = { park: '#000', construction: '#444', square: '#aaa', market: '#aaa', plaza: '#aaa' };
-  RW.blocks.forEach(function (b) { x.fillStyle = v[b.type] || '#8c8c8c'; x.fillRect(X(b.x0), Y(b.z0), b.w * k, b.d * k); });
-  RW.lakes.forEach(function (L) { x.fillStyle = '#000'; x.beginPath(); x.ellipse(X(L.x), Y(L.z), L.rx * k, L.rz * k, 0, 0, 7); x.fill(); });
-  x.strokeStyle = '#fff'; x.lineCap = 'round'; x.lineJoin = 'round';
-  RW.roads.forEach(function (r) { x.lineWidth = (r.w + 1) * k; x.beginPath(); r.pts.forEach(function (p, n) { if (n) x.lineTo(X(p[0]), Y(p[1])); else x.moveTo(X(p[0]), Y(p[1])); }); if (r.closed) x.closePath(); x.stroke(); });
-  RW.bridges.forEach(function (b) { x.fillStyle = '#fff'; x.fillRect(X(b.x - b.w / 2), Y(-RW.CW), b.w * k, RW.CW * 2 * k); });
-  var t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.flipY = false;
-  return (RW.wetMask = { tex: t, x0: X0, z0: X0, size: S });
-}
-function rwMinimap() {
-  if (RW.spb) { RW.mmK = 0.55; RW.mmX0 = RW.mmZ0 = -RW.spb.R; RW.mm = spbMinimap(RW, RW.mmK); return; }
-  var X0 = -445, Z0 = -285, k = 1.15, Wd = Math.round(890 * k), Hd = Math.round(570 * k), c = document.createElement('canvas'); c.width = Wd; c.height = Hd; var x = c.getContext('2d');
-  RW.mmK = k; RW.mmX0 = X0; RW.mmZ0 = Z0;
-  function X(v) { return (v - X0) * k; } function Y(v) { return (v - Z0) * k; }
-  x.fillStyle = '#2f6ea0'; x.fillRect(0, 0, Wd, Hd);
-  x.fillStyle = '#41444f'; x.beginPath(); x.moveTo(X(rwCoast(-300)), Y(-300)); for (var z = -300; z <= 300; z += 6) x.lineTo(X(rwCoast(z)), Y(z)); x.lineTo(X(24), Y(300)); x.lineTo(X(24), Y(-300)); x.fill();
-  x.fillStyle = '#3a6b35'; x.fillRect(X(24), 0, Wd, Hd);
-  x.fillStyle = '#2f6ea0'; x.fillRect(X(rwCoast(0) - 4), Y(-RW.CW), (RW.canalEnd - rwCoast(0) + 4) * k, RW.CW * 2 * k);
-  RW.piers.forEach(function (p) { x.fillStyle = '#5b5e66'; x.fillRect(X(p.x0), Y(p.z - p.w / 2), (p.x1 - p.x0) * k, p.w * k); });
-  var cols = { park: '#3f7a3a', square: '#a08a70', market: '#a08a70', construction: '#7a6040', plaza: '#a08a70' };
-  RW.blocks.forEach(function (b) { x.fillStyle = cols[b.type] || '#30333d'; x.fillRect(X(b.x0), Y(b.z0), b.w * k, b.d * k); });
-  x.strokeStyle = '#6a6e7c'; x.lineCap = 'round'; x.lineJoin = 'round';
-  RW.roads.forEach(function (r) { x.lineWidth = r.w * k; x.beginPath(); r.pts.forEach(function (p, n) { if (n) x.lineTo(X(p[0]), Y(p[1])); else x.moveTo(X(p[0]), Y(p[1])); }); if (r.closed) x.closePath(); x.stroke(); });
-  RW.bridges.forEach(function (b) { x.fillStyle = '#c9a227'; x.fillRect(X(b.x - b.w / 2), Y(-RW.CW), b.w * k, RW.CW * 2 * k); });
-  RW.lakes.forEach(function (L) { x.fillStyle = '#2f6ea0'; x.beginPath(); x.ellipse(X(L.x), Y(L.z), L.rx * k, L.rz * k, 0, 0, 7); x.fill(); if (L.isl) { x.fillStyle = '#3f7a3a'; x.beginPath(); x.arc(X(L.x), Y(L.z), L.isl * k, 0, 7); x.fill(); } });
-  RW.boxes.forEach(function (b) { if (b.tag === 'building' || b.tag === 'archtop' || b.tag === 'cont') { x.fillStyle = b.tag === 'archtop' ? '#6a6070' : (b.tag === 'cont' ? '#7a4a3a' : '#121318'); x.fillRect(X(b.x0), Y(b.z0), (b.x1 - b.x0) * k, (b.z1 - b.z0) * k); } });
-  RW.rounds.forEach(function (R) { x.fillStyle = '#3f7a3a'; x.beginPath(); x.arc(X(R.x), Y(R.z), R.r * k, 0, 7); x.fill(); });
-  RW.mm = c;
-}
-
-/* ---------- дерево (этап 2.4) ---------- */
-/* этап 9: деревья с ветками (world/trees.js) на всех пресетах - ствол и ветки трубами по изогнутым осям с корой,
-   листва - карточки «веточек» с вырезом (атлас twig_a), а не шары; кусты - пучки тех же веточек. Атлас и кора на Низко
-   грузятся отдельно (без остальных фото-текстур). */
-function foliageMats() {
-  if (TREE_TEX.leafM) return TREE_TEX;
-  var q = QL.Q.p.post >= 2 && PBR ? 2 : PBR ? 1 : 0;
-  var ph = function (c) { var t = new THREE.DataTexture(new Uint8Array(c), 1, 1); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; };
-  TREE_TEX.q = q;
-  TREE_TEX.barkM = litMat({ map: ph([92, 70, 54, 255]), color: '#c4b4a4', roughness: 0.95 });
-  // до загрузки атласа - невидимо (альфа 0), потом - веточки с листьями
-  TREE_TEX.leafM = foliagePatch(litMat({ map: ph([60, 90, 40, 0]), color: '#c9dcb2', roughness: 0.78, alphaTest: 0.45, side: THREE.DoubleSide, vertexColors: true }), GU.uTime, 0.07, 'tree');
-  TREE_TEX.bushM = foliagePatch(litMat({ map: TREE_TEX.leafM.map, color: '#b9cfa0', roughness: 0.8, alphaTest: 0.45, side: THREE.DoubleSide, vertexColors: true }), GU.uTime, 0.04, 'bush');
-  applyTreeTex();
-  return TREE_TEX;
-}
-function treeParts() {
-  var F = foliageMats(), t = makeTree({ seed: 0x7EE, q: F.q, h: 7.2 });
-  return [[t.wood, F.barkM], [t.leaves, F.leafM]];
-}
-var MENU_TREE = null;
-function menuTreeParts() { return MENU_TREE || (MENU_TREE = treeParts()); }
-function bushParts() { var F = foliageMats(); return [[makeBush({ seed: 31, q: F.q }), F.bushM]]; }
-/* трава: радиус по пресету (Низко 16 м ... Ультра 50 м), материал - листвы (атлас twig_a, ячейка 3) */
-function grassTick(cam, sc) {
-  if (!RW.grassPts || !RW.grassPts.length || !sc) return;
-  if (GRASSF.f && GRASSF.f.mesh.parent !== sc) { if (GRASSF.f.mesh.parent) GRASSF.f.mesh.parent.remove(GRASSF.f.mesh); sc.add(GRASSF.f.mesh); }
-  if (!GRASSF.f || GRASSF.pts !== RW.grassPts) {
-    if (GRASSF.f && GRASSF.f.mesh.parent) GRASSF.f.mesh.parent.remove(GRASSF.f.mesh);
-    var F = foliageMats(), p = QL.Q.p, rad = !PBR ? 16 : p.post >= 3 ? 50 : p.post >= 2 ? 40 : 26;
-    if (!TREE_TEX.grassM) TREE_TEX.grassM = foliagePatch(litMat({ map: F.leafM.map, color: '#c8d4a8', roughness: 0.9, alphaTest: 0.4, side: THREE.DoubleSide, vertexColors: true }), GU.uTime, 0.05, 'grass');
-    GRASSF.f = new GrassField(RW.grassPts, makeTuft({ seed: 53, n: PBR ? 3 : 2 }), TREE_TEX.grassM, rad, rwBaseY); GRASSF.pts = RW.grassPts;
-    sc.add(GRASSF.f.mesh); applyTreeTex();
-  }
-  GRASSF.f.update(cam);
-}
-export function applyTreeTex() {
-  var tw = TEX.twig && TEX.twig.a, bk = TEX.bark && TEX.bark.a;
-  if (TREE_TEX.barkM && bk) { bk.repeat.set(1, 1); TREE_TEX.barkM.map = bk; TREE_TEX.barkM.needsUpdate = true; }
-  if (TREE_TEX.leafM && tw) { tw.wrapS = tw.wrapT = THREE.ClampToEdgeWrapping; tw.needsUpdate = true; [TREE_TEX.leafM, TREE_TEX.bushM, TREE_TEX.grassM].forEach(function (m) { if (m) { m.map = tw; m.needsUpdate = true; } }); if (GRASSF.f) GRASSF.f.setMap(tw); }
-}
-/* ---------- ломаемые мелочи: типы ---------- */
-var PROPKINDS = null;
-/* этап 2.5: мелочи на карте тысячи (фонари, деревья, знаки) - в буфер экземпляров кладём только те, что в ячейках 48 м
-   перед камерой (и все в 50 м вокруг - для теней). Матрицы всех - в K.src, у частей вида общий буфер. */
-function propCullInit(R) {
-  var C = { cell: 48, list: [], last: new THREE.Vector3(1e9, 0, 0), lq: new THREE.Quaternion(), fov: 0, fr: new THREE.Frustum(), pm: new THREE.Matrix4(), box: new THREE.Box3(), vis: [], force: true }, map = {};
-  R.propK.forEach(function (K) {
-    var m0 = K.parts[0], cap = m0.instanceMatrix.count, attr = new THREE.InstancedBufferAttribute(new Float32Array(cap * 16), 16);
-    attr.setUsage(THREE.DynamicDrawUsage); K.src = new Float32Array(cap * 16); K.attr = attr;
-    K.parts.forEach(function (m) { m.instanceMatrix = attr; m.count = 0; });
-  });
-  R.props.forEach(function (p) {
-    var k = Math.floor(p.hx / C.cell) + ',' + Math.floor(p.hz / C.cell), e = map[k];
-    if (!e) { e = map[k] = { cx: (Math.floor(p.hx / C.cell) + 0.5) * C.cell, cz: (Math.floor(p.hz / C.cell) + 0.5) * C.cell, by: [] }; C.list.push(e); }
-    (e.by[p.k] = e.by[p.k] || []).push(p.ii);
-  });
-  return C;
-}
-function propCull(R, cam) {
-  var C = R.pcull, moved = C.force || cam.position.distanceToSquared(C.last) > 2 || cam.quaternion.angleTo(C.lq) > 0.02 || Math.abs(cam.fov - C.fov) > 0.5;
-  if (moved) {
-    cam.updateMatrixWorld(); C.pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); C.fr.setFromProjectionMatrix(C.pm);
-    var px = cam.position.x, pz = cam.position.z, rmax = Math.min(cam.far, 560) + C.cell, h = C.cell / 2 + 6; C.vis.length = 0; // 9.6: мелочь не дальше 560 м, даже если дальность больше
-    for (var i = 0; i < C.list.length; i++) {
-      var e = C.list[i], dx = e.cx - px, dz = e.cz - pz, d2 = dx * dx + dz * dz; if (d2 > rmax * rmax) continue;
-      C.box.min.set(e.cx - h, -2, e.cz - h); C.box.max.set(e.cx + h, 16, e.cz + h);
-      if (d2 < 2500 || C.fr.intersectsBox(C.box)) C.vis.push(e);
-    }
-    C.last.copy(cam.position); C.lq.copy(cam.quaternion); C.fov = cam.fov; C.force = false;
-  }
-  R.propK.forEach(function (K, ki) {
-    if (!moved && !K.dirty) return;
-    var a = K.attr.array, src = K.src, n = 0;
-    for (var c = 0; c < C.vis.length; c++) { var L = C.vis[c].by[ki]; if (!L) continue; for (var q = 0; q < L.length; q++) { var o = L[q] * 16, w = n * 16; for (var k = 0; k < 16; k++) a[w + k] = src[o + k]; n++; } }
-    K.attr.clearUpdateRanges(); K.attr.addUpdateRange(0, Math.max(16, n * 16)); K.attr.needsUpdate = true;
-    K.parts.forEach(function (m) { m.count = n; });
-    K.dirty = false;
-  });
-}
-function racePropKinds() {
-  if (PROPKINDS) return PROPKINDS;
-  function G(parts) { return geoMerge(parts); }
-  function signTex(kind) {
-    return canvasTex(128, 128, function (c) {
-      c.clearRect(0, 0, 128, 128);
-      if (kind === 0) { c.fillStyle = '#d62828'; c.beginPath(); for (var i = 0; i < 8; i++) { var a = (i + 0.5) / 8 * Math.PI * 2; c.lineTo(64 + Math.cos(a) * 60, 64 + Math.sin(a) * 60); } c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 5; c.stroke(); c.fillStyle = '#fff'; c.font = 'bold 34px Inter, Arial'; c.textAlign = 'center'; c.fillText('СТОП', 64, 77); }
-      else if (kind === 1) { c.fillStyle = '#fff'; c.beginPath(); c.arc(64, 64, 60, 0, 7); c.fill(); c.lineWidth = 13; c.strokeStyle = '#d62828'; c.beginPath(); c.arc(64, 64, 52, 0, 7); c.stroke(); c.fillStyle = '#111'; c.font = 'bold 50px Inter, Arial'; c.textAlign = 'center'; c.fillText('60', 64, 82); }
-      else if (kind === 2) { c.fillStyle = '#7a4a22'; c.fillRect(4, 24, 120, 80); c.strokeStyle = '#fff'; c.lineWidth = 4; c.strokeRect(9, 29, 110, 70); c.fillStyle = '#fff'; c.font = 'bold 22px Inter, Arial'; c.textAlign = 'center'; c.fillText('ВАСЯ', 64, 60); c.fillText('→ 300 м', 64, 88); }
-      else if (kind === 3) { c.fillStyle = '#fff'; c.beginPath(); c.moveTo(64, 4); c.lineTo(124, 64); c.lineTo(64, 124); c.lineTo(4, 64); c.fill(); c.fillStyle = '#ffd23f'; c.beginPath(); c.moveTo(64, 22); c.lineTo(106, 64); c.lineTo(64, 106); c.lineTo(22, 64); c.fill(); }
-      else if (kind === 4) { // 5.19.1 «Пешеходный переход»: синий квадрат, белый треугольник, человек на «зебре»
-        c.fillStyle = '#fff'; c.fillRect(4, 4, 120, 120); c.fillStyle = '#1f5fb8'; c.fillRect(9, 9, 110, 110); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(64, 16); c.lineTo(112, 108); c.lineTo(16, 108); c.fill();
-        c.fillStyle = '#111'; for (var zx = 34; zx < 96; zx += 12) c.fillRect(zx, 96, 7, 8); c.beginPath(); c.arc(66, 46, 7, 0, 7); c.fill(); c.lineWidth = 6; c.strokeStyle = '#111'; c.beginPath(); c.moveTo(64, 54); c.lineTo(60, 74); c.lineTo(50, 90); c.moveTo(60, 74); c.lineTo(72, 90); c.moveTo(63, 60); c.lineTo(76, 68); c.moveTo(62, 60); c.lineTo(50, 68); c.stroke(); }
-      else { // 3.27 «Остановка запрещена»: синий круг, красный кант и крест
-        c.fillStyle = '#d62828'; c.beginPath(); c.arc(64, 64, 60, 0, 7); c.fill(); c.fillStyle = '#1f5fb8'; c.beginPath(); c.arc(64, 64, 49, 0, 7); c.fill(); c.strokeStyle = '#d62828'; c.lineWidth = 11; c.beginPath(); c.moveTo(30, 30); c.lineTo(98, 98); c.moveTo(98, 30); c.lineTo(30, 98); c.stroke(); }
-    });
-  }
-  var pole = mat('#9aa0a8'), dark = mat('#1f2228');
-  var tor = function (r) { var g = new THREE.TorusGeometry(r, 0.018, 4, 10); return g; };
-  TLM = { r: emis('#ff2a14', 0.2), y: emis('#ffae1a', 0.2), g: emis('#25ff8a', 0.2) };
-  var signPole = G([{ geo: CylG(0.05, 0.05, 2.6, 8), y: 1.3 }]);
-  var plate = new THREE.PlaneGeometry(0.95, 0.95); plate.translate(0, 2.35, 0.07);
-  var list = [
-    { id: 'urn', r: 0.5, y: 0.45, slow: 0.96, parts: [[CylG(0.32, 0.26, 0.9, 12), mat('#2f6b3a')]] },
-    { id: 'cone', r: 0.45, y: 0.45, slow: 0.98, spark: '#ff7a1a', parts: [[ConeG(0.35, 0.9), mat('#ff7a1a', { emissive: '#5a2000', emissiveIntensity: 0.5 })]] },
-    { id: 'crate', r: 0.55, y: 0.4, slow: 0.94, parts: [[RBox(0.8, 0.7, 0.8, 0.08), mat('#c89a5a')]] },
-    { id: 'barrel', r: 0.5, y: 0.47, slow: 0.94, parts: [[CylG(0.38, 0.38, 0.95, 14), mat('#3d6fb3')]] },
-    { id: 'bench', r: 1.0, y: 0.45, slow: 0.92, parts: [[G([{ geo: boxG(1.8, 0.1, 0.5) }, { geo: boxG(1.8, 0.4, 0.08), y: 0.25, z: -0.22 }, { geo: boxG(0.1, 0.45, 0.45), x: -0.75, y: -0.25 }, { geo: boxG(0.1, 0.45, 0.45), x: 0.75, y: -0.25 }]), mat('#8a5a33')]] },
-    { id: 'hydrant', r: 0.4, y: 0.42, slow: 0.9, jet: 1, spark: '#9fd0ff', parts: [[G([{ geo: CylG(0.18, 0.22, 0.7, 10) }, { geo: SphG(0.19, 10, 8), y: 0.36 }, { geo: boxG(0.55, 0.12, 0.12), y: 0.1 }]), mat('#d62828')]] },
-    { id: 'fence', r: 1.3, y: 0.6, slow: 0.93, parts: [[G([{ geo: boxG(3, 0.08, 0.06), y: 0.25 }, { geo: boxG(3, 0.08, 0.06), y: -0.25 }, { geo: boxG(0.1, 1.2, 0.1), x: -1.45 }, { geo: boxG(0.1, 1.2, 0.1), x: 1.45 }, { geo: boxG(0.08, 1.1, 0.04), x: -0.75 }, { geo: boxG(0.08, 1.1, 0.04) }, { geo: boxG(0.08, 1.1, 0.04), x: 0.75 }]), mat('#e8e2d0')]] },
-    { id: 'barrier', r: 1.1, y: 0.45, slow: 0.84, dmg: 3, parts: [[boxG(2.2, 0.9, 0.6), mat('#c9c3bb')], [G([{ geo: boxG(2.22, 0.16, 0.62), y: 0.18 }]), mat('#e63946')]] },
-    { id: 'pump', r: 0.6, y: 0.8, slow: 0.86, dmg: 2, parts: [[RBox(0.8, 1.6, 0.6, 0.08), mat('#e63946')]] },
-    { id: 'lamp', r: 0.4, top: 1, slow: 0.88, dmg: 2, lines: ['МИНУС ФОНАРЬ!', 'СВЕТ ВЫРУБИЛ!', 'ЖКХ ЗАПЛАЧЕТ!'], parts: [[G([{ geo: CylG(0.08, 0.12, 5.2, 8), y: 2.6 }, { geo: boxG(0.08, 0.08, 1.05), y: 5.12, z: 0.5 }]), dark], [G([{ geo: SphG(0.22, 10, 8), y: 5.12, z: 1.0 }]), (set_LAMP_BULB(emis('#ffc890', 2.6)), LAMP_BULB.userData.bulb = 1, LAMP_BULB)]] },
-    // 7.16: светофор (секции горят по циклу - TLM в game.js) и чугунное пешеходное ограждение (секция 2,5 м)
-    { id: 'tlight', r: 0.35, top: 1, slow: 0.9, dmg: 2, lines: ['СВЕТОФОР СНЕСЁН!', 'ЗЕЛЁНЫЙ НАВСЕГДА!', 'ГИБДД ЗАПЛАЧЕТ!'], parts: [[G([{ geo: CylG(0.07, 0.085, 3.5, 8), y: 1.75 }, { geo: boxG(0.36, 1.02, 0.26), y: 3.0, z: 0.05 }, { geo: boxG(0.52, 1.2, 0.03), y: 3.0, z: -0.09 },
-      { geo: boxG(0.3, 0.05, 0.16), y: 3.36, z: 0.24 }, { geo: boxG(0.3, 0.05, 0.16), y: 3.05, z: 0.24 }, { geo: boxG(0.3, 0.05, 0.16), y: 2.74, z: 0.24 }]), mat('#23262a', { roughness: 0.55, metalness: 0.4 })],
-      [G([{ geo: CylG(0.105, 0.105, 0.04, 16), y: 3.3, z: 0.18, rx: Math.PI / 2 }]), TLM.r], [G([{ geo: CylG(0.105, 0.105, 0.04, 16), y: 3.0, z: 0.18, rx: Math.PI / 2 }]), TLM.y], [G([{ geo: CylG(0.105, 0.105, 0.04, 16), y: 2.7, z: 0.18, rx: Math.PI / 2 }]), TLM.g]] },
-    { id: 'ifence', r: 1.2, y: 0, slow: 0.95, parts: [[G((function () { var L = [{ geo: boxG(2.5, 0.05, 0.05), y: 0.95 }, { geo: boxG(2.5, 0.04, 0.04), y: 0.22 }, { geo: CylG(0.045, 0.06, 1.05, 8), x: -1.25, y: 0.52 }, { geo: SphG(0.07, 8, 6), x: -1.25, y: 1.08 }];
-      for (var b = -0.96; b <= 0.97; b += 0.32) L.push({ geo: boxG(0.022, 0.7, 0.022), x: b, y: 0.58 }); L.push({ geo: tor(0.12), x: 0, y: 0.6 }); return L; })()), mat('#17191b', { roughness: 0.5, metalness: 0.55 })]] },
-    { id: 'tree', r: 0.6, top: 1, slow: 0.82, dmg: 3, lie: 1.42, spark: '#5a9a45', lines: ['ДЕРЕВО СРУБИЛ!', 'ЛЕСОРУБ НА ЖИГЕ!', 'МИНУС БЕРЁЗКА!'], parts: treeParts(G) },
-    { id: 'bush', r: 0.55, slow: 0.93, dmg: 0, lie: 0.9, spark: '#4a7a35', lines: ['ПО КУСТАМ!', 'ОЗЕЛЕНЕНИЕ - ВСЁ', 'ГАЗОН НЕ ТРОГАЛ - КУСТ ТРОГАЛ'], parts: bushParts() }
-  ];
-  for (var s = 0; s < 6; s++) list.push({ id: 'sign' + s, r: 0.35, top: 1, slow: 0.96, lines: ['ЗНАК СНЕСЁН!', 'ПДД? НЕ СЛЫШАЛ!', 'ГАИ ЭТО ЗАПОМНИТ!'], parts: [[signPole, pole], [plate, litMat({ map: signTex(s), roughness: 0.45, metalness: 0.3, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide })]] });
-  var idx = {}; list.forEach(function (d, i) { idx[d.id] = i; });
-  PROPKINDS = { list: list, idx: idx };
-  return PROPKINDS;
-}
-
-/* =====================================================================
-   ГОНКА v2: ЖИГА 2104 против ПОЛИЦИИ - ядро (машины, физика, урон, сеть)
-   ===================================================================== */
-var TLM = null; // 7.16: секции светофоров (общие материалы - один цикл на весь город)
-function tlightTick(t) { if (!TLM) return; var c = t % 34, g = c < 15, y = (c >= 15 && c < 18) || (c >= 32), r = c >= 18 && c < 32;
-  TLM.r.emissiveIntensity = r ? 3.2 : 0.12; TLM.y.emissiveIntensity = y ? 3.0 : 0.12; TLM.g.emissiveIntensity = g ? (c > 12 && Math.floor(c * 2) % 2 ? 0.12 : 3.0) : 0.12; }
 export var RACE_LIMIT = 180, RACE_PK = 8, CAR_R = 1.5, TASKS_WIN = 5, ULT_COST = 10, CIRC1 = [[0, 1.5]], TCIRC1 = [[0, 1.6]];
 export function carKg(c) { var S = c.spec || c.spec0; return (S && S.kg) || 1100; }
 var RSPEC = { gegich: { max: 33, acc: 17, turn: 2.35, grip: 7.5, arm: 1 }, guard: { max: 34.5, acc: 18, turn: 2.2, grip: 8, arm: 0.8 } };
@@ -3634,7 +2243,7 @@ var DETACH = [[88, 'mirror', 50], [84, 'mirrorR', 46], [72, 'bumpF', 40], [62, '
 var DETACH_SET = { mirror: 1, bumpF: 1, bumpR: 1, rack: 1, packet: 1, hood: 1, trunk: 1, doorL: 1, doorR: 1 };
 
 /* ---------- модели ---------- */
-function mergeModel(root, keepFn) {
+export function mergeModel(root, keepFn) {
   root.updateMatrixWorld(true);
   var inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), groups = {}, mats = {}, out = new THREE.Group(), loose = [];
   function relM(o) { return new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld); }
@@ -3727,7 +2336,7 @@ function vcCollapse(o, vm) {
   list.forEach(function (c) { vcClassify(c, inv, acc); c.parent.remove(c); });
   vcEmit(acc, o, vm);
 }
-function mergeModelVC(root, keepFn, vm) {
+export function mergeModelVC(root, keepFn, vm) {
   vcMats(); vm = vm || VC_TOON;
   root.updateMatrixWorld(true);
   var inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), acc = vcAcc(), out = new THREE.Group(), loose = [];
@@ -4242,7 +2851,7 @@ export var RA = {
   click: function () { if (!Snd.ok()) return; var t = Snd.ctx.currentTime; Snd.nz(t, 0.05, 0.3, 'highpass', 4000, Snd.sfx); Snd.tone('sine', 3000, t + 0.05, 0.15, 0.05, 9000, Snd.sfx); }
 };
 var RVOICE = null;
-function rSay(text, pitch, rate) {
+export function rSay(text, pitch, rate) {
   if (!Snd.on || PREF.voice < 0.02) return;
   // этап 5.4: запись голоса друга, если есть (src/assets/voice), иначе синтез
   var vu = voiceUrl(text); if (vu && Snd.ok() && voicePlay(Snd.ctx, Snd.sfx, vu, PREF.voice * 1.4, 1, voiceFx(text))) { try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {} return; }
@@ -4904,8 +3513,8 @@ function raceMinimap(R) {
    ===================================================================== */
 export var VSPEC = VEH; // этап 3: машины трафика и угона - src/vehicles/specs.js (тип по номеру: vehType, цвет: vehCol)
 // коробка передач - gearAcc в src/vehicles/drive.js (этап 3.3)
-var NPC_LINES = ['Гегич, верни долг!', 'Опять эти гонки...', 'Это что, Жига летит?!', 'Пышки сегодня свежие!', 'Ты куда без поворотника?!', 'Шаверма лучше пышек!', 'Полиция, он туда поехал!', 'Вася опять что-то раздаёт', 'Я блогер, сними меня!', 'Тише едешь - дальше будешь', 'А ну стой, я свидетель!', 'Мне на работу, а тут погоня', 'Кто разбил фонарь?!', 'Это ваш Гегич? Он должен мне 300 рублей', 'Слышал, на заправке моют бесплатно', 'Говорят, в парке дискотека', 'Не дави газон!', 'Купите семечки!', 'У меня кот в машине остался', 'Сегодня точно что-то бахнет', 'Красивая жига, продашь?', 'Опять менты всех гоняют', 'Я в кино снимаюсь, не мешай'];
-var NPC_SCREAM = ['АААА!', 'МАМОЧКИ!', 'УБИВАЮТ!', 'Я ВСЁ СНЯЛ НА ТЕЛЕФОН!', 'ПОЛИЦИЯ!!!', 'ОСТОРОЖНО!', 'МОЯ НОГА!', 'ТЫ ЧЁ, СЛЕПОЙ?!'];
+export var NPC_LINES = ['Гегич, верни долг!', 'Опять эти гонки...', 'Это что, Жига летит?!', 'Пышки сегодня свежие!', 'Ты куда без поворотника?!', 'Шаверма лучше пышек!', 'Полиция, он туда поехал!', 'Вася опять что-то раздаёт', 'Я блогер, сними меня!', 'Тише едешь - дальше будешь', 'А ну стой, я свидетель!', 'Мне на работу, а тут погоня', 'Кто разбил фонарь?!', 'Это ваш Гегич? Он должен мне 300 рублей', 'Слышал, на заправке моют бесплатно', 'Говорят, в парке дискотека', 'Не дави газон!', 'Купите семечки!', 'У меня кот в машине остался', 'Сегодня точно что-то бахнет', 'Красивая жига, продашь?', 'Опять менты всех гоняют', 'Я в кино снимаюсь, не мешай'];
+export var NPC_SCREAM = ['АААА!', 'МАМОЧКИ!', 'УБИВАЮТ!', 'Я ВСЁ СНЯЛ НА ТЕЛЕФОН!', 'ПОЛИЦИЯ!!!', 'ОСТОРОЖНО!', 'МОЯ НОГА!', 'ТЫ ЧЁ, СЛЕПОЙ?!'];
 var NPC_DRIVER = ['ЭЙ! МОЯ ЛАДА!', 'ВЕРНИ ТАЧКУ!', 'Я ЕЁ В КРЕДИТ БРАЛ!', 'ЛАДНО, ЗАБИРАЙ...', 'ГДЕ МОЯ ШАВЕРМА?!'];
 var NPC_N = 34;
 
@@ -5205,161 +3814,6 @@ function raceFire(R, dt) {
 }
 export function raceTracer(R, ax, ay, az, bx, by, bz) {
   var T = R.trc.shift(); R.trc.push(T); var p = T.l.geometry.attributes.position.array; p[0] = ax; p[1] = ay; p[2] = az; p[3] = bx; p[4] = by; p[5] = bz; T.l.geometry.attributes.position.needsUpdate = true; T.l.material.opacity = 0.95; T.l.visible = true; T.t = 0.09;
-}
-
-/* ---------- прохожие ---------- */
-/* 9.6: прохожие ходят по тротуарам и переходят улицу по «зебре» (со светофором - на зелёный, без него - когда машин рядом нет).
-   n.off - отступ тротуара от оси улицы (по ширине ребра, не на проезжей части), n.lead - угол квартала не доходя до перекрёстка,
-   n.cw: 0 - идёт, 3 - идёт к «зебре», 1 - ждёт, 2 - переходит (n.X - «зебра», n.ax/az, n.bx/bz - концы, n.nu - улица после перехода). */
-function pedOff(v, u, side) {
-  if (!RW.spb) return Math.min(v.w, u.w) / 2 + 2.3;
-  var w = rwEdgeW(v.i, u.i), off = w / 2 + 1.5, dx = u.x - v.x, dz = u.z - v.z, l = Math.hypot(dx, dz) || 1, px = -dz / l * side, pz = dx / l * side, mx = (v.x + u.x) / 2, mz = (v.z + u.z) / 2;
-  while (off < w / 2 + 3.5 && spbOnRoad(RW, mx + px * off, mz + pz * off)) off += 0.5;
-  if (spbOnRoad(RW, mx + px * off, mz + pz * off)) return -1; // тротуара с этой стороны нет (площадь, проезд)
-  if (rwInBuilding(mx + px * off, mz + pz * off, 0.4) && off > w / 2 + 1) off = Math.max(w / 2 + 0.9, off - 0.8);
-  return off;
-}
-/* сошёл на проезжую часть (улица шире, чем в OSM, или кривая) - отходит к ближнему краю тротуара поперёк улицы */
-function pedKeepWalk(n, px, pz, dt) {
-  for (var k = 1; k <= 8; k++) { var e = k * 0.5;
-    if (!spbOnRoad(RW, n.x + px * e, n.z + pz * e) && !rwInBuilding(n.x + px * e, n.z + pz * e, 0.4)) { var st = Math.min(e, 2.5 * dt + 0.05); n.x += px * st; n.z += pz * st; n.off = Math.min(n.off + st, 30); return; }
-    if (!spbOnRoad(RW, n.x - px * e, n.z - pz * e) && !rwInBuilding(n.x - px * e, n.z - pz * e, 0.4) && e < 2) { var st2 = Math.min(e, 2.5 * dt + 0.05); n.x -= px * st2; n.z -= pz * st2; n.off -= st2; return; } }
-}
-var PEDS = { turn: 0, cross: 0, nox: 0 };
-function pedLead(u, v) { if (!RW.spb || u.n.length < 3) return 0; var m = 0; u.n.forEach(function (q) { if (RW.gv[q] !== v) m = Math.max(m, rwEdgeW(u.i, q)); }); return m / 2 + 1.8; }
-function pedXwalk(u, ax, az) { // «зебра» на ребре от узла u в сторону (ax, az)
-  var G = xgN(), b = null, bd = 30; if (!G) return null; var gx = Math.floor(u.x / 32), gz = Math.floor(u.z / 32);
-  for (var i = gx - 1; i <= gx + 1; i++) for (var j = gz - 1; j <= gz + 1; j++) { var L = G.get(rwGK(i, j)); if (L) for (var q = 0; q < L.length; q++) { var X = L[q];
-    if (Math.abs(X.dx * ax + X.dz * az) < 0.85) continue; var ox = X.x - u.x, oz = X.z - u.z, al = ox * ax + oz * az, lt = Math.abs(-ox * az + oz * ax);
-    if (al > 0 && al < bd && lt < 7) { bd = al; b = X; } } }
-  return b;
-}
-function pedTurn(R, n) {
-  var V = RW.gv, v = n.v, u = n.u, dx = u.x - v.x, dz = u.z - v.z, l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
-  var px = -dz * n.side, pz = dx * n.side, sideA = null, sv = 0.5, str = null, stv = 0.6, any = [];
-  u.n.forEach(function (q) { var N = V[q]; if (N === v || N.k === 'pier') return; var ex = N.x - u.x, ez = N.z - u.z, el = Math.hypot(ex, ez) || 1; ex /= el; ez /= el;
-    any.push(N); var a = ex * px + ez * pz, b = ex * dx + ez * dz; if (a > sv) { sv = a; sideA = N; } if (b > stv) { stv = b; str = N; } });
-  function go(N, sd) { var o = pedOff(u, N, sd); if (o < 0 && N !== v) { N = v; sd = -n.side; o = pedOff(u, N, sd); } n.v = u; n.u = N; n.side = sd; n.off = Math.abs(o); n.lead = pedLead(N, u); n.cw = 0; }
-  if (!any.length || Math.random() < 0.06) { go(v, -n.side); return; } // тупик или передумал - назад по своему тротуару
-  if (!sideA) { go(str || any[Math.floor(Math.random() * any.length)], n.side); return; } // с моей стороны улицы нет - переходить нечего
-  PEDS.turn++;
-  if (str && Math.random() < 0.55) { // прямо - через поперечную улицу с моей стороны, по «зебре»
-    var X = pedXwalk(u, (sideA.x - u.x) / (Math.hypot(sideA.x - u.x, sideA.z - u.z) || 1), (sideA.z - u.z) / (Math.hypot(sideA.x - u.x, sideA.z - u.z) || 1));
-    if (X) { var qx = -X.dz, qz = X.dx, e = X.w / 2 + 0.9, sg = ((n.x - X.x) * qx + (n.z - X.z) * qz) > 0 ? 1 : -1;
-      n.X = X; n.ax = X.x + qx * e * sg; n.az = X.z + qz * e * sg; n.bx = X.x - qx * e * sg; n.bz = X.z - qz * e * sg; n.nu = str; n.cw = 3; PEDS.cross++; return; }
-    PEDS.nox++;
-  }
-  go(sideA, n.side); // поворот за угол - без перехода
-}
-function pedCross(R, n, dt) {
-  var X = n.X, tx, tz, sp = n.spd;
-  if (n.cw === 3) { tx = n.ax; tz = n.az; }
-  else if (n.cw === 2) { tx = n.bx; tz = n.bz; sp = Math.max(1.5, n.spd); }
-  else { // ждёт: светофор - зелёный людям (красный машинам) и успеет перейти; без светофора - рядом нет машин
-    n.yaw = Math.atan2(-(n.bx - n.x), -(n.bz - n.z)); var ph = tlPhase(), need = (X.w + 1.8) / 1.5, okGo;
-    if (X.tl) okGo = ph >= 18.5 && ph < 32 - need * 0.6;
-    else { okGo = true; for (var i = 0; i < R.traffic.length && okGo; i++) { var T = R.traffic[i]; if (!T.stolen && T.wreck <= 0 && Math.hypot(T.x - X.x, T.z - X.z) < 20 && Math.hypot(T.vx, T.vz) > 2) okGo = false; }
-      for (var j = 0; j < R.list.length && okGo; j++) { var c = R.list[j]; if (!c.foot && Math.hypot(c.x - X.x, c.z - X.z) < 22 && Math.hypot(c.vx, c.vz) > 3) okGo = false; } }
-    if (okGo) { n.cw = 2; X.busy = Math.max(X.busy || 0, tlNow() + need + 1.5); }
-    n.y = rwGroundH(n.x, n.z, n.y); return 0;
-  }
-  var wx = tx - n.x, wz = tz - n.z, wl = Math.hypot(wx, wz);
-  if (wl < 0.5) { if (n.cw === 3) n.cw = 1; else { n.v = n.u; n.u = n.nu; n.off = Math.abs(pedOff(n.v, n.u, n.side)); n.lead = pedLead(n.u, n.v); n.cw = 0; n.X = null; } return 0; }
-  var st = Math.min(wl, sp * dt); n.x += wx / wl * st; n.z += wz / wl * st; n.yaw = Math.atan2(-wx, -wz);
-  if (n.cw === 2) X.busy = Math.max(X.busy || 0, tlNow() + 1);
-  n.y = rwGroundH(n.x, n.z, n.y); return sp;
-}
-function raceNpcPlace(R, n, near, ctr) {
-  var V = RW.gv, me = ctr || R.me, near = RW.vgrid ? rwVertsNear(me.x, me.z, 170) : null;
-  for (var tr = 0; tr < 25; tr++) {
-    var v = near ? V[near[Math.floor(Math.random() * near.length)]] : V[Math.floor(Math.random() * V.length)]; if (!v || v.round || v.k === 'pier') continue;
-    var d = Math.hypot(v.x - me.x, v.z - me.z); if (near ? (d > 140 || d < 25) : d > 170) continue;
-    var u = V[v.n[Math.floor(Math.random() * v.n.length)]], side = Math.random() < 0.5 ? -1 : 1, dx = u.x - v.x, dz = u.z - v.z, l = Math.hypot(dx, dz) || 1, off = pedOff(v, u, side), f = Math.random(); if (off < 0) continue;
-    var x = v.x + dx * f - dz / l * off * side, z = v.z + dz * f + dx / l * off * side;
-    if (rwInWater(x, z) || rwInBuilding(x, z, 0.5) || (RW.spb && spbOnRoad(RW, x, z))) continue; // 9.6: только на тротуаре
-    n.st = 'walk'; n.x = x; n.z = z; n.y = rwGroundH(x, z, 0); n.v = v; n.u = u; n.side = side; n.off = off; n.lead = pedLead(u, v); n.cw = 0; n.fall = 0; n.spd = 1.1 + Math.random() * 0.6; return true;
-  }
-  n.st = 'off'; return false;
-}
-function raceNpcSpawn(R, x, z, st, line) {
-  var n = R.npcs.filter(function (q) { return q.st === 'off'; })[0] || R.npcs[Math.floor(Math.random() * R.npcs.length)];
-  n.x = x; n.z = z; n.y = 0; n.fall = 0; n.st = 'flee'; n.t = 2.5; var a = Math.random() * 6.28; n.vx = Math.cos(a) * 5; n.vz = Math.sin(a) * 5; n.v = null;
-  if (line) raceNpcSay(R, n, line, true);
-}
-export function raceNpcSay(R, n, text, loud) {
-  if (R.sayT > 0 && !loud) return; R.sayT = 3; R.sayN = n;
-  var c = document.createElement('canvas'); c.width = 512; c.height = 128; var x = c.getContext('2d');
-  x.font = 'bold 30px Inter, Arial'; var w = Math.min(500, x.measureText(text).width + 40);
-  x.fillStyle = loud ? 'rgba(255,90,95,0.95)' : 'rgba(255,255,255,0.95)'; x.beginPath(); if (x.roundRect) x.roundRect(256 - w / 2, 14, w, 74, 22); else x.rect(256 - w / 2, 14, w, 74); x.fill();
-  x.beginPath(); x.moveTo(240, 86); x.lineTo(256, 112); x.lineTo(272, 86); x.fill();
-  x.fillStyle = loud ? '#fff' : '#1d1f26'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 256, 52, 480);
-  if (R.say.material.map) R.say.material.map.dispose(); R.say.material.map = new THREE.CanvasTexture(c); R.say.material.needsUpdate = true; R.say.visible = true;
-  if (Math.hypot(n.x - R.me.x, n.z - R.me.z) < 40 && Math.random() < 0.55) rSay(text, 0.8 + Math.random() * 0.8, 1.1);
-}
-export function raceNpcHit(R, n, vx, vz, shot, remote) {
-  if (R.city && !remote) cityOffense(R, 'ped');
-  if (!remote && shareGuest(R)) { var ni = R.npcs.indexOf(n); n.lockT = 1.2; if (ni >= 0) netSend({ t: 'rnh', i: ni, vx: Math.round(vx * 10) / 10, vz: Math.round(vz * 10) / 10, s: shot ? 1 : 0 }); } // 9.9: хост уронит его у всех
-  n.st = 'fly'; n.vx = vx; n.vz = vz; n.vy = shot ? 3 : 6.5; n.spin = 0; n.t = 6; Snd.hit();
-  R.fx.emit('spark', n.x, 1, n.z, '#ffd27a', 8, 4, 0.4, 2);
-  if (Math.random() < 0.6) raceNpcSay(R, n, pick(NPC_SCREAM), true);
-}
-var TR_OPTS = []; // 11: варианты поворота машины потока (trafRoute)
-var RNP = null; // 11: рабочие матрицы прохожих и списки - без new в каждом кадре
-function raceNpcs(R, dt) {
-  if (!RNP) RNP = { M: new THREE.Matrix4(), Q: new THREE.Quaternion(), E: new THREE.Euler(0, 0, 0, 'YXZ'), P: new THREE.Vector3(), S: new THREE.Vector3(1, 1, 1), L: new THREE.Matrix4(), Z: new THREE.Matrix4().makeScale(0, 0, 0), mv: [], dn: [] };
-  var me = R.me, M = RNP.M, Q = RNP.Q, E = RNP.E, P = RNP.P, S = RNP.S, L = RNP.L, Z = RNP.Z;
-  if (R.sayT > 0) { R.sayT -= dt; if (R.sayN) R.say.position.set(R.sayN.x, R.sayN.y + 2.7, R.sayN.z); if (R.sayT <= 0) R.say.visible = false; }
-  if (shareGuest(R)) { shareGuestPeds(R, dt); return; } // 9.9: онлайн прохожих ведёт хост
-  var shH = shareHost(R), shP = shH ? sharePlayers(R) : null;
-  var movers = RNP.mv, dancers = RNP.dn, mi; movers.length = 0; dancers.length = 0;
-  for (mi = 0; mi < R.list.length; mi++) { var mc = R.list[mi]; if (!mc.foot && mc.wreck <= 0) movers.push(mc); if (R.sbx && mc.foot && mc.dance && !mc.wasted) dancers.push(mc); } // 10.1: на танцора смотрят
-  for (mi = 0; mi < R.traffic.length; mi++) { var mt = R.traffic[mi]; if (!mt.stolen && mt.wreck <= 0) movers.push(mt); }
-  R.npcs.forEach(function (n, i) {
-    var own = shP ? shP[i % shP.length] : me; // 9.9: онлайн у каждого прохожего свой игрок - люди поровну около всех
-    if (n.st === 'off' || Math.hypot(n.x - own.x, n.z - own.z) > 200) raceNpcPlace(R, n, n.st !== 'off' || R.t > 1, own);
-    if (n.st === 'off') { if (!R.crowd) { R.npcT.setMatrixAt(i, Z); R.npcH.setMatrixAt(i, Z); R.npcL.setMatrixAt(i * 2, Z); R.npcL.setMatrixAt(i * 2 + 1, Z); } return; }
-    n.sayCd -= dt; var spd = 0;
-    if (n.st === 'fly') {
-      n.vy -= 20 * dt; n.x += n.vx * dt; n.z += n.vz * dt; n.y += n.vy * dt; n.fall = Math.min(1.5, n.fall + dt * 5);
-      var gh = rwGroundH(n.x, n.z, n.y); if (n.y <= gh) { n.y = gh; n.vx *= 0.5; n.vz *= 0.5; if (Math.abs(n.vy) < 2) { n.st = 'down'; n.t = 5; pplNpcClip(n, 'impact'); } n.vy = -n.vy * 0.3; }
-      if (rwInWater(n.x, n.z) && n.y < -0.5) { n.st = 'off'; }
-    } else if (n.st === 'down') { n.t -= dt; n.fall = 1.5; if (n.t <= 0) { n.fall = 0; if (R.crowd) { n.st = 'up'; n.t = 1.3; pplNpcClip(n, 'getup'); } else { n.st = 'walk'; if (!n.v) raceNpcPlace(R, n, true); } } }
-    else if (n.st === 'up') { n.t -= dt; if (n.t <= 0) { n.st = 'walk'; if (!n.v) raceNpcPlace(R, n, true); } }
-    else if (n.st === 'stand') { n.t -= dt; n.y = rwGroundH(n.x, n.z, n.y); if (n.t <= 0) { var nx0 = n.next; n.next = null; if (nx0) { n.st = nx0.st; n.t = nx0.t; n.vx = nx0.vx; n.vz = nx0.vz; n.call = nx0.call; } else n.st = 'walk'; } } // 10.2: присел - потом бежать
-    else if (n.st === 'flee') {
-      n.t -= dt; n.x += n.vx * dt; n.z += n.vz * dt; spd = 5; n.yaw = Math.atan2(-n.vx, -n.vz);
-      if (rwInBuilding(n.x, n.z, 0.5) || rwInWater(n.x, n.z)) { n.x -= n.vx * dt; n.z -= n.vz * dt; n.vx = -n.vx; n.vz = -n.vz; }
-      if (n.t <= 0 && !sbxPedCalm(R, n)) { n.st = 'walk'; if (!n.v) raceNpcPlace(R, n, true); }
-    } else if (R.sbx && n.st === 'walk' && sbxPedSense(R, n, dt)) { spd = 5; }
-    else if (dancers.length && n.st === 'walk' && !n.cw && danceWatch(R, n, dancers, dt)) { spd = 0; }
-    else if (RW.spb && n.cw) { spd = pedCross(R, n, dt); }
-    else {
-      if (n.off === undefined) { n.off = Math.abs(pedOff(n.v, n.u, n.side)); n.lead = pedLead(n.u, n.v); n.cw = 0; }
-      var dx = n.u.x - n.v.x, dz = n.u.z - n.v.z, l = Math.hypot(dx, dz) || 1, off = RW.spb ? n.off : Math.min(n.v.w, n.u.w) / 2 + 2.3, ld = RW.spb ? n.lead : off + 1, tx = n.u.x - dz / l * off * n.side - dx / l * ld, tz = n.u.z + dx / l * off * n.side - dz / l * ld;
-      var wx = tx - n.x, wz = tz - n.z, wl = Math.hypot(wx, wz);
-      if (wl < 1) { if (RW.spb) pedTurn(R, n); else { var nxt = n.u.n.filter(function (q) { return RW.gv[q] !== n.v; }), ni = nxt.length ? nxt[Math.floor(Math.random() * nxt.length)] : n.u.n[0]; n.v = n.u; n.u = RW.gv[ni]; } if (n.st === 'walk' && !n.cw && R.crowd && Math.random() < 0.22) { n.st = 'stand'; n.t = 3 + Math.random() * 6; pplNpcClip(n, pick(['phone', 'phone', 'talk', 'look', 'idle'])); } }
-      else { var nx2 = n.x + wx / wl * n.spd * dt, nz2 = n.z + wz / wl * n.spd * dt;
-        if (rwInBuilding(nx2, nz2, 0.5) || rwInWater(nx2, nz2)) { if (RW.spb) { var t0 = n.v; n.v = n.u; n.u = t0; n.side = -n.side; n.off = Math.abs(pedOff(n.v, n.u, n.side)); n.lead = pedLead(n.u, n.v); } else n.side = -n.side; } // 9.6: упёрся - разворачивается по своему тротуару, а не бежит через дорогу
-        else { n.x = nx2; n.z = nz2; if (RW.spb && spbOnRoad(RW, n.x, n.z)) { pedKeepWalk(n, -dz / l * n.side, dx / l * n.side, dt); n.roadT = (n.roadT || 0) + dt; if (n.roadT > 3 && Math.hypot(n.x - me.x, n.z - me.z) > 45) { n.roadT = 0; raceNpcPlace(R, n, true); } } else n.roadT = 0; } spd = n.spd; n.yaw = Math.atan2(-wx, -wz); }
-      n.y = rwGroundH(n.x, n.z, n.y);
-      if (n.sayCd <= 0 && !me.foot && Math.hypot(me.x - n.x, me.z - n.z) < 11 && Math.hypot(me.vx, me.vz) < 7 && Math.random() < dt * 0.8) { n.sayCd = 25; raceNpcSay(R, n, pick(NPC_LINES)); }
-      if (n.sayCd <= 0 && me.foot && Math.hypot(me.x - n.x, me.z - n.z) < 4 && Math.random() < dt) { n.sayCd = 25; raceNpcSay(R, n, pick(NPC_LINES)); }
-    }
-    if (n.st === 'walk' || n.st === 'flee' || n.st === 'stand') {
-      for (var k = 0; k < movers.length; k++) {
-        var c = movers[k], cx = n.x - c.x, cz = n.z - c.z, cd = cx * cx + cz * cz; if (cd > 144) continue;
-        var cs = Math.hypot(c.vx, c.vz); if (cs < 4) continue;
-        if (cd < 3.6 && (c.y || 0) < 2) { raceNpcHit(R, n, c.vx * 0.6 + cx, c.vz * 0.6 + cz, false); if (c === me) { R.stat('npc', 1); } break; }
-        if ((n.st === 'walk' || n.st === 'stand') && cs > 9 && (cx * c.vx + cz * c.vz) > 0) { n.st = 'flee'; n.t = 1.2; var pr = (cx * -c.vz + cz * c.vx) > 0 ? 1 : -1; n.vx = -c.vz / cs * 5 * pr; n.vz = c.vx / cs * 5 * pr; if (n.sayCd <= 0 && Math.random() < 0.3) { n.sayCd = 10; raceNpcSay(R, n, pick(NPC_SCREAM), true); } break; }
-      }
-    }
-    n.ph += spd * dt * 4;
-    if (R.crowd) { pplNpcAnim(n, dt, spd); return; }
-    E.set(-n.fall, n.yaw, 0); Q.setFromEuler(E); P.set(n.x, n.y + (n.fall > 0.1 ? 0.25 : 0), n.z); M.compose(P, Q, S);
-    R.npcT.setMatrixAt(i, M); R.npcH.setMatrixAt(i, M);
-    for (var s = 0; s < 2; s++) { L.makeTranslation(s ? 0.12 : -0.12, 0.84, 0); L.multiply(new THREE.Matrix4().makeRotationX(Math.sin(n.ph + s * Math.PI) * 0.6 * (spd > 0 ? 1 : 0))); R.npcL.setMatrixAt(i * 2 + s, M.clone().multiply(L)); }
-  });
-  if (!R.crowd) R.npcT.instanceMatrix.needsUpdate = R.npcH.instanceMatrix.needsUpdate = R.npcL.instanceMatrix.needsUpdate = true;
 }
 
 /* ---------- этап 4: люди (Quaternius) ---------- */
@@ -5803,31 +4257,6 @@ function renderSettings() {
 
 /* тест производительности: 20 секунд облёта города, итог можно скопировать */
 var BENCH = { active: false, t: 0, dts: [], calls: 0, n: 0, txt: '' };
-
-/* ================= ИНТЕРФЕЙС «ПРОТОКОЛ» (этап 1) ================= */
-export var UI = { garage: false, back: '', backBound: false };
-/* этап 5.1: адрес заказа - ближайшая улица с названием (сетка отрезков дорог 40 м) */
-export function raceStreetAt(x, z) {
-  var best = '', bd = 1e9, cx = Math.floor(x / 40), cz = Math.floor(z / 40);
-  for (var i = cx - 1; i <= cx + 1; i++) for (var j = cz - 1; j <= cz + 1; j++) { var L = RW.sgrid && RW.sgrid[i + ',' + j]; if (L) for (var q = 0; q < L.length; q++) { var sg = L[q]; if (!sg.r || !sg.r.name) continue; var d = rwSegDist(sg, x, z); if (d < bd) { bd = d; best = sg.r.name; } } }
-  return bd < 60 ? best : '';
-}
-/* этап 5.2: машины полиции «Свободного города» - из пула моделей (4 патрульные + 2 «буханки» ОМОН) */
-function cityUnitAdd(R, type, x, z, a) {
-  var all = R.Cs.concat(R.Om || []), M = null, i;
-  for (i = 0; i < all.length && !M; i++) if (!all[i].used && all[i].copType === type) M = all[i];
-  for (i = 0; i < all.length && !M; i++) if (!all[i].used && type !== 'omon' && all[i].copType !== 'omon') M = all[i]; // нужного типа нет - любой патрульный
-  if (!M) return null;
-  M.used = true; R.resetModel(M); M.root.visible = true;
-  var car = R.mkCar('guard', x, z, a); car.M = M; car.spec0 = VSPEC[M.copType] || VSPEC.vesta; car.bot = true; car.local = false; car.remote = false; car.nick = 'ДПС';
-  car.ci = all.indexOf(M); car.heard = performance.now(); car.y = rwGroundH(x, z, 4); car.airX = car.airZ = undefined; car.M0 = M; car.vm = 'own';
-  R.list.push(car); R.cops.push(car); R.updOt();
-  return car;
-}
-export function cityUnitDrop(R, car) {
-  var i = R.list.indexOf(car); if (i >= 0) R.list.splice(i, 1); i = R.cops.indexOf(car); if (i >= 0) R.cops.splice(i, 1);
-  if (car.M) { car.M.root.visible = false; car.M.used = false; } car.gone = true; R.updOt();
-}
 var BQ_VALYA = { sx: 'f', top: 0x8a5a3a, bot: 0x3d4250, shoe: 0x1b1b1e, hair: 0xd0d0d0, skin: 0.08, style: 2, flags: 0 };
 export function bqBusy(R) { var S = R.bq; return !!(S && (S.ph === 'offer' || S.ph === 'carry')); }
 function bqCands() { // места на набережных - один раз на карту (растр воды без разведённых мостов)
@@ -6296,80 +4725,6 @@ function rainMesh() {
   L.onBeforeRender = function (r, s, cam) { m.uniforms.uC.value.copy(cam.position); };
   return L;
 }
-function bridgePrep(R) {
-  var S = RW.spans || []; if (!S.length) return;
-  var unit = new THREE.BoxGeometry(1, 1, 1), lamp = new THREE.SphereGeometry(0.16, 10, 8), dm = mat('#55585f'), rm = mat('#2b2d35'), lm = new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 0.25, 0.2), toneMapped: false });
-  // у каждого моста свои меши: дальние мосты отсекаются по камере и дальности (вызовов отрисовки - только у видимого)
-  R.leaf = S.map(function (sp) {
-    var D = new THREE.InstancedMesh(unit, dm, 2), Rr = new THREE.InstancedMesh(unit, rm, 4), Lm = new THREE.InstancedMesh(lamp, lm, 4), bs = new THREE.Sphere(new THREE.Vector3(sp.x, 8, sp.z), sp.L + sp.hw + 6);
-    [D, Rr, Lm].forEach(function (m) { m.boundingSphere = bs; m.castShadow = m !== Lm && !!QL.Q.p.shadows; m.receiveShadow = m !== Lm; R.scene.add(m); });
-    return { D: D, R: Rr, L: Lm, a: -1, on: -1 };
-  });
-  R.spanE = null; R.spanCut = S.map(function () { return false; });
-  bridgeDraw(R, 0);
-}
-/* матрицы крыльев: шарнир у конца пролёта, крыло тянется к середине и поднимается на угол sp.a */
-function bridgeDraw(R, t) {
-  var S = RW.spans || []; if (!R.leaf) return;
-  var cam = R.cam ? R.cam.position : null;
-  S.forEach(function (sp, i) {
-    var M = R.leaf[i], vis = !cam || Math.hypot(cam.x - sp.x, cam.z - sp.z) < 520, on = sp.st !== 'closed' && Math.floor(t * 3) % 2 === 0 ? 1 : 0; // огни на концах крыльев мигают, пока мост разводят
-    M.D.visible = M.R.visible = vis; M.L.visible = vis && sp.st !== 'closed';
-    if (!vis || (M.a === sp.a && M.on === on)) return;
-    M.a = sp.a; M.on = on;
-    for (var k = 0; k < 2; k++) {
-      var sd = k ? 1 : -1, a = sp.a, ux = -sd * sp.ux, uz = -sd * sp.uz; // направление от шарнира к середине
-      BR_P.set(sp.x + sd * sp.ux * sp.L, 0, sp.z + sd * sp.uz * sp.L);
-      BR_X.set(ux * Math.cos(a), Math.sin(a), uz * Math.cos(a)); BR_Y.set(-ux * Math.sin(a), Math.cos(a), -uz * Math.sin(a)); BR_Z.crossVectors(BR_X, BR_Y);
-      BR_F.makeBasis(BR_X, BR_Y, BR_Z).setPosition(BR_P);
-      BR_L.compose(BR_S.set(sp.L / 2, -0.55, 0), BR_Q.identity(), BR_P.set(sp.L + 0.02, 1.1, sp.hw * 2)); BR_M.multiplyMatrices(BR_F, BR_L); M.D.setMatrixAt(k, BR_M);
-      for (var q = 0; q < 2; q++) {
-        BR_L.compose(BR_S.set(sp.L / 2, 0.5, (q ? 1 : -1) * (sp.hw - 0.12)), BR_Q, BR_P.set(sp.L, 1.0, 0.22)); BR_M.multiplyMatrices(BR_F, BR_L); M.R.setMatrixAt(k * 2 + q, BR_M);
-        BR_L.compose(BR_S.set(sp.L - 0.3, 1.15, (q ? 1 : -1) * (sp.hw - 0.12)), BR_Q, BR_P.setScalar(on ? 1 : 0.001)); BR_M.multiplyMatrices(BR_F, BR_L); M.L.setMatrixAt(k * 2 + q, BR_M);
-      }
-    }
-    M.D.instanceMatrix.needsUpdate = M.R.instanceMatrix.needsUpdate = M.L.instanceMatrix.needsUpdate = true;
-  });
-}
-function bridgeTick(R, dt) {
-  var S = RW.spans || []; if (!S.length || !R.leaf) return;
-  RW.spanOn = !!(R.solo || R.coop) && MAPID === 'spb' && R.mode !== 'rally'; // 7.20: в «Городе вместе» время у всех общее - мосты разводятся одинаково
-  spansTick(S, R.t, RW.spanOn);
-  var me = R.me;
-  S.forEach(function (sp, i) {
-    if (sp.prev !== sp.st && sp.prev && !R.frozen) {
-      var d = Math.hypot(sp.x - me.x, sp.z - me.z);
-      if (sp.st === 'warn' && d < 900) R.toast('РАЗВОДЯТ ' + sp.short + ' · ' + Math.ceil(sp.left) + ' С', '#FF8A1F', 'b');
-      else if (sp.st === 'rise' && d < 700) R.toast(sp.short.toLowerCase() + ' разводится - разгонись и перепрыгни', '#ffd23f');
-      else if (sp.st === 'closed' && d < 700) R.toast(sp.short.toLowerCase() + ' мост свели', '#d6d9e0');
-    }
-    // полиция не строит маршрут через разведённый мост (Дейкстра в city.js)
-    var cut = sp.st !== 'closed' && sp.st !== 'warn';
-    if (R.city && cut !== R.spanCut[i]) { if (!R.spanE) R.spanE = spanEdges(S, RW.gv); cityRoadCut(R.spanE[i], cut); R.spanCut[i] = cut; }
-  });
-  bridgeDraw(R, R.t);
-}
-/* машина на крутом крыле сползает вниз; прыжок с крыла и приземление на другой стороне - бонус */
-function bridgeCar(R, car, dt) {
-  if (!RW.spanOn || car.foot) return;
-  if (!car.air) {
-    var g = spanGround(RW.spans, car.x, car.z);
-    if (g && !g.gap && g.sp.a > 0.32 && g.h > 0.2) { var k = 9.8 * Math.sin(g.sp.a) * dt * 0.8; car.vx += g.side * g.sp.ux * k; car.vz += g.side * g.sp.uz * k; }
-  }
-}
-function bridgeTakeoff(R, car) {
-  if (!RW.spanOn || !car.local) return;
-  var sp = spanAt(RW.spans, car.x, car.z, 3); if (!sp || sp.a < JUMPA) { car.bj = null; return; }
-  car.bj = { sp: sp, side: spanLocal(sp, car.x, car.z).s < 0 ? -1 : 1, x: car.x, z: car.z, a: sp.a };
-}
-function bridgeLand(R, car, h) {
-  var B = car.bj; car.bj = null; if (!B || h < -0.5) return;
-  var q = spanLocal(B.sp, car.x, car.z); if ((q.s < 0 ? -1 : 1) === B.side || Math.abs(q.l) > B.sp.hw + 6) return;
-  R.bridgeN = (R.bridgeN || 0) + 1; var pay = 1500; R.earn = (R.earn || 0) + pay; R.bridgePay = (R.bridgePay || 0) + pay;
-  playEvent(R, 'bridge'); R.toast('+' + PROFILE.rub(pay) + ' · ' + B.sp.short.toLowerCase() + ' позади', '#12A150');
-  if (R.city && cityBridgeJump(R, B.x, B.z)) R.toast('ПОГОНЯ ОСТАЛАСЬ НА ТОМ БЕРЕГУ', '#9be564', 'b');
-  RA.melody(0.6); hap('heavy');
-}
 /* ---------- этап 5.4: «Пакетное ралли» - контрольные пункты на время, призрак лучшего заезда ----------
    Маршрут строится по графу улиц через знаковые места (src/play/rally.js), пункты - через ~300 м. Погода - ночь, мосты сведены
    (рекорды честные). Лучший заезд (время, отсечки, призрак) - localStorage 'gegich_rally'. */
@@ -6490,7 +4845,7 @@ function shawaGeo() {
 function rwRoadNearPt(x, z) { var best = null, bd = 1e9; RW.gv.forEach(function (v) { var d = (v.x - x) * (v.x - x) + (v.z - z) * (v.z - z); if (d < bd) { bd = d; best = [v.x, v.z]; } }); return best; }
 var POREB = ['ПОРЕБРИК! не бордюр, а поребрик', 'поребрик посчитал - подвеска запомнила', 'это не бордюр. это поребрик', 'ПОРЕБРИК. Москвичи не поймут', 'поребрик сказал: «здравствуйте»'];
 var NOPERK = {}, STOCK_COS = { p: 'stock', r: 'stock', s: 'none', k: 'bag' };
-function racePerk(car) { return car && car.perk && !car.foot && (!car.vm || car.vm === 'own') ? car.perk : NOPERK; }
+export function racePerk(car) { return car && car.perk && !car.foot && (!car.vm || car.vm === 'own') ? car.perk : NOPERK; }
 /** модель машины Гегича: R.G0 - стоковая Жига (строится при загрузке), R.Gc - своя (одна, прошлая выбрасывается) */
 function raceUseG(R, id, cos, look) {
   var key = modelKey(id, cos, look), M;
@@ -6580,8 +4935,7 @@ BUILDERS = {
 ['babka', 'samokat', 'courier', 'kassa', 'icicle', 'barrier', 'arch', 'trap', 'post'].forEach(function (k) { BUILDERS[k] = function () { return addOutline(buildEnemy(k), 0.02); }; });
 ['magnet', 'card', 'helmet', 'drone', 'energy', 'sneakers', 'pyshka', 'keys'].forEach(function (k) { BUILDERS['pw_' + k] = function () { return addOutline(buildPickup(k), 0.018); }; });
 ['belaz_00', 'belaz_01', 'belaz_10', 'belaz_11', 'coin_coin', 'coin_gold', 'coin_neest'].forEach(function (k) { var b = BUILDERS[k]; BUILDERS[k] = function () { return addOutline(b(), k.indexOf('coin') === 0 ? 0.016 : 0.03); }; });
-/* этап 2.4: петербургская палитра фасадов - охра, жёлтый, терракота, розовый, фисташковый, голубой, крем, серый */
-SPB_COLS = ['#d8b25a', '#e6cc88', '#c77d62', '#d9a29c', '#a9bf98', '#9fb5c9', '#e4d6b4', '#b6b2a8', '#dfa57e', '#9cc4b2', '#c9b98f', '#e8bfa0'].map(function (c) { return new THREE.Color(c); });
+facades_init();
 /* ================= МУЛЬТЯШНЫЙ ШЕЙДИНГ И КОНТУР ================= */
 TOON_GRAD = (function () { var d = new Uint8Array([90, 160, 215, 255]); var t = new THREE.DataTexture(d, 4, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
 TODC = TOD.map(function (k) { var o = {}; for (var p in k) o[p] = (typeof k[p] === 'string' && k[p][0] === '#') ? new THREE.Color(k[p]) : k[p]; return o; });
@@ -6666,35 +5020,7 @@ glc.addEventListener('pointerup', function (e) {
   tapTimer = setTimeout(function () { tapTimer = null; if (rx < 0.38) Game.move(-1); else if (rx > 0.62) Game.move(1); else Game.jump(); }, 230);
 });
 glc.addEventListener('pointercancel', function () { downPt = null; });
-Batch.prototype.add = function (key, material, geo, x, y, z, ry, rx, rz) { if (!this.list[key]) { this.list[key] = []; this.mats[key] = material; } this.list[key].push({ geo: geo, x: x, y: y, z: z, ry: ry, rx: rx, rz: rz }); };
-Batch.prototype.addC = function (key, material, geo, x, y, z, col, ry) { this.add(key, material, geo, x, y, z, ry); var L = this.list[key]; L[L.length - 1].col = col; };
-Batch.prototype.addM = function (key, material, geo, matrix) { if (!this.list[key]) { this.list[key] = []; this.mats[key] = material; } this.list[key].push({ geo: geo, m: matrix }); };
-Batch.prototype.flush = function (parent) {
-  var multi = renderer.extensions.has('WEBGL_multi_draw'), cls = {}, k;
-  function put(ms, cast) { ms.castShadow = cast; ms.receiveShadow = true; ms.matrixAutoUpdate = false; ms.updateMatrix(); parent.add(ms); }
-  for (k in this.list) {
-    var cast = !!QL.Q.p.shadows && !/^(mark|slab|curb|pit)/.test(k) && (!/^st/.test(k) || !!QL.Q.p.detailShadows), pc = multi ? plainClass(this.mats[k]) : null; // без теней - не делим батчи
-    // BatchedMesh: один вызов отрисовки на материал, но с отсечением каждого объекта
-    // по камере и по камере теней. Без WEBGL_multi_draw - старая склейка.
-    if (pc) { pc = (cast ? 'c' : 'n') + pc; (cls[pc] = cls[pc] || { cast: cast, keys: [] }).keys.push(k); continue; }
-    var colored = multi && !!this.list[k][0].col;
-    put(multi ? batchBuild(this.list[k], batchMat(this.mats[k]), colored) : new THREE.Mesh(geoMerge(this.list[k]), this.mats[k]), cast);
-  }
-  // этап 2.2: батчи, у которых материалы отличаются только цветом, сливаются в один - цвет хранится у экземпляра
-  for (var c in cls) {
-    var C = cls[c], self = this;
-    if (C.keys.length === 1) { put(batchBuild(this.list[C.keys[0]], batchMat(this.mats[C.keys[0]])), C.cast); continue; }
-    var items = [];
-    C.keys.forEach(function (kk) { var col = self.mats[kk].color; self.list[kk].forEach(function (it) { it.col = col; items.push(it); }); });
-    var wm = BATCH_WHITE[c]; if (!wm) { var m0 = this.mats[C.keys[0]]; wm = BATCH_WHITE[c] = m0.clone(); if (m0.userData.keepPatch) copyPatch(m0, wm); wm.color.set(1, 1, 1); } /* 7.12: камень с текстурой не теряет шейдер */
-    put(batchBuild(items, wm, true), C.cast);
-  }
-  this.list = {}; this.mats = {};
-};
-/* у батчей свои копии материалов: иначе общий материал переключает шейдер обычный/батч каждый кадр */
-BATCH_MATS = new Map();
-/* геометрия для батча: только position/normal/uv и обязательно с индексом */
-BATCH_GEO = new Map();
+rw_init();
 /*
  * Этап 2.2: машины трафика и припаркованные рисуются через BatchedMesh - по одному вызову на материал на все машины
  * (было ~2-3 вызова на каждую). Логика игры по-прежнему двигает модель машины (T.m), а её непрозрачные меши
@@ -7065,108 +5391,14 @@ RACE = {
   },
   pkSpot: function () { if (srOn(this)) return this.sr.finSp; if (this.rally) { var c = this.rally.run.next; return c.sp || (c.sp = [c.x, c.z, rwBaseY(c.x, c.z)]); } return RW.spots[this.pkSeq[this.pkPtr % this.pkSeq.length]]; },
   spotOf: function (ptr) { return RW.spots[this.pkSeq[ptr % this.pkSeq.length]]; },
-  buildTraffic: function (seed) {
-    var rr = seededRand(seed ^ 0x51ED), V = RW.gv, self = this;
-    var ok = this.tOk = function (i) { var v = V[i]; return !v.round && v.k !== 'park' && v.k !== 'pier'; };
-    var starts = []; V.forEach(function (v, i) { if (ok(i) && v.n.length === 2) starts.push(i); });
-    // этап 2.5: на большой карте трафик стартует вокруг места старта, дальше его подтягивает к игроку updTraffic
-    if (RW.vgrid && RW.spawnG) { var near = rwVertsNear(RW.spawnG[0], RW.spawnG[1], 420).filter(function (i) { return ok(i) && V[i].n.length === 2; }); if (near.length > 20) starts = near; }
-    this.traffic.forEach(function (T) {
-      self.trafRoute(T, starts[Math.floor(rr() * starts.length)], rr);
-      T.stolen = false; T.m.visible = true; T.sp = T.sp0 && T.sp0.big ? 7 + rr() * 3 : 9 + rr() * 5; T.s0 = rr() * 30; T.v = T.sp; T.hx = undefined; T.ci = 0; T.x = T.pts[0][0]; T.z = T.pts[0][1]; T.vx = 0; T.vz = 0; T.honk = 0; T.hp = 60; T.wreck = 0; T.rc = Math.random() * 1.5;
-      setBurnt(T.m, false); T.m.scale.set(1, 1, 1);
-    });
-  },
-  trafRoute: function (T, cur, rr) {
-    var V = RW.gv, ok = this.tOk, prev = -1, route = [cur], s;
-    if (T.ln === undefined) T.ln = rr() < 0.6 ? 0 : 1; // 9.6: полоса (0 - крайняя правая)
-    for (s = 0; s < 160; s++) {
-      var opts = TR_OPTS, nb = V[cur].n; opts.length = 0; // 11: без filter и нового массива на каждом из 160 шагов
-      for (var oi = 0; oi < nb.length; oi++) { var ob = nb[oi]; if (ok(ob) && ob !== prev && rwEdgeOk(cur, ob)) opts.push(ob); } // 9.6: по односторонним - только по ходу
-      if (!opts.length) opts.push(prev >= 0 ? prev : cur);
-      var nx = opts[Math.floor(rr() * opts.length)]; prev = cur; cur = nx; route.push(cur);
-    }
-    var pts = [], L = [0];
-    for (s = 0; s < route.length - 1; s++) {
-      var A = V[route[s]], B = V[route[s + 1]], len = Math.hypot(B.x - A.x, B.z - A.z) || 1, dx = (B.x - A.x) / len, dz = (B.z - A.z) / len, o;
-      /* 9.6: своя полоса по ширине ребра: двусторонняя - справа от оси (полос в сторону - как в разметке), односторонняя - на всю ширину */
-      var w = RW.spb ? rwEdgeW(route[s], route[s + 1]) : Math.min(A.w, B.w), k;
-      if (!RW.spb) o = Math.min(A.w, B.w) / 4 + 0.6;
-      else if (rwEdgeOw(route[s], route[s + 1])) { var nl = Math.max(1, Math.floor((w - 0.6) / 3.4)); k = Math.min(T.ln, nl - 1); o = -w / 2 + (nl - k - 0.5) * w / nl; }
-      else { var ns = Math.max(1, Math.floor((w / 2 - 0.3) / 3.4)); k = Math.min(T.ln, ns - 1); o = (ns - k - 0.5) * (w / 2) / ns; }
-      var ox = -dz * o, oz = dx * o, e = Math.min(A.j || B.j ? 5 : 3, len / 3);
-      pts.push([A.x + ox + dx * e, A.z + oz + dz * e], [B.x + ox - dx * e, B.z + oz - dz * e]);
-    }
-    for (s = 1; s < pts.length; s++) L.push(L[s - 1] + Math.hypot(pts[s][0] - pts[s - 1][0], pts[s][1] - pts[s - 1][1]));
-    T.pts = pts; T.L = L; T.ci = 0;
-  },
-  /* этап 2.5: машина трафика уехала далеко - появляется заново в 150-300 м от игрока, не перед камерой */
-  trafRespawn: function (T, me) {
-    var V = RW.gv, ok = this.tOk, fx = -Math.sin(me.a), fz = -Math.cos(me.a);
-    var cand = rwVertsNear(me.x, me.z, 300).filter(function (i) { var v = V[i], dx = v.x - me.x, dz = v.z - me.z, d = Math.hypot(dx, dz); return ok(i) && v.n.length === 2 && d > 150 && dx * fx + dz * fz < d * 0.2; });
-    if (!cand.length) return;
-    var cur0 = cand[Math.floor(Math.random() * cand.length)];
-    if (shareHost(this)) trafSeedRoute(this, T, cur0, (Math.random() * 1e9) | 0); else this.trafRoute(T, cur0, Math.random); // 9.9: маршрут по зерну - гостям
-    T.s0 = -T.sp * this.t; T.v = T.sp; T.hx = undefined; T.x = T.pts[0][0]; T.z = T.pts[0][1]; T.vx = T.vz = 0;
-  },
-  tSample: function (T, s, out) {
-    var L = T.L, P = T.pts; s = clamp(s, 0, L[L.length - 1] - 0.01);
-    while (T.ci > 0 && L[T.ci] > s) T.ci--;
-    while (T.ci < L.length - 2 && L[T.ci + 1] < s) T.ci++;
-    var i = T.ci, f = (s - L[i]) / Math.max(0.001, L[i + 1] - L[i]);
-    out = out || [0, 0]; out[0] = P[i][0] + (P[i + 1][0] - P[i][0]) * f; out[1] = P[i][1] + (P[i + 1][1] - P[i][1]) * f; return out; // 11: можно в готовый массив
-  },
+  buildTraffic: RTRAF.buildTraffic,
+  trafRoute: RTRAF.trafRoute,
+  trafRespawn: RTRAF.trafRespawn,
+  tSample: RTRAF.tSample,
   _tsP: [0, 0], _tsQ: [0, 0], _tsR: [0, 0],
-  updTraffic: function (dt) {
-    for (var n = 0; n < this.traffic.length; n++) {
-      var T = this.traffic[n]; if (T.stolen) continue;
-      if (T.wreck > 0) {
-        T.wreck -= dt; T.vx = T.vz = 0;
-        if (T.wreck > 6) { if (Math.random() < 0.7) this.fx.emit('fire', T.x, 1.1, T.z, '#ffffff', 1, 0.8, 0.9, 1.8, 0, 0, { size: 0.85, spread: 2.2 }); if (Math.random() < 0.12) this.fx.emit('ember', T.x, 1.6, T.z, '#ff9a3a', 1, 1, 2, 2.5, 0, 0, { spread: 1.5 }); }
-        if (Math.random() < (T.wreck > 6 ? 0.22 : 0.4)) this.fx.emit('dark', T.x, 2.2, T.z, '#3a3431', 1, 0.6, 3, 1.8, 0, 0, { size: 1.6, spread: 1.2 });
-        if (T.wreck <= 0) { setBurnt(T.m, false); T.hp = 60; T.m.scale.set(1, 1, 1); } else continue;
-      }
-      var shG = shareGuest(this), shH = !shG && shareHost(this); // 9.9: онлайн поток ведёт хост около всех игроков, гости его рисуют
-      if (!shG && RW.vgrid && this.me && (T.rc -= dt) <= 0) { T.rc = 1.2 + Math.random(); var shP = shH ? sharePlayers(this) : null, own = shP ? shP[n % shP.length] : this.me; if (Math.hypot(T.x - own.x, T.z - own.z) > (shP ? 300 : Math.max(260, Math.min(this.cam.far, 560) - 60))) this.trafRespawn(T, own); } // 9.9: онлайн у каждой машины свой игрок - поток поровну около всех
-      var want = T.sp;
-      if (shG) want = shareGuestTraffic(this, T, dt);
-      else if (RW.spanOn) { var ah = this.tSample(T, T.s0 + T.sp * this.t + 8), spH = spanAt(RW.spans, ah[0], ah[1], 4); if (spH && spH.st !== 'closed' && !spanAt(RW.spans, T.x, T.z, 0)) want = 0; } // этап 5.4: ждёт, пока мост сведут
-      if (!shG && RW.spb && dt > 0) { T.milW = 0; want = Math.min(want, this.trafWant(T, n)); if (T.milW && want < 0.5) { T.milT = (T.milT || 0) + dt; if (T.milT > 7 && Math.hypot(T.x - this.me.x, T.z - this.me.z) > 40) { T.milT = 0; this.trafRespawn(T, this.me); } } else T.milT = 0; } // 9.6: держит дистанцию, стоит на красный и перед людьми на «зебре»; 12: долго стоит перед техникой - переезжает
-      if (T.v === undefined) T.v = T.sp;
-      T.v += clamp(want - T.v, -9 * dt, 3.5 * dt); T.s0 -= (T.sp - T.v) * dt;
-      var s = T.s0 + T.sp * this.t, p = this.tSample(T, s, this._tsP), q = this.tSample(T, s + 2.5, this._tsQ), r = this.tSample(T, s - 2.5, this._tsR);
-      var x = (p[0] * 2 + q[0] + r[0]) / 4, z = (p[1] * 2 + q[1] + r[1]) / 4;
-      T.vx = dt > 0 ? (x - T.x) / dt : 0; T.vz = dt > 0 ? (z - T.z) / dt : 0; T.x = x; T.z = z;
-      if (Math.hypot(T.vx, T.vz) > 40) T.vx = T.vz = 0;
-      T.m.position.set(x, 0, z); T.m.rotation.y = Math.atan2(-(q[0] - r[0]), -(q[1] - r[1])); var hl = Math.hypot(q[0] - r[0], q[1] - r[1]); if (hl > 0.1) { T.hx = (q[0] - r[0]) / hl; T.hz = (q[1] - r[1]) / hl; }
-      if (T.honk > 0) T.honk -= dt;
-    }
-  },
-  /* 9.6: желаемая скорость машины потока: машина впереди в своей полосе (та же сторона), игрок/полиция на пути, красный свет, люди на «зебре» */
-  trafWant: function (T, idx) {
-    var hx = T.hx, hz = T.hz, want = 99; if (hx === undefined) return want;
-    for (var i = 0; i < this.traffic.length; i++) { if (i === idx) continue; var U = this.traffic[i]; if (U.stolen) continue;
-      var ox = U.x - T.x, oz = U.z - T.z; if (Math.abs(ox) > 16 || Math.abs(oz) > 16) continue;
-      var al = ox * hx + oz * hz, lat = Math.abs(-ox * hz + oz * hx); if (al <= 0.5 || al > 16 || lat > 1.9) continue;
-      if (U.wreck <= 0 && U.hx !== undefined && U.hx * hx + U.hz * hz < 0.5) continue; // поперёк - не ждём (иначе встречные на перекрёстке ждут друг друга)
-      want = Math.min(want, Math.max(0, (al - 5.2) * 1.1)); }
-    for (var j = 0; j < this.list.length; j++) { var c = this.list[j]; if (c.foot || c.wreck > 0) continue;
-      var px = c.x - T.x, pz = c.z - T.z, pa = px * hx + pz * hz, pl = Math.abs(-px * hz + pz * hx); if (pa > 0.5 && pa < 14 && pl < 2.2) want = Math.min(want, Math.max(0, (pa - 5.5) * 1.1)); }
-    for (var mq = 0; mq < MILC.length; mq++) { var MQ = MILC[mq]; if (MQ.y0 > 1.5 || MQ.h < 0.3) continue; var mqx = MQ.x - T.x, mqz = MQ.z - T.z, mqa = mqx * hx + mqz * hz, mql = Math.abs(-mqx * hz + mqz * hx); if (mqa > 0 && mqa < 18 && mql < MQ.r + 1.3) { want = Math.min(want, Math.max(0, (mqa - MQ.r - 3) * 1.1)); T.milW = 1; } } // 12: танк/вертолёт/самолёт на пути - ждёт
-    var G = xgN(); if (!G) return want;
-    var ax = T.x + hx * 14, az = T.z + hz * 14, gx = Math.floor(ax / 32), gz = Math.floor(az / 32), ph = tlPhase(), now = tlNow();
-    for (var a = gx - 1; a <= gx + 1; a++) for (var b = gz - 1; b <= gz + 1; b++) { var L = G.get(rwGK(a, b)); if (L) for (var q = 0; q < L.length; q++) { var X = L[q];
-      if (hx * X.dx + hz * X.dz > -0.7) continue; // едет не к перекрёстку через эту «зебру»
-      var dx = T.x - X.x, dz = T.z - X.z, al2 = dx * X.dx + dz * X.dz, lt = Math.abs(-dx * X.dz + dz * X.dx);
-      if (al2 < 4.4 || al2 > 34 || lt > X.w / 2 + 0.5) continue;
-      if ((X.tl && (ph >= 18 || (ph >= 15 && al2 > 11))) || (X.busy || 0) > now) want = Math.min(want, Math.max(0, (al2 - 5.4) * 1.1));
-    } }
-    return want;
-  },
-  trafficHit: function (T, dmg, by) {
-    if (T.wreck > 0) return; T.hp -= dmg;
-    if (T.hp <= 0) { if (by && by.local) { playEvent(this, 'wreck'); if (this.city) cityOffense(this, 'wreck'); if (shareOn(this)) netSend({ t: 'rtw', i: this.traffic.indexOf(T) }); } T.wreck = 14; setBurnt(T.m, true); T.m.scale.set(1.04, 0.82, 0.96); this.boom(T.x, 1, T.z, 0.6); this.stat('wreckT', 1); this.toast(pick(['ТАЧКА ВСМЯТКУ!', 'МИНУС ЛАДА!', 'СТРАХОВАЯ ПЛАЧЕТ!']), '#ff8c42'); }
-  },
+  updTraffic: RTRAF.updTraffic,
+  trafWant: RTRAF.trafWant,
+  trafficHit: RTRAF.trafficHit,
   boom: function (x, y, z, k) {
     var F = this.fx, G = F.gpu, gy = rwGroundH(x, z, y);
     G.one('flash', x, y + 0.6, z, 0, 0, 0, 0.25, '#ffc880', 3.5 * k + 2);
@@ -7421,70 +5653,10 @@ RACE = {
     if (car.local) this.toast({ oil: 'МАСЛО НА ДОРОГЕ!', spikes: 'ШИПЫ ПОЛЕТЕЛИ!', block: 'БЛОКПОСТ ВПЕРЕДИ ЖИГИ!' }[d.id], '#ffd23f');
     Snd.whoosh();
   },
-  blockSpot: function () {
-    var g = this.geg, fx = -Math.sin(g.a), fz = -Math.cos(g.a), sp = Math.hypot(g.vx, g.vz), dist = clamp(sp * 1.6, 28, 55);
-    if (sp > 3) { fx = g.vx / sp; fz = g.vz / sp; }
-    var px = g.x + fx * dist, pz = g.z + fz * dist, vi = rwNearV(px, pz), v = RW.gv[vi];
-    if (!v || v.round || Math.hypot(v.x - px, v.z - pz) > 30 || rwInWater(v.x, v.z)) return null;
-    var best = null, bd = -2; v.n.forEach(function (ni) { var n = RW.gv[ni], dx = n.x - v.x, dz = n.z - v.z, l = Math.hypot(dx, dz), d = Math.abs((dx * fx + dz * fz) / l); if (d > bd) { bd = d; best = [dx / l, dz / l]; } });
-    if (!best) return null;
-    var w = v.w, x = v.x, z = v.z;
-    if (v.j) { x += best[0] * (w / 2 + 6) * Math.sign(best[0] * fx + best[1] * fz || 1); z += best[1] * (w / 2 + 6) * Math.sign(best[0] * fx + best[1] * fz || 1); }
-    return { k: 'block', x: x, z: z, ang: Math.atan2(-best[0], -best[1]), len: w - 4.4, gap: this.rng() < 0.5 ? -1 : 1 };
-  },
-  addHaz: function (h, mine) {
-    var H = { o: h.o, k: h.k, x: h.x, z: h.z, a: h.a || 0, vx: h.vx || 0, vz: h.vz || 0, life: h.k === 'block' ? 14 : (h.k === 'smoke' ? 12 : 20), mine: mine, hit: {}, mesh: new THREE.Group() };
-    var g = H.mesh, s;
-    if (h.k === 'oil') { var o = new THREE.Mesh(new THREE.CircleGeometry(2.6, 24), new THREE.MeshPhongMaterial({ color: '#0d0d12', shininess: 120, specular: '#8a6cff', transparent: true, opacity: 0.9 })); o.rotation.x = -Math.PI / 2; o.position.y = 0.05; o.scale.set(1, 0.75, 1); g.add(o); }
-    else if (h.k === 'spikes' || h.k === 'nails') { var wd = h.k === 'nails' ? 6 : 4.2; rbox(wd, 0.12, 0.5, 0.04, mat('#2b2d35'), 0, 0.1, 0, g); for (s = -Math.floor(wd / 0.64); s <= Math.floor(wd / 0.64); s++) mesh(ConeG(0.09, 0.32), mat(h.k === 'nails' ? '#b0b4ba' : '#d6dae0'), s * 0.32, 0.3, 0, g); g.rotation.y = h.a; }
-    else if (h.k === 'smoke') { H.cloud = true; for (s = 0; s < 6; s++) { var c = glow('#9a9aa6', 9 + Math.random() * 4, g, 0.55, null, true); c.material.blending = THREE.NormalBlending; c.position.set(rnd(-3, 3), 1.5 + Math.random() * 2, rnd(-3, 3)); } }
-    else if (h.k === 'block') {
-      var len = h.len || 13.6, off = h.gap * 2.2, strip = mat('#e63946'), wh = mat('#f4f1de');
-      for (var b = 0; b < 4; b++) { var bx = -len / 2 + (b + 0.5) * len / 4; rbox(len / 4 - 0.2, 0.9, 0.5, 0.1, b % 2 ? strip : wh, bx, 0.75, 0, g); rbox(0.12, 0.6, 0.6, 0.04, mat('#2b2d35'), bx, 0.3, 0, g); }
-      var sg = new THREE.Mesh(new THREE.PlaneGeometry(3, 0.7), new THREE.MeshBasicMaterial({ map: textTex(['СТОЙ! ПОСТ ДПС'], '#1f4fd1', '#ffffff', 512, 96, 46), side: THREE.DoubleSide })); sg.position.set(0, 1.8, 0); g.add(sg);
-      for (var cc = 0; cc < 4; cc++) mesh(ConeG(0.3, 0.8), mat('#ff7a1a'), -len / 2 + cc * len / 3, 0.4, 1.2, g);
-      var gl1 = glow('#2a5bff', 2.4, g, 0.8, null, true); gl1.position.set(-len / 2, 1.4, 0); var gl2 = glow('#ff2030', 2.4, g, 0.8, null, true); gl2.position.set(len / 2, 1.4, 0); H.gl = [gl1, gl2];
-      g.children.forEach(function (ch) { ch.position.x += off; });
-      var ang = h.ang !== undefined ? h.ang : (h.ax ? 0 : Math.PI / 2), ux = Math.cos(ang), uz = -Math.sin(ang); g.rotation.y = ang;
-      H.cols = [];
-      for (var q = -len / 2 + 0.3; q <= len / 2 - 0.3; q += 0.8) { var cq = { box: false, x: h.x + ux * (q + off), z: h.z + uz * (q + off), r: 0.45, h: 1.3 }; cq.x0 = cq.x - 0.45; cq.x1 = cq.x + 0.45; cq.z0 = cq.z - 0.45; cq.z1 = cq.z + 0.45; H.cols.push(cq); this.dyn.push(cq); }
-      H.col = H.cols[0];
-      this.fx.emit('smoke', h.x, 1, h.z, '#ccc', 14, 2, 1.2, 1);
-    }
-    // этап 2.2: блокпост и шипы - десяток мешей склеиваются в 1-2 (цвета в вершинах); склеенные геометрии потом удаляем
-    if (h.k === 'block' || h.k === 'spikes' || h.k === 'nails') {
-      var had = new Set(); g.traverse(function (o) { if (o.geometry) had.add(o.geometry); });
-      var mg = mergeModelVC(g, null); mg.rotation.copy(g.rotation); H.own = [];
-      mg.traverse(function (o) { if (o.geometry && !had.has(o.geometry)) H.own.push(o.geometry); });
-      H.mesh = g = mg;
-    }
-    g.position.set(H.x, rwGroundH(H.x, H.z, 0), H.z); this.scene.add(g); this.haz.push(H);
-  },
-  updHaz: function (dt) {
-    var self = this;
-    for (var i = this.haz.length - 1; i >= 0; i--) {
-      var H = this.haz[i]; H.life -= dt;
-      if (H.k === 'spikes' && (H.vx || H.vz)) { H.x += H.vx * dt; H.z += H.vz * dt; var dmp = Math.exp(-2.6 * dt); H.vx *= dmp; H.vz *= dmp; if (Math.hypot(H.vx, H.vz) < 1) H.vx = H.vz = 0; H.mesh.position.set(H.x, 0, H.z); }
-      if (H.gl) { var on = Math.floor(this.t * 6) % 2; H.gl[0].material.opacity = on ? 0.9 : 0.1; H.gl[1].material.opacity = on ? 0.1 : 0.9; }
-      if (H.cloud) H.mesh.children.forEach(function (c) { c.material.opacity = Math.min(0.55, H.life / 3); });
-      if (H.life < 1 && !H.cloud) H.mesh.scale.setScalar(Math.max(0.01, H.life));
-      if (H.life <= 0) { var self2 = this; this.scene.remove(H.mesh); if (H.own) H.own.forEach(function (gg) { gg.dispose(); }); (H.cols || (H.col ? [H.col] : [])).forEach(function (c) { var k = self2.dyn.indexOf(c); if (k >= 0) self2.dyn.splice(k, 1); }); this.haz.splice(i, 1); continue; }
-      self.locals().forEach(function (car) {
-        if (!car || car.air || car.fly > 0 || (H.hit[car.id] || 0) > self.t) return;
-        var d = Math.hypot(car.x - H.x, car.z - H.z);
-        if (H.k === 'oil' && car.role === 'guard' && d < 2.8) { H.hit[car.id] = self.t + 2; car.spin = 1.4; car.spinDir = Math.random() < 0.5 ? -1 : 1; Snd.whoosh(); self.hazHit(car, 'oil', H.o); }
-        if (H.k === 'spikes' && car.role === 'gegich' && d < 2.4 && racePerk(car).spikes) { H.hit[car.id] = self.t + 3; if (car.local && !(self.cd.spkMsg > 0)) { self.cd.spkMsg = 4; self.toast('УАЗУ ШИПЫ НЕ СТРАШНЫ', '#9be564'); } return; } // этап 5.3
-        if ((H.k === 'spikes' && car.role === 'gegich' && d < 2.4) || (H.k === 'nails' && car.role === 'guard' && d < 3.2)) { H.hit[car.id] = self.t + 3; car.flat = 3.5; RA.pop(); self.damage(car, 8, 'spikes'); self.fx.emit('smoke', car.x, 0.5, car.z, '#888', 14, 3, 1, 1); self.hazHit(car, H.k, H.o); H.life = Math.min(H.life, 1.5); }
-        if (H.k === 'smoke' && car.role === 'guard' && d < 6.5) { car.smoke = 0.4; if (car.local && !(self.cd.smokeMsg > 0)) { self.cd.smokeMsg = 3; $('rSmoke').classList.add('on'); setTimeout(function () { $('rSmoke').classList.remove('on'); }, 2400); self.toast('НИЧЕГО НЕ ВИДНО!', '#aab0bc'); } if (car.bot) car.blind = 2; }
-      });
-    }
-  },
-  hazHit: function (car, what, owner) {
-    var txt = { oil: car.local ? 'ЗАНЕСЛО НА МАСЛЕ!' : 'ПОЛИЦИЮ ЗАНЕСЛО НА МАСЛЕ!', spikes: car.local ? 'ПРОБИЛ КОЛЁСА! ЕДЕШЬ МЕДЛЕННО' : 'ЖИГА ПРОБИЛА КОЛЁСА!', nails: car.local ? 'ГВОЗДИ! КОЛЁСА В РЕШЕТО' : 'ПОЛИЦИЯ СЛОВИЛА ГВОЗДИ!' }[what];
-    this.toast(txt, car.local ? '#ff5a5f' : '#9be564');
-    if (!car.local && what === 'spikes' && owner === this.me.id) this.stat('spike', 1);
-    if (car.local && !this.solo) netSend({ t: 'rhit', w: what, o: owner, n: car.nick });
-  },
+  blockSpot: RHAZ.blockSpot,
+  addHaz: RHAZ.addHaz,
+  updHaz: RHAZ.updHaz,
+  hazHit: RHAZ.hazHit,
   horn: function (car) {
     if (this.frozen && car.local) return;
     var key = (car.local ? 'me' : 'bot') + 'horn'; if ((this.cd[key] || 0) > 0) return; this.cd[key] = 2.2;
@@ -7741,103 +5913,14 @@ RACE = {
     if (!this.dbgNoDraw) { renderFrame(renderer, this.scene, this.cam, rdt); RW.mirLast = renderer.info.render.calls; } // dbgNoDraw - тесты гоняют логику без кадров
     this.hud(rdt);
   },
-  buildProps: function (sc) {
-    var K = racePropKinds(), self = this, cnt = {};
-    this.props = RW.props.map(function (p) {
-      var k = typeof p.kind === 'number' ? ['urn', 'cone', 'crate', 'barrel'][p.kind] : p.kind, ki = K.idx[k];
-      cnt[ki] = (cnt[ki] || 0) + 1;
-      return { k: ki, ii: cnt[ki] - 1, hx: p.x, hz: p.z, by: RW.spb ? spbBase(RW, p.x, p.z) : 0, hry: p.ry !== undefined ? p.ry : hash(p.x * 1.3, p.z * 0.7) * 6.28, s: p.s || 1, sx: p.sx || 1 };
-    });
-    this.propK = K.list.map(function (D, ki) {
-      var n = Math.max(1, cnt[ki] || 0);
-      var parts = D.parts.map(function (pt) { var m = new THREE.InstancedMesh(pt[0], pt[1], n); m.count = cnt[ki] || 0; m.castShadow = D.shadow !== false && (!!QL.Q.p.detailShadows || (D.id === 'tree' && QL.Q.p.post >= 2)); /* тени мелочи - только на Ультра; деревья (этап 9) - с Высоко */ m.receiveShadow = true; m.frustumCulled = false; sc.add(m); return m; });
-      return { D: D, parts: parts, dirty: false };
-    });
-    var lamps = this.props.filter(function (p) { return K.list[p.k].id === 'lamp'; });
-    lamps.forEach(function (p, n) { p.li = n; });
-    var lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(Math.max(1, lamps.length) * 3), 3));
-    this.lampHaze = makeHaze(lg.attributes.position.array, GLOW, '#ffad5e', [4.2, 0.55]); sc.add(this.lampHaze); // этап 7.3: пятно лампы и дымка - один вызов (точки фонарей больше не рисуются)
-    this.lampPts = new THREE.Points(lg, new THREE.PointsMaterial({ size: 4.2, map: GLOW, color: '#ffcf7a', transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending })); this.lampPts.frustumCulled = false; this.lampPts.visible = false; sc.add(this.lampPts);
-    var poolTex = cachedTex('rwpool2', function () { return canvasTex(128, 128, function (c) { var g = c.createRadialGradient(64, 64, 0, 64, 64, 64); for (var q = 0; q <= 10; q++) { var r = q / 10, a = 0.34 / (1 + 22 * r * r) * (1 - r * r); g.addColorStop(r, 'rgba(255,168,86,' + a.toFixed(3) + ')'); } c.fillStyle = g; c.fillRect(0, 0, 128, 128); }); }); /* 7.15: натриевый свет 2700K, спад ~1/d² */
-    this.lampPool = new THREE.InstancedMesh(new THREE.PlaneGeometry(13, 13), new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), Math.max(1, lamps.length)); this.lampPool.frustumCulled = false; sc.add(this.lampPool);
-    this.lampStreak = PBR ? makeStreaks(lamps.length, LOOK.streak[0], 5.1) : null;
-    if (this.lampStreak) { var SU = this.lampStreak.material.uniforms, wm = rwWetMask(); SU.uK.value = LOOK.streak[1]; SU.uMask.value = wm.tex; SU.uMaskT.value.set(wm.x0, wm.z0, 1 / wm.size, 0); sc.add(this.lampStreak); }
-    this.lamps = lamps; this.propAct = [];
-    // этап 2.5: большая карта - рисуем только мелочь у камеры, удары ищем по сетке
-    this.pcull = this.props.length > 1500 ? propCullInit(this) : null; this.pgrid = null;
-    if (this.pcull) { var pg = this.pgrid = {}; this.props.forEach(function (p, i) { var k = Math.floor(p.hx / 16) + ',' + Math.floor(p.hz / 16); (pg[k] = pg[k] || []).push(i); }); }
-  },
-  lampLight: function (p, on) {
-    var a = this.lampPts.geometry.attributes.position.array, M = new THREE.Matrix4(), fx = Math.sin(p.hry), fz = Math.cos(p.hry);
-    a[p.li * 3] = p.hx + fx * 1.0; a[p.li * 3 + 1] = on ? 5.0 + p.by : -50; a[p.li * 3 + 2] = p.hz + fz * 1.0; this.lampPts.geometry.attributes.position.needsUpdate = true; if (this.lampHaze) this.lampHaze.userData.attr.needsUpdate = true;
-    if (on) { M.makeRotationX(-Math.PI / 2); M.setPosition(p.hx + fx * 1.6, 0.05 + p.by, p.hz + fz * 1.6); } else M.makeScale(0, 0, 0);
-    this.lampPool.setMatrixAt(p.li, M); this.lampPool.instanceMatrix.needsUpdate = true;
-    if (this.lampStreak) { if (on) M.makeTranslation(p.hx + fx * 1.0, 0.045, p.hz + fz * 1.0); this.lampStreak.setMatrixAt(p.li, M); this.lampStreak.instanceMatrix.needsUpdate = true; }
-  },
-  resetProps: function () {
-    var self = this;
-    this.props.forEach(function (p) { var D = self.propK[p.k].D; p.x = p.hx; p.z = p.hz; p.y = (D.y || 0) + p.by; p.ry = p.hry; p.rx = 0; p.st = 0; p.t = 0; p.jet = 0; self.propMat(p); if (p.li !== undefined) self.lampLight(p, true); });
-    this.propAct = [];
-    this.propK.forEach(function (K) { K.parts.forEach(function (m) { m.instanceMatrix.needsUpdate = true; }); });
-  },
-  propMat: function (p) {
-    var M = this._pM || (this._pM = new THREE.Matrix4()), Q = this._pQ || (this._pQ = new THREE.Quaternion()), E = this._pE || (this._pE = new THREE.Euler(0, 0, 0, 'YXZ')), S = this._pS || (this._pS = new THREE.Vector3()), P = this._pP || (this._pP = new THREE.Vector3());
-    E.set(p.rx, p.ry, 0); Q.setFromEuler(E); P.set(p.x, p.y, p.z); S.set(p.s * p.sx, p.s, p.s); M.compose(P, Q, S);
-    var K = this.propK[p.k]; if (K.src) M.toArray(K.src, p.ii * 16); else K.parts.forEach(function (m) { m.setMatrixAt(p.ii, M); }); K.dirty = true;
-  },
-  propHit: function (car, real) {
-    var sp = Math.hypot(car.vx, car.vz); if (sp < 2.5 || car.y > 3 || car.wreck > 0) return;
-    if (this.pgrid) {
-      var g = this.pgrid, gx = Math.floor(car.x / 16), gz = Math.floor(car.z / 16);
-      for (var a = gx - 1; a <= gx + 1; a++) for (var b = gz - 1; b <= gz + 1; b++) { var L = g[a + ',' + b]; if (L) for (var q = 0; q < L.length; q++) this.propTry(this.props[L[q]], car, sp, real); }
-      return;
-    }
-    for (var i = 0; i < this.props.length; i++) this.propTry(this.props[i], car, sp, real);
-  },
-  propTry: function (P, car, sp, real) {
-    if (P.st) return;
-    var D = this.propK[P.k].D, rr = CAR_R + D.r * P.s, dx = P.x - car.x, dz = P.z - car.z;
-    if (dx > rr || dx < -rr || dz > rr || dz < -rr || dx * dx + dz * dz > rr * rr) return;
-    this.knock(P, D, car, sp, real);
-  },
-  knock: function (P, D, car, sp, real) {
-    var dx = P.x - car.x, dz = P.z - car.z;
-    if (D.top) { P.st = 2; P.ry = Math.atan2(car.vx + dx, car.vz + dz); P.rx = 0; P.wr = 1.2 + sp * 0.1; P.vx = car.vx * 0.2; P.vz = car.vz * 0.2; }
-    else { P.st = 1; P.t = 3.2; P.vx = car.vx * 1.1 + dx * 2; P.vz = car.vz * 1.1 + dz * 2; P.vy = 3.5 + sp * 0.25; P.wx = rnd(-8, 8); P.wz = rnd(-8, 8); }
-    this.propAct.push(P);
-    if (P.li !== undefined) this.lampLight(P, false);
-    if (D.jet) P.jet = 7;
-    this.fx.emit('spark', P.x, 0.8, P.z, D.spark || '#c8b48e', D.top ? 12 : 8, 4, 0.5, 2);
-    if (!real) return;
-    car.vx *= D.slow; car.vz *= D.slow;
-    if (D.dmg && sp > 12) this.damage(car, D.dmg, 'prop');
-    if (car.local) { playEvent(this, 'smash', D.top ? 35 : 15); if (this.city) cityOffense(this, 'smash'); Snd.smash(); this.shake = Math.max(this.shake, D.top ? 0.25 : 0.15); this.shk.kick(-Math.sin(car.a), 0.3, -Math.cos(car.a), D.top ? 0.1 : 0.05, { f: 5, d: 9, dur: 0.5 }); this.stat('smash', 1); if (D.top && sp > 14 && Math.random() < 0.35) this.toast(pick(D.lines || ['СНЁС!']), '#ffb020'); }
-  },
-  updProps: function (dt) {
-    var A = this.propAct, self = this;
-    for (var i = A.length - 1; i >= 0; i--) {
-      var p = A[i], D = this.propK[p.k].D;
-      if (p.jet > 0) { p.jet -= dt; if (Math.random() < 0.7) this.fx.emit('splash', p.hx, 0.6, p.hz, '#9fd0ff', 3, 5, 0.9, 1); }
-      if (p.st === 1) {
-        p.t -= dt; p.vy -= 20 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.rx += p.wx * dt; p.ry += p.wz * dt;
-        var gy = (D.y || 0.4) * 0.8 + p.by; if (p.y < gy) { p.y = gy; p.vy *= -0.35; p.vx *= 0.7; p.vz *= 0.7; p.wx *= 0.6; p.wz *= 0.6; }
-        if (p.t <= 0) { p.st = 3; p.t = 35; }
-        this.propMat(p);
-      } else if (p.st === 2) {
-        p.wr += 7 * dt; p.rx = Math.min(D.lie || 1.48, p.rx + p.wr * dt); p.x += p.vx * dt; p.z += p.vz * dt; p.vx *= 0.96; p.vz *= 0.96;
-        if (p.rx >= (D.lie || 1.48)) { p.st = 3; p.t = 40; this.fx.emit('dust', p.x + Math.sin(p.ry) * 3, (p.by || 0) + 0.4, p.z + Math.cos(p.ry) * 3, '#9a8d7e', 8, 2.5, 1.4, 0.6, 0, 0, { size: 1.4 }); }
-        this.propMat(p);
-      } else if (p.st === 3) {
-        p.t -= dt;
-        if (p.t <= 0) {
-          var near = this.list.some(function (c) { return Math.hypot(c.x - p.hx, c.z - p.hz) < 30; });
-          if (near) p.t = 3; else { p.x = p.hx; p.z = p.hz; p.y = (D.y || 0) + p.by; p.ry = p.hry; p.rx = 0; p.st = 0; this.propMat(p); if (p.li !== undefined) this.lampLight(p, true); }
-        }
-      }
-      if (!p.st && !(p.jet > 0)) A.splice(i, 1);
-    }
-    if (!this.pcull) this.propK.forEach(function (K) { if (K.dirty) { K.parts.forEach(function (m) { m.instanceMatrix.needsUpdate = true; }); K.dirty = false; } });
-  },
+  buildProps: RPROPS.buildProps,
+  lampLight: RPROPS.lampLight,
+  resetProps: RPROPS.resetProps,
+  propMat: RPROPS.propMat,
+  propHit: RPROPS.propHit,
+  propTry: RPROPS.propTry,
+  knock: RPROPS.knock,
+  updProps: RPROPS.updProps,
   placeModels: function (dt) {
     var self = this, t = this.t;
     self.list.forEach(function (car) {
@@ -8070,7 +6153,7 @@ $('benchCopy').addEventListener('click', function () {
   try { navigator.clipboard.writeText(BENCH.txt).then(function () { $('benchCopy').textContent = 'СКОПИРОВАНО'; }); } catch (e) {}
 });
 $('benchBack').addEventListener('click', function () { $('benchRes').classList.add('hidden'); $('benchCopy').textContent = 'СКОПИРОВАТЬ РЕЗУЛЬТАТ'; $('menu').classList.remove('hidden'); });
-RACE_PREP = [{ k: 'world', f: RACE.prepWorld }, { k: 'cars', f: RACE.prepCars }, { k: 'people', f: RACE.prepPeople }, { k: 'gpu', f: RACE.prepGpu }];
+citycops_init();
 /* ---------- этап 7.5: бабушка с корюшкой (src/play/babushka.js) - побочный квест «Свободного города» ----------
    R.bq: ph idle -> offer (бабушка Зина зовёт у столика) -> carry (корюшка в багажнике, сестра Валя ждёт) -> done (Валя радуется) -> idle;
    gone - бабушка ушла (погоня, не дождалась, обидели): пропадает, только когда её не видно. Люди - в толпе (racePeopleDraw),
@@ -8094,10 +6177,7 @@ document.addEventListener('visibilitychange', function () { if (document.hidden 
 if (PREF.tilt) document.addEventListener('pointerdown', function f() { document.removeEventListener('pointerdown', f); tiltAsk(function () {}); });
 settingsBind({ volume: function () { Snd.applyVol(); }, tilt: tiltAsk, saverDef: false }); // 11.4: экономия батареи по умолчанию выключена
 settingsRender();
-/* ---------- этап 5.4: разводные мосты - крылья пролёта, расписание, события, перекрытие маршрутов полиции ----------
-   Пролёты находит src/world/bridges.js (findSpans), земля и вода на них - spanGround в rwGroundH/rwInWater.
-   Разводятся только в одиночной игре (RW.spanOn): в онлайне у старой версии мосты сведены - не разъедемся. */
-BR_M = new THREE.Matrix4(); BR_Q = new THREE.Quaternion(); BR_P = new THREE.Vector3(); BR_S = new THREE.Vector3(); BR_X = new THREE.Vector3(); BR_Y = new THREE.Vector3(); BR_Z = new THREE.Vector3(); BR_F = new THREE.Matrix4(); BR_L = new THREE.Matrix4();
+rwbridges_init();
 GAR_SPEC = garSpec('zhiga');
 garageRender.hooks = {
   // покупка: звук, вибро, задания дня из гаража; смена вида - перестроить модель на круге

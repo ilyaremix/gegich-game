@@ -2,8 +2,8 @@
 // Этап 13: перенесено из game.js без изменений логики (tools/modules/split.mjs). Описание системы - docs/modules/.
 import * as THREE from 'three';
 import { starsTxt } from '../../play/city.js';
-import { rwLOS } from '../../legacy/game.js';
 import { clamp } from '../state.js';
+import { rwLOS } from '../world/rw.js';
 import { SBX } from './core.js';
 import { SBX_V2, sbxTrace } from './shoot.js';
 
