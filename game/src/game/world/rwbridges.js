@@ -6,10 +6,10 @@ import * as PROFILE from '../../ui/profile.js';
 import { playEvent } from '../../play/race.js';
 import { cityRoadCut, cityBridgeJump } from '../../play/city.js';
 import { spansTick, spanEdges, spanGround, spanAt, JUMPA, spanLocal } from '../../world/bridges.js';
-import { RA } from '../../legacy/game.js';
 import { MAPID } from '../boot/pre.js';
 import { hap, mat } from '../state.js';
 import { RW } from './rw.js';
+import { RA } from '../core/racectl.js';
 
 var BR_M, BR_Q, BR_P, BR_S, BR_X, BR_Y, BR_Z, BR_F, BR_L;
 export function bridgePrep(R) {

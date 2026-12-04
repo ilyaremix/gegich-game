@@ -1,13 +1,15 @@
 // клей с city.js: улицы, машины полиции
 // Этап 13: перенесено из game.js без изменений логики (tools/modules/split.mjs). Описание системы - docs/modules/.
 import * as THREE from 'three';
-import { RA, RACE, VSPEC } from '../../legacy/game.js';
 import { Snd } from '../audio/snd.js';
 import { $, ConeG, clamp, glow, mat, mesh, rbox, rnd, textTex } from '../state.js';
 import { netSend } from '../net/transport.js';
 import { RW } from '../world/rw.js';
 import { rwGroundH, rwInWater, rwNearV, rwSegDist } from '../world/rwgraph.js';
 import { mergeModelVC } from '../vehicles/vcmodel.js';
+import { RACE } from '../core/race.js';
+import { RA } from '../core/racectl.js';
+import { VSPEC } from './race3.js';
 import { racePerk } from '../garage/glue.js';
 
 export var RACE_PREP;

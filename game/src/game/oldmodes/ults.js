@@ -3,12 +3,13 @@
 import * as THREE from 'three';
 import { punch as postPunch } from '../../render/post.js';
 import { cityOffense } from '../../play/city.js';
-import { RA, raceFootHurt } from '../../legacy/game.js';
 import { Snd } from '../audio/snd.js';
 import { CylG, SphG, clamp, glow, hap, mat, mesh, rbox, rnd, textTex } from '../state.js';
 import { netSend } from '../net/transport.js';
 import { RW, rwLOS } from '../world/rw.js';
 import { rwBaseY } from '../world/rwgraph.js';
+import { RA } from '../core/racectl.js';
+import { raceFootHurt } from '../play/race3.js';
 import { raceNpcHit } from '../world/peds.js';
 
 

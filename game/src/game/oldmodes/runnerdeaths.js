@@ -1,11 +1,11 @@
 // старый раннер: надписи, смерти
 // Этап 13: перенесено из game.js без изменений логики (tools/modules/split.mjs). Описание системы - docs/modules/.
 import * as THREE from 'three';
-import { CAR, GEG, GUARD } from '../../legacy/game.js';
 import { Snd } from '../audio/snd.js';
 import { $, RBox, SphG, TorG, cam, canvasTex, clamp, emis, mesh, rbox, rnd, scene, textTex } from '../state.js';
 import { emit } from './runnercity.js';
 import { addOutline, litMat, toon } from '../render/toon.js';
+import { CAR, GEG, GUARD } from '../core/game.js';
 
 /* ================= СМЕРТИ: у каждого препятствия своя анимация ================= */
 export var PROPS = {};

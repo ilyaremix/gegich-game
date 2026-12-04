@@ -1,12 +1,12 @@
 // старый раннер онлайн «Гегич против охраны»: методы Game
 // Этап 13: перенесено из game.js без изменений логики (tools/modules/split.mjs). Описание системы - docs/modules/.
-import { GEG, GUARD, Game, carBtn } from '../../legacy/game.js';
 import { Snd } from '../audio/snd.js';
 import { $, LANE, cam, clamp, fmt } from '../state.js';
 import { NETPOOL, buildNetMesh, emit } from './runnercity.js';
 import { DEATH_TITLE } from './runnerdeaths.js';
 import { NET, RAND, VS, VS_LIMIT, VS_START_GAP, netSend, roleName, seededRand, set_RAND, set_VS } from '../net/transport.js';
 import { CMP, IS_TOUCH, vsStats, vsStatsSave, vsStatsText } from '../net/lobby.js';
+import { GEG, GUARD, Game, carBtn } from '../core/game.js';
 
 
 

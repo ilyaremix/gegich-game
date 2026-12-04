@@ -1,6 +1,6 @@
 {
  "srcRev": "67f4f32",
- "entry": "legacy/game.js",
+ "entry": "game/index.js",
  "modules": [
   {
    "file": "game/boot/pre.js",
@@ -394,10 +394,32 @@
    "ranges": [
     [
      8313,
-     8704
+     8492
     ]
    ],
    "stage": 4
+  },
+  {
+   "file": "game/oldmodes/street.js",
+   "about": "уличные гонщики (только без песочницы)",
+   "ranges": [
+    [
+     8493,
+     8627
+    ]
+   ],
+   "stage": 7
+  },
+  {
+   "file": "game/oldmodes/stash.js",
+   "about": "заначки (только без песочницы)",
+   "ranges": [
+    [
+     8628,
+     8704
+    ]
+   ],
+   "stage": 7
   },
   {
    "file": "game/oldmodes/babushka.js",
@@ -455,11 +477,22 @@
    "stage": 7
   },
   {
-   "file": "game/garage/glue.js",
-   "about": "онбординг, шаверма, машина Гегича из гаража, гараж",
+   "file": "game/oldmodes/onb.js",
+   "about": "онбординг первой смены (только без песочницы)",
    "ranges": [
     [
      9337,
+     9375
+    ]
+   ],
+   "stage": 7
+  },
+  {
+   "file": "game/garage/glue.js",
+   "about": "шаверма, поребрик, машина Гегича из гаража, гараж, задания, сезон",
+   "ranges": [
+    [
+     9376,
      9505
     ]
    ],

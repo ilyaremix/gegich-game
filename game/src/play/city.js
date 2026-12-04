@@ -1,6 +1,6 @@
 // «Свободный город» (этап 5.2): одиночная смена - заказы без конца, розыск 1-5 звёзд и полиция под
 // управлением «режиссёра». Клей между логикой (roadnet, wanted, director, police) и объектом гонки RACE.
-// Мир и модели подаёт legacy/game.js через cityInit(K): K.RW, K.los, K.roadDist, K.inWater, K.unitAdd/unitDrop
+// Мир и модели подаёт игра (game/src/game/) через cityInit(K): K.RW, K.los, K.roadDist, K.inWater, K.unitAdd/unitDrop
 // (машины полиции из пула моделей), K.haz (блокпост, шипы), K.cap, K.prof, K.snd, K.hap, K.repaint.
 import { RoadNet } from './roadnet.js';
 import { Wanted, WANT } from './wanted.js';

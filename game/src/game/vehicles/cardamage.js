@@ -1,13 +1,13 @@
 // повреждения машин, пачки потока CarBatch, ореолы GlowBatch
 // Этап 13: перенесено из game.js без изменений логики (tools/modules/split.mjs). Описание системы - docs/modules/.
 import * as THREE from 'three';
-import { RA } from '../../legacy/game.js';
 import { LOOK } from '../boot/pre.js';
 import { DAY, GLOW, TorG, cachedTex, canvasTex, clamp, glow, mat, mesh, rbox, textTex } from '../state.js';
 import { addOutline } from '../render/toon.js';
 import { RW, batchMat } from '../world/rw.js';
 import { RSPEC } from './vcmodel.js';
 import { CM, carPartSet, carRestore } from './carmodel.js';
+import { RA } from '../core/racectl.js';
 import { personSlot } from '../chars/peopleglue.js';
 
 var CB_SV, CB_EMPTY, CB_M, CB_DARK, CB_DARKP, CB_WHITE, GB_V, GB_M, GB_C;

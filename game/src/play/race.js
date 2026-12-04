@@ -1,5 +1,5 @@
 // Заказы и шкала стиля в гонке (этап 5.1): клей между логикой (orders.js, style.js) и объектом гонки RACE.
-// Мир и звук подаёт legacy/game.js через playInit(K): K.streetAt(x, z) - ближайшая улица с названием,
+// Мир и звук подаёт игра (game/src/game/) через playInit(K): K.streetAt(x, z) - ближайшая улица с названием,
 // K.snd - звуки, K.hap - вибро. Надписи - только через R.toast (лента слева, штампы под табло).
 import { makeOrder, orderPay, orderHit, timeLeft, CONDS, fmtMult, condHint } from './orders.js';
 import { Style, STY, NITRO_PER_PT } from './style.js';

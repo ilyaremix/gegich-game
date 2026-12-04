@@ -321,7 +321,7 @@ function genModule(m) {
   return L.join('\n') + '\n';
 }
 // декларации внутри init: присваивание переменной внутри init из другой var того же элемента - уже учтено
-for (const m of MODS) m.alias = m.alias || path.basename(m.file, '.js').replace(/[^A-Za-z0-9_]/g, '_');
+for (const m of MODS) m.alias = m.alias || m.file.replace(/^game\//, '').replace(/\.js$/, '').replace(/[^A-Za-z0-9_]/g, '_');
 
 if (MODE === 'report') {
   const lc = (m) => m.items.reduce((s, k) => s + (slice(items[k], items[k].a, items[k].b).split('\n').length - 1), 0) + PSEUDO.filter((q) => q.mod === m).reduce((s, q) => s + src.slice(q.a, q.b).split('\n').length - 1, 0);

@@ -15,4 +15,4 @@ import '@fontsource/unbounded/cyrillic-800.css';
 import '@fontsource/unbounded/latin-800.css';
 import './style.css';
 import './ui/ui.css';
-import './legacy/game.js';
+import './game/index.js'; // этап 13: точка сборки игры (модули - game/src/game/, карта - CLAUDE.md)

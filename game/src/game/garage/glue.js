@@ -1,4 +1,4 @@
-// онбординг, шаверма, машина Гегича из гаража, гараж
+// шаверма, поребрик, машина Гегича из гаража, гараж, задания, сезон
 // Этап 13: перенесено из game.js без изменений логики (tools/modules/split.mjs). Описание системы - docs/modules/.
 import * as THREE from 'three';
 import { DANCES } from '../../play/dances.js';
@@ -20,26 +20,30 @@ import { WEAPONS } from '../../play/arsenal.js';
 import { modelKey, cosOf, lookPack, SHOP_BY, carSpec, lookUnpack } from '../../play/garage.js';
 import { voiceList, voiceFiles, voiceLast, voiceState, voiceBuf, voiceChain } from '../../audio/voices.js';
 import { keyId } from '../../net/sign.js';
-import { CLOUD, GAR3D, Game, RA, RACE, VSPEC, carDispose, cloudTick, garModel, garRoom, heroLook, loadMissions, pauseOpen, rSay, raceCity, raceCountdown, raceDoor, raceRally, raceSolo, renderMissions } from '../../legacy/game.js';
 import { LOOK, MAPID } from '../boot/pre.js';
 import { Snd } from '../audio/snd.js';
 import { $, MENU_HERO, clamp, hap, renderer } from '../state.js';
 import { FMAT } from '../world/facades.js';
 import { NET } from '../net/transport.js';
+import { Game, loadMissions, renderMissions } from '../core/game.js';
 import { BATCH_MATS, CAMW, RW, rwInBuilding, rwLOS } from '../world/rw.js';
 import { TL, rwClear, rwGroundH, rwInWater, tlPhase } from '../world/rwgraph.js';
 import { rwCrossAt } from '../world/rwbuild.js';
 import { RACE_PK } from '../vehicles/vcmodel.js';
 import { carGround, makeCarModel } from '../vehicles/carmodel.js';
 import { carImpact, carPrep, carRepair } from '../vehicles/cardamage.js';
-import { ONB_LINES } from '../oldmodes/extras.js';
+import { RACE } from '../core/race.js';
+import { RA, rSay, raceCity, raceCountdown, raceRally, raceSolo } from '../core/racectl.js';
+import { VSPEC, raceDoor } from '../play/race3.js';
 import { PEDS, raceNpcs } from '../world/peds.js';
 import { raceNuke } from '../oldmodes/ults.js';
 import { BENCH, applyQualityRuntime } from '../ui/quality.js';
 import { UI } from '../play/citycops.js';
-import { streetAI } from '../net/coop.js';
+import { streetAI } from '../oldmodes/street.js';
 import { bqCands, carRepaint } from '../oldmodes/babushka.js';
+import { CLOUD, GAR3D, carDispose, cloudTick, garModel, garRoom, heroLook, pauseOpen } from '../boot/boot.js';
 import { rallyOpen, rallyRecs } from '../oldmodes/rally.js';
+import { onbDone } from '../oldmodes/onb.js';
 import { SBX, raceSandbox, sbxSelect } from '../sbx/core.js';
 import { sbxExplode, sbxHurt, sbxSpot, sbxTrace } from '../sbx/shoot.js';
 import { sbxFoeSpawn } from '../sbx/foes.js';
@@ -48,44 +52,6 @@ import { DNC, danceStart, danceStop, danceWheel } from '../sbx/dance.js';
 import { MILC, MIL_SEATS, milEnter, milExit, milFire, milNearest, milOcc, milSeat, milSpots, milXZ } from '../sbx/mil.js';
 
 var GAR_SPEC;
-/* ---------- этап 5.4: онбординг на 60 секунд - первая смена в «Свободном городе» ----------
-   Звонок Васи → газ и руль → первый заказ → патруль (1 звезда) → способности → уход → «Красава. Дальше сам». Пропускается.
-   Потом подсказки - только если игрок застрял (долго без заказа). Сенная площадь за краем карты - Вася звонит про Казанскую. */
-function onbNeed() { try { return !localStorage.getItem('gegich_onb'); } catch (e) { return false; } }
-function onbDone(R, quiet) {
-  try { localStorage.setItem('gegich_onb', '1'); } catch (e) {}
-  $('onbCall').classList.add('hidden'); if (!R.onb) return; R.onb = null;
-  if (!quiet) { R.toast('КРАСАВА. ДАЛЬШЕ САМ', '#12A150', 'b'); rSay(ONB_LINES[1], 1.85, 1.15); }
-}
-export function onbStart(R) {
-  R.onb = null; R.hintT = 0; $('onbCall').classList.add('hidden');
-  if (R.mode !== 'city' || !onbNeed()) return;
-  R.onb = { st: 0, t: 0, x: R.me.x, z: R.me.z };
-  $('onbTxt').textContent = '«' + ONB_LINES[0] + '»'; $('onbCall').classList.remove('hidden'); hap('medium');
-  setTimeout(function () { if (R.onb && R.onb.st === 0) rSay(ONB_LINES[0], 1.85, 1.2); }, 600);
-}
-export function onbTick(R, dt) {
-  var me = R.me, O = R.onb;
-  if (!O) { // уже обучен: подсказка, только если долго без заказа и без погони
-    if (R.mode !== 'city' || R.frozen || R.ended || R.sbx) return;
-    R.hintT += dt; if (R.lastPk !== R.pk) { R.lastPk = R.pk; R.hintT = 0; }
-    if (R.hintT > 75 && R.city && R.city.W.state === 'calm') { R.hintT = 0; R.toast('пакет ждут у жёлтого столба света - стрелка на рулетке сверху', '#ffe9b0'); }
-    return;
-  }
-  if (R.frozen || R.ended) return;
-  O.t += dt; var T = document.body.classList.contains('touch');
-  if (O.st === 0 && O.t > 4.5) { O.st = 1; $('onbCall').classList.add('hidden'); R.toast(T ? 'газ - справа, руль - джойстик слева' : 'W - газ, A и D - руль, S - тормоз', '#ffe9b0'); }
-  if (O.st === 1 && Math.hypot(me.x - O.x, me.z - O.z) > 30) { O.st = 2; R.toast('вези пакет к жёлтому столбу света - метры в карточке слева', '#ffe9b0'); }
-  if (O.st === 2 && R.pk >= 1) {
-    O.st = 3; O.t3 = O.t;
-    if (R.city) R.city.W.offense('speed', true, me.x, me.z, 1.6);
-    R.toast('ПАТРУЛЬ НА ХВОСТЕ', '#D9261C', 'b');
-    R.toast(T ? 'кнопки справа - дым и масло: сбрось хвост' : 'E и Q - дым и масло: сбрось хвост', '#ffe9b0');
-    R.toast('потом во двор или под деревья - и затаись', '#ffe9b0');
-  }
-  if (O.st === 3 && O.t - O.t3 > 4 && (!R.city || R.city.W.state === 'calm' || O.t - O.t3 > 55)) onbDone(R);
-  if (O.t > 150) onbDone(R, true);
-}
 /* этап 5.4: шаверма-ларёк - бело-синий киоск с окошком, вертелом и козырьком (одна геометрия, цвета в вершинах) */
 export var SHAWA = ['шаверма - топливо Петербурга', 'с собой, двойной сыр', 'в Москве это шаурма. мы не в Москве', 'шаверма лечит всё, кроме розыска', 'Гегич взял две - вторая Васе'];
 var SHAWA_G = null;

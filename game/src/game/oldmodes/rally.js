@@ -6,12 +6,15 @@ import { resultsFill, rallyRender } from '../../ui/screens.js';
 import { SHOP_BY } from '../../play/garage.js';
 import { ROUTES, routePath, checkpoints, Ghost, RallyRun, fmtT, fmtD, rallyPay } from '../../play/rally.js';
 import { RoadNet } from '../../play/roadnet.js';
-import { Game, VSPEC, garModel, raceRally } from '../../legacy/game.js';
 import { Snd } from '../audio/snd.js';
 import { $, hap } from '../state.js';
+import { Game } from '../core/game.js';
 import { RW } from '../world/rw.js';
 import { rwBaseY } from '../world/rwgraph.js';
+import { raceRally } from '../core/racectl.js';
 import { raceTrack } from './extras.js';
+import { VSPEC } from '../play/race3.js';
+import { garModel } from '../boot/boot.js';
 import { STOCK_COS } from '../garage/glue.js';
 
 /* ---------- этап 5.4: «Пакетное ралли» - контрольные пункты на время, призрак лучшего заезда ----------

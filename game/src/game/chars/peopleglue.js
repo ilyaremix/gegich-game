@@ -2,11 +2,11 @@
 // Этап 13: перенесено из game.js без изменений логики (tools/modules/split.mjs). Описание системы - docs/modules/.
 import * as THREE from 'three';
 import { PPL, pplHero, Rider } from '../../chars/people.js';
-import { heroLook, palModel } from '../../legacy/game.js';
 import { MENU_HERO, clamp } from '../state.js';
 import { rwBaseY, rwGroundH } from '../world/rwgraph.js';
 import { CM } from '../vehicles/carmodel.js';
 import { bqPeople } from '../oldmodes/babushka.js';
+import { heroLook, palModel } from '../boot/boot.js';
 import { sbxFoesDraw } from '../sbx/foes.js';
 import { sbxPersonEv } from '../sbx/net.js';
 import { sbxSeat } from '../net/share.js';

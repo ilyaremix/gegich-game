@@ -10,7 +10,6 @@ import { TEX, loadTextures } from '../render/textures.js';
 import { P as PREF } from '../core/prefs.js';
 import { MODELS as PMODELS, pplLoad, PPL } from '../chars/people.js';
 import { modelStatusInit } from '../ui/modelstatus.js';
-import { RACE } from '../legacy/game.js';
 import { LOOK, PBR } from './boot/pre.js';
 import { FAC_RACE, FAC_SPB, FMAT } from './world/facades.js';
 import { toon } from './render/toon.js';
@@ -19,6 +18,7 @@ import { TGA } from './net/lobby.js';
 import { BATCH_MATS, RW } from './world/rw.js';
 import { applyTreeTex } from './world/props.js';
 import { CM } from './vehicles/carmodel.js';
+import { RACE } from './core/race.js';
 import { personSlotsFill } from './chars/peopleglue.js';
 
 export var renderer, PPL_T0, MENU_HERO, PFX, HDRI, scene, camera, GLOW;

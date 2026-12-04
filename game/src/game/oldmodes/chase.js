@@ -9,7 +9,7 @@ import { RW } from '../world/rw.js';
 import { rwClear, rwInWater, rwNearV } from '../world/rwgraph.js';
 import { RABIL } from '../vehicles/vcmodel.js';
 import { race3Ability } from './ults.js';
-import { streetAI } from '../net/coop.js';
+import { streetAI } from './street.js';
 
 
 

@@ -7,9 +7,9 @@ import { GU, STONE_FL } from '../../render/ground.js';
 import { SKY_SUN } from '../../render/hdri.js';
 import { MIR, NOMIR } from '../../render/mirror.js';
 import { SKIN } from '../../chars/skin.js';
-import { VSPEC } from '../../legacy/game.js';
 import { LOOK, PBR, sunDirSet } from '../boot/pre.js';
 import { DAY, HDRI, renderer } from '../state.js';
+import { VSPEC } from '../play/race3.js';
 
 /* ---------- этап 5.3: машина Гегича в гонке ----------
    Соло: машина из гаража (прокачка - в spec0, роль - в perk). Онлайн: стоковая Жига (прокачка не решает), но с внешним

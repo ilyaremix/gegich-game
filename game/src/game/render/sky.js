@@ -1,11 +1,11 @@
 // небо и время суток
 // Этап 13: перенесено из game.js без изменений логики (tools/modules/split.mjs). Описание системы - docs/modules/.
 import * as THREE from 'three';
-import { HEMI, LIGHT } from '../../legacy/game.js';
 import { LOOK } from '../boot/pre.js';
 import { GLOWM, clamp, emis, renderer, scene } from '../state.js';
 import { FMAT, SIGNM } from '../world/facades.js';
 import { CITY } from '../oldmodes/runnercity.js';
+import { HEMI, LIGHT } from '../core/game.js';
 
 var TODC, TC;
 

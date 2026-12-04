@@ -16,7 +16,7 @@ import { seededRand } from '../net/transport.js';
 import { BATCH_GEO, BATCH_MATS, Batch, RW, boxG, geoMerge, rwAdmiralty, rwBox, rwBuildingsBlock, rwCircle, rwConstruction, rwGK, rwGarage, rwHash, rwInBuilding, rwMarket, rwPark, rwRampMake, rwRoundabouts, rwSeg, rwSquare, rwYard, xgN } from './rw.js';
 import { rwBaseY, rwBuildGraph, rwCoast, rwInWater, rwJuncNear, rwLayout, rwMinorNear, rwRoad, rwRoadDist, rwSegDist, rwStaticBatch } from './rwgraph.js';
 import { rwCrane, rwFreeRect, rwLampsAndSigns, rwMinimap, rwParkBig, rwPlaza, rwPort, rwRoadStuff, rwSpots, rwSuburbs, rwWetMask } from './rwextras.js';
-import { stashList } from '../net/coop.js';
+import { stashList } from '../oldmodes/stash.js';
 
 /* ---------- этап 2.5: центр Петербурга (src/world/spb.js) ---------- */
 var MATC = {}, COLC = {};

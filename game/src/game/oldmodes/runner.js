@@ -1,7 +1,6 @@
 // старый раннер: методы Game (бег, прыжки, препятствия, смерть, HUD)
 // Этап 13: перенесено из game.js без изменений логики (tools/modules/split.mjs). Описание системы - docs/modules/.
 import * as THREE from 'three';
-import { CAR, CATCH, DISTRICTS, ENEMY_NAMES, GEG, GUARD, LINES, MS, REASONS, carBtn, flyCoin, missionVal, newMission, saveMissions, updCar } from '../../legacy/game.js';
 import { Snd } from '../audio/snd.js';
 import { $, BH, BL, DRONE_Y, JUMP_V, LANE, RAMP, SUPER_V, cam, camera, clamp, emis, fmt, mat, rnd } from '../state.js';
 import { PWDEF, freeMesh, getMesh, indexRefs } from './runnermodels.js';
@@ -9,6 +8,7 @@ import { emit } from './runnercity.js';
 import { DeathFX } from './runnerdeaths.js';
 import { RAND, VS, VS_LIMIT, netSend, rndS, set_RAND, set_VS } from '../net/transport.js';
 import { IS_TOUCH } from '../net/lobby.js';
+import { CAR, CATCH, DISTRICTS, ENEMY_NAMES, GEG, GUARD, LINES, MS, REASONS, carBtn, flyCoin, missionVal, newMission, saveMissions, updCar } from '../core/game.js';
 
 
 

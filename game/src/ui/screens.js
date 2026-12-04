@@ -1,6 +1,6 @@
 // Экраны вне гонки в стиле «Протокол»: загрузка, меню, гараж, задания, настройки (часть
 // про подсказки/звук/управление), итог гонки, «поделиться». Сетевую и игровую логику
-// не трогает - её дёргает legacy/game.js.
+// не трогает - её дёргает игра (game/src/game/).
 import { P, set as setPref } from '../core/prefs.js';
 import { PROF, level, rub, daily, name, save as profSave, season, seasonSeen, now as profNow } from './profile.js';
 import { THEMES, TIERS, rewards, tierCost, seasonAt } from '../play/season.js';

@@ -4,13 +4,14 @@ import * as QL from '../../core/quality.js';
 import { POST, resizePost, setupPost, renderFrame } from '../../render/post.js';
 import { P as PREF } from '../../core/prefs.js';
 import { skylineUpdate } from '../../render/skyline.js';
-import { RACE, settingsOpen } from '../../legacy/game.js';
 import { sunAt } from '../boot/pre.js';
 import { $, renderer, scene, staticCheck } from '../state.js';
 import { escH } from '../net/transport.js';
 import { TGA } from '../net/lobby.js';
 import { RW } from '../world/rw.js';
 import { grassTick, propCull } from '../world/props.js';
+import { RACE } from '../core/race.js';
+import { settingsOpen } from '../boot/boot.js';
 import { SKYL } from '../render/weather.js';
 
 var QL_BOOT, fpsEl, fpsT;
