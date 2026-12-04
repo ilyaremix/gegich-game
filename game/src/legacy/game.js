@@ -76,9 +76,7 @@ import '../core/cloud.js';
 import * as THREE from 'three';
 import { Peer } from 'peerjs';
 import trackUrl from '../assets/track.mp3?url';
-import { DANCES, danceIdx, SONG_LOOP, DANCE_TOASTS, watchChance, WATCH_CLIPS, WATCH_LINES } from '../play/dances.js';
-import { DanceMusic } from '../audio/dance.js';
-import { DanceWheel } from '../ui/dancewheel.js';
+import { DANCES, danceIdx } from '../play/dances.js';
 import * as QL from '../core/quality.js';
 import { renderFrame, POST, precompile, slowLook, bloomTune, punch as postPunch, focus as postFocus, resizePost, setupPost, sunLook, gradeLook } from '../render/post.js';
 import { ChaseRig, FootRig, Shaker, Cine, smooth01, FOOT_SBX as SBX_RIG } from '../render/camera.js';
@@ -131,17 +129,20 @@ import { NetTrack, netTs } from '../net/interp.js';
 import { svcSlim, svcProbe, stateRoute, SVC, stateBin, rosterKeyed, NV, liveCount, hostMoveOk, hostBeats, electPick, rosterAfterElect, bkCode, drDue, drRates } from '../net/room.js';
 import { signJson, tagBin, checkBin, checkJson, ekNew, hmacKey, kWrap, kUnwrap, b64, b64d, keyId } from '../net/sign.js';
 import { RS_BIN, rsEncode, rsDecode } from '../net/wire.js';
-import { milModel, milWheels, milLod } from '../vehicles/mil.js';
-import { milMats } from '../vehicles/milmat.js';
-import { milState, MIL, tankStep, heliStep, planeStep } from '../vehicles/milphys.js';
 import { bundle as cloudBundle, cloudMeta, decide as cloudDecide, cloudPull, applyBundle, cloudPush } from '../core/cloud.js';
-import { CLEARCOAT, DANCE_SONGS, GRASSF, LIGHT_K, LOOK, MAPID, PBR, POINT_K, SPB, TREE_TEX, set_MAPID, sunAt, sunDirSet } from '../game/boot/pre.js';
+import { CLEARCOAT, GRASSF, LIGHT_K, LOOK, MAPID, PBR, POINT_K, SPB, TREE_TEX, set_MAPID, sunAt, sunDirSet } from '../game/boot/pre.js';
 import { $, BH, BL, CapG, ConeG, CylG, DAY, DRONE_Y, GLOW, GLOWM, GRAV, HDRI, JUMP_V, LAMP_BULB, LANE, MATS, MENU_HERO, NSEG, NVAR, PFX, PPL_T0, RAMP, RBox, ROAD, SEG, SPAWN_Z, SUPER_V, SphG, TEX_READY, TorG, WALK, applyTextures, cachedTex, cam, camera, canvasTex, clamp, emis, fmt, freeOnUpload, glow, grp, hap, hash, mat, mesh, perfMatFix, photoReg, pick, rbox, renderer, resize, rnd, scene, set_LAMP_BULB, set_MENU_HERO, shadowsOn, spotSync, staticCheck, staticFreeze, textTex } from '../game/state.js';
+import { sbxBoard, sbxPalCar, sbxPassStep, sbxSeat, sbxUnboard, shareGuest, shareGuestPeds, shareGuestTraffic, shareHost, shareNet, shareOn, sharePlayers, shareTick, trafSeedRoute } from '../game/net/share.js';
+import { DNC, danceBot, danceHero, danceStart, danceStop, danceTick, danceWatch, danceWheel } from '../game/sbx/dance.js';
+import { MILC, MIL_SEATS, milEnter, milExit, milFire, milGuide, milHurt, milInit, milMesh, milNearest, milOcc, milSeat, milSpots, milStep, milStop, milXZ } from '../game/sbx/mil.js';
+import { milBotCrew, milCamera, milMinimap, milNet, milShot, milSound, milTick } from '../game/sbx/milbots.js';
 import { init as pre_init } from '../game/boot/pre.js';
 import { init as state_init } from '../game/state.js';
+import { init as dance_init } from '../game/sbx/dance.js';
+import { init as mil_init } from '../game/sbx/mil.js';
 
-export var BATCH_MATS;
-var BUILDERS, SPB_COLS, TOON_GRAD, TODC, TC, NET, IS_TOUCH, BOOT_ROOM, menuEl, overEl, hudEl, sndBtn, carBtn, downPt, lastTap, tapTimer, glc, BATCH_GEO, CB_SV, CB_EMPTY, CB_M, CB_DARK, CB_DARKP, CB_WHITE, GB_V, GB_M, GB_C, PSH_M, PSH_S, QL_BOOT, fpsEl, fpsT, RACE_PREP, BQ_ZINA, BQV, BR_M, BR_Q, BR_P, BR_S, BR_X, BR_Y, BR_Z, BR_F, BR_L, GAR_SPEC, SBX_V, SBX_V2, SBX_V3, _saV, SBX_P, _dnV, _mlV, _mlV2, _mlM, MILC;
+export var NET, IS_TOUCH, BATCH_MATS;
+var BUILDERS, SPB_COLS, TOON_GRAD, TODC, TC, BOOT_ROOM, menuEl, overEl, hudEl, sndBtn, carBtn, downPt, lastTap, tapTimer, glc, BATCH_GEO, CB_SV, CB_EMPTY, CB_M, CB_DARK, CB_DARKP, CB_WHITE, GB_V, GB_M, GB_C, PSH_M, PSH_S, QL_BOOT, fpsEl, fpsT, RACE_PREP, BQ_ZINA, BQV, BR_M, BR_Q, BR_P, BR_S, BR_X, BR_Y, BR_Z, BR_F, BR_L, GAR_SPEC, SBX_V, SBX_V2, SBX_V3, _saV, SBX_P;
 /* ================= МУЗЫКА И ЗВУКИ (всё генерируется) ================= */
 var STEP = 60 / 132 / 4;
 function mf(m) { return 440 * Math.pow(2, (m - 69) / 12); }
@@ -154,7 +155,7 @@ var MELODY = {
 };
 var KICK = { 0: 1, 3: 0.55, 6: 0.75, 8: 1, 11: 0.55, 14: 0.7 };
 var ARP = [0, 1, 2, 1, 0, 1, 2, 3, 0, 1, 2, 1, 0, 2, 1, 3];
-var Snd = {
+export var Snd = {
   ctx: null, on: true, master: null, music: null, sfx: null, rev: null, noise: null,
   timer: null, next: 0, step: 0, bars: 0, intense: false, lastCoin: 0,
   init: function () {
@@ -1161,7 +1162,7 @@ var DeathFX = {
 /* ================= ОНЛАЙН: ГЕГИЧ ПРОТИВ ОХРАНЫ ================= */
 var RAND = Math.random;
 function rndS(a, b) { return a + RAND() * (b - a); }
-function seededRand(seed) { var s = seed >>> 0; return function () { s += 0x6D2B79F5; var t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+export function seededRand(seed) { var s = seed >>> 0; return function () { s += 0x6D2B79F5; var t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 var VS = null;            // активный матч
 var VS_LIMIT = 150, VS_START_GAP = 15;
 var ICE = { iceServers: [
@@ -1225,7 +1226,7 @@ function netNick() { var n = ''; try { n = localStorage.getItem('gegich_nick') |
 function escH(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 /* этап 6.3: есть ключ комнаты - каждое сообщение уходит с подписью (поле g, net/sign.js; старые версии его не читают) */
 function netWire(env) { var s = JSON.stringify(env); return NET.mac ? signJson(NET.mac, s) : s; }
-function netSend(m, T) { // T - в какие брокеры (этап 7.8: экономные room/hb); без него - во все открытые
+export function netSend(m, T) { // T - в какие брокеры (этап 7.8: экономные room/hb); без него - во все открытые
   var s = netWire({ f: NET.id, s: ++NET.seq, m: m });
   if (m.t !== 'rs') NET.sentAt[NET.seq] = performance.now(); // этап 6.2: по своему эху - задержка каждого брокера
   T = T || NET.mq;
@@ -1236,7 +1237,7 @@ function netSend(m, T) { // T - в какие брокеры (этап 7.8: эк
    Если все остальные в комнате - версии 5+ (svcSlim), room/hb идут в два общих брокера, как состояние машины, а каждое 4-е -
    во все (по эху меряется задержка всех брокеров, «тихую смерть» соединения по-прежнему видно); hb - раз в 2 с, room в
    гонке - раз в 4 с (хоста и так слышно по его машине). Со старой версией в комнате - как раньше. */
-function netPeerIds() { return NET.roster.filter(function (x) { return x.id !== NET.id; }).map(function (x) { return x.id; }); }
+export function netPeerIds() { return NET.roster.filter(function (x) { return x.id !== NET.id; }).map(function (x) { return x.id; }); }
 function netSlim(now) { return NET.mq.length >= 2 && svcSlim(netPeerIds(), NET.caps, now || performance.now()); }
 function netSendSvc(m) {
   var now = performance.now(), T = null;
@@ -3049,9 +3050,9 @@ function rwQuery(x, z, r, into) {
 }
 var RWQ_B = [], RWQ_G = []; // 11: общие списки для частых проверок (дом, земля) - результат читается сразу, вложенных запросов нет
 var SPB_IN = { spb: true };
-function rwInBuilding(x, z, y) { if (RW.spb) { var hb = spbRoofH(RW, x, z); if (hb > 3 && y < hb && y > -0.5) return SPB_IN; } var L = rwQuery(x, z, 0.1, RWQ_B); for (var i = 0; i < L.length; i++) { var c = L[i]; if (c.box && c.h > 3 && x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1 && y < c.h && y > c.y0 - 0.5) return c; } return null; }
+export function rwInBuilding(x, z, y) { if (RW.spb) { var hb = spbRoofH(RW, x, z); if (hb > 3 && y < hb && y > -0.5) return SPB_IN; } var L = rwQuery(x, z, 0.1, RWQ_B); for (var i = 0; i < L.length; i++) { var c = L[i]; if (c.box && c.h > 3 && x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1 && y < c.h && y > c.y0 - 0.5) return c; } return null; }
 /* видимость по прямой (дома перекрывают) */
-function rwLOS(x0, y0, z0, x1, y1, z1) {
+export function rwLOS(x0, y0, z0, x1, y1, z1) {
   var d = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(d / 3);
   for (var k = 1; k < n; k++) { var f = k / n, x = x0 + (x1 - x0) * f, z = z0 + (z1 - z0) * f, y = y0 + (y1 - y0) * f; if (rwInBuilding(x, z, y)) return false; }
   return true;
@@ -3271,7 +3272,7 @@ function rwRoundabouts(bt) {
 }
 /* ---------- вода и земля ---------- */
 function rwCoast(z) { return -335 + 8 * Math.sin(z * 0.035) + 5 * Math.sin(z * 0.011 + 1); }
-function rwInWater(x, z) {
+export function rwInWater(x, z) {
   if (RW.spanOn) { var sg = spanGround(RW.spans, x, z); if (sg && sg.gap) return true; }
   if (RW.spb) return spbInWater(RW, x, z);
   var i;
@@ -3282,8 +3283,8 @@ function rwInWater(x, z) {
   return false;
 }
 /** Уровень земли без построек и трамплинов: в Петербурге тротуар выше проезжей части на бордюр. */
-function rwBaseY(x, z) { return RW.spb ? spbBase(RW, x, z) : 0; }
-function rwGroundH(x, z, y) {
+export function rwBaseY(x, z) { return RW.spb ? spbBase(RW, x, z) : 0; }
+export function rwGroundH(x, z, y) {
   var i, yy = y === undefined ? 0 : y;
   if (RW.spanOn) { var sg = spanGround(RW.spans, x, z); if (sg) { if (sg.gap) return -1.3; return sg.steep && yy < 0.3 && sg.h > 0.15 ? sg.h + 3 : sg.h; } } // этап 5.4: крыло разводного моста или Нева между крыльями
   var h = RW.spb ? spbBase(RW, x, z) : 0; // Петербург: тротуары и дворы на бордюр выше
@@ -3396,7 +3397,7 @@ function rwEdgeOw(a, b) { return !!RW.owF && RW.owF.has(b * 1e6 + a); } // a -> 
 var TL = { off: 0 }; // сдвиг часов светофоров (тест крутит время вперёд)
 function tlNow() { return performance.now() / 1000 + TL.off; }
 function tlPhase() { return tlNow() % 34; }
-function rwVertsNear(x, z, rad) {
+export function rwVertsNear(x, z, rad) {
   var out = [], V = RW.gv;
   for (var i = Math.floor((x - rad) / 64); i <= Math.floor((x + rad) / 64); i++) for (var j = Math.floor((z - rad) / 64); j <= Math.floor((z + rad) / 64); j++) { var L = RW.vgrid[i + ',' + j]; if (L) for (var q = 0; q < L.length; q++) { var v = V[L[q]]; if (Math.hypot(v.x - x, v.z - z) <= rad) out.push(L[q]); } }
   return out;
@@ -4559,7 +4560,7 @@ function buildTrafficCar(n) {
   return g;
 }
 var BURNT = null;
-function setBurnt(m, on) { if (!BURNT) BURNT = mat('#2a2522'); m.userData.burnt = !!on; (m.userData.orig || []).forEach(function (p) { p[0].material = on ? (p[1].transparent ? p[1] : BURNT) : p[1]; }); }
+export function setBurnt(m, on) { if (!BURNT) BURNT = mat('#2a2522'); m.userData.burnt = !!on; (m.userData.orig || []).forEach(function (p) { p[0].material = on ? (p[1].transparent ? p[1] : BURNT) : p[1]; }); }
 /* отрыв детали: треугольники детали -> обломок (с вмятинами как есть), её вершины в кузове схлопываются */
 function carPartGeo(g, pid) {
   var I = g.index.array, pa = g.userData.part, A = g.attributes, map = new Map(), n = 0, sel = [];
@@ -6041,7 +6042,7 @@ export var RACE = {
 
 /* ---------- звук гонки ---------- */
 /* ---------- звук гонки (этап 3.4): моторы, коробка, шины, ветер, нитро, сирены - синтез в src/audio/cars.js ---------- */
-var RA = {
+export var RA = {
   on: false, pk: 1, // pk - высота моторов и сирен (в замедлении ниже)
   start: function () {
     Snd.start(); if (!Snd.ctx || this.on) return; var c = Snd.ctx, i; this.on = true;
@@ -7093,7 +7094,7 @@ function raceFire(R, dt) {
   RA.shot(0.55); R.shk.kick(0, 0, 0, 0, { rp: 0.011, ry: (Math.random() - 0.5) * 0.006, f: 7, d: 16, dur: 0.3 }); // отдача
   if (R.fpGun.visible) R.fpGun.position.z = -0.48;
 }
-function raceTracer(R, ax, ay, az, bx, by, bz) {
+export function raceTracer(R, ax, ay, az, bx, by, bz) {
   var T = R.trc.shift(); R.trc.push(T); var p = T.l.geometry.attributes.position.array; p[0] = ax; p[1] = ay; p[2] = az; p[3] = bx; p[4] = by; p[5] = bz; T.l.geometry.attributes.position.needsUpdate = true; T.l.material.opacity = 0.95; T.l.visible = true; T.t = 0.09;
 }
 
@@ -7176,7 +7177,7 @@ function raceNpcSpawn(R, x, z, st, line) {
   n.x = x; n.z = z; n.y = 0; n.fall = 0; n.st = 'flee'; n.t = 2.5; var a = Math.random() * 6.28; n.vx = Math.cos(a) * 5; n.vz = Math.sin(a) * 5; n.v = null;
   if (line) raceNpcSay(R, n, line, true);
 }
-function raceNpcSay(R, n, text, loud) {
+export function raceNpcSay(R, n, text, loud) {
   if (R.sayT > 0 && !loud) return; R.sayT = 3; R.sayN = n;
   var c = document.createElement('canvas'); c.width = 512; c.height = 128; var x = c.getContext('2d');
   x.font = 'bold 30px Inter, Arial'; var w = Math.min(500, x.measureText(text).width + 40);
@@ -7186,7 +7187,7 @@ function raceNpcSay(R, n, text, loud) {
   if (R.say.material.map) R.say.material.map.dispose(); R.say.material.map = new THREE.CanvasTexture(c); R.say.material.needsUpdate = true; R.say.visible = true;
   if (Math.hypot(n.x - R.me.x, n.z - R.me.z) < 40 && Math.random() < 0.55) rSay(text, 0.8 + Math.random() * 0.8, 1.1);
 }
-function raceNpcHit(R, n, vx, vz, shot, remote) {
+export function raceNpcHit(R, n, vx, vz, shot, remote) {
   if (R.city && !remote) cityOffense(R, 'ped');
   if (!remote && shareGuest(R)) { var ni = R.npcs.indexOf(n); n.lockT = 1.2; if (ni >= 0) netSend({ t: 'rnh', i: ni, vx: Math.round(vx * 10) / 10, vz: Math.round(vz * 10) / 10, s: shot ? 1 : 0 }); } // 9.9: хост уронит его у всех
   n.st = 'fly'; n.vx = vx; n.vz = vz; n.vy = shot ? 3 : 6.5; n.spin = 0; n.t = 6; Snd.hit();
@@ -7254,12 +7255,12 @@ function raceNpcs(R, dt) {
 
 /* ---------- этап 4: люди (Quaternius) ---------- */
 /** сменить клип прохожего/бандита с плавным переходом (прошлый клип гаснет за 0,22 с) */
-function pplNpcClip(n, clip) {
+export function pplNpcClip(n, clip) {
   if (n.clip === clip) return;
   if (n.clip) { n.clip2 = n.clip; n.t2 = n.at || 0; n.w2 = 1; }
   n.clip = clip; n.at = 0;
 }
-function pplNpcAnim(n, dt, spd) {
+export function pplNpcAnim(n, dt, spd) {
   var c = n.clip, k = c === 'walk' ? Math.max(0.6, spd / 1.45) : c === 'sprint' ? Math.max(0.6, spd / 6.2) : c === 'getup' ? 1.2 : 1;
   n.at = (n.at || 0) + dt * k;
   if (n.w2 > 0) { n.w2 = Math.max(0, n.w2 - dt / 0.22); n.t2 += dt; }
@@ -8856,11 +8857,11 @@ function seasonOpen() { $('menu').classList.add('hidden'); $('season').classList
    Онлайн - тот же «Город вместе» (NV 7): друзья пешком с их оружием, выстрелы, взрывы, враги друга видны и бьются.
    Если играешь один - по городу ходят боты-игроки с никами (как будто онлайн). R.sbx - флаг режима; RACE.noSbx - старый
    «Свободный город» для старых тестов. */
-var SBX = { hud: null, ga: null, vm: null, foeMax: 14, botNicks: ['Вася_SPB', 'ЖЕКА_2104', 'Гоша228', 'Lera_neva', 'Тёма_Девятка', 'Mazhor_Ars', 'dimon_pyshki', 'Кетчуп_Гегич'] };
+export var SBX = { hud: null, ga: null, vm: null, foeMax: 14, botNicks: ['Вася_SPB', 'ЖЕКА_2104', 'Гоша228', 'Lera_neva', 'Тёма_Девятка', 'Mazhor_Ars', 'dimon_pyshki', 'Кетчуп_Гегич'] };
 var SBX_LOOT = { thug: [60, 140], bandit: [150, 320], gunner: [220, 420], cop: [0, 0], swat: [0, 0] };
 var SBX_KILL = { thug: ['ГОПНИК ОТДЫХАЕТ', 'МИНУС ГОПНИК', 'РАЙОН ЧИЩЕ'], bandit: ['БАНДИТ ВЫБЫЛ', 'В ЯБЛОЧКО', 'МИНУС СТВОЛ'], gunner: ['ПУЛЕМЁТЧИК ВСЁ', 'КАЛАШ ЗАМОЛЧАЛ'], cop: ['ППС ВЫБЫЛ - РОЗЫСК РАСТЁТ'], swat: ['ОМОН ВЫБЫЛ - РОЗЫСК РАСТЁТ'] };
 function raceSandbox() { RACE.nextMode = 'city'; raceSolo('gegich'); }
-function sbxNorm(a) { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; }
+export function sbxNorm(a) { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; }
 
 /* ---------- подготовка (один раз на сцену): звук, вид от первого лица, ракеты, HUD ---------- */
 function sbxPrepare(R) {
@@ -8872,7 +8873,7 @@ function sbxPrepare(R) {
     for (var i = 0; i < 12; i++) { var g = new THREE.Group(), b = new THREE.Mesh(rg, rm), f = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), fm); f.position.z = 0.32; g.add(b, f); g.visible = false; g.userData.dyn = true; R.scene.add(g); R.sbRk.push({ g: g, on: false }); }
   }
 }
-function sbxAudio() { if (!SBX.ga && Snd.ctx && Snd.sfx && Snd.noise) SBX.ga = new GunAudio(Snd.ctx, Snd.sfx, Snd.noise); return Snd.ok() ? SBX.ga : null; }
+export function sbxAudio() { if (!SBX.ga && Snd.ctx && Snd.sfx && Snd.noise) SBX.ga = new GunAudio(Snd.ctx, Snd.sfx, Snd.noise); return Snd.ok() ? SBX.ga : null; }
 function sbxViewModel(R) {
   if (!SBX.vm && PPL.ready) { SBX.vm = new ArmsView(pplHero('gegich')); SBX.vm.root.visible = false; if (R.ars) SBX.vm.setWeapon(R.ars.w.id); } // этап 9: руки - настоящая скелетная модель
   if (SBX.vm && SBX.vm.root.parent !== R.cam) R.cam.add(SBX.vm.root);
@@ -9052,7 +9053,7 @@ function sbxAssist(R, dir, cp, range, t0) {
   if (best && Math.hypot(best[0] - me.x, best[2] - me.z) > 0.8) dir.set(best[0] - cp.x, best[1] - cp.y, best[2] - cp.z).normalize();
 }
 /** трассировка: ближайшее из стен/земли, врагов, призраков врагов друзей, ботов, друзей, прохожих, машин */
-function sbxTrace(R, ox, oy, oz, dx, dy, dz, t0, range, skip, skipV) {
+export function sbxTrace(R, ox, oy, oz, dx, dy, dz, t0, range, skip, skipV) {
   var best = { t: range, k: 'none', o: null, head: false };
   // стены и земля: шаг 0,7 м, потом уточнение
   var prev = t0;
@@ -9078,7 +9079,7 @@ function sbxTrace(R, ox, oy, oz, dx, dy, dz, t0, range, skip, skipV) {
   return best;
 }
 /** попадание: урон, цифры, эффекты. Вернёт {dead} или null */
-function sbxApply(R, h, w, d, base, x, y, z) {
+export function sbxApply(R, h, w, d, base, x, y, z) {
   var me = R.me, src = { id: me.id }, ga = sbxAudio();
   if (h.k === 'wall') { R.fx.impact(x - d.x * 0.15, y - d.y * 0.15, z - d.z * 0.15); if (ga && Math.random() < 0.12) ga.ric(0.6); return null; }
   if (h.k === 'foe') {
@@ -9103,9 +9104,9 @@ function sbxApply(R, h, w, d, base, x, y, z) {
   return null;
 }
 function sbxNum(R, x, y, z, v, crit) { if (SBX.hud && v > 0) SBX.hud.num(x, y, z, (crit ? 'КРИТ -' : '-') + v, crit); }
-function sbxLaw(R) { return !!(R.city && R.city.W.stars > 0); }
+export function sbxLaw(R) { return !!(R.city && R.city.W.stars > 0); }
 /* после попадания во врага: розыск за полицию, награда за убитого, крики */
-function sbxAfterHit(R, f, r, w) {
+export function sbxAfterHit(R, f, r, w) {
   if (f.T.law && R.city) cityOffense(R, r.dead ? 'copkill' : 'copshot');
   if (!r.dead) return;
   f.deathClip = Math.random() < 0.5 ? 'death' : 'death2';
@@ -9163,7 +9164,7 @@ function sbxRockets(R, dt) {
     R.fx.emit('smoke', k.x, k.y, k.z, '#c8c4bc', 2, 0.6, 1.4, 0.9); if (Math.random() < 0.7) R.fx.emit('fire', k.x, k.y, k.z, '#ffb050', 1, 0.5, 0.18, 0.5);
   });
 }
-function sbxExplode(R, x, y, z, own, kk) {
+export function sbxExplode(R, x, y, z, own, kk) {
   kk = kk || 1; var me = R.me, W = WEAPONS[WIDX.rpg], rad = W.radius * Math.sqrt(kk), ga = sbxAudio(), dcam = Math.hypot(R.cam.position.x - x, R.cam.position.z - z);
   R.boom(x, Math.max(y, rwGroundH(x, z, y) + 0.3), z, 1.4 * kk);
   if (ga) ga.boom(clamp(1.2 - dcam / 160, 0.15, 1.2), 0);
@@ -9195,7 +9196,7 @@ function sbxExplode(R, x, y, z, own, kk) {
 /* ---------- прохожие разбегаются от стрельбы ---------- */
 // 10.2: рядом - сначала пригибаются (присед 0,6-1,4 с), потом бегут прочь от выстрела; дальние оглядываются и уходят;
 // кто убежал - часть звонит в полицию (стоит с телефоном)
-function sbxPanic(R, x, z, r) {
+export function sbxPanic(R, x, z, r) {
   R.npcs.forEach(function (n) {
     if (n.st !== 'walk' && n.st !== 'stand' && n.st !== 'flee') return; var dx = n.x - x, dz = n.z - z, d = Math.hypot(dx, dz); if (d > r) return;
     var a = Math.atan2(dx, dz) + (Math.random() - 0.5) * 0.7, v = 5.4 + Math.random() * 0.8, run = { st: 'flee', vx: Math.sin(a) * v, vz: Math.cos(a) * v, t: 4 + Math.random() * 3, call: Math.random() < 0.3 };
@@ -9258,7 +9259,7 @@ function sbxPedSense(R, n, dt) {
 }
 
 /* ---------- урон игроку: броня берёт 60%, смерть - больница ---------- */
-function sbxHurt(R, p, amt, why, src) {
+export function sbxHurt(R, p, amt, why, src) {
   if (!p.local || p.wasted || R.jail > 0) return;
   if (p.mv) { milHurt(R, p, amt, why); return; } // 10.3: бьют по технике
   if (p.dance) danceStop(R); // 10.1
@@ -9441,7 +9442,7 @@ function sbxBotsStart(R) {
     R.sbBots.push(b);
   }
 }
-function sbxBotHurt(R, b, dmg, by, pvx, pvz, head) {
+export function sbxBotHurt(R, b, dmg, by, pvx, pvz, head) {
   if (b.dead) return;
   var ab = Math.min(b.armor, dmg * 0.6); b.armor -= ab; dmg -= ab; b.hp -= dmg; b.showBar = 4; b.vx += pvx || 0; b.vz += pvz || 0;
   if (by === R.me) { b.angry = 15; sbxNum(R, b.x, b.y + 1.95, b.z, Math.round(dmg + ab), !!head); }
@@ -9647,730 +9648,6 @@ function sbxLand(R, p, vy) {
   p.jmp = false; p.sbEv.push({ k: 'land' }); if (!R.solo) netSend({ t: 'rsx', k: 'l' });
   if (vy < -14) sbxHurt(R, p, (-vy - 14) * 4, 'fall');
   R.shk.kick(0, -1, 0, clamp(-vy / 200, 0.01, 0.06), { f: 6, d: 10, dur: 0.35 });
-}
-
-
-/* ---------- 9.9: общий мир онлайн и место пассажира ----------
-   В открытом городе онлайн поток машин и прохожих ведёт хост (как и раньше - около всех игроков), гости его рисуют:
-   машины - маршрут по зерну ('rtf': номер маршрута, вершина, зерно, полоса, скорость) + где на маршруте и как быстро ('rtq', 2 раза в
-   секунду), прохожие - место, взгляд, состояние и клип ('rnp', ~3 раза в секунду, только рядом с гостями); сбитого гостем прохожего
-   хост роняет у себя ('rnh'), разбитая кем-то машина потока - у всех ('rtw'). Пассажир: G у машины друга - сесть рядом (поле 'ps' в 'rs'),
-   камера - за машиной друга, G/F - выйти. Хост сменился - поток ведёт новый (те же маршруты). */
-var SHARE = { qEvery: 0.5, fEvery: 5, pEvery: 0.33, near: 180, lag: 0.08 };
-var PED_ST = { walk: 1, stand: 2, flee: 3, fly: 4, down: 5, up: 6 }, PED_STN = ['off', 'walk', 'stand', 'flee', 'fly', 'down', 'up'];
-var PED_CL = ['walk', 'idle', 'sprint', 'phone', 'talk', 'look', 'impact', 'getup', 'airfall', 'knock', 'scared', 'no', 'arms', 'cheer', 'dance', 'dmac', 'dduck']; // 10.1: + зрители танцев (в конце - старые версии читают как ходьбу)
-function shareOn(R) { return !!(R && R.sbx && R.coop && !R.solo && R.list.some(function (c) { return c.remote && !c.bot; })); }
-function shareGuest(R) { return shareOn(R) && !NET.host; }
-function shareHost(R) { return shareOn(R) && !!NET.host; }
-function sharePlayers(R) { return R.list.filter(function (c) { return c === R.me || (c.remote && !c.bot); }); }
-function shareDist(R, x, z, onlyRemote) { var d = 1e9; R.list.forEach(function (c) { if ((c === R.me && !onlyRemote) || (c.remote && !c.bot)) d = Math.min(d, Math.hypot(c.x - x, c.z - z)); }); return d; }
-/* машина потока: маршрут по своему зерну - его можно передать гостям */
-function trafSeedRoute(R, T, cur, seed) { T.rseed = seed; T.rcur = cur; T.gen = ((T.gen || 0) + 1) % 1000; R.trafRoute(T, cur, seededRand(seed)); }
-function trafWreck(R, T) { if (T.wreck > 0) return; T.hp = 0; T.wreck = 14; setBurnt(T.m, true); T.m.scale.set(1.04, 0.82, 0.96); R.boom(T.x, 1, T.z, 0.6); }
-/* хост: при первом кадре общего мира - все машины на маршруты по зерну (около того места, где они сейчас) */
-function shareInitTraffic(R) {
-  var V = RW.gv, ok = R.tOk;
-  R.traffic.forEach(function (T) {
-    if (T.rseed !== undefined) return;
-    var c = RW.vgrid ? rwVertsNear(T.x, T.z, 60).filter(function (i) { return ok(i) && V[i].n.length === 2; }) : [];
-    var cur = c.length ? c[0] : (T.rcur !== undefined ? T.rcur : 0);
-    trafSeedRoute(R, T, cur, (Math.random() * 1e9) | 0); T.s0 = -T.sp * R.t; T.x = T.pts[0][0]; T.z = T.pts[0][1]; T.hx = undefined;
-  });
-}
-function shareTick(R, dt) {
-  if (!shareOn(R)) { R.shInit = false; return; }
-  if (NET.host) {
-    if (!R.shInit) { R.shInit = true; shareInitTraffic(R); R.shF = 0; }
-    R.shQ = (R.shQ || 0) - dt; R.shF = (R.shF || 0) - dt; R.shP = (R.shP || 0) - dt;
-    var full = R.shF <= 0, rf = [];
-    if (full) R.shF = SHARE.fEvery;
-    R.traffic.forEach(function (T, i) {
-      var key = (T.gen || 0) * 4 + (T.stolen ? 2 : 0) + (T.wreck > 0 ? 1 : 0); // 11: число вместо строки (каждый кадр, на каждую машину)
-      if (!full && T.shKey === key) return; T.shKey = key;
-      rf.push([i, T.gen | 0, T.rcur | 0, T.rseed | 0, T.ln | 0, Math.round(T.sp * 10), T.stolen ? 1 : 0, T.wreck > 0 ? 1 : 0]);
-    });
-    if (rf.length) { netSend({ t: 'rtf', r: rf }); R.shSent = (R.shSent || 0) + 1; }
-    if (R.shQ <= 0) {
-      R.shQ = SHARE.qEvery; var q = [];
-      R.traffic.forEach(function (T, i) { if (T.stolen || T.rseed === undefined || shareDist(R, T.x, T.z, true) > SHARE.near + 120) return; q.push([i, Math.round((T.s0 + T.sp * R.t) * 10), Math.round((T.v === undefined ? T.sp : T.v) * 10)]); });
-      if (q.length) netSend({ t: 'rtq', q: q, tm: Math.round(R.t * 100) / 100, ts: Math.round(performance.now()) }, shareRoute());
-    }
-    if (R.shP <= 0) {
-      R.shP = SHARE.pEvery; var p = [];
-      R.npcs.forEach(function (n, i) { var s = PED_ST[n.st]; if (!s || shareDist(R, n.x, n.z, true) > SHARE.near) return; var ci = PED_CL.indexOf(n.clip); p.push([i, Math.round(n.x * 10), Math.round(n.z * 10), Math.round((n.y || 0) * 10), Math.round(n.yaw * 100), s, ci < 0 ? 1 : ci]); });
-      if (p.length) netSend({ t: 'rnp', p: p }, shareRoute());
-    }
-  }
-}
-/* частые сообщения общего мира - в два общих брокера, как состояние машины (этап 6.2), если можно */
-function shareRoute() { try { var now = performance.now(), T = stateRoute(NET.mq, netPeerIds(), NET.caps, now, SVC.staleT); return T && T.length ? T : null; } catch (e) { return null; } }
-function shareNet(R, m) {
-  var t = m.t; if (t === 'rtf' || t === 'rtq' || t === 'rnp') R.shGot = (R.shGot || 0) + 1;
-  if (t === 'rtf' && !NET.host && Array.isArray(m.r)) {
-    m.r.forEach(function (a) {
-      if (!Array.isArray(a) || a.length < 8) return; var T = R.traffic[a[0]]; if (!T || !RW.gv[a[2]]) return;
-      if (T.gen !== a[1] || T.rseed !== a[3]) { T.ln = a[4] | 0; T.sp = a[5] / 10; T.rseed = a[3]; T.rcur = a[2]; T.gen = a[1]; R.trafRoute(T, a[2], seededRand(a[3])); T.snap = true; T.hx = undefined; T.ci = 0; }
-      if (a[6] && !T.stolen) { T.stolen = true; T.m.visible = false; } else if (!a[6] && T.stolen && !T.mine) { T.stolen = false; T.m.visible = true; }
-      if (a[7] && !(T.wreck > 0)) trafWreck(R, T);
-    });
-    return true;
-  }
-  if (t === 'rtq' && !NET.host && Array.isArray(m.q)) {
-    var now = performance.now();
-    // темп игрового времени хоста (на слабом устройстве ниже 20 FPS шаг режется - машины у него едут медленнее настоящих секунд)
-    if (typeof m.tm === 'number' && typeof m.ts === 'number') { var L = R.shLast; if (L && m.ts - L.ts > 200 && m.ts - L.ts < 5000) R.shRate = clamp((R.shRate || 1) * 0.7 + clamp((m.tm - L.tm) * 1000 / (m.ts - L.ts), 0.1, 1.2) * 0.3, 0.1, 1.2); R.shLast = { tm: m.tm, ts: m.ts }; }
-    m.q.forEach(function (a) { var T = Array.isArray(a) && R.traffic[a[0]]; if (!T) return; T.sNet = a[1] / 10; T.vNet = a[2] / 10; T.sAt = now; });
-    return true;
-  }
-  if (t === 'rnp' && !NET.host && Array.isArray(m.p)) {
-    var nw = performance.now();
-    m.p.forEach(function (a) {
-      var n = Array.isArray(a) && R.npcs[a[0]]; if (!n || (n.lockT || 0) > 0) return;
-      var x = a[1] / 10, z = a[2] / 10, st = PED_STN[a[5]] || 'walk', dtn = n.netAt ? (nw - n.netAt) / 1000 : 0;
-      if (n.netAt && dtn > 0.05 && dtn < 1.5 && n.nx !== undefined) { n.nvx = (x - n.nx) / dtn; n.nvz = (z - n.nz) / dtn; } else { n.nvx = n.nvz = 0; }
-      if (n.st === 'off' || !n.netAt || Math.hypot(x - n.x, z - n.z) > 6) { n.x = x; n.z = z; n.y = a[3] / 10; }
-      n.nx = x; n.nz = z; n.ny = a[3] / 10; n.nyaw = a[4] / 100; n.netAt = nw; n.st = st; n.v = n.v || null;
-      pplNpcClip(n, PED_CL[a[6]] || 'walk');
-    });
-    return true;
-  }
-  if (t === 'rnh' && NET.host) { var n2 = R.npcs[m.i]; if (n2 && (n2.st === 'walk' || n2.st === 'stand' || n2.st === 'flee') && isFinite(m.vx) && isFinite(m.vz)) raceNpcHit(R, n2, clamp(m.vx, -40, 40), clamp(m.vz, -40, 40), !!m.s, true); return true; }
-  if (t === 'rtw') { var T2 = R.traffic[m.i]; if (T2 && !(T2.wreck > 0)) trafWreck(R, T2); return true; }
-  return false;
-}
-/* гость: машины потока идут по маршрутам хоста, место на маршруте подтягивается к присланному */
-function shareGuestTraffic(R, T, dt) {
-  if (T.sAt === undefined) return T.sp;
-  var age = ((performance.now() - T.sAt) / 1000 + SHARE.lag) * (R.shRate || 1), tgt = T.sNet + T.vNet * Math.min(age, 2), cur = T.s0 + T.sp * R.t, e = tgt - cur;
-  if (T.snap || Math.abs(e) > 25) { T.s0 += e; T.snap = false; T.ci = 0; T.hx = undefined; }
-  else T.s0 += e * Math.min(1, dt * 2.5);
-  return age > 3 ? T.sp : T.vNet;
-}
-/* гость: прохожие хоста - плавно к присланному месту, клип и взгляд от хоста; сбить - у себя сразу и хосту ('rnh') */
-function shareGuestPeds(R, dt) {
-  var now = performance.now(), me = R.me;
-  R.npcs.forEach(function (n, i) {
-    if (n.lockT > 0) { n.lockT -= dt; }
-    if (n.st === 'fly' && n.lockT > 0) {
-      n.vy -= 20 * dt; n.x += n.vx * dt; n.z += n.vz * dt; n.y += n.vy * dt; var gh = rwGroundH(n.x, n.z, n.y); if (n.y <= gh) { n.y = gh; n.vx *= 0.5; n.vz *= 0.5; n.vy = -n.vy * 0.3; }
-      pplNpcAnim(n, dt, 0); return;
-    }
-    if (!n.netAt || now - n.netAt > 1500) { n.st = 'off'; return; }
-    var age = Math.min(0.8, (now - n.netAt) / 1000), tx = n.nx + (n.nvx || 0) * age, tz = n.nz + (n.nvz || 0) * age, k = Math.min(1, dt * 6);
-    var ox = n.x, oz = n.z; n.x += (tx - n.x) * k; n.z += (tz - n.z) * k;
-    var spd = dt > 0 ? Math.hypot(n.x - ox, n.z - oz) / dt : 0;
-    var dy = n.nyaw - n.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2; n.yaw += dy * Math.min(1, dt * 8);
-    n.y = n.st === 'fly' ? n.y + (n.ny - n.y) * k : rwGroundH(n.x, n.z, n.y);
-    n.fall = n.st === 'down' || n.st === 'fly' ? 1.5 : 0;
-    n.ph += spd * dt * 4;
-    // своя машина сбивает прохожего у себя сразу (хост повторит у всех)
-    if (!me.foot && !me.pass && me.wreck <= 0 && (n.st === 'walk' || n.st === 'stand' || n.st === 'flee')) {
-      var cx = n.x - me.x, cz = n.z - me.z, cs = Math.hypot(me.vx, me.vz);
-      if (cs > 4 && cx * cx + cz * cz < 3.6 && (me.y || 0) < 2) { var vx = me.vx * 0.6 + cx, vz = me.vz * 0.6 + cz; raceNpcHit(R, n, vx, vz, false); R.stat('npc', 1); }
-    }
-    pplNpcAnim(n, dt, spd);
-  });
-}
-
-/* ---------- пассажир ---------- */
-function sbxPalCar(R, maxD) { var me = R.me, best = null, bd = maxD; R.list.forEach(function (c) { if (!c.remote || c.bot || c.foot || c.pass || c.wreck > 0 || c.sunk || !c.M) return; var d = Math.hypot(c.x - me.x, c.z - me.z); if (d < bd) { bd = d; best = c; } }); return best; }
-function sbxBoard(R, c) {
-  var me = R.me; me.pass = c.id; me.vx = me.vz = 0; R.aimHeld = false; R.rmb = false; R.mouseFire = false; R.camMode = 0; R.camPos = null; if (SBX.vm) SBX.vm.root.visible = false;
-  R.camYaw = 0; R.camPitch = 0; if (R.rig) R.rig.reset();
-  document.body.classList.add('sbpass'); RA.click(); hap('light'); R.toast('СЕЛ К ' + (c.nick || 'ДРУГУ').toUpperCase() + ' · ' + (IS_TOUCH ? 'кнопка - выйти' : 'G - выйти'), '#9be564');
-}
-function sbxUnboard(R, why) {
-  var me = R.me, c = R.byId[me.pass]; me.pass = null; R.camPos = null; document.body.classList.remove('sbpass');
-  if (c) {
-    var rx = Math.cos(c.a), rz = -Math.sin(c.a), ex = c.x + rx * 2.2, ez = c.z + rz * 2.2;
-    if (rwInWater(ex, ez) || rwInBuilding(ex, ez, 0.5)) { ex = c.x - rx * 2.2; ez = c.z - rz * 2.2; }
-    me.x = ex; me.z = ez; R.footYaw = c.a;
-  }
-  me.y = rwGroundH(me.x, me.z, 2); me.vx = me.vz = 0; RA.click();
-  if (why) R.toast(why, '#aab0bc');
-}
-function sbxPassStep(R, me, dt) {
-  var c = R.byId[me.pass];
-  if (!c || !c.remote || c.foot || !R.list.includes(c) || me.wasted) { sbxUnboard(R, c && c.foot ? 'ДРУГ ВЫШЕЛ ИЗ МАШИНЫ' : null); return; }
-  if (c.wreck > 0 || c.sunk) { sbxUnboard(R, 'МАШИНА РАЗБИТА - ВЫСКОЧИЛ'); return; }
-  var rx = Math.cos(c.a), rz = -Math.sin(c.a);
-  me.x = c.x + rx * 0.4; me.z = c.z + rz * 0.4; me.y = c.y || 0; me.a = c.a; me.vx = c.vx; me.vz = c.vz; me.jmp = false; me.down = 0;
-}
-/* место пассажира в машине друга: глаза - в точку зеркально месту водителя (V.seat), тело сидит (клип посадки, последний кадр) */
-var _seatV = null;
-function sbxSeat(R, c, P, pc, dt) {
-  var h = P.hero, M = pc.M;
-  if (!P.seat) { P.seat = 1; h.setWeapon('fist'); var cl = h.clips.sitin; h.play('sitin', { fade: 0.12, hold: true, from: cl ? Math.max(0, cl.duration - 0.03) : 0 }); P.hoff = null; }
-  h.move(0, 0, 0, 0); h.aimTwist(0, 0, 0); h.update(dt);
-  if (!P.hoff || P.hoffN < 3) { h.root.position.set(0, 0, 0); h.root.rotation.set(0, 0, 0); h.update(0); h.root.updateMatrixWorld(true); P.hoff = h.bones.Head.getWorldPosition(new THREE.Vector3()); P.hoffN = (P.hoffN || 0) + 1; }
-  var S = M.V && M.V.seat ? M.V.seat : [-0.36, 0.95, 0.15]; if (!_seatV) _seatV = new THREE.Vector3();
-  M.root.updateMatrixWorld(true); _seatV.set(-S[0], S[1], S[2]); (M.body || M.root).localToWorld(_seatV);
-  var a = pc.a, ca = Math.cos(a), sa = Math.sin(a), hx = P.hoff.x * ca + P.hoff.z * sa, hz = -P.hoff.x * sa + P.hoff.z * ca;
-  h.root.rotation.set(0, a, 0); h.root.position.set(_seatV.x - hx, _seatV.y - P.hoff.y - 0.1, _seatV.z - hz);
-  P.root.visible = !(c === R.me && R.camMode === 2) && M.root.visible !== false;
-}
-
-
-/* ---------- этап 10.1: танцы (эмоции как в Fortnite) - колесо B / «ТАНЕЦ», песня, зрители, боты подхватывают ---------- */
-var DNC = { wheel: null, mus: null, urls: {} }, DANCE_SET = {};
-function danceWheel(R) {
-  if (!R.active || !R.sbx) return;
-  if (!DNC.wheel) DNC.wheel = new DanceWheel(function (i) { if (RACE.active && RACE.sbx) danceStart(RACE, i); });
-  if (!DNC.wheel.open && (!R.me.foot || R.me.pass || R.me.mv)) { R.toast('ТАНЦЕВАТЬ - ТОЛЬКО ПЕШКОМ', '#ff7a1a'); return; }
-  DNC.wheel.toggle();
-  if (DNC.wheel.open && Snd.ok()) danceMusic(); // заранее: пока выбираешь, песни начинают грузиться
-}
-function danceMusic() {
-  if (!DNC.mus && Snd.ctx && Snd.uMusic) DNC.mus = new DanceMusic(Snd.ctx, Snd.uMusic, DNC.urls, SONG_LOOP);
-  return DNC.mus;
-}
-function danceStart(R, i) {
-  var me = R.me, d = DANCES[i]; if (!d) return;
-  if (!me.foot || me.pass || me.mv || me.wasted || me.down > 0 || me.jmp || R.jail > 0 || me.door > 0) { R.toast('ТАНЦЕВАТЬ - ТОЛЬКО ПЕШКОМ', '#ff7a1a'); return; }
-  if (R.camMode === 2) { R.camMode = 0; R.camPos = null; if (R.frig) R.frig.reset(); }
-  var first = !me.dance;
-  me.dance = d.id; me.danceT = 0; me.vx = me.vz = 0; R.rmb = false; R.mouseFire = false;
-  if (first) me.a = R.footYaw + Math.PI; // лицом к камере
-  document.body.classList.add('dancing');
-  var m = danceMusic(); if (m) m.load(d.song);
-  R.toast(d.icon + ' ' + d.name + ' · ' + pick(DANCE_TOASTS), '#ff5fd2');
-  R.sbDances = (R.sbDances || 0) + 1; hap('light');
-}
-function danceStop(R) {
-  var me = R.me; if (!me || !me.dance) return;
-  me.dance = null; document.body.classList.remove('dancing');
-}
-/** герой (я, друг): танцевальный клип по c.dance; true - танцует (руки без оружия, без прицела) */
-function danceHero(R, c, P) {
-  var h = P.hero, want = c.foot && c.dance && !c.wasted && !(c.down > 0) && !c.pass && P.rider.mode === 'foot' ? c.dance : null;
-  if (want) { if (h.fullName !== want || h.fullOut) h.play(want, { fade: 0.35 }); P.danced = 1; return true; }
-  if (P.danced) { P.danced = 0; if (DANCE_SET[h.fullName] && !h.fullOut) h.release(0.3); }
-  return false;
-}
-/** прохожий рядом с танцором: снимает на телефон, хлопает, подтанцовывает или в ужасе */
-function danceWatch(R, n, D, dt) {
-  for (var k = 0; k < D.length; k++) {
-    var c = D[k], dx = c.x - n.x, dz = c.z - n.z, d = Math.hypot(dx, dz);
-    if (Math.random() < watchChance(d, dt)) {
-      n.st = 'stand'; n.t = 6 + Math.random() * 9; n.yaw = Math.atan2(-dx, -dz);
-      pplNpcClip(n, d < 5 && Math.random() < 0.3 ? 'scared' : pick(WATCH_CLIPS));
-      if (n.sayCd <= 0 && Math.random() < 0.35) { n.sayCd = 12; raceNpcSay(R, n, pick(WATCH_LINES)); }
-      return true;
-    }
-  }
-  return false;
-}
-/** боты-игроки: подхватывают мой танец, иногда танцуют сами; бой важнее */
-function danceBot(R, b, dt, fight) {
-  var me = R.me, h = b.h;
-  if (b.dance) {
-    b.danceT -= dt;
-    if (fight || b.danceT <= 0 || (b.jy !== undefined && b.jy !== false)) { b.dance = null; if (DANCE_SET[h.fullName] && !h.fullOut) h.release(0.3); return false; }
-    if (h.fullName !== b.dance || h.fullOut) h.play(b.dance, { fade: 0.35 });
-    b.vx = b.vz = 0;
-    if (Math.hypot(me.x - b.x, me.z - b.z) < 40) b.a += sbxNorm(Math.atan2(-(me.x - b.x), -(me.z - b.z)) - b.a) * Math.min(1, dt * 3);
-    return true;
-  }
-  if (fight) return false;
-  var dm = Math.hypot(me.x - b.x, me.z - b.z);
-  if ((me.dance && dm < 35 && Math.random() < dt * 0.5) || Math.random() < dt * 0.002) {
-    b.dance = me.dance && Math.random() < 0.5 ? me.dance : pick(DANCES).id; b.danceT = 7 + Math.random() * 9;
-    if (dm < 70) R.toast(b.nick + ' ' + pick(['ПОДХВАТЫВАЕТ', 'ТОЖЕ УМЕЕТ', 'ВРЫВАЕТСЯ В ТАНЕЦ', 'НЕ ВЫДЕРЖАЛ']), '#ff5fd2');
-    return true;
-  }
-  return false;
-}
-/** кадр: свой танец, песня (своя - громко, друг или бот рядом - тише и в панораме), приглушение фона */
-function danceTick(R, dt) {
-  var me = R.me, key = null, vol = 0, pan = 0;
-  if (me.dance) { me.danceT = (me.danceT || 0) + dt; var dd = DANCES[danceIdx(me.dance)]; if (dd) { key = dd.song; vol = 1; } }
-  else {
-    var best = 32, who = null, cp = R.cam.position;
-    R.list.forEach(function (c) { if (c === me || !c.foot || !c.dance) return; var d = Math.hypot(c.x - cp.x, c.z - cp.z); if (d < best) { best = d; who = c; } });
-    (R.sbBots || []).forEach(function (b) { if (!b.dance || b.dead) return; var d = Math.hypot(b.x - cp.x, b.z - cp.z); if (d < best) { best = d; who = b; } });
-    if (who) {
-      var w = DANCES[danceIdx(who.dance)]; key = w ? w.song : null; vol = clamp(1 - best / 32, 0, 1) * 0.75;
-      _dnV.set(1, 0, 0).applyQuaternion(R.cam.quaternion); var dx = who.x - cp.x, dz = who.z - cp.z, l = Math.hypot(dx, dz) || 1; pan = clamp((dx * _dnV.x + dz * _dnV.z) / l, -1, 1) * 0.7;
-    }
-  }
-  R.dnK = (R.dnK || 0) + ((key ? vol : 0) - (R.dnK || 0)) * Math.min(1, dt * 2.5);
-  if (Snd.ok() && (key || DNC.mus)) { var m = danceMusic(); if (m) m.update(key, vol * 0.9, pan); }
-}
-
-
-/* ---------- этап 10.3-10.4, переделка 12: военная техника - танки, вертолёты, штурмовики ----------
- * по нескольку на город (места - milSpots: открытые площади и прямые проспекты-«полосы», считаются по карте одинаково у всех).
- * Места в технике (MIL_SEATS): 0 - водитель/пилот (ведёт и стреляет основным), 1+ - стрелки со своими турелями (друзья онлайн или боты).
- * Сел (G) - me.mv = id, me.mseat = место; пешеход остаётся «пешком» (me.foot), но шаг, камера, оружие, звук - свои.
- * Физика - vehicles/milphys.js; модели - vehicles/mil.js (свой материал milmat.js). Друзьям: водитель - поле mv в 'rs' (+ hp),
- * стрелок - поле ms [id, место, поворот, наклон]; урон по технике у стрелка - водителю ('rmh'); вылез/взорвал - 'rmv'. */
-var MIL_N = { tank: 5, heli: 4, plane: 3 };
-var MIL_FIX = [ // знаковые места первыми: танк на Дворцовой, вертолёт на Марсовом поле, штурмовик на Невском (1,4 км без домов)
-  { kind: 'tank', ll: [59.93862, 30.31690], a: -2.0 },
-  { kind: 'heli', ll: [59.94430, 30.33280], a: 0.4 },
-  { kind: 'plane', xz: [-1318, 825], dir: [0.971, 0.238] },
-];
-var MIL_ENG = {
-  tank: { cyl: 12, idle: 600, red: 2300, body: 60, k0: 2, bright: 0.5, rough: 0.5, half: 0.6, noise: 0.7, pops: 0, diesel: 1, turbo: 0.8 },
-  heli: { cyl: 2, idle: 330, red: 820, body: 50, k0: 2, bright: 0.55, rough: 0.15, half: 0.2, noise: 0.9, pops: 0, turbo: 1 },
-  plane: { cyl: 16, idle: 2600, red: 9500, body: 300, k0: 6, bright: 1.4, rough: 0.05, half: 0.05, noise: 1, pops: 0, turbo: 1 },
-};
-// оружие места: [ЛКМ, ПКМ]; sh - снаряд (скорость, сила взрыва), hs - очередь (урон, дальность, разброс), salvo/rest - залп и пауза,
-// guide - ракета доворачивает на прицел стрелка, grav - тяжесть снаряда (гранаты, бомбы), from - точки пуска модели (pods/rails/bombs)
-var MIL_SEATS = {
-  tank: [
-    { n: 'КОМАНДИР', w: [{ n: 'ПУШКА', cd: 2.3, sh: [150, 1.8] }, { n: 'ПУЛЕМЁТ', cd: 0.09, hs: [24, 280, 0.012] }] },
-    { n: 'ПУЛЕМЁТЧИК', m: 1, pl: [-0.3, 0.95], cam: [7.5, 2.8], w: [{ n: '«КОРД»', cd: 0.075, hs: [30, 330, 0.011] }, { n: '«КОРД»', cd: 0.075, hs: [30, 330, 0.011] }] },
-    { n: 'ГРАНАТОМЁТЧИК', m: 2, pl: [-0.35, 0.75], cam: [7.5, 2.8], w: [{ n: 'АГС-30', cd: 0.3, sh: [75, 0.75], grav: 5 }, { n: 'АГС-30', cd: 0.3, sh: [75, 0.75], grav: 5 }] },
-  ],
-  heli: [
-    { n: 'ПИЛОТ', w: [{ n: 'РАКЕТЫ', cd: 0.2, sh: [95, 1.15], salvo: 8, rest: 3.2, from: 'pods' }, { n: 'ПУШКА', cd: 0.08, hs: [32, 330, 0.014] }] },
-    { n: 'ОПЕРАТОР', m: 1, yl: [-1.4, 1.4], pl: [-1.2, 0.25], cam: [14, 3.5], w: [{ n: 'ЯКБ-12,7', cd: 0.045, hs: [26, 380, 0.016] }, { n: 'ПТУР «ШТУРМ»', cd: 3.5, sh: [80, 2.4], guide: 1.8 }] },
-    { n: 'БОРТСТРЕЛОК СЛЕВА', m: 2, yl: [-1.25, 1.25], pl: [-1.25, 0.35], cam: [12, 2.5], w: [{ n: 'ПКТ', cd: 0.07, hs: [22, 300, 0.015] }, { n: 'ПКТ', cd: 0.07, hs: [22, 300, 0.015] }] },
-    { n: 'БОРТСТРЕЛОК СПРАВА', m: 3, yl: [-1.25, 1.25], pl: [-1.25, 0.35], cam: [12, 2.5], w: [{ n: 'ПКТ', cd: 0.07, hs: [22, 300, 0.015] }, { n: 'ПКТ', cd: 0.07, hs: [22, 300, 0.015] }] },
-  ],
-  plane: [
-    { n: 'ПИЛОТ', w: [{ n: 'ПУШКА', cd: 0.055, hs: [30, 400, 0.01] }, { n: 'РАКЕТЫ', cd: 0.18, sh: [120, 1.2], salvo: 8, rest: 3.2, from: 'pods' }] },
-    { n: 'ШТУРМАН-ОПЕРАТОР', m: 0, cam: [24, 5], w: [{ n: 'РАКЕТЫ Х-25', cd: 2.4, sh: [115, 2.0], guide: 2.2, from: 'rails' }, { n: 'БОМБЫ ФАБ-250', cd: 1.1, sh: [0, 2.6], bomb: 1, grav: 9.8, from: 'bombs' }] },
-  ],
-};
-// круги столкновений: [вперёд, вбок, радиус, низ, верх] (м от центра модели) - машины не проезжают сквозь технику
-var MIL_COL = {
-  tank: [[2.5, 0, 1.85, 0, 2.3], [0.8, 0, 1.85, 0, 2.3], [-0.85, 0, 1.85, 0, 2.3], [-2.5, 0, 1.85, 0, 2.3]],
-  heli: [[6.6, 0, 0.9, 0.3, 2.4], [4.6, 0, 1.15, 0, 2.8], [2.4, 0, 1.25, 0, 3.4], [0.3, 0, 1.25, 0, 3.4], [-1.6, 0, 1.2, 0.2, 3.4], [0.2, -2.4, 0.75, 0.6, 1.9], [0.2, 2.4, 0.75, 0.6, 1.9]],
-  plane: [[6.6, 0, 0.6, 0.9, 2.8], [4.0, 0, 0.9, 0.5, 3.0], [1.5, 0, 1.6, 0, 3.2], [-1.2, 0, 1.7, 0, 3.2], [-4.0, 0, 1.4, 1.0, 3.2], [1.8, -2.5, 0.5, 1.0, 2.1], [1.8, 2.5, 0.5, 1.0, 2.1], [1.6, -4.4, 0.5, 1.0, 2.1], [1.6, 4.4, 0.5, 1.0, 2.1]],
-};
-var MIL_REACH = { tank: 6.5, heli: 8, plane: 9 }, MIL_DIST = { tank: [11, 3.4], heli: [19, 5], plane: [22, 4.5] };
-var MIL_LTR = { tank: 'Т', heli: 'В', plane: 'С' };
-function milXZ(ll) { return [(ll[1] - 30.34082) * 111320 * Math.cos(59.94396 * Math.PI / 180), -(ll[0] - 59.94396) * 110574]; }
-var MILMM = null;
-function milMats0() { return MILMM || (MILMM = milMats(PBR, CM)); }
-function milMesh(kind, seed) { return milModel(kind, milMats0(), seed || 0); }
-/** свободно ли место радиуса r: не дом, не вода, земля ровная (без платформ и ступеней) */
-function milOpen(x, z, r, n) {
-  var y0 = rwBaseY(x, z); if (rwInWater(x, z)) return false;
-  for (var k = 0; k < (n || 10); k++) { var a = k * Math.PI * 2 / (n || 10), px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
-    if (rwInWater(px, pz) || rwInBuilding(px, pz, y0 + 1.2) || Math.abs(rwGroundH(px, pz, y0 + 3) - y0) > 0.45) return false; }
-  return true;
-}
-function milFree(x, z, r) {
-  for (var i = 0; i < 60; i++) { var a = i * 2.4, d = i * 1.6, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; if (milOpen(px, pz, r, 8) && milOpen(px, pz, r * 0.5, 6)) return [px, pz]; }
-  return [x, z];
-}
-/** деревья рядом (вертолёту винт) */
-function milTrees(R, x, z, r) {
-  if (!R.pgrid || !R.props) return false; var gx = Math.floor(x / 16), gz = Math.floor(z / 16), w = Math.ceil(r / 16);
-  for (var a = gx - w; a <= gx + w; a++) for (var b = gz - w; b <= gz + w; b++) { var L = R.pgrid[a + ',' + b]; if (L) for (var q = 0; q < L.length; q++) { var P = R.props[L[q]], D = R.propK[P.k].D; if ((D.id === 'tree' || D.r > 0.5) && Math.hypot(P.hx - x, P.hz - z) < r) return true; } }
-  return false;
-}
-/** места техники по карте: знаковые + открытые площади (танки, вертолёты) + прямые проспекты-полосы (самолёты). Одинаково у всех (зависит только от карты). */
-function milSpots(R) {
-  if (RW.milSpots) return RW.milSpots;
-  var out = [], t0 = performance.now();
-  MIL_FIX.forEach(function (S) {
-    var p = S.xz ? S.xz.slice() : milXZ(S.ll), a = S.dir ? Math.atan2(-S.dir[0], -S.dir[1]) : S.a;
-    if (S.kind !== 'plane') p = milFree(p[0], p[1], S.kind === 'tank' ? 4.2 : 9);
-    out.push({ kind: S.kind, x: p[0], z: p[1], a: a });
-  });
-  var far = function (x, z, kind, dk, da) { for (var i = 0; i < out.length; i++) { var o = out[i], d = Math.hypot(o.x - x, o.z - z); if (d < da || (o.kind === kind && d < dk)) return false; } return true; };
-  // открытые места: сетка 30 м, «простор» - какой радиус свободен
-  var C = [], RM = 1720;
-  for (var gx = -RM; gx <= RM; gx += 30) for (var gz = -RM; gz <= RM; gz += 30) {
-    if (gx * gx + gz * gz > RM * RM) continue; var x = gx + (hash(gx, gz) - 0.5) * 12, z = gz + (hash(gz, gx) - 0.5) * 12;
-    if (!milOpen(x, z, 4.5, 8)) continue; var r = 4.5; for (var rr = 7; rr <= 22; rr += 5) { if (milOpen(x, z, rr, 14)) r = rr; else break; }
-    C.push({ x: x, z: z, r: r });
-  }
-  // разнести по городу: каждый следующий - самый далёкий от уже поставленных (одинаково у всех - порядок кандидатов задан сеткой)
-  var minD = function (x, z) { var m = 1e9; for (var i = 0; i < out.length; i++) m = Math.min(m, Math.hypot(out[i].x - x, out[i].z - z)); return m; };
-  var pickFar = function (list, kind, n, mk) { for (var k = 0; k < n; k++) { var best = null, bd = 0; for (var i = 0; i < list.length; i++) { var c = list[i], d = minD(c.x, c.z); if (d > bd) { bd = d; best = c; } } if (!best || bd < 250) return; out.push(mk(best)); } };
-  var offRoad = function (x, z, r) { if (!RW.spb || spbOnRoad(RW, x, z)) return !RW.spb; for (var k = 0; k < 8; k++) { var a = k * Math.PI / 4; if (spbOnRoad(RW, x + Math.cos(a) * r, z + Math.sin(a) * r)) return false; } return true; }; // площади и дворы, не проезжая часть
-  pickFar(C.filter(function (c) { return c.r >= 17 && c.x * c.x + c.z * c.z < 1550 * 1550 && offRoad(c.x, c.z, 9) && !milTrees(R, c.x, c.z, 11); }), 'heli', MIL_N.heli - 1, function (c) { return { kind: 'heli', x: c.x, z: c.z, a: hash(c.x, 3) * 6.28 }; });
-  pickFar(C.filter(function (c) { return c.r >= 7 && c.x * c.x + c.z * c.z < 1550 * 1550 && offRoad(c.x, c.z, 4); }), 'tank', MIL_N.tank - 1, function (c) { return { kind: 'tank', x: c.x, z: c.z, a: hash(c.z, 5) * 6.28 }; });
-  // полосы для штурмовиков: от открытой точки по 24 направлениям - сколько метров без домов и воды полосой ±7,5 м
-  var best = [];
-  C.forEach(function (c) {
-    if (c.r < 7 || c.x * c.x + c.z * c.z > 1600 * 1600) return; var bestA = null;
-    for (var k = 0; k < 24; k++) {
-      var a = k / 24 * Math.PI * 2, fx = -Math.sin(a), fz = -Math.cos(a), rx = Math.cos(a), rz = -Math.sin(a), y0 = rwBaseY(c.x, c.z) + 3, d = 0;
-      for (d = 10; d <= 700; d += 10) { var px = c.x + fx * d, pz = c.z + fz * d, ok = !rwInWater(px, pz); for (var o = -7.5; o <= 7.5 && ok; o += 7.5) if (rwInBuilding(px + rx * o, pz + rz * o, y0)) ok = false; if (!ok) break; }
-      if (d >= 450 && (!bestA || d > bestA.d)) bestA = { x: c.x, z: c.z, a: a, d: d };
-    }
-    if (bestA) best.push(bestA);
-  });
-  pickFar(best, 'plane', MIL_N.plane - 1, function (b) { return { kind: 'plane', x: b.x, z: b.z, a: b.a, run: b.d }; });
-  var n = { tank: 0, heli: 0, plane: 0 };
-  out.forEach(function (o) { n[o.kind]++; o.id = o.kind + (n[o.kind] > 1 ? n[o.kind] : ''); });
-  RW.milSpots = out; RW.milSpotsMs = Math.round(performance.now() - t0);
-  return out;
-}
-function milReset(R, V) {
-  var S = V.spot;
-  V.st = milState(V.kind, S.x, rwGroundH(S.x, S.z, rwBaseY(S.x, S.z) + 1), S.z, S.a);
-  V.dead = 0; V.by = null; V.remoteBy = null; V.idleT = 0; V.stolen = false; V.cd = [0, 0]; V.salvo = 0; V.rest = 0; V.pod = 0; V.home = [S.x, S.z];
-  V.mt = {}; V.mcd = {}; V.crew = {}; V.m.root.visible = true; V.trk0 = null;
-}
-function milInit(R) {
-  milStop(R);
-  R.mil = []; R.milById = {}; MILC.length = 0;
-  milSpots(R).forEach(function (S, i) {
-    var V = { id: S.id, kind: S.kind, spot: S, m: milMesh(S.kind, i * 1.7 + 0.3), rotA: 0, tailA: 0, col: [] };
-    (MIL_COL[S.kind] || []).forEach(function () { var c = { x: 0, z: 0, r: 1, h: 2, y0: 0, mil: V }; V.col.push(c); MILC.push(c); R.dyn.push(c); });
-    R.scene.add(V.m.root); milReset(R, V); R.mil.push(V); R.milById[V.id] = V;
-  });
-  if (!$('milHud')) { var h = document.createElement('div'); h.id = 'milHud'; h.className = 'pp'; h.innerHTML = '<b class="n"></b><span class="mlbar"><i></i></span><span class="s mono"></span><span class="w"></span><span class="c"></span>'; (document.querySelector('#rHud .sc') || document.body).appendChild(h); }
-}
-function milStop(R) {
-  (R.mil || []).forEach(function (V) { R.scene && R.scene.remove(V.m.root); (V.col || []).forEach(function (c) { var k = R.dyn ? R.dyn.indexOf(c) : -1; if (k >= 0) R.dyn.splice(k, 1); }); });
-  R.mil = []; R.milById = {}; R.milNear = null; MILC.length = 0;
-  if (R.me) { R.me.mv = null; R.me.mseat = 0; } document.body.classList.remove('milon');
-  (R.sbBots || []).forEach(function (b) { if (b.mv) { b.mv = null; if (b.h) b.h.root.visible = true; } });
-}
-function milWorld(kind) {
-  if (kind === 'tank') return { ground: function (x, z, y) { return rwGroundH(x, z, y); },
-    block: function (x, z, y, r) { if (rwInWater(x, z)) return true; for (var k = 0; k < 6; k++) { var a = k * Math.PI / 3; if (rwInBuilding(x + Math.cos(a) * r * 0.85, z + Math.sin(a) * r * 0.85, y + 1.2)) return true; } return false; } };
-  return { ground: function (x, z, y) { return rwGroundH(x, z, y); }, block: function (x, z, y, r) { return !!rwInBuilding(x, z, y + 0.5) || !!rwInBuilding(x + r, z, y + 1) || !!rwInBuilding(x - r, z, y + 1) || !!rwInBuilding(x, z + r, y + 1) || !!rwInBuilding(x, z - r, y + 1); },
-    water: function (x, z) { return rwInWater(x, z); } };
-}
-/** кто где сидит: [место] = id (водитель - V.by/V.remoteBy, стрелки - я, друзья по полю ms, боты) */
-function milOcc(R, V) {
-  var occ = [V.by || V.remoteBy || null], me = R.me;
-  if (me.mv === V.id && me.mseat > 0) occ[me.mseat] = me.id;
-  R.list.forEach(function (c) { if (c.remote && Array.isArray(c.ms) && c.ms[0] === V.id) { var s = c.ms[1] | 0; if (s > 0 && !occ[s]) occ[s] = c.id; } });
-  (R.sbBots || []).forEach(function (b) { if (b.mv && b.mv.V === V && !occ[b.mv.s]) occ[b.mv.s] = b.id; });
-  return occ;
-}
-function milFreeSeat(R, V, from) { var occ = milOcc(R, V), S = MIL_SEATS[V.kind]; for (var i = from || 0; i < S.length; i++) if (!occ[i]) return i; return -1; }
-function milNearest(R) {
-  var me = R.me, best = null, bd = 1e9;
-  (R.mil || []).forEach(function (V) { if (V.dead > 0) return; var d = Math.hypot(V.st.x - me.x, V.st.z - me.z); if (d < MIL_REACH[V.kind] && d < bd && me.y < V.st.y + 3.5 && milFreeSeat(R, V) >= 0) { bd = d; best = V; } });
-  return best;
-}
-function milHint(R, V, seat) {
-  var S = MIL_SEATS[V.kind][seat], k = V.kind;
-  if (seat > 0) return IS_TOUCH ? 'экран - прицел · ОГОНЬ - ' + S.w[0].n + (S.w[1].n !== S.w[0].n ? ' · ЦЕЛЬ - ' + S.w[1].n : '') : 'мышь - прицел · ЛКМ - ' + S.w[0].n + (S.w[1].n !== S.w[0].n ? ' · ПКМ - ' + S.w[1].n : '') + ' · 1-' + MIL_SEATS[k].length + ' - место · G - вылезти';
-  return IS_TOUCH ? (k === 'tank' ? 'джойстик - ход, экран - башня, ОГОНЬ - пушка, ЦЕЛЬ - пулемёт' : k === 'heli' ? 'ПРЫЖОК - вверх, нитро - вниз, джойстик - наклон, экран - курс' : 'джойстик вверх - газ, экран - куда лететь, ОГОНЬ - пушка, ЦЕЛЬ - ракеты')
-    : (k === 'tank' ? 'W/S - ход · A/D - разворот · мышь - башня · ЛКМ - пушка · ПКМ - пулемёт · 1-3 - место · G - вылезти' : k === 'heli' ? 'пробел - вверх · Shift - вниз · W/S - вперёд-назад · A/D - вбок · мышь - курс · ЛКМ - ракеты · ПКМ - пушка · 1-4 - место' : 'W - газ · S - тормоз · мышь - куда лететь · A/D - крен · ЛКМ - пушка · ПКМ - ракеты · взлёт от 130 км/ч · 2 - штурман');
-}
-function milEnter(R, V, seat) {
-  var me = R.me, s = V.st; if (me.dance) danceStop(R);
-  if (seat === undefined) seat = milFreeSeat(R, V); if (seat < 0) { R.toast('МЕСТ НЕТ', '#aab0bc'); return; }
-  me.mv = V.id; me.mseat = seat; if (seat === 0) { V.by = me.id; V.remoteBy = null; } V.idleT = 0; me.vx = me.vz = 0; me.down = 0; R.camMode = 0; R.camPos = null; R.aimHeld = false; R.rmb = false; R.mouseFire = false;
-  R.footYaw = s.a; R.footPitch = V.kind === 'plane' && !seat ? 0.04 : -0.16; V.aimT = 0; V.aim = null; R.milCam = null; R.milD = undefined;
-  document.body.classList.add('milon'); if (SBX.vm) SBX.vm.root.visible = false; RA.click(); hap('medium');
-  R.toast(MIL[V.kind].n + ' · ' + MIL_SEATS[V.kind][seat].n, '#9be564', 'b');
-  milHint(R, V, seat).split(/ · |, /).reduce(function (a, w) { var l = a[a.length - 1]; if (l && (l + ' · ' + w).length <= 44) a[a.length - 1] = l + ' · ' + w; else a.push(w); return a; }, []).forEach(function (l) { R.toast(l, '#d6d9e0'); });
-  V.stolen = true; // 12: угон техники розыска не даёт (полицию зовут только взрыв машины и убийство)
-  if (seat === 0) { R.sbMil = (R.sbMil || 0) + 1; R.stat('steal', 1); }
-}
-/** пересесть на место n (1-4); с места пилота в воздухе - нельзя */
-function milSeat(R, n) {
-  var me = R.me, V = R.milById && R.milById[me.mv]; if (!V) return false;
-  var S = MIL_SEATS[V.kind]; if (n < 0 || n >= S.length || n === me.mseat) return true;
-  if (milOcc(R, V)[n]) { R.toast('МЕСТО ЗАНЯТО', '#aab0bc'); return true; }
-  if (me.mseat === 0 && V.kind !== 'tank' && !V.st.ground) { R.toast('В ВОЗДУХЕ ПИЛОТА НЕ БРОСИШЬ', '#ff7a1a'); return true; }
-  if (me.mseat === 0) { V.by = null; V.st.vF = 0; }
-  if (n === 0) { if (V.remoteBy) { R.toast('МЕСТО ЗАНЯТО', '#aab0bc'); return true; } V.by = me.id; }
-  me.mseat = n; R.milCam = null; R.milD = undefined; V.aimT = 0; RA.click();
-  R.toast(MIL_SEATS[V.kind][n].n, '#9be564', 'b'); return true;
-}
-/** вылезти; force - без проверки (разбился, сменился режим) */
-function milExit(R, force) {
-  var me = R.me, V = R.milById && R.milById[me.mv]; if (!V) { me.mv = null; me.mseat = 0; document.body.classList.remove('milon'); return; }
-  var s = V.st;
-  if (!force) {
-    if (V.kind === 'tank' ? Math.abs(s.vF || 0) > 3 || (s.sp || 0) > 3 : (!s.ground || Math.hypot(s.vx, s.vz) > 4)) { R.toast(V.kind === 'tank' ? 'СНАЧАЛА ОСТАНОВИСЬ' : 'СНАЧАЛА ПРИЗЕМЛИСЬ', '#aab0bc'); return; }
-  }
-  var seat = me.mseat || 0, side = (V.kind === 'tank' ? 2.9 : V.kind === 'heli' ? 3.2 : 4.4) * (seat % 2 ? 1 : -1), rx = Math.cos(s.a), rz = -Math.sin(s.a), ex = s.x - rx * side, ez = s.z - rz * side;
-  if (rwInWater(ex, ez) || rwInBuilding(ex, ez, s.y + 0.5)) { ex = s.x + rx * side; ez = s.z + rz * side; }
-  if (rwInWater(ex, ez) || rwInBuilding(ex, ez, s.y + 0.5)) { ex = s.x; ez = s.z; }
-  if (seat === 0) V.by = null;
-  me.mv = null; me.mseat = 0; V.idleT = 0; me.x = ex; me.z = ez; me.y = rwGroundH(ex, ez, s.y + 1.5); me.vx = me.vz = 0; me.vy = 0; me.jmp = false; me.a = s.a;
-  if (!force && seat === 0) { s.vx = s.vz = s.vy = 0; s.vF = 0; s.w = 0; }
-  R.footYaw = s.a; R.footPitch = -0.05; R.camPos = null; R.milCam = null; if (R.frig) R.frig.reset();
-  document.body.classList.remove('milon'); RA.click();
-  (R.sbBots || []).forEach(function (b) { if (b.mv && b.mv.V === V) milBotOut(R, b); }); // боты-стрелки вылезают с тобой
-  if (!R.solo && seat === 0) netSend({ t: 'rmv', i: V.id, p: [Math.round(s.x * 10) / 10, Math.round(s.y * 10) / 10, Math.round(s.z * 10) / 10, Math.round(s.a * 100) / 100] });
-}
-/* шаг: вместо raceFootStep, когда me.mv */
-function milStep(R, me, inp, dt) {
-  var V = R.milById && R.milById[me.mv]; if (!V || V.dead > 0) { milExit(R, true); return; }
-  var s = V.st;
-  if ((me.mseat || 0) > 0) { me.x = s.x; me.z = s.z; me.y = s.y; me.a = s.a; me.vx = s.vx || 0; me.vz = s.vz || 0; me.vy = 0; me.vF = s.sp || 0; me.jmp = false; me.down = 0; me.sprint = false; return; } // стрелок едет с техникой
-  var W = V.W || (V.W = milWorld(V.kind)), lock = me.wasted || R.jail > 0 || R.frozen || R.ended;
-  var mi = { mz: lock ? 0 : inp.mz || 0, mx: lock ? 0 : inp.mx || 0, up: !lock && inp.jump ? 1 : 0, down: !lock && inp.nitro ? 1 : 0, yaw: R.footYaw, pitch: R.footPitch };
-  var x0 = s.x, z0 = s.z, a0 = s.a;
-  if (V.kind === 'tank') { mi.yaw = V.aimYaw === undefined ? R.footYaw : V.aimYaw; mi.pitch = V.aimPit || 0; tankStep(s, mi, dt, W); if (s.hit) { s.hit = 0; if (Math.abs(s.vF) > 4) R.shk.kick(0, 0.3, 0, 0.05, { f: 6, d: 10, dur: 0.4 }); } milCrush(R, V); }
-  else if (V.kind === 'heli') { heliStep(s, mi, dt, W); if (s.hit) { s.hit = 0; milHurt(R, me, 30, 'wall'); } if (s.rpm > 0.5 && s.alt < 4) milCrush(R, V); }
-  else { planeStep(s, mi, dt, W); if (s.ground && s.sp > 3) milCrush(R, V); }
-  if (s.crash) { milDestroy(R, V, true, s.crash); return; }
-  me.x = s.x; me.z = s.z; me.y = s.y; me.a = s.a; me.vx = s.vx; me.vz = s.vz; me.vy = 0; me.vF = s.sp; me.jmp = false; me.down = 0; me.sprint = false;
-}
-/** гусеницы и катки: сколько проехала каждая сторона (ход + разворот) */
-function milTracks(V, dt) {
-  if (V.kind !== 'tank' || !V.m.wheels.length) return;
-  var s = V.st, p = V.trk0 || (V.trk0 = [s.x, s.z, s.a]), dx = s.x - p[0], dz = s.z - p[1], fw = dx * -Math.sin(s.a) + dz * -Math.cos(s.a), da = sbxNorm(s.a - p[2]);
-  p[0] = s.x; p[1] = s.z; p[2] = s.a; if (Math.abs(fw) > 20) return;
-  var turn = da * 1.37; milWheels(V.m, fw - turn, fw + turn);
-}
-/** танк давит машины, людей, мелочь; самолёт на разбеге и вертолёт у земли - тоже */
-function milCrush(R, V) {
-  var s = V.st, me = R.me, sp = Math.hypot(s.vx, s.vz); if (sp < 1.2) return;
-  var r = V.kind === 'tank' ? 3.6 : V.kind === 'heli' ? 5 : 6.5, ux = s.vx / sp, uz = s.vz / sp;
-  R.traffic.forEach(function (T) { if (T.stolen || T.wreck > 0) return; if (Math.hypot(T.x - s.x, T.z - s.z) < r + 1.2) { R.trafficHit(T, 999, me); RA.boom && RA.crash && RA.crash(0.6); R.shk.kick(ux, 0.4, uz, 0.05, { f: 5, d: 9, dur: 0.4 }); } });
-  R.parkedCars.forEach(function (P) { if (!P.taken && !P.crushed && Math.hypot(P.x - s.x, P.z - s.z) < r + 1) { P.crushed = 1; R.boom(P.x, (P.y || 0) + 0.6, P.z, 0.7); if (P.m) P.m.scale.y = 0.45; if (R.city) cityOffense(R, 'wreck'); } });
-  R.npcs.forEach(function (n) { if ((n.st === 'walk' || n.st === 'flee' || n.st === 'stand') && Math.hypot(n.x - s.x, n.z - s.z) < r) { raceNpcHit(R, n, ux * sp * 0.8, uz * sp * 0.8, true); if (R.city) cityOffense(R, 'kill'); } });
-  (R.foes || []).forEach(function (f) { if (f.st === 'dead' || Math.hypot(f.x - s.x, f.z - s.z) > r || f.y > s.y + 3) return; var q = foeDamage(f, 999, 0, { id: me.id }); foeKnock(f, ux * 9, 4, uz * 9); sbxAfterHit(R, f, q, WEAPONS[WIDX.rpg]); });
-  var crushP = function (P) { if (P.st || Math.hypot(P.x - s.x, P.z - s.z) > r) return; R.knock(P, R.propK[P.k].D, { x: s.x, z: s.z, vx: s.vx * 1.3, vz: s.vz * 1.3 }, sp, false); };
-  if (R.pgrid) { var gx = Math.floor(s.x / 16), gz = Math.floor(s.z / 16); for (var a = gx - 1; a <= gx + 1; a++) for (var b = gz - 1; b <= gz + 1; b++) { var L = R.pgrid[a + ',' + b]; if (L) for (var q = 0; q < L.length; q++) crushP(R.props[L[q]]); } }
-  else R.props.forEach(crushP);
-}
-var MIL_ARM = { tank: [0.12, 0.5], heli: [0.55, 1], plane: [0.55, 1] };
-/** урон технике: я за рулём - сразу; стрелок - водителю ('rmh'), если он друг; техника без водителя - у меня */
-function milHurt(R, me, amt, why, net) {
-  var V = R.milById && R.milById[me.mv]; if (!V || V.dead > 0) return;
-  var A = MIL_ARM[V.kind], k = why === 'boom' ? A[1] : A[0], d = amt * k;
-  V.hitT = 0.25; R.shk.kick(Math.random() - 0.5, 0, Math.random() - 0.5, 0.015, { rp: 0.008, f: 8, d: 12, dur: 0.25 }); hap('light');
-  if (SBX.hud) SBX.hud.hurt(d * 0.3);
-  if (V.remoteBy && V.by !== me.id) { if (!net) netSend({ t: 'rmh', i: V.id, d: Math.round(d), to: V.remoteBy }); return; }
-  V.st.hp -= d; if (V.st.hp <= 0) milDestroy(R, V, true, why);
-}
-/** взорвался: внутри - выкидывает и «ПОТРАЧЕНО» */
-function milDestroy(R, V, mine, why) {
-  var s = V.st, me = R.me, inside = me.mv === V.id;
-  if (V.dead > 0) return; V.dead = 40; // сразу: взрыв ниже бьёт по технике рядом (и по этой же - без повторного взрыва)
-  R.boom(s.x, s.y + 1.2, s.z, 2.2); setTimeout(function () { if (RACE.active) RACE.boom(s.x + 2, s.y + 2, s.z - 1, 1.4); }, 260);
-  R.fx.gpu.burst('dark', s.x, s.y + 2, s.z, '#2a2624', R.fx.n(26), 3, 5, 3, 0, 0, { size: 4, spread: 4 });
-  if (inside) { milExit(R, true); sbxExplode(R, s.x, s.y + 1, s.z, true, 1.6); if (me.hp > 0 && !me.wasted) sbxHurt(R, me, 999, 'boom'); }
-  else if (mine) sbxExplode(R, s.x, s.y + 1, s.z, true, 1.4);
-  if (why === 'water' && R.fx) R.fx.emit('splash', s.x, 0, s.z, '#cfe8ff', 40, 9, 1.2, 3);
-  (R.sbBots || []).forEach(function (b) { if (b.mv && b.mv.V === V) { milBotOut(R, b); sbxBotHurt(R, b, 999, null, 0, 0); } });
-  V.m.root.visible = false; V.by = null; V.remoteBy = null;
-  R.toast(why === 'water' ? MIL[V.kind].n + ' - НА ДНЕ' : MIL[V.kind].n + ' - В КЛОЧЬЯ', '#ff7a1a');
-  if (!R.solo && mine) netSend({ t: 'rmv', i: V.id, d: 1 });
-}
-/** куда смотрит прицел: точка на стене/земле/цели (10 раз в секунду) */
-function milAim(R, V, dt) {
-  V.aimT = (V.aimT || 0) - dt; if (V.aimT > 0 && V.aim) return V.aim;
-  V.aimT = 0.1; var cam = R.cam, s = V.st, d = cam.getWorldDirection(_mlV), cp = cam.position;
-  var t0 = Math.hypot(cp.x - s.x, cp.y - s.y - 1.5, cp.z - s.z) + (V.kind === 'tank' ? 4.5 : 9), h = sbxTrace(R, cp.x, cp.y, cp.z, d.x, d.y, d.z, t0, 650, null, V);
-  V.aim = [cp.x + d.x * h.t, cp.y + d.y * h.t, cp.z + d.z * h.t];
-  if (V.kind === 'tank' && !(R.me.mseat > 0)) { var gy = s.y + 2.1, dx = V.aim[0] - s.x, dz = V.aim[2] - s.z; V.aimYaw = Math.atan2(-dx, -dz); V.aimPit = Math.atan2(V.aim[1] - gy, Math.hypot(dx, dz)) - s.pitch; }
-  return V.aim;
-}
-function milPt(V, local, node) { _mlV2.fromArray(local); (node || V.m.body).localToWorld(_mlV2); return _mlV2.clone(); }
-/** турель места: поворот и наклон к точке aim (с пределами), плавно */
-function milMountAim(V, seat, aim, dt) {
-  var S = MIL_SEATS[V.kind][seat], m = S.m, N = V.m.N; if (!m || !N['m' + m + 'y']) return;
-  var Y = N['m' + m + 'y'], P = N['m' + m + 'p'], cur = V.mt[seat] || (V.mt[seat] = [0, 0]);
-  Y.parent.updateMatrixWorld(true); _mlM.copy(Y.parent.matrixWorld).invert(); _mlV.fromArray(aim).applyMatrix4(_mlM).sub(Y.position);
-  var rest = Y.userData.r0 === undefined ? (Y.userData.r0 = Y.rotation.y) : Y.userData.r0;
-  var yaw = sbxNorm(Math.atan2(-_mlV.x, -_mlV.z) - rest), pit = Math.atan2(_mlV.y - (P ? P.position.y : 0), Math.hypot(_mlV.x, _mlV.z));
-  if (S.yl) yaw = clamp(yaw, S.yl[0], S.yl[1]); pit = clamp(pit, S.pl[0], S.pl[1]);
-  var k = Math.min(1, dt * 7); cur[0] += sbxNorm(yaw - cur[0]) * k; cur[1] += (pit - cur[1]) * k;
-}
-function milMountPose(V) {
-  var N = V.m.N; for (var s in V.mt) { var S = MIL_SEATS[V.kind][s]; if (!S || !S.m) continue; var Y = N['m' + S.m + 'y'], P = N['m' + S.m + 'p']; if (!Y) continue; if (Y.userData.r0 === undefined) Y.userData.r0 = Y.rotation.y; Y.rotation.y = Y.userData.r0 + V.mt[s][0]; if (P) P.rotation.x = V.mt[s][1]; }
-}
-/** выстрел снарядом/ракетой/гранатой/бомбой из пула ракет РПГ (sbxRockets летит, sbxExplode взрывает) */
-function milProj(R, o, dir, sp, kk, w, vx, vy, vz, src) {
-  var k = R.sbRk.filter(function (q) { return !q.on; })[0] || R.sbRk[0];
-  k.on = true; k.own = true; k.kk = kk; k.x = o.x; k.y = o.y; k.z = o.z; k.vx = dir.x * sp + (vx || 0); k.vy = dir.y * sp + (vy || 0); k.vz = dir.z * sp + (vz || 0); k.t = 0; k.g.visible = true;
-  k.grav = w && w.grav || 0; k.guide = w && w.guide || 0; k.life = w && (w.bomb || w.grav) ? 9 : 4; k.bomb = !!(w && w.bomb); k.aimV = null; k.src = src || null;
-  k.g.position.copy(o); k.g.lookAt(o.x + dir.x, o.y + dir.y, o.z + dir.z);
-  if (!R.solo) netSend({ t: 'rsx', k: 'k', p: [o.x, o.y, o.z, k.vx / Math.max(1, Math.hypot(k.vx, k.vy, k.vz)), k.vy / Math.max(1, Math.hypot(k.vx, k.vy, k.vz)), k.vz / Math.max(1, Math.hypot(k.vx, k.vy, k.vz))].map(function (v) { return Math.round(v * 100) / 100; }) });
-  return k;
-}
-/** стрельба места seat (0 - водитель); who - кто стреляет (я или бот), aim - точка прицела */
-function milFire(R, V, wi, dt, seat, aim, bot) {
-  seat = seat || 0; var S = MIL_SEATS[V.kind][seat], w = S.w[wi], s = V.st, me = R.me, ga = sbxAudio(), G = V.m.G, key = seat + '_' + wi;
-  if (!w) return;
-  if (w.salvo && (V.rest || 0) > 0) return;
-  if ((V.mcd[key] || 0) > 0) return; V.mcd[key] = w.cd;
-  aim = aim || milAim(R, V, 0);
-  V.m.root.updateMatrixWorld(true);
-  var o, dir;
-  if (seat === 0 && V.kind === 'tank') { o = wi === 0 ? milPt(V, G.muzzle, V.m.gun) : milPt(V, G.mg, V.m.gun); dir = milPt(V, [0, 0, -100], V.m.gun).sub(milPt(V, [0, 0, 0], V.m.gun)).normalize(); if (wi === 1) dir = new THREE.Vector3(aim[0] - o.x, aim[1] - o.y, aim[2] - o.z).normalize(); }
-  else if (S.m) { var P = V.m.N['m' + S.m + 'p']; o = milPt(V, G.mounts[S.m], P); var bd = milPt(V, [0, 0, -100], P).sub(milPt(V, [0, 0, 0], P)).normalize(); dir = new THREE.Vector3(aim[0] - o.x, aim[1] - o.y, aim[2] - o.z).normalize(); if (dir.dot(bd) < 0.985) dir.copy(bd); }
-  else { var list = w.from ? G[w.from] : null, at = list ? list[(V.pod++) % list.length] : G.gunAt; o = milPt(V, at); dir = new THREE.Vector3(aim[0] - o.x, aim[1] - o.y, aim[2] - o.z).normalize(); var fw = milPt(V, [0, 0, -100]).sub(milPt(V, [0, 0, 0])).normalize(); if (!w.guide && dir.dot(fw) < 0.5) dir.lerp(fw, 0.6).normalize(); if (w.bomb) dir.set(0, -1, 0); }
-  if (w.sh) {
-    var k = milProj(R, o, dir, w.sh[0] + (V.kind === 'tank' || w.bomb ? 0 : Math.hypot(s.vx, s.vz) * 0.9), w.sh[1], w, w.bomb ? s.vx : 0, w.bomb ? s.vy : 0, w.bomb ? s.vz : 0, V);
-    if (w.guide) { k.aimV = V; k.seat = seat; k.bot = bot || null; }
-    if (ga) { if (V.kind === 'tank' && !seat) ga.boom(0.9, 0); else if (w.bomb) ga.shot(WEAPONS[WIDX.deagle].sfx, 0.3, 0); else ga.rocket(w.grav ? 0.45 : 0.8); }
-    R.fx.gpu.one('flash', o.x + dir.x, o.y + dir.y, o.z + dir.z, 0, 0, 0, 0.12, '#ffcf80', V.kind === 'tank' && !seat ? 4 : 1.6);
-    if (!w.bomb) R.fx.emit('smoke', o.x, o.y, o.z, '#bbb', V.kind === 'tank' && !seat ? 18 : 6, V.kind === 'tank' && !seat ? 4 : 1.5, 1.4, V.kind === 'tank' && !seat ? 2.2 : 1.2);
-    if (!bot) { if (V.kind === 'tank' && !seat) { R.shk.kick(-dir.x, 0.3, -dir.z, 0.09, { rp: 0.04, f: 4, d: 7, dur: 0.6 }); s.vF -= 1.2; } else R.shk.kick(-dir.x, 0, -dir.z, 0.012, { rp: 0.006, f: 7, d: 12, dur: 0.25 }); }
-    if (w.salvo) { V.salvo++; if (V.salvo >= w.salvo) { V.salvo = 0; V.rest = w.rest; } }
-  } else {
-    var sp = w.hs[2], up = _mlV.set(0, 1, 0), rt = new THREE.Vector3().crossVectors(dir, up).normalize(), uv = new THREE.Vector3().crossVectors(rt, dir).normalize();
-    var pd = dir.clone().addScaledVector(rt, (Math.random() - 0.5) * 2 * sp).addScaledVector(uv, (Math.random() - 0.5) * 2 * sp).normalize();
-    var h = sbxTrace(R, o.x, o.y, o.z, pd.x, pd.y, pd.z, 0.8, w.hs[1], null, V), ex = o.x + pd.x * h.t, ey = o.y + pd.y * h.t, ez = o.z + pd.z * h.t;
-    var wo = V.wo || (V.wo = Object.assign({}, WEAPONS[WIDX.ak], { id: 'mil' + V.kind, push: 5, head: 1.3, pellets: 1 }));
-    if (h.k !== 'none' && !(bot && h.k === 'pl')) { var r = sbxApply(R, h, wo, pd, w.hs[0], ex, ey, ez); if (r && SBX.hud && !bot) SBX.hud.hit(!!r.dead); if (h.k === 'wall' && Math.random() < 0.3) R.fx.emit('dust', ex, ey, ez, '#9a9088', 3, 2, 0.6, 1.2); }
-    raceTracer(R, o.x, o.y, o.z, ex, ey, ez); R.trBuf.push([o.x, o.y, o.z, ex, ey, ez].map(function (v) { return Math.round(v * 10) / 10; }));
-    R.fx.gpu.one('flash', o.x + pd.x * 0.5, o.y + pd.y * 0.5, o.z + pd.z * 0.5, 0, 0, 0, 0.04, '#ffcf80', 0.9);
-    if (ga) { var dc = Math.hypot(o.x - R.cam.position.x, o.z - R.cam.position.z); ga.shot(seat || V.kind === 'tank' ? WEAPONS[WIDX.ak].sfx : WEAPONS[WIDX.deagle].sfx, bot ? clamp(0.6 - dc / 120, 0.08, 0.5) : 0.75, 0); }
-    if (!bot) R.shk.kick(-dir.x, 0, -dir.z, 0.004, { rp: 0.002, f: 9, d: 14, dur: 0.15 });
-    if (!R.solo && R.trBuf.length >= 3) { netSend({ t: 'rtr', s: R.trBuf.slice(-4), w: WIDX.ak }); R.trBuf = []; }
-  }
-  if (!bot) { R.sbShots++; R.sbCombatT = 3; R.sbFired = R.t; }
-  foeHear(R.foes || [], s.x, s.z, 110, { law: sbxLaw(R), id: me.id }); sbxPanic(R, s.x, s.z, 70);
-}
-/** управляемые ракеты доворачивают на прицел стрелка (из sbxRockets) */
-function milGuide(R, k, dt) {
-  if (!k.guide || !k.aimV) return; var V = k.aimV, me = R.me, aim = null;
-  if (k.bot) aim = k.bot.mvAim; else if (me.mv === V.id && (me.mseat || 0) === k.seat) aim = V.aim;
-  if (!aim) return;
-  var sp = Math.hypot(k.vx, k.vy, k.vz) || 1, tx = aim[0] - k.x, ty = aim[1] - k.y, tz = aim[2] - k.z, tl = Math.hypot(tx, ty, tz) || 1;
-  var f = Math.min(1, dt * k.guide); k.vx += (tx / tl * sp - k.vx) * f; k.vy += (ty / tl * sp - k.vy) * f; k.vz += (tz / tl * sp - k.vz) * f;
-  var l = Math.hypot(k.vx, k.vy, k.vz) || 1; k.vx *= sp / l; k.vy *= sp / l; k.vz *= sp / l;
-}
-/* ---------- боты-стрелки (одиночная игра): садятся к тебе в технику и стреляют по бандитам ---------- */
-function milBots(R, V, dt) {
-  if (!R.sbBots || !R.sbBots.length || R.me.mseat !== 0) return;
-  V.botT = (V.botT || 3) - dt; if (V.botT > 0) return; V.botT = 2.5 + Math.random() * 3;
-  var seat = milFreeSeat(R, V, 1); if (seat < 0) return;
-  var s = V.st; if (V.kind !== 'tank' && !s.ground) return; if (V.kind === 'tank' && (s.sp || 0) > 4) return;
-  var b = R.sbBots.filter(function (q) { return !q.dead && !q.mv && !q.dance && Math.hypot(q.x - s.x, q.z - s.z) < 45; })[0]; if (!b) return;
-  b.mv = { V: V, s: seat }; b.mvAim = null; b.mvT = 0; if (b.h) b.h.root.visible = false;
-  R.toast(b.nick + ': ' + pick(['Я НА ПУЛЕМЁТ!', 'ПОДВИНЬСЯ, Я СТРЕЛОК', 'ВОЗЬМИ МЕНЯ!', 'ПРИКРОЮ!']) + ' · ' + MIL_SEATS[V.kind][seat].n, '#7bdff2');
-}
-function milBotOut(R, b) {
-  var V = b.mv && b.mv.V; b.mv = null; if (b.h) b.h.root.visible = true; if (!V) return;
-  var s = V.st, a = Math.random() * 6.28; b.x = s.x + Math.cos(a) * 4; b.z = s.z + Math.sin(a) * 4; if (rwInBuilding(b.x, b.z, s.y + 0.5) || rwInWater(b.x, b.z)) { b.x = s.x; b.z = s.z; } b.y = rwGroundH(b.x, b.z, s.y + 1.5); b.vx = b.vz = 0;
-}
-/** бот в технике: ищет враждебного врага, наводит турель, стреляет очередями */
-function milBotCrew(R, b, dt) {
-  var V = b.mv.V, seat = b.mv.s, s = V.st; if (!V || V.dead > 0) { milBotOut(R, b); return; }
-  b.x = s.x; b.z = s.z; b.y = s.y; b.vx = b.vz = 0; b.mvT = (b.mvT || 0) - dt;
-  if (b.mvT <= 0) {
-    b.mvT = 0.4; b.mvTgt = null; var bd = 140;
-    (R.foes || []).forEach(function (f) { if (f.st === 'dead' || !f.hostile || (f.T.law && !b.wanted)) return; var d = Math.hypot(f.x - s.x, f.z - s.z); if (d < bd && rwLOS(s.x, s.y + 2.5, s.z, f.x, f.y + 1.2, f.z)) { bd = d; b.mvTgt = f; } });
-  }
-  var t = b.mvTgt; if (t && t.st === 'dead') t = b.mvTgt = null;
-  if (!t) return;
-  b.mvAim = [t.x + (Math.random() - 0.5) * 1.2, t.y + 1.1, t.z + (Math.random() - 0.5) * 1.2];
-  milMountAim(V, seat, b.mvAim, dt);
-  var S = MIL_SEATS[V.kind][seat]; b.burst = (b.burst || 0) - dt; if (b.burst < -1.2) b.burst = 0.9 + Math.random() * 0.8;
-  if (b.burst > 0 && S.m !== 0) milFire(R, V, S.w[1] && S.w[1].guide && Math.random() < 0.02 ? 1 : 0, dt, seat, b.mvAim, b);
-}
-/* каждый кадр (из sbxTick): модели, чужие водители и стрелки, турели, стрельба, звук, HUD, столкновения, возврат брошенной техники */
-function milTick(R, dt) {
-  if (!R.mil || !R.mil.length) return;
-  var me = R.me, cp = R.cam.position;
-  // чужие игроки в технике: водитель (mv) и стрелки (ms); спор за место - уступает больший id
-  R.list.forEach(function (c) {
-    if (!c.remote) return;
-    if (Array.isArray(c.mv)) { var V = R.milById[c.mv[0]]; if (V) { if (V.by === me.id) { if (c.id < me.id) { var fs = milFreeSeat(R, V, 1); if (fs > 0) { V.by = null; me.mseat = fs; R.toast('ЗА РУЛЁМ ДРУГ - ТЫ ' + MIL_SEATS[V.kind][fs].n, '#ffd23f'); } else milExit(R, true); V.remoteBy = c.id; } } else V.remoteBy = c.id; } }
-    if (Array.isArray(c.ms) && me.mv === c.ms[0] && (me.mseat || 0) === (c.ms[1] | 0) && me.mseat > 0 && c.id < me.id) { var V2 = R.milById[me.mv], f2 = V2 ? milFreeSeat(R, V2, 1) : -1; if (f2 > 0 && f2 !== me.mseat) me.mseat = f2; else milExit(R, true); }
-  });
-  R.milNear = me.foot && !me.mv && !me.pass && !me.wasted ? milNearest(R) : null;
-  R.mil.forEach(function (V) {
-    var s = V.st, m = V.m, c0;
-    if (V.dead > 0) { V.dead -= dt; V.col.forEach(function (c) { c.h = -99; }); if (V.dead <= 0) milReset(R, V); return; }
-    if (V.remoteBy) {
-      var c = R.byId[V.remoteBy];
-      if (!c || !Array.isArray(c.mv) || c.mv[0] !== V.id) { V.remoteBy = null; s.y = rwGroundH(s.x, s.z, s.y + 2); s.pitch = s.roll = 0; s.vx = s.vz = 0; s.sp = 0; }
-      else { s.x = c.x; s.z = c.z; s.y = c.y || 0; s.a = c.mv[1] / 100; s.pitch = c.mv[2] / 100; s.roll = c.mv[3] / 100; s.tur = c.mv[4] / 100; s.gun = c.mv[5] / 100; s.rpm = c.mv[6] / 100; s.thr = s.rpm; if (c.mv[7] !== undefined) s.hp = c.mv[7];
-        s.vx = c.vx || 0; s.vz = c.vz || 0; s.sp = Math.hypot(s.vx, s.vz); s.vF = s.sp; var gh = rwGroundH(s.x, s.z, s.y + 1); s.alt = s.y - gh; s.ground = s.alt < 0.6; }
-    }
-    if (V.by !== me.id && !V.remoteBy) {
-      s.rpm = Math.max(0, s.rpm - dt * 0.25);
-      var gH = rwGroundH(s.x, s.z, s.y + 1); if (s.y > gH + 0.05) { s.vy = (s.vy || 0) - 9.8 * dt; s.y = Math.max(gH, s.y + s.vy * dt); if (s.y <= gH) { s.vy = 0; s.pitch = s.roll = 0; s.ground = true; } } // брошенная в воздухе - падает
-      var near = Math.hypot(s.x - me.x, s.z - me.z) < 300 || me.mv === V.id; R.list.forEach(function (c2) { if (c2.remote && Math.hypot(c2.x - s.x, c2.z - s.z) < 300) near = true; });
-      if (Math.hypot(s.x - V.home[0], s.z - V.home[1]) > 30 && !near) { V.idleT += dt; if (V.idleT > 60) milReset(R, V); } else V.idleT = 0;
-    }
-    // турели стрелков: свои - к моему прицелу (ниже), друзья - по полю ms
-    R.list.forEach(function (c3) { if (c3.remote && Array.isArray(c3.ms) && c3.ms[0] === V.id && c3.ms[1] > 0) { V.mt[c3.ms[1]] = [(c3.ms[2] || 0) / 100, (c3.ms[3] || 0) / 100]; } });
-    // столкновения: круги вдоль корпуса
-    var fx = -Math.sin(s.a), fz = -Math.cos(s.a), rx = Math.cos(s.a), rz = -Math.sin(s.a), CC = MIL_COL[V.kind];
-    for (var q = 0; q < V.col.length; q++) { c0 = V.col[q]; var d = CC[q]; c0.x = s.x + fx * d[0] + rx * d[1]; c0.z = s.z + fz * d[0] + rz * d[1]; c0.r = d[2]; c0.y0 = s.y + d[3]; c0.h = s.y + d[4]; }
-    milTracks(V, dt);
-    var dcam = Math.hypot(s.x - cp.x, s.z - cp.z), vis = dcam < (V.by || V.remoteBy ? 1100 : 700); m.root.visible = vis; if (!vis) return; milLod(m, dcam < 140);
-    m.root.position.set(s.x, s.y, s.z); m.root.rotation.set(s.pitch, s.a, -s.roll, 'YXZ');
-    if (m.tur) { m.tur.rotation.y = s.tur; m.gun.rotation.x = s.gun; }
-    if (m.rot) { V.rotA += s.rpm * dt * 26; m.rot.rotation.y = V.rotA; V.tailA += s.rpm * dt * 70; m.tail.rotation.x = V.tailA; }
-    milMountPose(V);
-    if (V.by || V.remoteBy) {
-      if (V.kind === 'tank' && Math.random() < dt * 8) { var ex = m.G.exhaust[0]; m.root.updateMatrixWorld(true); var pe = milPt(V, ex); R.fx.emit('dark', pe.x, pe.y, pe.z, '#3d3a37', 1, 0.8, 1.2, 1.4); }
-      if (V.kind === 'heli' && s.rpm > 0.6 && (s.alt || 0) < 14 && Math.random() < dt * 14) { var ga2 = Math.random() * 6.283, gr = 4 + Math.random() * 5, gy = rwGroundH(s.x, s.z, s.y); R.fx.gpu.one('dust', s.x + Math.cos(ga2) * gr, gy + 0.4, s.z + Math.sin(ga2) * gr, Math.cos(ga2) * 9, 0.6, Math.sin(ga2) * 9, 1.4, '#9c9186', 2.2, 0.7); }
-      if (V.kind === 'plane' && s.thr > 0.5 && Math.random() < dt * 20) { m.root.updateMatrixWorld(true); m.G.nozzles.forEach(function (nz) { var pn = milPt(V, nz); R.fx.gpu.one('fire', pn.x, pn.y, pn.z, s.vx * 0.6, s.vy * 0.6, s.vz * 0.6, 0.12, '#ffb46a', 0.7 * s.thr, 0.6); }); }
-    }
-    if (s.hp < MIL[V.kind].hp * 0.35 && Math.random() < dt * 6) R.fx.emit('dark', s.x, s.y + 2.2, s.z, '#2b2826', 1, 1, 1.5, 1.8); // подбит - дымит
-    for (var kk in V.mcd) V.mcd[kk] = Math.max(0, V.mcd[kk] - dt);
-  });
-  (R.sbBots || []).forEach(function (b) { if (b.mv && (!b.mv.V || b.mv.V.dead > 0)) milBotOut(R, b); });
-  if (!me.mv) return;
-  var V = R.milById[me.mv]; if (!V || V.dead > 0) return;
-  if (V.rest > 0) { V.rest -= dt; }
-  var aim = milAim(R, V, dt), seat = me.mseat || 0;
-  if (seat > 0) milMountAim(V, seat, aim, dt);
-  var lock = me.wasted || R.jail > 0 || R.frozen || R.ended;
-  if (!lock && (R.keys.fire || R.tc.fire || R.mouseFire)) milFire(R, V, 0, dt, seat);
-  if (!lock && (R.rmb || R.tc.aim)) milFire(R, V, 1, dt, seat);
-  if (seat === 0) milBots(R, V, dt);
-  R.milHudT = (R.milHudT || 0) - dt; if (R.milHudT <= 0) { R.milHudT = 0.1; milHud(R, V); }
-}
-function milHud(R, V) {
-  var h = $('milHud'); if (!h) return; var s = V.st, S = MIL[V.kind], seat = R.me.mseat || 0, SE = MIL_SEATS[V.kind], W = SE[seat].w;
-  h.querySelector('.n').textContent = S.n + (seat ? ' · ' + SE[seat].n : '');
-  h.querySelector('.mlbar i').style.width = Math.max(0, s.hp / S.hp * 100).toFixed(0) + '%';
-  h.classList.toggle('low', s.hp < S.hp * 0.35);
-  var kmh = Math.round(Math.hypot(s.vx || 0, s.vy || 0, s.vz || 0) * 3.6), alt = V.kind === 'tank' ? '' : ' · ВЫС ' + Math.max(0, Math.round(s.alt || 0)) + ' м';
-  h.querySelector('.s').textContent = kmh + ' км/ч' + alt + (V.kind === 'plane' && !seat ? ' · ГАЗ ' + Math.round(s.thr * 100) + '%' : '');
-  var ws = W.map(function (w, i) { if (i && w.n === W[0].n) return null; var rd = w.salvo && V.rest > 0 ? 'ПЕРЕЗАРЯДКА' : (V.mcd[seat + '_' + i] || 0) > 0.3 ? 'ПЕРЕЗАРЯДКА' : 'ГОТОВ'; return (i ? (IS_TOUCH ? 'ЦЕЛЬ' : 'ПКМ') : (IS_TOUCH ? 'ОГОНЬ' : 'ЛКМ')) + ': ' + w.n + (w.sh ? ' - ' + rd : ''); }).filter(Boolean);
-  h.querySelector('.w').textContent = ws.join(' · ');
-  var occ = milOcc(R, V), crew = SE.map(function (q, i) { var id = occ[i], nm = !id ? '-' : id === R.me.id ? 'ТЫ' : ((R.byId[id] && R.byId[id].nick) || ((R.sbBots || []).filter(function (b) { return b.id === id; })[0] || {}).nick || 'друг'); return (i + 1) + ' ' + q.n.toLowerCase() + ': ' + nm; });
-  h.querySelector('.c').textContent = crew.join(' · ');
-  if (V.kind === 'plane' && !s.ground && s.sp < MIL.plane.vStall * 1.15 && !seat) h.querySelector('.s').textContent += ' · СВАЛИВАНИЕ!';
-}
-/* камера: за техникой по направлению взгляда (мышь), стрела не в дома и не под землю; у стрелков - своя дистанция */
-function milCamera(R, rdt) {
-  var me = R.me, V = R.milById[me.mv]; if (!V) return null;
-  var s = V.st, seat = me.mseat || 0, SC = MIL_SEATS[V.kind][seat], D = SC.cam || MIL_DIST[V.kind], yaw = R.footYaw, pit = R.footPitch, cpit = Math.cos(pit);
-  var dx = -Math.sin(yaw) * cpit, dy = Math.sin(pit), dz = -Math.cos(yaw) * cpit;
-  var o = R._mc || (R._mc = { pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 70, roll: 0 }), tx = s.x, ty = s.y + D[1] * 0.6, tz = s.z;
-  if (SC.m && V.m.N['m' + SC.m + 'y']) { V.m.root.updateMatrixWorld(true); var mp = V.m.N['m' + SC.m + 'y'].getWorldPosition(_mlV2); tx = mp.x; ty = mp.y + D[1] * 0.35; tz = mp.z; }
-  var dist = D[0] * (1 + Math.min(0.35, (s.sp || 0) / 260)), dd = dist;
-  for (var k = 1; k <= 10; k++) { var f = k / 10 * dist, px = tx - dx * f, py = ty - dy * f + D[1] * 0.4 * k / 10, pz = tz - dz * f; if (rwInBuilding(px, pz, py) || py < rwGroundH(px, pz, py) + 0.6) { dd = Math.max(3, f - 1); break; } }
-  R.milD = R.milD === undefined ? dd : (dd < R.milD ? dd : R.milD + (dd - R.milD) * Math.min(1, rdt * 2));
-  var cx = tx - dx * R.milD, cy = ty - dy * R.milD + D[1] * 0.4 * R.milD / dist, cz = tz - dz * R.milD;
-  cy = Math.max(cy, rwGroundH(cx, cz, cy) + 0.8);
-  if (!R.milCam) { R.milCam = new THREE.Vector3(cx, cy, cz); } else { var kk = 1 - Math.exp(-rdt * 14); R.milCam.x += (cx - R.milCam.x) * kk; R.milCam.y += (cy - R.milCam.y) * kk; R.milCam.z += (cz - R.milCam.z) * kk; }
-  o.pos.copy(R.milCam); o.look.set(tx + dx * 60, ty + dy * 60, tz + dz * 60);
-  var fov = 68 + clamp((s.sp || 0) / 120, 0, 1) * 12; o.fov += (fov - o.fov) * Math.min(1, rdt * 4);
-  o.roll = seat ? 0 : V.kind === 'plane' ? -s.roll * 0.25 : V.kind === 'heli' ? -s.roll * 0.12 : 0;
-  R.camPos = o.pos; return o;
-}
-function milSound(RAo, R, t, dt) {
-  var me = R.me, V = R.milById[me.mv]; if (!V) return; var s = V.st, E = RAo.eng[0];
-  E.profile(MIL_ENG[V.kind]);
-  var thr = V.kind === 'tank' ? Math.min(1, Math.abs(s.vF || 0) / 10 + (s.rpm > 0.5 ? 0.3 : 0)) : V.kind === 'heli' ? 0.4 + 0.6 * s.rpm : s.thr;
-  E.update(t, { rpm: V.kind === 'tank' ? s.rpm : V.kind === 'heli' ? s.rpm * 0.9 : 0.15 + 0.85 * s.rpm, thr: thr, g: 1, standing: false, vol: V.kind === 'heli' ? 0.09 * (0.2 + 0.8 * s.rpm) : 0.075, pan: 0, dop: 1, hp: 100 }, dt);
-}
-/* миникарта: техника - буквы */
-function milMinimap(R, x, X, Y) {
-  (R.mil || []).forEach(function (V) {
-    if (V.dead > 0 || V.id === R.me.mv) return; var s = V.st, px = X(s.x), py = Y(s.z); if (px < 4 || py < 4 || px > x.canvas.width - 4 || py > x.canvas.height - 4) return;
-    x.fillStyle = V.by || V.remoteBy ? '#3a1d12' : '#1d2a12'; x.beginPath(); x.arc(px, py, 7, 0, 7); x.fill(); x.fillStyle = '#b8e86a'; x.font = 'bold 10px Inter, sans-serif'; x.fillText(MIL_LTR[V.kind], px - 3.5, py + 3.5);
-  });
-}
-/* сеть: друг вылез/взорвал - ставим технику туда же; урон от стрелка - мне, если я за рулём */
-function milNet(R, m) {
-  var V = R.milById && R.milById[m.i]; if (!V) return;
-  if (m.t === 'rmh') { if (V.by === R.me.id && m.to === R.me.id) { V.st.hp -= Math.max(0, +m.d || 0); V.hitT = 0.25; if (V.st.hp <= 0) milDestroy(R, V, true, 'boom'); } return; }
-  if (m.d) {
-    if (V.dead <= 0) { V.m.root.visible = false; V.dead = 40; R.boom(V.st.x, V.st.y + 1.2, V.st.z, 2); }
-    if (R.me.mv === V.id && V.by !== R.me.id) { milExit(R, true); if (R.me.hp > 0 && !R.me.wasted) sbxHurt(R, R.me, 999, 'boom'); } // сидел стрелком - взорвался вместе с техникой
-    V.by = V.by === R.me.id ? V.by : null; V.remoteBy = null; return;
-  }
-  if (Array.isArray(m.p) && V.by !== R.me.id) { V.remoteBy = null; V.st.x = +m.p[0] || 0; V.st.y = +m.p[1] || 0; V.st.z = +m.p[2] || 0; V.st.a = +m.p[3] || 0; V.st.pitch = V.st.roll = 0; V.st.vx = V.st.vz = V.st.vy = 0; V.st.ground = true; }
-}
-/** попадание по технике пулей/взрывом от меня: чужой водитель - ему ('rmh'), пустая - у меня (и всем, если взорвалась) */
-function milShot(R, V, dmg, boom) {
-  if (!V || V.dead > 0) return; var A = MIL_ARM[V.kind], d = dmg * (boom ? A[1] : A[0]);
-  if (V.by === R.me.id) return;
-  if (V.remoteBy) { netSend({ t: 'rmh', i: V.id, d: Math.round(d), to: V.remoteBy }); return; }
-  V.st.hp -= d; if (V.st.hp <= 0) milDestroy(R, V, true, 'boom');
 }
 
 /* запуск: исполняемый код всех модулей строго в исходном порядке */
@@ -10847,11 +10124,5 @@ _saV = new THREE.Vector3();
 
 /* ---------- HUD песочницы: здоровье, оружие, прицел, полоски врагов, цифры урона (после камеры) ---------- */
 SBX_P = new THREE.Vector3();
-DANCES.forEach(function (d) { DANCE_SET[d.id] = 1; });
-Object.keys(DANCE_SONGS).forEach(function (k) { var m = /([a-z0-9_]+)\.mp3$/.exec(k); if (m) DNC.urls[m[1]] = DANCE_SONGS[k]; });
-_dnV = new THREE.Vector3();
-(function () {
-  var b = document.getElementById('pDance'); if (!b) return;
-  b.addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); danceWheel(RACE); });
-})();
-_mlV = new THREE.Vector3(); _mlV2 = new THREE.Vector3(); _mlM = new THREE.Matrix4(); MILC = [];
+dance_init();
+mil_init();
