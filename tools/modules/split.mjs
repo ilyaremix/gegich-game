@@ -13,7 +13,7 @@
 //   модуля как присваивания, а точка сборки вызывает init-ы строго в исходном порядке строк - порядок выполнения не меняется;
 // - переменная, которую переприсваивает другой модуль, получает сеттер `set_<имя>(v)` в своём модуле (импорт ESM только для чтения);
 // - внешние импорты (three, src/...) точка сборки подключает первыми в исходном порядке - порядок их выполнения тот же.
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -364,6 +364,7 @@ if (MODE === 'report') {
   writeFileSync(path.join(ROOT, 'docs/modules/PLAN.md'), L.join('\n') + '\n');
   console.log('docs/modules/PLAN.md');
 } else if (MODE === 'write') {
+  rmSync(path.join(ROOT, 'game/src/game'), { recursive: true, force: true });   // папка целиком генерируется
   for (const m of ALL) {
     const f = path.join(ROOT, 'game/src', m.file); mkdirSync(path.dirname(f), { recursive: true });
     writeFileSync(f, genModule(m));
