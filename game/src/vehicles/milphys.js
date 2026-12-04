@@ -2,9 +2,9 @@
 // Вперёд при курсе a: (-sin a, -cos a), как у машин и пешехода. Мир W: ground(x, z, y) - высота земли, block(x, z, y, r) - упёрлись ли
 // (дом, вода для танка), water(x, z). Ввод inp: mx/mz (-1..1: вбок/вперёд), up/down (0/1), yaw/pitch - куда смотрит камера (мышь).
 export const MIL = {
-  tank: { n: 'ТАНК Т-90', hp: 1400, max: 17, back: 6, acc: 4.2, brake: 11, turn: 0.95, turT: 1.15, gunT: 0.7, gunMin: -0.12, gunMax: 0.32, r: 3.2 },
-  heli: { n: 'ВЕРТОЛЁТ МИ-24', hp: 520, max: 72, lift: 11, tilt: 0.42, bank: 0.5, yawR: 1.5, drag: 0.085, spin: 3.2, r: 6 },
-  plane: { n: 'ШТУРМОВИК СУ-25', hp: 420, vMax: 150, vRot: 36, vStall: 30, thrA: 12, drag: 0.00055, pitchR: 1.1, rollR: 2.4, r: 7, gear: 1.65 },
+  tank: { n: 'ТАНК Т-90', hp: 1400, max: 17, back: 6, acc: 4.2, brake: 11, turn: 0.95, turT: 1.15, gunT: 0.7, gunMin: -0.12, gunMax: 0.32, r: 3.2, len: 6.6, wid: 3.2, step: 1.35 },
+  heli: { n: 'ВЕРТОЛЁТ МИ-24', hp: 520, max: 72, lift: 21, sink: 17, tilt: 0.42, bank: 0.5, yawR: 1.5, drag: 0.085, spin: 3.2, r: 6 },
+  plane: { n: 'ШТУРМОВИК СУ-25', hp: 420, vMax: 150, vRot: 36, vStall: 30, thrA: 12, drag: 0.00055, pitchR: 1.9, rollR: 4.2, yawR: 1.15, r: 7, gear: 1.65 },
 };
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export function normA(a) { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; }
@@ -14,6 +14,24 @@ export function milState(kind, x, y, z, a) {
   return { kind, x, y, z, a, vx: 0, vy: 0, vz: 0, vF: 0, w: 0, pitch: 0, roll: 0, tur: 0, gun: 0, rpm: 0, thr: 0, hp: MIL[kind].hp, ground: true, crash: null, sp: 0 };
 }
 
+/** 12: высота земли под 4 опорами корпуса [перед-лево, перед-право, зад-лево, зад-право]; на что выше S.step не заезжает */
+const _tf = [0, 0, 0, 0];
+function tankFeet(v, W, S) {
+  const fx = -Math.sin(v.a), fz = -Math.cos(v.a), rx = Math.cos(v.a), rz = -Math.sin(v.a), hl = S.len / 2, hw = S.wid / 2;
+  for (let k = 0; k < 4; k++) { const f = k < 2 ? hl : -hl, r = k % 2 ? hw : -hw, x = v.x + fx * f + rx * r, z = v.z + fz * f + rz * r;
+    _tf[k] = W.ground(x, z, v.y + S.step); }
+  return _tf;
+}
+/** упор: перед корпуса (по направлению хода) упирается в уступ выше S.step (стена платформы, парапет), а не в мост над головой */
+function tankWall(nx, nz, v, W, S) {
+  if (!W.ground) return false;
+  const dir = v.vF >= 0 ? 1 : -1, fx = -Math.sin(v.a) * dir, fz = -Math.cos(v.a) * dir, rx = Math.cos(v.a), rz = -Math.sin(v.a), hl = S.len / 2 + 0.2;
+  for (const r of [-S.wid / 2, 0, S.wid / 2]) {
+    const x = nx + fx * hl + rx * r, z = nz + fz * hl + rz * r, top = W.ground(x, z, v.y + 3.2);
+    if (top > v.y + S.step) return true;
+  }
+  return false;
+}
 /* ---------- танк: гусеницы (разворот на месте), башня и пушка за прицелом ---------- */
 export function tankStep(v, inp, dt, W) {
   const S = MIL.tank, fwd = clamp(inp.mz || 0, -1, 1), turn = clamp(inp.mx || 0, -1, 1);
@@ -25,15 +43,24 @@ export function tankStep(v, inp, dt, W) {
   v.w += (wT - v.w) * Math.min(1, dt * 5);
   v.a = normA(v.a + v.w * dt);
   const fx = -Math.sin(v.a), fz = -Math.cos(v.a), nx = v.x + fx * v.vF * dt, nz = v.z + fz * v.vF * dt;
-  if (W && W.block && W.block(nx, nz, v.y, S.r)) { v.vF *= -0.2; v.hit = Math.max(v.hit || 0, 1); } else { v.x = nx; v.z = nz; }
+  // 12: опоры по углам корпуса - на платформу/бордюр до S.step заезжает, выше - упор (раньше земля бралась только под центром
+  // с запасом 1 м: на высокой платформе танк проваливался в неё)
+  if (W && W.block && (W.block(nx, nz, v.y, S.r) || tankWall(nx, nz, v, W, S))) { v.vF *= -0.2; v.hit = Math.max(v.hit || 0, 1); } else { v.x = nx; v.z = nz; }
   v.vx = fx * v.vF; v.vz = fz * v.vF;
-  if (W && W.ground) { const g = W.ground(v.x, v.z, v.y + 1); v.y += (g - v.y) * Math.min(1, dt * 8); }
+  if (W && W.ground) {
+    const g = tankFeet(v, W, S), tgt = (g[0] + g[1] + g[2] + g[3]) / 4;
+    const tp = Math.atan2(((g[2] + g[3]) - (g[0] + g[1])) / 2, S.len) * -1, tr = Math.atan2(((g[0] + g[2]) - (g[1] + g[3])) / 2, S.wid);
+    if (tgt < v.y - 0.25) { v.vy = (v.vy || 0) - G * dt; v.y = Math.max(tgt, v.y + v.vy * dt); if (v.y <= tgt) { if (v.vy < -6) v.hit = 1; v.vy = 0; } }
+    else { v.vy = 0; v.y += (tgt - v.y) * Math.min(1, dt * 10); }
+    v.gP = (v.gP || 0) + (clamp(tp, -0.45, 0.45) - (v.gP || 0)) * Math.min(1, dt * 6); v.gR = (v.gR || 0) + (clamp(tr, -0.45, 0.45) - (v.gR || 0)) * Math.min(1, dt * 6);
+  }
   // башня к прицелу (курс камеры), пушка - к наклону
   if (inp.yaw !== undefined) { const d = normA(inp.yaw - v.a - v.tur); v.tur = normA(v.tur + clamp(d, -S.turT * dt, S.turT * dt)); }
   if (inp.pitch !== undefined) { const p = clamp(inp.pitch, S.gunMin, S.gunMax); v.gun += clamp(p - v.gun, -S.gunT * dt, S.gunT * dt); }
   v.sp = Math.abs(v.vF); v.rpm += ((Math.abs(fwd) * 0.7 + Math.abs(turn) * 0.3 + 0.25) - v.rpm) * Math.min(1, dt * 2);
   // крен и клевок от разгона и торможения
-  v.pitch += (clamp((want - v.vF) * 0.006, -0.05, 0.05) - v.pitch) * Math.min(1, dt * 4); v.roll += (clamp(v.w * v.vF * 0.004, -0.05, 0.05) - v.roll) * Math.min(1, dt * 4);
+  v.dP = (v.dP || 0) + (clamp((want - v.vF) * 0.006, -0.05, 0.05) - (v.dP || 0)) * Math.min(1, dt * 4); v.dR = (v.dR || 0) + (clamp(v.w * v.vF * 0.004, -0.05, 0.05) - (v.dR || 0)) * Math.min(1, dt * 4);
+  v.pitch = v.dP + (v.gP || 0); v.roll = v.dR + (v.gR || 0);
   return v;
 }
 
@@ -54,7 +81,8 @@ export function heliStep(v, inp, dt, W) {
   const ax = (fx * -Math.sin(v.pitch) + rx * Math.sin(v.roll)) * lift * 1.7, az = (fz * -Math.sin(v.pitch) + rz * Math.sin(v.roll)) * lift * 1.7;
   v.vx += ax * dt; v.vz += az * dt;
   // по вертикали - аркадно: шаг-газ задаёт скорость подъёма, без оборотов винта - падаем
-  if (v.rpm > 0.85) v.vy += ((col > 0 ? col * S.lift : col * 7) - v.vy) * Math.min(1, dt * (col ? 1.8 : 3.5)); else v.vy += (v.rpm * v.rpm * G - G) * dt;
+  const sinkT = Math.max(col * S.sink, -(2 + Math.max(0, v.alt === undefined ? 99 : v.alt) * 1.1)); // у земли спуск сам замедляется (мягкая посадка)
+  if (v.rpm > 0.85) v.vy += ((col > 0 ? col * S.lift : sinkT) - v.vy) * Math.min(1, dt * (col ? 3.2 : 6)); else v.vy += (v.rpm * v.rpm * G - G) * dt; // 12: вверх-вниз вдвое быстрее
   const dr = Math.exp(-S.drag * dt); v.vx *= dr; v.vz *= dr;
   const hsp = Math.hypot(v.vx, v.vz); if (hsp > S.max) { v.vx *= S.max / hsp; v.vz *= S.max / hsp; } v.sp = Math.min(hsp, S.max);
   return airMove(v, dt, W, S);
@@ -80,10 +108,11 @@ export function planeStep(v, inp, dt, W) {
     // мышь: нужный курс и наклон; крен ведёт разворот (координированный), A/D добавляют крен
     const tYaw = inp.yaw !== undefined ? inp.yaw : v.a, tPit = inp.pitch !== undefined ? clamp(inp.pitch, -1.2, 1.2) : v.pitch;
     const yErr = normA(tYaw - v.a), pErr = tPit - v.pitch;
-    const rollT = clamp(-yErr * 2.2, -1.25, 1.25) + clamp(-(inp.mx || 0), -1, 1) * 1.1;
+    const rollT = clamp(-yErr * 2.6, -1.3, 1.3) + clamp(-(inp.mx || 0), -1, 1) * 1.1;
     v.roll += clamp(rollT - v.roll, -S.rollR * dt, S.rollR * dt);
     v.pitch += clamp(pErr * 2.0 * Math.cos(v.roll), -S.pitchR * dt, S.pitchR * dt) * (0.35 + 0.65 * lift);
-    v.w = sp > 1 ? -G * Math.tan(clamp(v.roll, -1.3, 1.3)) / Math.max(sp, 25) * lift + clamp(yErr, -0.3, 0.3) * 0.25 : 0;
+    // 12: аркадный разворот - за курсом мыши до S.yawR рад/с (полный круг ~6 с), крен - для вида и для A/D
+    v.w = sp > 1 ? (clamp(yErr * 2.2, -S.yawR, S.yawR) - Math.tan(clamp(v.roll, -1.3, 1.3)) * 0.12 * (inp.mx ? 1 : 0)) * (0.3 + 0.7 * lift) : 0;
     v.a = normA(v.a + v.w * dt);
     if (lift < 1) v.pitch -= (1 - lift) * 0.5 * dt; // сваливание: нос вниз
   }

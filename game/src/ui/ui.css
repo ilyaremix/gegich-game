@@ -707,4 +707,5 @@ body.milon #milHud { display: block; }
 #milHud.low .mlbar i { background: #ff4d4d; }
 #milHud .s { display: block; opacity: .9; }
 #milHud .w { display: block; opacity: .8; font-size: calc(10px * var(--k)); }
+#milHud .c { display: block; opacity: .62; font-size: calc(9px * var(--k)); margin-top: calc(2px * var(--k)); }
 body.milon #sbWp, body.milon #sbSel, body.milon #pDance, body.milon #pJump.hide-mil { display: none !important; }

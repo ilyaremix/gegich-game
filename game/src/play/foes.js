@@ -113,7 +113,7 @@ function sense(f, t, d, W, dt) {
   const T = f.T, r = W.rng, aimed = t.armed && t.aimAt === f.id, fired = W.t - (t.fired || -99) < 3;
   if (T.law) {
     if (t.law && d < T.aggro) { foeProvoke(f, t, W, 'wanted'); return true; }
-    if (aimed && d < 35) { f.mood += dt * 0.45; sayL(f, W, T.warn, 3); if (f.mood >= 1) { foeProvoke(f, t, W, 'aim'); return true; } }
+    if (aimed && d < 35) { f.mood += dt * 0.45; sayL(f, W, T.warn, 3); if (f.mood >= 1 && !W.noArrest) { /* 12: в песочнице за прицел не стреляют */ foeProvoke(f, t, W, 'aim'); return true; } }
     else f.mood = Math.max(0, f.mood - dt * 0.15);
     return false;
   }
@@ -262,7 +262,7 @@ export function foeTick(f, dt, W) {
     const d = Math.hypot(t.x - f.x, t.z - f.z);
     let G = T.gun;
     // 10.2: при одной звезде полиция задерживает, а не стреляет - если человек не целится в неё, не стреляет и пешком
-    const soft = T.law && t.me !== undefined && !t.foe && (t.stars || 0) <= 1 && !t.car && !(t.armed && t.aimAt === f.id) && W.t - (t.fired || -99) > 4 && f.angry !== t.id;
+    const soft = !W.noArrest && T.law && t.me !== undefined && !t.foe && (t.stars || 0) <= 1 && !t.car && !(t.armed && t.aimAt === f.id) && W.t - (t.fired || -99) > 4 && f.angry !== t.id;
     if (soft) {
       G = null; f.burst = 0;
       if (d > 1.6) { const s = steer(f, t.x + t.vx * 0.4, t.z + t.vz * 0.4, W); mx = s[0]; mz = s[1]; sp = d > 5 ? T.run : T.walk * 1.6; f.st = 'chase'; f.arrestT = 0; }

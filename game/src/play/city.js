@@ -51,10 +51,13 @@ export function cityStop(R) { if (!R.city) return; R.city.units.slice().forEach(
 
 /* ---------- нарушение (зовут хуки игры) ---------- */
 const OFF_CD = { copshot: 0.6, kill: 0.5, copkill: 0.2, smash: 0.5, crash: 0.7, ped: 0.8, shoot: 1, wreck: 0.3, ram: 0.8, steal: 2, order: 0.5 };
+export const SBX_OFF = { kill: 1, copkill: 1, wreck: 1, takedown: 1, nuke: 1 };
 export function cityOffense(R, kind, k) {
   const C = R.city; if (!C || R.frozen || R.ended) return;
   const ot = C.offT || (C.offT = {}); if ((ot[kind] || -9) > R.t) return; ot[kind] = R.t + (OFF_CD[kind] || 0);
-  const me = R.me, seen = C.seen || C.footSeen > 0 || kind === 'camera' || kind === 'nuke' || kind === 'copshot' || kind === 'copkill';
+  // 12: в песочнице полицию зовут только взорванная машина и убитый человек (прохожий или полицейский) - их видят свидетели
+  if (R.sbx && !SBX_OFF[kind]) return;
+  const me = R.me, seen = R.sbx || C.seen || C.footSeen > 0 || kind === 'camera' || kind === 'nuke' || kind === 'copshot' || kind === 'copkill';
   const add = C.W.offense(kind, seen, me.x, me.z, k);
   if (add > 0) { const o = C.offN || (C.offN = {}); o[kind] = Math.round(((o[kind] || 0) + add) * 100) / 100; } // сколько жара от чего (для баланса)
 }

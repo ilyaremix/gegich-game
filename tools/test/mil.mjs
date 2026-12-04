@@ -38,4 +38,19 @@ const flat = { ground: () => 0, block: () => false, water: () => false };
   t(Math.abs(v.a - 1.5) < 0.1, 'вертолёт к курсу мыши ' + v.a.toFixed(2));
   for (let i = 0; i < 90; i++) heliStep(v, { yaw: 1.5, mx: 1 }, 1 / 30, flat); const rx = Math.cos(1.5), rz = -Math.sin(1.5);
   t(v.vx * rx + v.vz * rz > 5, 'вбок вправо ' + (v.vx * rx + v.vz * rz).toFixed(1)); }
+// 12: танк на платформе - на низкую (0,8 м) заезжает и стоит на ней, в высокую (2 м) упирается, а не проваливается
+{ const plat = (h) => ({ ground: (x, z, y) => (z < -20 && z > -60 && y >= h - 0.8 ? h : 0), block: () => false, water: () => false });
+  const v = milState("tank", 0, 0, 0, 0); for (let i = 0; i < 150; i++) tankStep(v, { mz: 1 }, 1 / 30, plat(0.8));
+  t(v.z < -25 && Math.abs(v.y - 0.8) < 0.15, 'заехал на платформу 0,8 м: y ' + v.y.toFixed(2) + ' z ' + v.z.toFixed(0));
+  const v2 = milState('tank', 0, 0, 0, 0); for (let i = 0; i < 240; i++) tankStep(v2, { mz: 1 }, 1 / 30, plat(2));
+  t(v2.z > -20 && v2.y < 0.1, 'упёрся в платформу 2 м: z ' + v2.z.toFixed(1) + ' y ' + v2.y.toFixed(2));
+  const v3 = milState('tank', 0, 0.8, -30, Math.PI); for (let i = 0; i < 240; i++) tankStep(v3, { mz: 1 }, 1 / 30, plat(0.8));
+  t(v3.z > -15 && v3.y < 0.1, 'съехал с платформы: y ' + v3.y.toFixed(2)); }
+// 12: вертолёт вверх-вниз быстрее (>= 15 м/с), самолёт разворачивается на 90° быстрее чем за 2,5 с
+{ const v = milState('heli', 0, 0, 0, 0); v.rpm = 1; for (let i = 0; i < 60; i++) heliStep(v, { up: 1 }, 1 / 30, flat);
+  t(v.vy > 15, 'вертолёт вверх ' + v.vy.toFixed(1) + ' м/с'); for (let i = 0; i < 60; i++) heliStep(v, { down: 1 }, 1 / 30, flat);
+  t(v.vy < -12 || v.ground, 'вертолёт вниз ' + v.vy.toFixed(1) + ' м/с');
+  const p = milState('plane', 0, 120, 0, 0); p.ground = false; p.sp = 90; p.thr = p.rpm = 1; let n = 0;
+  for (; n < 300 && Math.abs(p.a - Math.PI / 2) > 0.1; n++) planeStep(p, { mz: 1, yaw: Math.PI / 2, pitch: 0 }, 1 / 30, flat);
+  t(n / 30 < 2.5 && !p.crash, 'самолёт 90° за ' + (n / 30).toFixed(1) + ' с'); }
 console.log(`мил: ${ok} ок, ${bad} ошибок`); process.exit(bad ? 1 : 0);
