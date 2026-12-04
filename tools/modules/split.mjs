@@ -364,6 +364,8 @@ if (MODE === 'report') {
   writeFileSync(path.join(ROOT, 'docs/modules/PLAN.md'), L.join('\n') + '\n');
   console.log('docs/modules/PLAN.md');
 } else if (MODE === 'write') {
+  // после этапа 13 модули - основной код: write стёр бы правки и пересобрал их из старого монолита
+  if (!process.argv.includes('--force')) { console.error('write пересоздаёт game/src/game из монолита ' + SRC_REV + ' и сотрёт правки после этапа 13. Только с --force.'); process.exit(1); }
   rmSync(path.join(ROOT, 'game/src/game'), { recursive: true, force: true });   // папка целиком генерируется
   for (const m of ALL) {
     const f = path.join(ROOT, 'game/src', m.file); mkdirSync(path.dirname(f), { recursive: true });
