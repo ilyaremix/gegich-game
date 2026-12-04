@@ -3,13 +3,14 @@
 import { playEvent } from '../../play/race.js';
 import { NetTrack, netTs } from '../../net/interp.js';
 import { drDue, drRates } from '../../net/room.js';
-import { RA, RACE, race3Net, race3RemoteModel, raceBotHit, raceExtrasNet } from '../../legacy/game.js';
+import { RA, RACE, race3Net, race3RemoteModel, raceBotHit } from '../../legacy/game.js';
 import { Snd } from '../audio/snd.js';
 import { clamp, rnd } from '../state.js';
 import { NET, netSendState } from './transport.js';
 import { ketchupScreen } from './lobby.js';
 import { rwGroundH } from '../world/rwgraph.js';
 import { CAR_R, RACE_PK, carKg } from '../vehicles/vcmodel.js';
+import { raceExtrasNet } from '../oldmodes/extras.js';
 import { coopCp, coopCpIn, coopLook, coopNet } from './coop.js';
 import { raceRemoteLook } from '../garage/glue.js';
 import { sbxNet, sbxNetFields, sbxNetIn, sbxNetKey } from '../sbx/net.js';

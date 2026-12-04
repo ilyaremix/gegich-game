@@ -6,7 +6,7 @@ import { FOOT_SBX as SBX_RIG } from '../../render/camera.js';
 import { P as PREF } from '../../core/prefs.js';
 import * as HUD from '../../ui/hud.js';
 import { PPL } from '../../chars/people.js';
-import { buildRacer, raceFire, raceFootHurt, raceNukes, raceSpbTick, raceZones } from '../../legacy/game.js';
+import { buildRacer, raceFire, raceFootHurt, raceSpbTick, raceZones } from '../../legacy/game.js';
 import { Snd } from '../audio/snd.js';
 import { $, clamp } from '../state.js';
 import { netSend } from '../net/transport.js';
@@ -14,6 +14,7 @@ import { RW } from '../world/rw.js';
 import { rwGroundH } from '../world/rwgraph.js';
 import { raceNpcs } from '../world/peds.js';
 import { racePersonTick } from '../chars/peopleglue.js';
+import { raceNukes } from '../oldmodes/ults.js';
 import { SBX, sbxTick, sbxViewModel } from '../sbx/core.js';
 import { milCamera } from '../sbx/milbots.js';
 

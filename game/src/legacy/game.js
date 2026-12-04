@@ -74,81 +74,85 @@ import '../vehicles/milmat.js';
 import '../vehicles/milphys.js';
 import '../core/cloud.js';
 import * as THREE from 'three';
-import trackUrl from '../assets/track.mp3?url';
 import * as QL from '../core/quality.js';
-import { renderFrame, precompile, slowLook, bloomTune, punch as postPunch } from '../render/post.js';
+import { renderFrame, precompile, slowLook, bloomTune } from '../render/post.js';
 import { ChaseRig, FootRig, Shaker, Cine, smooth01 } from '../render/camera.js';
 import { NukeFx } from '../render/nuke.js';
 import { bakeEnv } from '../render/env.js';
 import { GU, makeStreaks, noiseTex } from '../render/ground.js';
 import { NOMIR } from '../render/mirror.js';
 import { TEX } from '../render/textures.js';
-import { spbBase, SW as SPB_SW, spbOnRoad, spbInWater, spbRoofH } from '../world/spb.js';
+import { spbBase, SW as SPB_SW } from '../world/spb.js';
 import { P as PREF } from '../core/prefs.js';
 import * as Notify from '../ui/notify.js';
 import * as HUD from '../ui/hud.js';
 import * as PROFILE from '../ui/profile.js';
-import { share, BOT_URL, resultsFill, Load, menuRefresh, settingsRender, settingsBind, rallyRender } from '../ui/screens.js';
+import { share, BOT_URL, resultsFill, Load, menuRefresh, settingsRender, settingsBind } from '../ui/screens.js';
 import { VERDICT, reasonLine, CASE_LINES } from '../ui/flavor.js';
-import { MB, mt as vmt, box as vbox, cyl as vcyl, T as vT, tor as vtor, sph as vsph } from '../vehicles/geo.js';
 import { vehType, VEH, vehCol } from '../vehicles/specs.js';
 import { driveAir, driveGround, bodyMotion, GEARS } from '../vehicles/drive.js';
 import { EngineVoice, SirenVoice, SquealVoice, NoiseVoice, starter, engineInput, engineProfile, spatial } from '../audio/cars.js';
-import { PPL, pplCrowd, pplHero, banditLook, npcLook, FLAG as PFLAG, PAL_MODELS } from '../chars/people.js';
-import { playStart, playSlots, playHit, playEvent, playDeliver, playResult, playTick, playInit, playOrder } from '../play/race.js';
-import { cityStop, cityStart, starsTxt, cityOffense, cityAI, cityResult, cityBust, cityTick, cityHud, cityWash, cityNet, cityInit } from '../play/city.js';
+import { PPL, pplCrowd, pplHero, banditLook, npcLook, PAL_MODELS } from '../chars/people.js';
+import { playStart, playSlots, playHit, playEvent, playDeliver, playResult, playTick } from '../play/race.js';
+import { cityStop, cityStart, starsTxt, cityOffense, cityResult, cityBust, cityTick, cityWash } from '../play/city.js';
 import { makeSkyline, makeFarMarks, skylineUpdate } from '../render/skyline.js';
 import { neonAtlas, makeNeon } from '../render/neon.js';
 import { STASH_N } from '../play/stash.js';
-import { bqDent, line as bqLine, BQ, grannySpots, bqNextIn, pickGranny, GRANNY, sisterOrder, bqTime, bqPay } from '../play/babushka.js';
-import { shortStreet } from '../play/orders.js';
-import { pathTo as srPath } from '../play/street.js';
+import { bqDent, line as bqLine, BQ } from '../play/babushka.js';
 import { WEAPONS } from '../play/arsenal.js';
 import { cosItem, SHOP_BY, modelOpts } from '../play/garage.js';
 import { buildGarage } from '../render/garage.js';
-import { ROUTES, routePath, checkpoints, Ghost, RallyRun, fmtT, fmtD, rallyPay } from '../play/rally.js';
-import { RoadNet } from '../play/roadnet.js';
-import { voiceUrl, voicePlay, voiceFx, voiceRegister } from '../audio/voices.js';
+import { voiceUrl, voicePlay, voiceFx } from '../audio/voices.js';
 import { bundle as cloudBundle, cloudMeta, decide as cloudDecide, cloudPull, applyBundle, cloudPush } from '../core/cloud.js';
 import { LIGHT_K, LOOK, MAPID, PBR, POINT_K, SPB, sunAt } from '../game/boot/pre.js';
 import { Snd } from '../game/audio/snd.js';
-import { $, BH, BL, CapG, ConeG, CylG, DAY, DRONE_Y, GLOW, GRAV, HDRI, JUMP_V, LANE, MENU_HERO, NSEG, NVAR, PFX, PPL_T0, RAMP, RBox, ROAD, SEG, SPAWN_Z, SUPER_V, SphG, TEX_READY, TorG, WALK, cachedTex, cam, camera, canvasTex, clamp, emis, fmt, freeOnUpload, glow, grp, hap, hash, mat, mesh, perfMatFix, pick, rbox, renderer, resize, rnd, scene, set_MENU_HERO, shadowsOn, spotSync, staticCheck, staticFreeze, textTex } from '../game/state.js';
-import { FACADES, FMAT, SIGNM, SIGNS, facadeGeo, makeFacadeMat } from '../game/world/facades.js';
-import { TOON_GRAD, addOutline, litMat, paintMat, toon } from '../game/render/toon.js';
-import { applyTOD, buildSky } from '../game/render/sky.js';
-import { NET, RAND, VS, VS_LIMIT, VS_START_GAP, lobbyStatus, netSend, netSessLoad, otherRole, raceRejoin, rndS, roleName, seededRand, set_RAND, set_VS } from '../game/net/transport.js';
-import { BOOT_ROOM, CMP, IS_TOUCH, TGA, goFullscreen, ketchupScreen, lobbyCreate, lobbyJoin, netBotsFree, netReset, renderPlayers, roomBroadcast, rotateRoles, set_BOOT_ROOM, vsHostStart, vsOverRefresh, vsStats, vsStatsSave, vsStatsText } from '../game/net/lobby.js';
+import { $, BH, CylG, DAY, DRONE_Y, GLOW, GRAV, HDRI, LANE, MENU_HERO, PFX, PPL_T0, RBox, ROAD, SPAWN_Z, SphG, TEX_READY, cam, camera, clamp, fmt, freeOnUpload, glow, hap, mat, mesh, perfMatFix, pick, rbox, renderer, resize, rnd, scene, set_MENU_HERO, spotSync, staticCheck, staticFreeze, textTex } from '../game/state.js';
+import { buildCar, buildGegich, buildGuard, freeMesh, prewarm } from '../game/oldmodes/runnermodels.js';
+import { CITY, buildCity, emit, initFx, updateCity, updateFx } from '../game/oldmodes/runnercity.js';
+import { addOutline } from '../game/render/toon.js';
+import { applyTOD } from '../game/render/sky.js';
+import { DeathFX, PROPS, buildProps } from '../game/oldmodes/runnerdeaths.js';
+import { NET, RAND, VS, lobbyStatus, netSend, netSessLoad, otherRole, raceRejoin, seededRand, set_RAND, set_VS } from '../game/net/transport.js';
+import { BOOT_ROOM, IS_TOUCH, TGA, goFullscreen, lobbyCreate, lobbyJoin, netBotsFree, netReset, renderPlayers, roomBroadcast, rotateRoles, set_BOOT_ROOM, vsHostStart, vsOverRefresh } from '../game/net/lobby.js';
 import { RNET } from '../game/net/racenet.js';
-import { CAMW, RW, boxG, geoMerge, rwBox, rwInBuilding, rwLOS, rwQuery, rwSeg, rwSegHit, rwSky } from '../game/world/rw.js';
-import { rwBaseY, rwBridgeAngle, rwBridgeClosed, rwClear, rwGroundH, rwInWater, rwJuncNear, rwNearRound, rwNearV, rwRoadDist, rwVertsNear, tlNow } from '../game/world/rwgraph.js';
+import { CAMW, RW, boxG, geoMerge, rwBox, rwInBuilding, rwQuery, rwSeg, rwSegHit, rwSky } from '../game/world/rw.js';
+import { rwBaseY, rwBridgeAngle, rwBridgeClosed, rwGroundH, rwInWater, rwNearV, tlNow } from '../game/world/rwgraph.js';
 import { rwBuild } from '../game/world/rwbuild.js';
 import { rwWetMask } from '../game/world/rwextras.js';
-import { RPROPS, grassTick, menuTreeParts, propCull, tlightTick } from '../game/world/props.js';
-import { CAR_R, CIRC1, DETACH, RABIL, RACE_LIMIT, RACE_PK, RSPEC, TASKS_WIN, TCIRC1, ULT_COST, VC_TOON, carKg, vcCollapse, vcMats } from '../game/vehicles/vcmodel.js';
+import { RPROPS, grassTick, propCull, tlightTick } from '../game/world/props.js';
+import { CAR_R, CIRC1, DETACH, RACE_LIMIT, RACE_PK, RSPEC, TASKS_WIN, TCIRC1, carKg } from '../game/vehicles/vcmodel.js';
 import { buildCopCar, buildGegCar, buildTrafficCar, carGround, carM, carPartSet, carRestore, makeCarModel } from '../game/vehicles/carmodel.js';
 import { CarBatch, GlowBatch, buildBeacon, buildVasya, carImpact, carNormals, carPrep, carRepair } from '../game/vehicles/cardamage.js';
 import { RFx, pruneShadowCasters } from '../game/render/rfx.js';
 import { RTRAF } from '../game/world/traffic.js';
+import { GEG_HORN, MEGAPHONE, RITEMS, TRAFFIC_LINES, raceAddPts, raceBuyUlt, raceExtrasPrepare, raceExtrasStart, raceExtrasStop, raceExtrasTick, raceHudSlow, raceMinimap, raceOnLand, raceStat, raceSurface, raceTrack, raceUltMenu, raceUseItem } from '../game/oldmodes/extras.js';
 import { raceNpcHit, raceNpcSpawn } from '../game/world/peds.js';
-import { buildPerson, menuHeroTick, personSlot, pplNpcAnim, pplNpcClip, racePeopleDraw, raceVasyaHero } from '../game/chars/peopleglue.js';
+import { menuHeroTick, racePeopleDraw } from '../game/chars/peopleglue.js';
+import { raceCloud, raceNuke, raceZap } from '../game/oldmodes/ults.js';
 import { race3Camera, race3Hud, race3Tick, race3Visual, raceFocus } from '../game/render/frame.js';
 import { BENCH, fpsHudTick, qualityLowered, qualityScale, raceDrawDistance, raceUiState, renderSettings, saverOn } from '../game/ui/quality.js';
-import { RACE_PREP, RHAZ, UI, cityUnitAdd, cityUnitDrop, raceStreetAt } from '../game/play/citycops.js';
-import { carFarShadow, coopBust, coopCap, coopEv, coopFree, coopPalDrop, coopPalModel, coopPhanContact, coopPhanDrop, coopPhanTick, coopReset, coopSendPhan, coopSpawn, coopUnitContact, srOn, stashStart, stashStop, stashTick, streetAI, streetStart, streetStop, streetTick } from '../game/net/coop.js';
-import { SKYL, carWrecked, raceWeather, skyCube, sunDiskMesh } from '../game/render/weather.js';
+import { RACE_PREP, RHAZ, UI } from '../game/play/citycops.js';
+import { carFarShadow, coopBust, coopEv, coopFree, coopPalDrop, coopPalModel, coopPhanContact, coopPhanDrop, coopPhanTick, coopReset, coopSendPhan, coopSpawn, coopUnitContact, srOn, stashStart, stashStop, stashTick, streetStart, streetStop, streetTick } from '../game/net/coop.js';
+import { bqStart, bqStop, bqTick, gpuSettle } from '../game/oldmodes/babushka.js';
+import { SKYL, carWrecked, raceWeather, sunDiskMesh } from '../game/render/weather.js';
 import { bridgeCar, bridgeLand, bridgePrep, bridgeTakeoff, bridgeTick } from '../game/world/rwbridges.js';
-import { POREB, SHAWA, STOCK_COS, garTick, onbStart, onbTick, raceGarage, racePerk, rwRoadNearPt, shawaGeo } from '../game/garage/glue.js';
+import { rallyResults, rallyStart, rallyStop, rallyTick } from '../game/oldmodes/rally.js';
+import { POREB, SHAWA, garTick, onbStart, onbTick, raceGarage, racePerk, rwRoadNearPt, shawaGeo } from '../game/garage/glue.js';
 import { raceSandbox, sbxAudio, sbxKey, sbxStart, sbxStop } from '../game/sbx/core.js';
 import { sbxHurt } from '../game/sbx/shoot.js';
 import { sbxDraw } from '../game/sbx/hud.js';
 import { sbxJump, sbxLand } from '../game/sbx/net.js';
 import { sbxBoard, sbxPalCar, sbxPassStep, sbxUnboard, shareTick } from '../game/net/share.js';
 import { danceStop } from '../game/sbx/dance.js';
-import { MILC, milEnter, milExit, milMesh, milNearest, milStep } from '../game/sbx/mil.js';
-import { milMinimap, milSound } from '../game/sbx/milbots.js';
+import { MILC, milEnter, milExit, milNearest, milStep } from '../game/sbx/mil.js';
+import { milSound } from '../game/sbx/milbots.js';
+import { GRUN } from '../game/oldmodes/runner.js';
+import { GVS } from '../game/oldmodes/versus.js';
+import { RCHASE } from '../game/oldmodes/chase.js';
 import { init as pre_init } from '../game/boot/pre.js';
 import { init as snd_init } from '../game/audio/snd.js';
 import { init as state_init } from '../game/state.js';
+import { init as runnermodels_init } from '../game/oldmodes/runnermodels.js';
 import { init as facades_init } from '../game/world/facades.js';
 import { init as toon_init } from '../game/render/toon.js';
 import { init as sky_init } from '../game/render/sky.js';
@@ -157,9 +161,11 @@ import { init as lobby_init } from '../game/net/lobby.js';
 import { init as rw_init } from '../game/world/rw.js';
 import { init as cardamage_init } from '../game/vehicles/cardamage.js';
 import { init as rfx_init } from '../game/render/rfx.js';
+import { init as extras_init } from '../game/oldmodes/extras.js';
 import { init as peopleglue_init } from '../game/chars/peopleglue.js';
 import { init as quality_init } from '../game/ui/quality.js';
 import { init as citycops_init } from '../game/play/citycops.js';
+import { init as babushka_init } from '../game/oldmodes/babushka.js';
 import { init as rwbridges_init } from '../game/world/rwbridges.js';
 import { init as glue_init } from '../game/garage/glue.js';
 import { init as core_init } from '../game/sbx/core.js';
@@ -168,716 +174,15 @@ import { init as hud_init } from '../game/sbx/hud.js';
 import { init as dance_init } from '../game/sbx/dance.js';
 import { init as mil_init } from '../game/sbx/mil.js';
 
-export var RACE;
-var BUILDERS, menuEl, overEl, hudEl, sndBtn, carBtn, downPt, lastTap, tapTimer, glc, BQ_ZINA, BQV;
-
-/* ================= ВАЗ-2104 ================= */
-var PLATE = null;
-export function buildCar(driver) {
-  var g = new THREE.Group();
-  var body = paintMat('#8e1616'), dark = mat('#4a0b0b', { metalness: 0.3, roughness: 0.5 });
-  var glass = new THREE.MeshStandardMaterial({ color: '#1f2f3f', metalness: 0.7, roughness: 0.08, transparent: true, opacity: 0.6 }); glass.userData.cached = true; glass.userData.glass = true;
-  var chrome = mat('#d6dae0', { metalness: 0.95, roughness: 0.15 }), tire = mat('#151515', { roughness: 0.9 }), black = mat('#1c1c1c', { roughness: 0.6 });
-  rbox(1.74, 0.62, 4.16, 0.16, body, 0, 0.66, 0, g);
-  rbox(1.76, 0.06, 4.18, 0.03, dark, 0, 0.95, 0, g);
-  rbox(1.6, 0.66, 2.95, 0.14, body, 0, 1.28, 0.55, g);
-  rbox(1.44, 0.5, 0.06, 0.03, glass, 0, 1.3, 2.03, g);
-  var ws = rbox(1.44, 0.55, 0.06, 0.03, glass, 0, 1.28, -0.94, g); ws.rotation.x = -0.4;
-  rbox(0.04, 0.44, 2.6, 0.02, glass, -0.8, 1.32, 0.55, g); rbox(0.04, 0.44, 2.6, 0.02, glass, 0.8, 1.32, 0.55, g);
-  rbox(0.04, 0.48, 0.07, 0.02, body, -0.8, 1.32, 0.3, g); rbox(0.04, 0.48, 0.07, 0.02, body, 0.8, 1.32, 0.3, g);
-  for (var b = -1; b <= 1; b += 2) rbox(0.06, 0.05, 2.4, 0.02, black, b * 0.6, 1.66, 0.6, g, 'rack');
-  for (b = 0; b < 3; b++) rbox(1.3, 0.04, 0.06, 0.02, black, 0, 1.7, -0.2 + b * 0.8, g, 'rack');
-  var pk = rbox(0.75, 0.45, 0.5, 0.12, mat('#ffc83d', { roughness: 0.5 }), 0, 1.95, 0.7, g, 'packet'); pk.rotation.y = 0.2;
-  var red = emis('#ff2020', 1.8), amber = emis('#ff9a1a', 1.5), head = emis('#fff6d0', 1.8);
-  rbox(0.44, 0.18, 0.06, 0.04, red, -0.56, 0.8, 2.07, g); rbox(0.44, 0.18, 0.06, 0.04, red, 0.56, 0.8, 2.07, g);
-  rbox(0.13, 0.18, 0.06, 0.04, amber, -0.84, 0.8, 2.07, g); rbox(0.13, 0.18, 0.06, 0.04, amber, 0.84, 0.8, 2.07, g);
-  var gl1 = glow('#ff3030', 1.2, g, 0.5); gl1.position.set(-0.6, 0.8, 2.2); var gl2 = glow('#ff3030', 1.2, g, 0.5); gl2.position.set(0.6, 0.8, 2.2);
-  if (!PLATE) { PLATE = new THREE.MeshStandardMaterial({ map: textTex(['Г220ЕГ 78'], '#ffffff', '#111111', 256, 64, 38), roughness: 0.4 }); PLATE.userData.cached = true; }
-  var pl = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.15), PLATE); pl.position.set(0, 0.55, 2.1); g.add(pl);
-  rbox(1.86, 0.16, 0.2, 0.07, chrome, 0, 0.38, 2.12, g, 'bumpR'); rbox(1.86, 0.16, 0.2, 0.07, chrome, 0, 0.38, -2.12, g, 'bumpF');
-  rbox(0.5, 0.16, 0.06, 0.05, head, -0.52, 0.72, -2.1, g); rbox(0.5, 0.16, 0.06, 0.05, head, 0.52, 0.72, -2.1, g);
-  rbox(0.9, 0.18, 0.04, 0.03, black, 0, 0.72, -2.1, g);
-  for (b = -1; b <= 1; b += 2) { var mir = rbox(0.18, 0.12, 0.08, 0.04, body, b * 0.95, 1.12, -0.6, g, 'mirror'); }
-  var ex = mesh(CylG(0.055, 0.055, 0.25, 12), chrome, 0.5, 0.3, 2.12, g); ex.rotation.x = Math.PI / 2;
-  for (var sx = -1; sx <= 1; sx += 2) for (var sz = -1; sz <= 1; sz += 2) {
-    var w = grp(g, sx * 0.8, 0.36, sz * 1.3, 'wheel');
-    var t = mesh(TorG(0.25, 0.11), tire, 0, 0, 0, w); t.rotation.y = Math.PI / 2;
-    var hc = mesh(CylG(0.17, 0.17, 0.2, 18), chrome, 0, 0, 0, w); hc.rotation.z = Math.PI / 2;
-    rbox(0.22, 0.05, 0.26, 0.02, black, 0, 0, 0, w);
-    rbox(0.34, 0.1, 0.8, 0.05, dark, sx * 0.02, 0.36, 0, w).position.y = 0.32;
-  }
-  if (driver) {
-    // 9.2: водитель - не голова-шар, а место под настоящую модель (сидит, видно только голову и плечи)
-    var drv = personSlot('gegich', 'drive'); drv.position.set(-0.36, 0.22, 0.3); drv.rotation.y = Math.PI; g.add(drv);
-    var wheelS = mesh(TorG(0.17, 0.025), black, -0.36, 1.2, -0.25, g); wheelS.rotation.x = 1.1;
-  }
-  return shadowsOn(g);
-}
-
-/* ================= БЕЛАЗ ================= */
-var BELAZ_LBL = null;
-function buildBelaz(ramp, colVar) {
-  var g = new THREE.Group();
-  var yel = colVar ? mat('#eef0f2', { roughness: 0.45, metalness: 0.1 }) : mat('#f4bd00', { roughness: 0.42, metalness: 0.15 });
-  var yel2 = colVar ? mat('#b8bec6', { roughness: 0.5 }) : mat('#c99600', { roughness: 0.55 });
-  var dark = mat('#23262d', { roughness: 0.6 }), tire = mat('#141414', { roughness: 0.95 }), hub = mat('#6c7380', { metalness: 0.7, roughness: 0.35 });
-  var L = BL, top = BH, r = ramp ? RAMP : 0;
-  var body = grp(g, 0, 0, -r);
-  rbox(1.5, 0.6, L - 0.4, 0.15, dark, 0, 1.0, -L / 2, body);
-  var bedLen = ramp ? L : L - 1.85, bedZ = ramp ? -L / 2 : -(1.85 + bedLen / 2);
-  rbox(2.12, 1.72, bedLen, 0.18, yel, 0, top - 0.86, bedZ, body);
-  for (var k = 0; k < 6; k++) { var rz = bedZ - bedLen / 2 + (k + 0.5) * bedLen / 6; rbox(2.22, 1.45, 0.16, 0.06, yel2, 0, top - 0.92, rz, body); }
-  rbox(2.24, 0.16, bedLen + 0.12, 0.07, yel2, 0, top - 0.05, bedZ, body);
-  if (!ramp) {
-    rbox(2.12, 1.55, 1.8, 0.25, yel, 0, top - 0.78, -0.9, body);
-    if (!BELAZ_LBL) { BELAZ_LBL = new THREE.MeshStandardMaterial({ map: textTex(['БЕЛАЗ'], '#1d2026', '#f4bd00', 256, 64, 40), roughness: 0.4 }); BELAZ_LBL.userData.cached = true; }
-    var lbl = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.3), BELAZ_LBL); lbl.position.set(0, top - 0.2, 0.012); body.add(lbl);
-    rbox(1.7, 0.6, 0.08, 0.06, new THREE.MeshStandardMaterial({ color: '#1c2a38', metalness: 0.8, roughness: 0.08 }), 0, top - 0.75, 0.02, body);
-    for (var gi = 0; gi < 4; gi++) rbox(1.3, 0.07, 0.06, 0.03, dark, 0, top - 1.25 - gi * 0.11, 0.03, body);
-    var hl = emis('#fff4c8', 2.4);
-    rbox(0.3, 0.22, 0.07, 0.06, hl, -0.78, top - 1.28, 0.03, body); rbox(0.3, 0.22, 0.07, 0.06, hl, 0.78, top - 1.28, 0.03, body);
-    var l0 = glow('#fff1c0', 2.4, body, 0.7, 'light'); l0.position.set(-0.78, top - 1.28, 0.25);
-    var l1 = glow('#fff1c0', 2.4, body, 0.7, 'light'); l1.position.set(0.78, top - 1.28, 0.25);
-    rbox(2.3, 0.2, 0.25, 0.08, dark, 0, 0.75, 0.05, body);
-  } else {
-    rbox(2.14, 1.72, 0.12, 0.05, yel2, 0, top - 0.86, 0.02, body);
-    for (var st = 0; st < 5; st++) { var sp = rbox(0.2, 1.1, 0.04, 0.02, st % 2 ? dark : yel, -0.8 + st * 0.4, top - 0.86, 0.09, body); sp.rotation.z = 0.5; }
-  }
-  var wz = [-1.3, -(L - 1.45)];
-  for (var w = 0; w < 2; w++) for (var sx = -1; sx <= 1; sx += 2) {
-    var wg = grp(body, sx * 1.08, 0.95, wz[w], 'wheel');
-    var t = mesh(TorG(0.62, 0.33), tire, 0, 0, 0, wg); t.rotation.y = Math.PI / 2;
-    var h = mesh(CylG(0.45, 0.45, 0.5, 20), hub, 0, 0, 0, wg); h.rotation.z = Math.PI / 2;
-    for (var lug = 0; lug < 6; lug++) { var la = lug / 6 * Math.PI * 2; mesh(SphG(0.06, 8, 6), dark, sx * 0.25, Math.cos(la) * 0.28, Math.sin(la) * 0.28, wg); }
-  }
-  mesh(CylG(0.11, 0.11, 1.1, 14), dark, 0.78, top + 0.45, -1.25, body);
-  mesh(CylG(0.15, 0.11, 0.15, 14), dark, 0.78, top + 1.0, -1.25, body);
-  if (ramp) {
-    var rg = grp(g, 0, 0, 0);
-    var ang = Math.atan2(top, r), hyp = Math.hypot(top, r);
-    var plank = rbox(1.9, 0.14, hyp, 0.05, mat('#8a919c', { metalness: 0.65, roughness: 0.35 }), 0, top / 2, -r / 2, rg); plank.rotation.x = ang;
-    var rung = mat('#ffd23f', { roughness: 0.35 });
-    for (k = 1; k < 10; k++) { var f = k / 10, rb = mesh(CylG(0.045, 0.045, 1.8, 10), rung, 0, top * f + 0.1, -r * f, rg); rb.rotation.z = Math.PI / 2; }
-    for (var sd = -1; sd <= 1; sd += 2) {
-      var rail = mesh(CylG(0.04, 0.04, hyp, 10), mat('#2b2d42', { metalness: 0.5, roughness: 0.4 }), sd * 0.95, top / 2 + 0.6, -r / 2, rg); rail.rotation.x = Math.PI / 2 - ang;
-      for (var pk = 0; pk < 3; pk++) { var pf = (pk + 0.5) / 3; mesh(CylG(0.035, 0.035, 0.6, 8), mat('#2b2d42', { metalness: 0.5 }), sd * 0.95, top * pf + 0.3, -r * pf, rg); }
-      mesh(CylG(0.07, 0.07, top * 0.5, 10), dark, sd * 0.85, top * 0.25, -r * 0.55, rg);
-    }
-  }
-  return shadowsOn(g);
-}
-
-/* ================= ПРЕПЯТСТВИЯ ================= */
-function buildEnemy(kind) {
-  var g = new THREE.Group();
-  if (kind === 'babka') {
-    var p = buildPerson({ model: 'woman3' });
-    p.position.x = -0.25; p.name = 'bob'; g.add(p);
-    var cart = grp(g, 0.4, 0, 0.3, 'cart');
-    rbox(0.46, 0.52, 0.38, 0.08, mat('#3d348b', { roughness: 0.8 }), 0, 0.6, 0, cart);
-    rbox(0.48, 0.05, 0.4, 0.02, mat('#c1121f'), 0, 0.85, 0, cart);
-    mesh(CylG(0.02, 0.02, 0.6, 8), mat('#999', { metalness: 0.7 }), 0, 1.05, -0.2, cart);
-    for (var s = -1; s <= 1; s += 2) { var wh = mesh(TorG(0.09, 0.03), mat('#111'), s * 0.22, 0.12, 0, cart, 'spinw'); wh.rotation.y = Math.PI / 2; }
-  } else if (kind === 'samokat') {
-    var sc2 = grp(g, 0, 0, 0, 'bob');
-    rbox(0.24, 0.07, 0.95, 0.03, mat('#151515'), 0, 0.15, 0, sc2);
-    mesh(CylG(0.03, 0.03, 1.05, 10), mat('#444', { metalness: 0.7 }), 0, 0.66, 0.44, sc2).rotation.x = -0.1;
-    var hb = mesh(CylG(0.025, 0.025, 0.6, 8), mat('#333'), 0, 1.16, 0.48, sc2); hb.rotation.z = Math.PI / 2;
-    for (var s2 = -1; s2 <= 1; s2 += 2) { var ww = mesh(TorG(0.09, 0.035), mat('#111'), 0, 0.12, s2 * 0.42, sc2, 'spinw'); ww.rotation.y = Math.PI / 2; }
-    var rider = buildPerson({ model: 'man3' });
-    rider.position.y = 0.18; rider.name = 'rider'; sc2.add(rider);
-    rbox(0.14, 0.1, 0.06, 0.03, emis('#fff6b0', 2.2), 0, 0.92, 0.5, sc2);
-    var lg = glow('#fff6b0', 1.8, sc2, 0.8, 'light'); lg.position.set(0, 0.92, 0.7);
-  } else if (kind === 'courier') {
-    var bike = grp(g, 0, 0, 0, 'bob');
-    for (var s3 = -1; s3 <= 1; s3 += 2) { var w3 = mesh(TorG(0.33, 0.04), mat('#111'), 0, 0.37, s3 * 0.55, bike, 'spinw'); w3.rotation.y = Math.PI / 2; mesh(CylG(0.03, 0.03, 0.08, 8), mat('#aaa'), 0, 0.37, s3 * 0.55, bike).rotation.z = Math.PI / 2; }
-    var fr = mesh(CylG(0.035, 0.035, 1.1, 8), mat('#2a9d8f', { metalness: 0.5 }), 0, 0.6, 0, bike); fr.rotation.x = Math.PI / 2;
-    mesh(CylG(0.03, 0.03, 0.6, 8), mat('#2a9d8f', { metalness: 0.5 }), 0, 0.75, 0.45, bike);
-    var c = buildPerson({ model: 'thug' });
-    c.position.y = 0.2; c.name = 'rider'; bike.add(c);
-    rbox(0.62, 0.62, 0.48, 0.1, mat('#2a9d8f', { roughness: 0.6 }), 0, 1.45, -0.35, bike);
-    rbox(0.64, 0.08, 0.5, 0.03, mat('#ffd23f'), 0, 1.45, -0.35, bike);
-    var arr = grp(g, 0, 2.6, 0, 'arrow');
-    var cone = mesh(ConeG(0.25, 0.4), emis('#ffd23f', 1.8), 0.32, 0, 0, arr); cone.rotation.z = -Math.PI / 2;
-    rbox(0.42, 0.15, 0.15, 0.06, emis('#ffd23f', 1.8), 0, 0, 0, arr);
-  } else if (kind === 'kassa') {
-    rbox(1.8, 1.0, 0.75, 0.12, mat('#adb5bd', { metalness: 0.35, roughness: 0.4 }), 0, 0.5, 0.25, g);
-    rbox(1.7, 0.05, 0.5, 0.02, mat('#1d2026'), 0, 1.02, 0.3, g);
-    rbox(0.42, 0.32, 0.32, 0.06, mat('#495057'), 0.5, 1.18, 0.25, g); rbox(0.26, 0.1, 0.02, 0.01, emis('#9be564', 1.8), 0.5, 1.26, 0.42, g);
-    var cs = buildPerson({ model: 'woman2' });
-    cs.position.z = -0.4; cs.name = 'bob'; g.add(cs);
-    var sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTex(['ПАКЕТ НУЖЕН?'], '#ffffff', '#1d2026', 512, 96, 46) })); sign.material.userData.cached = true;
-    sign.scale.set(2.2, 0.42, 1); sign.position.y = 2.3; sign.name = 'sign'; g.add(sign);
-  } else if (kind === 'icicle') {
-    var im = new THREE.MeshStandardMaterial({ color: '#d4f1ff', roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.88, emissive: '#7fc8ff', emissiveIntensity: 0.3 }); im.userData.cached = true;
-    var ice = grp(g, 0, 0, 0, 'ice');
-    var c1 = mesh(ConeG(0.26, 1.3), im, 0, 0.65, 0, ice); c1.rotation.x = Math.PI;
-    var c2 = mesh(ConeG(0.14, 0.8), im, 0.2, 0.85, 0.05, ice); c2.rotation.x = Math.PI;
-    var c3 = mesh(ConeG(0.12, 0.6), im, -0.18, 0.95, -0.05, ice); c3.rotation.x = Math.PI;
-    mesh(SphG(0.3, 16, 8, 0, Math.PI / 2), mat('#ffffff', { roughness: 0.9 }), 0, 1.28, 0, ice).scale.y = 0.4;
-    var rm = new THREE.MeshBasicMaterial({ color: '#ff3040', transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }); rm.userData.cached = true;
-    var ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.72, 32), rm); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.04; ring.name = 'ring'; g.add(ring);
-  } else if (kind === 'barrier') {
-    var stripes = cachedTex('stripes', function () { return canvasTex(256, 64, function (c, W, H) { c.fillStyle = '#fff'; c.fillRect(0, 0, W, H); c.fillStyle = '#e63946'; for (var i = -2; i < 10; i++) { c.beginPath(); c.moveTo(i * 32, H); c.lineTo(i * 32 + 16, H); c.lineTo(i * 32 + 48, 0); c.lineTo(i * 32 + 32, 0); c.fill(); } }); });
-    var bm = mat('#ffffff', { map: stripes, roughness: 0.45 });
-    rbox(1.9, 0.5, 0.12, 0.06, bm, 0, 0.82, 0, g);
-    for (var s4 = -1; s4 <= 1; s4 += 2) {
-      mesh(CylG(0.05, 0.05, 1.05, 10), mat('#2b2d42', { metalness: 0.5 }), s4 * 0.82, 0.52, 0, g);
-      rbox(0.5, 0.12, 0.5, 0.05, mat('#e63946'), s4 * 0.82, 0.06, 0, g);
-      mesh(SphG(0.09, 12, 8), emis('#ffb703', 2.4), s4 * 0.82, 1.15, 0, g, 'blink');
-      var gl4 = glow('#ffb703', 1.2, g, 0.8, 'blinkg'); gl4.position.set(s4 * 0.82, 1.15, 0.05);
-    }
-  } else if (kind === 'trap') {
-    rbox(1.3, 0.1, 1.0, 0.05, toon('#ffc83d'), 0, 0.06, 0, g);
-    for (var tq = 0; tq < 5; tq++) { var bb = mesh(SphG(0.18 + tq * 0.02, 10, 8), toon('#ffd75e'), -0.4 + tq * 0.2, 0.12, (tq % 2 ? 0.2 : -0.2), g); bb.scale.y = 0.45; }
-    var tl = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.26), new THREE.MeshBasicMaterial({ map: textTex(['ПАКЕТ'], null, '#1d2026', 256, 72, 52), transparent: true }));
-    tl.rotation.x = -Math.PI / 2; tl.position.y = 0.12; g.add(tl);
-    var tg = glow('#ffd23f', 2.0, g, 0.5); tg.position.y = 0.3;
-  } else if (kind === 'post') {
-    var pm2 = toon('#1f2d44');
-    for (var ps = -1; ps <= 1; ps += 2) { mesh(CylG(0.12, 0.14, 1.3, 14), toon('#c9ced6'), ps * 0.85, 0.65, 0, g); mesh(SphG(0.1, 10, 8), emis('#3b8bff', 2.4), ps * 0.85, 1.38, 0, g, 'blink'); var pg2 = glow('#3b8bff', 1.3, g, 0.8, 'blinkg'); pg2.position.set(ps * 0.85, 1.38, 0.05); }
-    rbox(1.8, 0.5, 0.12, 0.06, mat('#ffffff', { map: textTex(['ОХРАНА'], '#1f2d44', '#ffd23f', 256, 72, 46) }), 0, 0.95, 0, g);
-    rbox(1.6, 0.08, 0.1, 0.03, toon('#e63946'), 0, 0.55, 0, g);
-  } else if (kind === 'arch') {
-    var sm = mat('#ffffff', { map: textTex(['РЕМОНТ', 'ПОДКАТ ↓'], '#ff8c1a', '#1d2026', 512, 200, 70), roughness: 0.45 });
-    rbox(2.0, 0.75, 0.12, 0.06, sm, 0, 2.48, 0, g);
-    for (var s5 = -1; s5 <= 1; s5 += 2) {
-      mesh(CylG(0.06, 0.06, 3.2, 10), mat('#3a3e45', { metalness: 0.5 }), s5 * 0.98, 1.6, 0, g);
-      rbox(0.45, 0.1, 0.45, 0.04, mat('#3a3e45'), s5 * 0.98, 0.05, 0, g);
-      mesh(SphG(0.1, 12, 8), emis('#ff2a2a', 2.4), s5 * 0.98, 3.26, 0, g, 'blink');
-      var gl5 = glow('#ff3030', 1.3, g, 0.8, 'blinkg'); gl5.position.set(s5 * 0.98, 3.26, 0.05);
-      var cn = grp(g, s5 * 1.3, 0, 0.5);
-      mesh(ConeG(0.2, 0.6), mat('#ff6a00', { roughness: 0.5 }), 0, 0.32, 0, cn); mesh(CylG(0.13, 0.15, 0.08, 16), mat('#ffffff'), 0, 0.36, 0, cn); rbox(0.42, 0.04, 0.42, 0.02, mat('#ff6a00'), 0, 0.02, 0, cn);
-    }
-  }
-  return shadowsOn(g);
-}
-
-/* ================= БОЛЬШАЯ АРКА ================= */
-function buildBigArch() {
-  var g = new THREE.Group(), XW = WALK + 7, TOP = 12, R = ROAD + 0.4, OH = 4.6;
-  var shape = new THREE.Shape(); shape.moveTo(-XW, 0); shape.lineTo(XW, 0); shape.lineTo(XW, TOP); shape.lineTo(-XW, TOP); shape.lineTo(-XW, 0);
-  var hole = new THREE.Path(); hole.moveTo(-R, 0); hole.lineTo(-R, OH); hole.absarc(0, OH, R, Math.PI, 0, true); hole.lineTo(R, 0); hole.lineTo(-R, 0);
-  shape.holes.push(hole);
-  var geo = new THREE.ExtrudeGeometry(shape, { depth: 3.2, bevelEnabled: true, bevelSize: 0.12, bevelThickness: 0.12, bevelSegments: 3, curveSegments: 36 }); geo.translate(0, 0, -3.2);
-  var am = mat('#e3b964', { roughness: 0.8 }), wm = mat('#f4e8c8', { roughness: 0.7 });
-  mesh(geo, am, 0, 0, 0, g);
-  var cols = [R + 0.8, R + 2.3, R + 3.9];
-  for (var c = 0; c < cols.length; c++) for (var s = -1; s <= 1; s += 2) { mesh(CylG(0.28, 0.32, OH + R + 0.6, 20), wm, s * cols[c], (OH + R + 0.6) / 2, 0.3, g); rbox(0.8, 0.3, 0.8, 0.08, wm, s * cols[c], OH + R + 0.75, 0.3, g); }
-  rbox(XW * 2 + 0.6, 0.55, 3.9, 0.15, wm, 0, TOP + 0.08, -1.6, g);
-  rbox(XW * 2, 0.32, 0.5, 0.12, wm, 0, OH + R + 1.05, 0.25, g);
-  var arcLine = mesh(TorG(R + 0.15, 0.18, Math.PI), wm, 0, OH, 0.14, g);
-  var gr = mat('#2f6f60', { metalness: 0.6, roughness: 0.35 });
-  rbox(3.6, 0.5, 1.8, 0.12, gr, 0, TOP + 0.6, -1.6, g);
-  for (var h = 0; h < 4; h++) {
-    var hx = -1.2 + h * 0.8, horse = grp(g, hx, TOP + 0.85, -1.4);
-    mesh(CapG(0.2, 0.55), gr, 0, 0.55, 0, horse).rotation.x = Math.PI / 2 - 0.3;
-    mesh(CapG(0.1, 0.3), gr, 0, 0.95, -0.45, horse).rotation.x = -0.5;
-    for (var l = 0; l < 2; l++) mesh(CapG(0.05, 0.35), gr, (l - 0.5) * 0.18, 0.2, -0.25, horse);
-  }
-  var nike = grp(g, 0, TOP + 1.2, -2.0);
-  mesh(CapG(0.2, 0.8), gr, 0, 0.6, 0, nike); mesh(SphG(0.17), gr, 0, 1.2, 0, nike);
-  var wing = mesh(RBox(1.4, 0.5, 0.06, 0.2), gr, 0, 0.9, 0.15, nike); wing.rotation.x = 0.2;
-  return shadowsOn(g);
-}
-
-/* ================= ПАКЕТИКИ И СПОСОБНОСТИ ================= */
-var COIN_MATS = {};
-function coinMat(type) {
-  if (COIN_MATS[type]) return COIN_MATS[type];
-  var col = type === 'gold' ? '#7ed957' : (type === 'neest' ? '#ffffff' : '#ffc83d'), label = type === 'gold' ? 'x10' : (type === 'neest' ? 'НЕ ЕСТЬ' : 'ПАКЕТ');
-  var tex = canvasTex(128, 160, function (c, W, H) {
-    c.fillStyle = col; c.fillRect(0, 0, W, H);
-    c.fillStyle = 'rgba(0,0,0,0.2)'; for (var z = 0; z < 8; z++) { c.beginPath(); c.moveTo(z * 16, 0); c.lineTo(z * 16 + 8, 14); c.lineTo(z * 16 + 16, 0); c.fill(); }
-    c.fillStyle = 'rgba(255,255,255,0.35)'; c.fillRect(12, 26, 14, 120);
-    c.fillStyle = type === 'neest' ? '#d62828' : '#1d2026'; c.font = '800 ' + (type === 'neest' ? 22 : 26) + 'px Unbounded, sans-serif'; c.textAlign = 'center'; c.fillText(label, W / 2, 96);
-    if (type === 'neest') { c.strokeStyle = '#d62828'; c.lineWidth = 5; c.strokeRect(10, 62, W - 20, 48); }
-  });
-  var side = mat(col, { roughness: 0.4, metalness: 0.1, emissive: col, emissiveIntensity: 0.12 });
-  var face = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.4, metalness: 0.1, emissive: col, emissiveIntensity: 0.15 }); face.userData.cached = true;
-  return COIN_MATS[type] = [side, side, side, side, face, face];
-}
-function buildCoin(type) {
-  var g = new THREE.Group(), sp = grp(g, 0, 0, 0, 'spin');
-  var m = mesh(RBox(0.48, 0.58, 0.15, 0.06, 2), coinMat(type), 0, 0, 0, sp); m.castShadow = false;
-  var crimp = mesh(RBox(0.5, 0.06, 0.12, 0.02, 2), coinMat(type)[0], 0, 0.3, 0, sp); crimp.castShadow = false;
-  if (type === 'gold') { sp.scale.setScalar(1.35); glow('#9be564', 1.8, g, 0.6); }
-  return g;
-}
-var PWDEF = {
-  magnet:  { name: 'МАГНИТ', col: '#ff4d5a', dur: 10, w: 3 },
-  card:    { name: 'БОНУСНАЯ КАРТА x2', col: '#ff4fd8', dur: 10, w: 2.5 },
-  helmet:  { name: 'КАСКА', col: '#ff8c1a', dur: 0, w: 2.5 },
-  drone:   { name: 'ДРОН ДОСТАВКИ', col: '#7bdff2', dur: 7, w: 2 },
-  energy:  { name: 'ЭНЕРГЕТИК', col: '#7CFF4F', dur: 6, w: 1.6 },
-  sneakers:{ name: 'КРОССОВКИ', col: '#3bd1ff', dur: 10, w: 2 },
-  pyshka:  { name: 'ПЫШКА', col: '#ff8fa3', dur: 0, w: 2 }
-};
-function buildPickup(t) {
-  var g = new THREE.Group(), inner = grp(g, 0, 0, 0, 'inner');
-  var col = t === 'keys' ? '#7bdff2' : PWDEF[t].col;
-  glow(col, 2.8, g, 0.7, 'halo');
-  var ring = mesh(TorG(0.64, 0.035), emis(col, 2.2), 0, 0, 0, g, 'ring'); ring.castShadow = false;
-  var ring2 = mesh(TorG(0.5, 0.02), emis(col, 2.2), 0, 0, 0, g, 'ring2'); ring2.castShadow = false;
-  if (t === 'magnet') {
-    var tor = mesh(TorG(0.24, 0.09, Math.PI), mat('#e63946', { roughness: 0.35, metalness: 0.2 }), 0, 0.05, 0, inner); tor.rotation.z = Math.PI;
-    var chrome = mat('#e6e9ef', { metalness: 0.9, roughness: 0.15 });
-    rbox(0.19, 0.2, 0.19, 0.05, chrome, -0.24, 0.12, 0, inner); rbox(0.19, 0.2, 0.19, 0.05, chrome, 0.24, 0.12, 0, inner);
-  } else if (t === 'card') {
-    var ct = cachedTex('card', function () { return canvasTex(256, 160, function (c, W, H) { var gr = c.createLinearGradient(0, 0, W, H); gr.addColorStop(0, '#ff4fd8'); gr.addColorStop(1, '#7b2ff7'); c.fillStyle = gr; c.fillRect(0, 0, W, H); c.fillStyle = '#ffd23f'; c.fillRect(20, 30, 50, 36); c.fillStyle = '#fff'; c.font = '800 54px Unbounded, sans-serif'; c.fillText('x2', 140, 110); c.font = '700 20px Inter, sans-serif'; c.fillText('БОНУСЫ', 20, 140); }); });
-    var cm = mat('#ffffff', { map: ct, roughness: 0.25, metalness: 0.25 }), ce = mat('#7b2ff7', { roughness: 0.3 });
-    mesh(RBox(0.8, 0.52, 0.035, 0.015, 2), [ce, ce, ce, ce, cm, cm], 0, 0, 0, inner);
-  } else if (t === 'helmet') {
-    var hm = mat('#ff8c1a', { roughness: 0.3 });
-    mesh(SphG(0.36, 24, 12, 0, Math.PI / 2), hm, 0, -0.1, 0, inner); mesh(CylG(0.44, 0.44, 0.04, 28), hm, 0, -0.1, -0.04, inner); rbox(0.07, 0.05, 0.7, 0.02, hm, 0, 0.26, 0, inner);
-  } else if (t === 'drone') {
-    rbox(0.44, 0.15, 0.44, 0.06, mat('#ffd23f', { roughness: 0.35 }), 0, 0, 0, inner);
-    for (var a = 0; a < 4; a++) { var an = a * Math.PI / 2 + Math.PI / 4; mesh(CylG(0.2, 0.2, 0.015, 20), mat('#cfd4dc'), Math.cos(an) * 0.4, 0.09, Math.sin(an) * 0.4, inner); }
-    rbox(0.26, 0.26, 0.26, 0.04, mat('#c9a06b', { roughness: 0.9 }), 0, -0.32, 0, inner);
-  } else if (t === 'energy') {
-    var et = cachedTex('energy', function () { return canvasTex(256, 128, function (c, W, H) { c.fillStyle = '#111'; c.fillRect(0, 0, W, H); c.strokeStyle = '#7CFF4F'; c.lineWidth = 10; c.beginPath(); c.moveTo(20, 100); c.lineTo(80, 30); c.lineTo(120, 90); c.lineTo(180, 20); c.lineTo(240, 100); c.stroke(); c.fillStyle = '#7CFF4F'; c.font = '800 26px Unbounded, sans-serif'; c.textAlign = 'center'; c.fillText('ЭНЕРГИЯ', W / 2, 70); }); });
-    var chm = mat('#c9ced6', { metalness: 0.9, roughness: 0.2 });
-    mesh(CylG(0.18, 0.18, 0.52, 24), [mat('#ffffff', { map: et, metalness: 0.5, roughness: 0.3 }), chm, chm], 0, 0, 0, inner);
-    mesh(TorG(0.15, 0.03), chm, 0, 0.27, 0, inner).rotation.x = Math.PI / 2;
-  } else if (t === 'sneakers') {
-    for (var s = -1; s <= 1; s += 2) { var sg = grp(inner, s * 0.17, 0, 0); rbox(0.24, 0.17, 0.5, 0.08, mat('#3bd1ff', { roughness: 0.4 }), 0, 0, 0, sg); rbox(0.26, 0.07, 0.52, 0.03, mat('#ffffff'), 0, -0.1, 0, sg); rbox(0.22, 0.18, 0.2, 0.08, mat('#3bd1ff'), 0, 0.14, 0.13, sg); }
-  } else if (t === 'pyshka') {
-    mesh(TorG(0.24, 0.12), mat('#d9a066', { roughness: 0.8 }), 0, 0, 0, inner);
-    for (var p = 0; p < 16; p++) { var an2 = p / 16 * Math.PI * 2; mesh(SphG(0.028, 6, 4), mat('#ffffff'), Math.cos(an2) * 0.24, Math.sin(an2) * 0.24, -0.11, inner); }
-  } else if (t === 'keys') {
-    var mc = buildCar(false); mc.scale.setScalar(0.2); mc.rotation.y = Math.PI * 0.8; mc.position.y = -0.22; inner.add(mc);
-    var key = grp(inner, 0.3, 0.25, 0);
-    var gm = mat('#ffd23f', { metalness: 0.9, roughness: 0.2 });
-    mesh(TorG(0.09, 0.03), gm, 0, 0, 0, key); rbox(0.05, 0.3, 0.03, 0.01, gm, 0, -0.22, 0, key); rbox(0.08, 0.03, 0.03, 0.01, gm, 0.04, -0.33, 0, key);
-  }
-  return shadowsOn(g);
-}
-
-/* ================= ПУЛ ОБЪЕКТОВ (без подгрузок во время игры) ================= */
-var POOL = {};
-function indexRefs(m) { m.refs = {}; m.traverse(function (o) { if (o.name) (m.refs[o.name] = m.refs[o.name] || []).push(o); }); }
-function getMesh(key) {
-  var p = POOL[key] || (POOL[key] = { tpl: null, free: [] });
-  var m;
-  if (p.free.length) { m = p.free.pop(); m.visible = true; }
-  else { if (!p.tpl) p.tpl = BUILDERS[key](); m = p.tpl.clone(true); m.userData.key = key; indexRefs(m); scene.add(m); }
-  m.rotation.set(0, 0, 0); m.scale.set(1, 1, 1);
-  return m;
-}
-function freeMesh(m) { if (!m) return; m.visible = false; POOL[m.userData.key].free.push(m); }
-function prewarm() {
-  var made = [];
-  for (var k in BUILDERS) { var n = k.indexOf('coin') === 0 ? 30 : (k.indexOf('belaz') === 0 ? 6 : (k === 'bigarch' ? 1 : 4)); for (var i = 0; i < n; i++) { var m = getMesh(k); m.position.set((i % 5 - 2) * 3, 0, -20 - i); made.push(m); } }
-  return made;
-}
-export var CITY = { slots: [], variants: [] };
-function buildVariant(vi) {
-  var g = new THREE.Group(); g.visible = false; scene.add(g);
-  for (var s = -1; s <= 1; s += 2) {
-    var parts = hash(vi, s + 11) > 0.55 ? 2 : 1, plen = SEG / parts;
-    for (var p = 0; p < parts; p++) {
-      var seed = vi * 7 + p * 3 + (s + 1);
-      var h = 6.2 + Math.floor(hash(seed, 1) * 5) * 1.5, fv = Math.floor(hash(seed, 2) * 8), zc = -(p + 0.5) * plen;
-      var roof = mat('#4a4458', { roughness: 0.9 });
-      var b = new THREE.Mesh(facadeGeo(6, h, plen - 0.2), [FMAT[fv], FMAT[fv], roof, roof, FMAT[fv], FMAT[fv]]);
-      b.position.set(s * (WALK + 3), h / 2, zc); b.receiveShadow = true; g.add(b);
-      var trim = mat('#f4e8c8', { roughness: 0.7 });
-      rbox(0.5, 0.45, plen - 0.1, 0.12, trim, s * (WALK + 0.15), h - 0.3, zc, g).castShadow = false;
-      rbox(0.35, 0.25, plen - 0.1, 0.08, trim, s * (WALK + 0.1), 2.3, zc, g).castShadow = false;
-      rbox(6.4, 0.4, plen + 0.05, 0.12, mat('#3d3a4c', { roughness: 0.8 }), s * (WALK + 3), h + 0.2, zc, g).castShadow = false;
-      if (hash(seed, 3) > 0.5) mesh(CylG(0.25, 0.25, 1.2, 12), mat('#7a5c50'), s * (WALK + 2.5), h + 0.9, zc + 0.6, g);
-      if (hash(seed, 4) > 0.45) {
-        for (var f = 1; f < Math.floor(h / 1.6) - 1; f += 2) {
-          var by = 2.9 + f * 1.6;
-          rbox(0.7, 0.12, 1.4, 0.04, trim, s * (WALK - 0.3), by, zc, g);
-          for (var r = 0; r < 5; r++) mesh(CylG(0.025, 0.025, 0.55, 6), mat('#2b2d42', { metalness: 0.6 }), s * (WALK - 0.6), by + 0.3, zc - 0.6 + r * 0.3, g);
-          rbox(0.06, 0.06, 1.4, 0.03, mat('#2b2d42', { metalness: 0.6 }), s * (WALK - 0.6), by + 0.58, zc, g);
-        }
-      }
-      if (hash(seed, 5) > 0.35) {
-        var si = Math.floor(hash(seed, 6) * SIGNS.length);
-        var aw = rbox(1.0, 0.1, plen * 0.6, 0.05, mat(['#e63946', '#2a9d8f', '#3d5a80', '#f4a261'][Math.floor(hash(seed, 7) * 4)], { roughness: 0.8 }), s * (WALK - 0.45), 2.7, zc, g);
-        aw.rotation.z = s * 0.4;
-        rbox(0.08, 1.5, plen * 0.5, 0.03, mat('#2a2420', { emissive: '#ffb35c', emissiveIntensity: 0.55, roughness: 0.15, metalness: 0.4 }), s * (WALK - 0.02), 1.15, zc, g).castShadow = false;
-        var sg = new THREE.Mesh(new THREE.PlaneGeometry(plen * 0.55, 0.5), SIGNM[si]); sg.position.set(s * (WALK - 0.06), 3.25, zc); sg.rotation.y = -s * Math.PI / 2; g.add(sg);
-        var sgl = glow(SIGNS[si][1], 2.2, g, 0.35); sgl.position.set(s * (WALK - 0.5), 3.25, zc);
-      } else {
-        rbox(0.1, 2.0, 1.1, 0.05, mat('#5a3b2c', { roughness: 0.6 }), s * (WALK - 0.03), 1.0, zc, g);
-        rbox(0.12, 0.3, 1.4, 0.05, trim, s * (WALK - 0.05), 2.15, zc, g);
-      }
-    }
-    // фонарь
-    var lx = s * (ROAD + 0.6), lz = -SEG / 2;
-    var pm = mat('#1f2228', { metalness: 0.6, roughness: 0.4 });
-    mesh(CylG(0.09, 0.13, 0.4, 14), pm, lx, 0.2, lz, g);
-    mesh(CylG(0.05, 0.07, 4.2, 12), pm, lx, 2.3, lz, g);
-    var arm = mesh(CylG(0.035, 0.035, 0.95, 8), pm, lx - s * 0.45, 4.42, lz, g); arm.rotation.z = Math.PI / 2;
-    mesh(SphG(0.06, 10, 8), pm, lx, 4.42, lz, g);
-    var lampHead = mesh(SphG(0.2, 16, 10, 0, Math.PI / 2), pm, lx - s * 0.9, 4.42, lz, g); lampHead.rotation.x = Math.PI;
-    mesh(SphG(0.12, 12, 8), emis('#fff1c4', 3), lx - s * 0.9, 4.32, lz, g).castShadow = false;
-    var gl = glow('#ffd27a', 1.4, g, 0.32); gl.position.set(lx - s * 0.9, 4.25, lz);
-    // дерево или скамейка
-    var dec = hash(vi, s + 20);
-    if (dec > 0.62) {
-      var tz = -SEG * 0.15, tx = s * (WALK - 1.0);
-      mesh(CylG(0.45, 0.45, 0.35, 16), mat('#6c757d'), tx, 0.3, tz, g);
-      // этап 9: молодое дерево в кадке - тот же генератор с ветками, что в городе (world/trees.js), уменьшенное
-      menuTreeParts().forEach(function (pt) { var o = mesh(pt[0], pt[1], tx, 0.42, tz, g); o.scale.setScalar(0.52); o.rotation.y = hash(vi, s + 21) * 6.28; });
-    } else if (dec > 0.4) {
-      var bz = -SEG * 0.8, bx = s * (WALK - 0.8), wood = mat('#8b5a2b', { roughness: 0.8 });
-      for (var sl = 0; sl < 3; sl++) rbox(0.12, 0.06, 1.5, 0.02, wood, bx + s * (sl * 0.14 - 0.14), 0.55, bz, g);
-      rbox(0.06, 0.4, 1.5, 0.02, wood, bx + s * 0.22, 0.85, bz, g);
-      rbox(0.4, 0.5, 0.06, 0.02, pm, bx, 0.28, bz - 0.65, g); rbox(0.4, 0.5, 0.06, 0.02, pm, bx, 0.28, bz + 0.65, g);
-    }
-  }
-  return g;
-}
-function buildCity() {
-  for (var v = 0; v < 8; v++) FMAT.push(makeFacadeMat(FACADES[v], v + 1));
-  for (var si = 0; si < SIGNS.length; si++) {
-    var st = textTex([SIGNS[si][0]], 'rgba(10,10,20,0.85)', SIGNS[si][1], 512, 96, 54);
-    var sm = new THREE.MeshBasicMaterial({ map: st, toneMapped: false }); sm.userData.cached = true; SIGNM.push(sm);
-  }
-  buildSky();
-  var sky = canvasTex(2048, 512, function (c, W, H) {
-    c.fillStyle = '#3a3157';
-    for (var i = 0; i < 60; i++) { var bw = 40 + hash(i, 1) * 60, bh = 40 + hash(i, 2) * 120, bx = i * 36; c.fillRect(bx, H - bh, bw, bh); }
-    var dx = 700; c.fillRect(dx - 90, H - 200, 180, 200); c.fillRect(dx - 55, H - 270, 110, 80); c.beginPath(); c.arc(dx, H - 270, 60, Math.PI, 0); c.fill(); c.fillRect(dx - 8, H - 380, 16, 60);
-    var sx = 1300; c.fillRect(sx - 30, H - 190, 60, 190); c.beginPath(); c.moveTo(sx - 22, H - 190); c.lineTo(sx, H - 500); c.lineTo(sx + 22, H - 190); c.fill();
-    c.fillStyle = '#ffd23f'; c.beginPath(); c.arc(sx, H - 500, 6, 0, 7); c.fill();
-  });
-  var skyl = new THREE.Mesh(new THREE.PlaneGeometry(420, 105), new THREE.MeshBasicMaterial({ map: sky, transparent: true, fog: false, depthWrite: false })); skyl.renderOrder = -5;
-  skyl.position.set(0, 26, -230); scene.add(skyl); CITY.skyline = skyl;
-  var moonG = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: '#ffd98a', transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); moonG.scale.set(34, 34, 1); moonG.position.set(70, 72, -220); scene.add(moonG); CITY.moonG = moonG;
-  var moon = new THREE.Mesh(new THREE.CircleGeometry(7, 40), new THREE.MeshBasicMaterial({ color: '#ffe2a0', fog: false })); moon.renderOrder = -6; moon.position.set(70, 72, -219); scene.add(moon); CITY.moon = moon;
-  var cloudT = canvasTex(256, 128, function (c, W, H) { for (var i = 0; i < 14; i++) { var x = 30 + Math.random() * 196, y = 40 + Math.random() * 50, r = 20 + Math.random() * 30; var g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(255,255,255,0.5)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H); } });
-  CITY.clouds = [];
-  for (var cl = 0; cl < 7; cl++) { var cs = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudT, color: '#c9a3c4', transparent: true, opacity: 0.45, fog: false, depthWrite: false })); cs.scale.set(rnd(50, 90), rnd(18, 30), 1); cs.position.set(rnd(-150, 150), rnd(50, 90), -210); scene.add(cs); CITY.clouds.push(cs); }
-  var roadTex = canvasTex(256, 512, function (c, W, H) {
-    c.fillStyle = '#34373e'; c.fillRect(0, 0, W, H);
-    for (var i = 0; i < 2200; i++) { c.fillStyle = 'rgba(255,255,255,' + (Math.random() * 0.05) + ')'; c.fillRect(Math.random() * W, Math.random() * H, 2, 2); }
-    c.fillStyle = 'rgba(240,240,240,0.85)';
-    var l1 = W * (ROAD - LANE / 2) / (2 * ROAD), l2 = W * (ROAD + LANE / 2) / (2 * ROAD);
-    c.fillRect(l1 - 3, 0, 6, H * 0.45); c.fillRect(l2 - 3, 0, 6, H * 0.45);
-    c.fillStyle = 'rgba(200,205,215,0.9)'; c.fillRect(0, 0, 6, H); c.fillRect(W - 6, 0, 6, H);
-  });
-  roadTex.wrapT = THREE.RepeatWrapping; roadTex.repeat.set(1, 30);
-  var road = new THREE.Mesh(new THREE.PlaneGeometry(ROAD * 2, 240), new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.45, metalness: 0.2 }));
-  road.rotation.x = -Math.PI / 2; road.position.z = -110; road.receiveShadow = true; scene.add(road); CITY.road = roadTex;
-  var walkTex = canvasTex(256, 256, function (c, W, H) { c.fillStyle = '#8a8f98'; c.fillRect(0, 0, W, H); for (var i = 0; i < 16; i++) { c.fillStyle = 'rgba(0,0,0,' + (Math.random() * 0.06) + ')'; c.fillRect((i % 4) * 64, Math.floor(i / 4) * 64, 64, 64); } c.strokeStyle = 'rgba(0,0,0,0.22)'; c.lineWidth = 3; for (i = 0; i <= 4; i++) { c.beginPath(); c.moveTo(0, i * 64); c.lineTo(W, i * 64); c.stroke(); c.beginPath(); c.moveTo(i * 64, 0); c.lineTo(i * 64, H); c.stroke(); } });
-  walkTex.wrapS = walkTex.wrapT = THREE.RepeatWrapping; walkTex.repeat.set(2, 60);
-  for (var s = -1; s <= 1; s += 2) {
-    var wk = new THREE.Mesh(new THREE.PlaneGeometry(WALK - ROAD + 4, 240), new THREE.MeshStandardMaterial({ map: walkTex, roughness: 0.8 }));
-    wk.rotation.x = -Math.PI / 2; wk.position.set(s * (ROAD + (WALK - ROAD + 4) / 2), 0.14, -110); wk.receiveShadow = true; scene.add(wk);
-    var curb = rbox(0.28, 0.28, 240, 0.08, mat('#c9ccd2', { roughness: 0.6 }), s * (ROAD + 0.12), 0.06, -110, scene); curb.castShadow = false;
-  }
-  CITY.walk = walkTex;
-  for (var vi = 0; vi < NVAR; vi++) CITY.variants.push(buildVariant(vi));
-  for (var i = 0; i < NSEG; i++) CITY.slots.push(-999);
-  var N = 800, pos = new Float32Array(N * 6);
-  for (var r = 0; r < N; r++) { var x = rnd(-30, 30), y = rnd(0, 30), z = rnd(-80, 8); pos.set([x, y, z, x - 0.05, y - 0.7, z + 0.1], r * 6); }
-  var rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  CITY.rain = new THREE.LineSegments(rg, new THREE.LineBasicMaterial({ color: '#c8d7eb', transparent: true, opacity: 0.35 }));
-  CITY.rain.frustumCulled = false; scene.add(CITY.rain);
-}
-var CITY_SHOWN = {};
-function updateCity(dist, dt) {
-  var base = Math.floor(dist / SEG) - 2, want = {};
-  for (var k = 0; k < NSEG; k++) {
-    var i = base + k, v = ((i % NVAR) + NVAR) % NVAR;
-    var g = CITY.variants[v]; g.visible = true; g.position.z = -(i * SEG - dist); want[v] = 1;
-  }
-  for (var vv in CITY_SHOWN) if (!want[vv]) CITY.variants[vv].visible = false;
-  CITY_SHOWN = want;
-  CITY.road.offset.y = dist / 8; CITY.walk.offset.y = dist / 4;
-  for (var c = 0; c < CITY.clouds.length; c++) { var cl = CITY.clouds[c]; cl.position.x += (dt || 0) * 1.5; if (cl.position.x > 180) cl.position.x = -180; }
-}
-
-/* ================= ЧАСТИЦЫ ================= */
-function makePoints(n, size, op, additive) {
-  var geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
-  geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
-  var pm = new THREE.PointsMaterial({ size: size, map: GLOW, vertexColors: true, transparent: true, opacity: op, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending });
-  var p = new THREE.Points(geo, pm); p.frustumCulled = false; scene.add(p);
-  return { pts: p, n: n, list: [] };
-}
-var FX = {};
-function initFx() { FX.spark = makePoints(800, 0.32, 1, true); FX.smoke = makePoints(300, 1.4, 0.35, false); FX.dust = makePoints(500, 0.22, 0.8, false); }
-function emit(sys, x, y, z, col, n, spd, life, up, grow) {
-  var S = FX[sys], c = new THREE.Color(col);
-  for (var i = 0; i < n; i++) {
-    if (S.list.length >= S.n) S.list.shift();
-    var a = rnd(0, 6.283), b = rnd(-1, 1);
-    S.list.push({ x: x, y: y, z: z, vx: Math.cos(a) * spd * rnd(0.3, 1), vy: (up || 0) + Math.abs(b) * spd * 0.8, vz: Math.sin(a) * spd * rnd(0.3, 1), t: life * rnd(0.6, 1), max: life, c: c, g: grow ? 0 : 1 });
-  }
-}
-function updateFx(dt, sp) {
-  for (var k in FX) {
-    var S = FX[k], pos = S.pts.geometry.attributes.position.array, col = S.pts.geometry.attributes.color.array;
-    S.list = S.list.filter(function (p) { return p.t > 0; });
-    for (var i = 0; i < S.n; i++) {
-      var p = S.list[i];
-      if (p) {
-        p.t -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += (p.vz + sp) * dt; p.vy -= 12 * dt * p.g;
-        if (k === 'smoke') { p.vy += 13 * dt; p.vx *= 0.98; }
-        if (p.y < 0.02 && p.g) { p.y = 0.02; p.vy *= -0.3; }
-        var f = clamp(p.t / p.max, 0, 1);
-        pos[i * 3] = p.x; pos[i * 3 + 1] = p.y; pos[i * 3 + 2] = p.z;
-        if (k === 'smoke') { col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = 0.55 * f; }
-        else { col[i * 3] = p.c.r * f; col[i * 3 + 1] = p.c.g * f; col[i * 3 + 2] = p.c.b * f; }
-      } else pos[i * 3 + 1] = -100;
-    }
-    S.pts.geometry.attributes.position.needsUpdate = true; S.pts.geometry.attributes.color.needsUpdate = true;
-  }
-}
-
-var NETPOOL = [];
-function buildNetMesh() {
-  var g = new THREE.Group();
-  var rim = mesh(TorG(0.75, 0.05), toon('#c9ced6'), 0, 0, 0, g);
-  var nm = new THREE.MeshBasicMaterial({ color: '#e8e4ff', wireframe: true, transparent: true, opacity: 0.8 });
-  var web = new THREE.Mesh(new THREE.CircleGeometry(0.72, 10, 0, Math.PI * 2), nm); g.add(web);
-  for (var i = 0; i < 6; i++) { var a = i / 6 * Math.PI * 2; mesh(SphG(0.07, 8, 6), toon('#555'), Math.cos(a) * 0.75, Math.sin(a) * 0.75, 0, g); }
-  glow('#c8b6ff', 2.2, g, 0.5);
-  scene.add(g); return g;
-}
-
-/* ================= ГЕГИЧ (стиль Subway Surfers, только лучше) ================= */
-/* 9.2: «пустые кости» для старого кода раннера, который крутил части самодельного Гегича (руки, веки, рот...):
-   любое поле - невидимый Object3D (или список из двух), поэтому старая анимация раннера ничего не ломает и ничего не рисует */
-function rigDummy() {
-  var o = new THREE.Object3D();
-  return new Proxy(o, { get: function (t, k) {
-    if (k in t) return t[k];
-    if (typeof k === 'symbol') return undefined;
-    if (k === 'length') return 2;
-    if (k === 'forEach') return function (f) { f(t._0 || (t._0 = rigDummy()), 0); f(t._1 || (t._1 = rigDummy()), 1); };
-    var key = '_' + k; return t[key] || (t[key] = rigDummy());
-  } });
-}
-function buildGegich() {
-  // 9.2: Гегич меню-раннера - настоящая модель (место под неё; в меню его подменяет MENU_HERO)
-  var R = { root: new THREE.Group() };
-  R.flip = grp(R.root, 0, 1.0, 0); R.model = grp(R.flip, 0, -1.0, 0);
-  R.model.add(personSlot('gegich'));
-  return new Proxy(R, { get: function (t, k) { if (k in t || typeof k === 'symbol') return t[k]; return t[k] = rigDummy(); } });
-}
-function buildGuard() {
-  var w = new THREE.Group(); w.add(personSlot('cop')); indexRefs(w); // 9.2: охранник - модель ДПС/ППС
-  return w;
-}
-/* ================= СМЕРТИ: у каждого препятствия своя анимация ================= */
-var PROPS = {};
-function textSprite(text, color, w) {
-  var m = new THREE.SpriteMaterial({ map: canvasTex(512, 160, function (c, W, H) {
-    c.font = '800 92px Unbounded, Inter, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.lineWidth = 18; c.strokeStyle = '#17131f'; c.lineJoin = 'round'; c.strokeText(text, W / 2, H / 2); c.fillStyle = color; c.fillText(text, W / 2, H / 2);
-  }), transparent: true, depthTest: false });
-  var s = new THREE.Sprite(m); s.scale.set(w || 3.2, (w || 3.2) * 160 / 512, 1); s.renderOrder = 20; s.visible = false; scene.add(s); return s;
-}
-function buildProps() {
-  // гигантский пакет кассирши
-  var bag = new THREE.Group();
-  var bm = litMat({ color: '#f3f6fa', transparent: true, opacity: 0.6, roughness: 0.4, side: THREE.DoubleSide, depthWrite: false });
-  mesh(RBox(2.0, 2.9, 1.5, 0.6), bm, 0, 1.45, 0, bag).castShadow = false;
-  for (var s = -1; s <= 1; s += 2) { var h = mesh(TorG(0.32, 0.07, Math.PI), toon('#f3f6fa'), s * 0.45, 2.85, 0, bag); }
-  PROPS.knot = mesh(SphG(0.22), toon('#f3f6fa'), 0, 2.95, 0, bag);
-  var lbl = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.38), new THREE.MeshBasicMaterial({ map: textTex(['ПАКЕТ'], null, '#ffb000', 256, 72, 52), transparent: true, depthWrite: false }));
-  lbl.position.set(0, 1.7, 0.77); bag.add(lbl);
-  bag.visible = false; scene.add(bag); PROPS.bag = bag;
-  // ледяная глыба
-  var ice = new THREE.Group();
-  var im = litMat({ color: '#bfe9ff', transparent: true, opacity: 0.55, roughness: 0.1, emissive: '#5fb8ff', emissiveIntensity: 0.25, depthWrite: false });
-  mesh(RBox(1.7, 2.9, 1.4, 0.22), im, 0, 1.45, 0, ice).castShadow = false;
-  for (var k = 0; k < 3; k++) { var sh = rbox(0.06, 1.2 - k * 0.3, 0.02, 0.02, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.6 }), -0.5 + k * 0.18, 1.8, 0.72, ice); sh.rotation.z = 0.3; sh.castShadow = false; }
-  ice.visible = false; scene.add(ice); PROPS.ice = ice;
-  // звёздочки над головой
-  function stars() { var g = new THREE.Group(); for (var i = 0; i < 5; i++) { var st = mesh(new THREE.OctahedronGeometry(0.11, 0), emis('#ffd23f', 1.6), 0, 0, 0, g); st.castShadow = false; } g.visible = false; scene.add(g); return g; }
-  PROPS.stars = stars(); PROPS.stars2 = stars();
-  // коробка курьера
-  var box = new THREE.Group(); rbox(0.66, 0.6, 0.5, 0.1, toon('#2a9d8f'), 0, 0, 0, box); rbox(0.68, 0.08, 0.52, 0.03, toon('#ffd23f'), 0, 0, 0, box);
-  addOutline(box, 0.02); box.visible = false; scene.add(box); PROPS.box = box;
-  PROPS.txt = {
-    belaz: textSprite('ХРЯСЬ!', '#ffd23f', 4), babka: textSprite('ХРУСЬ!', '#ff5a5f'), samokat: textSprite('БДЫЩ!', '#7CFF4F'),
-    courier: textSprite('ДЗЫНЬ!', '#7bdff2'), kassa: textSprite('ШУРШ!', '#ffffff'), icicle: textSprite('ДЗЗЗ!', '#bfe9ff'),
-    barrier: textSprite('БАМС!', '#ff8c42'), arch: textSprite('БУМ!', '#ffd23f'), guard: textSprite('ПОПАЛСЯ!', '#ff5a5f', 4)
-  };
-}
-var DEATH_TITLE = {
-  belaz: 'В ЛЕПЁШКУ ОБ БЕЛАЗ', babka: 'БАБУШКА В ГИПСЕ, ГЕГИЧ НА АСФАЛЬТЕ', samokat: 'ДТП НА ТРОТУАРЕ', courier: 'ЗАКАЗ ДОСТАВЛЕН. НА ГОЛОВУ',
-  kassa: 'ГЕГИЧ УПАКОВАН', icicle: 'ЗАМОРОЖЕН', barrier: 'ЛИЦОМ В АСФАЛЬТ', arch: 'ГОЛОВОЙ ОБ РЕМОНТ', guard: 'ПОЙМАН ОХРАНОЙ'
-};
-function easeOut(x) { x = clamp(x, 0, 1); return 1 - (1 - x) * (1 - x); }
-function easeIO(x) { x = clamp(x, 0, 1); return x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2; }
-
-var DeathFX = {
-  resetGegich: function () {
-    var R = GEG;
-    R.root.scale.set(1, 1, 1); R.root.rotation.set(0, 0, 0); R.flip.rotation.set(0, 0, 0); R.flip.position.set(0, 1.0, 0);
-    R.model.rotation.set(0, 0, 0); R.upper.rotation.set(0, 0, 0); R.head.rotation.set(0, 0, 0);
-    for (var i = 0; i < 2; i++) { R.legs[i].hip.rotation.set(0, 0, 0); R.legs[i].knee.rotation.set(0, 0, 0); R.legs[i].foot.rotation.set(0, 0, 0); R.arms[i].sh.rotation.set(0, 0, 0); R.arms[i].el.rotation.set(0, 0, 0); }
-    R.lids.forEach(function (l) { l.rotation.x = -0.35; });
-    R.mouth.scale.y = 1;
-    for (var k in PROPS.txt) PROPS.txt[k].visible = false;
-    PROPS.bag.visible = PROPS.ice.visible = PROPS.stars.visible = PROPS.stars2.visible = PROPS.box.visible = false;
-  },
-  pose: function (p, L) {
-    var R = GEG;
-    function lp(o, prop, v) { if (v !== undefined) o[prop] += (v - o[prop]) * L; }
-    lp(R.pelvis.position, 'y', p.pel); lp(R.upper.rotation, 'x', p.up); lp(R.head.rotation, 'x', p.head);
-    for (var i = 0; i < 2; i++) {
-      if (p.legs) { lp(R.legs[i].hip.rotation, 'x', p.legs[i][0]); lp(R.legs[i].knee.rotation, 'x', p.legs[i][1]); lp(R.legs[i].hip.rotation, 'z', p.legs[i][2] || 0); }
-      if (p.arms) { lp(R.arms[i].sh.rotation, 'x', p.arms[i][0]); lp(R.arms[i].sh.rotation, 'z', p.arms[i][1]); lp(R.arms[i].el.rotation, 'x', p.arms[i][2]); }
-    }
-  },
-  starsAt: function (S, x, y, z, t) {
-    S.visible = true; S.position.set(x, y, z);
-    for (var i = 0; i < S.children.length; i++) { var a = t * 4 + i / S.children.length * Math.PI * 2; S.children[i].position.set(Math.cos(a) * 0.5, Math.sin(a * 2) * 0.06, Math.sin(a) * 0.5); S.children[i].rotation.y = t * 6; }
-  },
-  showText: function (kind, x, y, z, T) {
-    var s = PROPS.txt[kind]; if (!s) return;
-    s.visible = T < 1.6; s.position.set(x, y + T * 0.6, z);
-    var k = T < 0.15 ? T / 0.15 * 1.3 : (T < 0.3 ? 1.3 - (T - 0.15) * 2 : 1);
-    var base = kind === 'belaz' || kind === 'guard' ? 4 : 3.2; s.scale.set(base * k, base * k * 160 / 512, 1);
-    s.material.opacity = clamp((1.6 - T) * 2, 0, 1);
-  },
-  start: function (g, kind, it) {
-    this.resetGegich();
-    g.deathKind = kind; g.deathIt = it; g.deathT = 0;
-    g.d0 = { x: g.px, y: g.py, z: 0 };
-    if (it) { it.deathAnim = true; g.di0 = { x: it.x, z: it.z, y: it.y }; }
-    var t = $('deathTitle'); t.textContent = DEATH_TITLE[kind] || 'ГЕГИЧ ВСЁ'; t.classList.remove('show'); void t.offsetWidth; t.classList.add('show');
-    cam.shake = kind === 'belaz' ? 1.2 : 0.7;
-    if (kind === 'belaz') { Snd.crash(); Snd.honk(); } else if (kind === 'kassa') Snd.rustle(); else if (kind === 'icicle') Snd.freeze(); else Snd.crash();
-    emit('spark', g.px, g.py + 1.2, 0, '#ffffff', 30, 6, 0.6, 2);
-  },
-  tick: function (g, dt) {
-    var R = GEG, T = g.deathT, k = g.deathKind, it = g.deathIt, m = it && it.mesh, L = Math.min(1, dt * 10), t = T;
-    R.root.visible = true; CAR.visible = false;
-    var x0 = g.d0.x, y0 = g.d0.y;
-    var head = new THREE.Vector3();
-    if (k === 'belaz') {
-      var fz = -it.z + 0.16;
-      var sq = easeOut(T / 0.12);
-      R.root.position.set(x0, Math.max(0, y0 - Math.max(0, T - 0.2) * 0.35), fz);
-      if (T < 1.5) {
-        R.root.scale.set(1 + 0.5 * sq, 1 + 0.15 * sq, 1 - 0.85 * sq);
-        this.pose({ pel: 1.0, up: 0, head: 0, legs: [[0, 0, 0.45], [0, 0, -0.45]], arms: [[-0.2, 1.5, 0], [-0.2, -1.5, 0]] }, 1);
-        R.flip.rotation.x = 0;
-      } else {
-        var p = easeIO((T - 1.5) / 0.5);
-        R.flip.rotation.x = 1.5 * p; R.flip.position.y = 1.0 - 0.9 * p;
-        R.root.position.z = fz + p * 0.4;
-        R.root.scale.set(1.5, 1.15, 0.15 + 0.1 * p);
-      }
-      R.mouth.scale.y = 4; R.lids.forEach(function (l) { l.rotation.x = 0.4; });
-      if (m) m.position.set(it.x, Math.sin(T * 60) * 0.03 * Math.max(0, 1 - T * 2), -it.z);
-      this.showText('belaz', x0, y0 + 3.6, fz + 0.5, T);
-    } else if (k === 'babka' || k === 'barrier' || k === 'guard') {
-      var tp = clamp(T / 0.9, 0, 1), arc = Math.sin(Math.PI * tp) * (k === 'guard' ? 0.4 : 1.3);
-      var dz = -easeOut(tp) * 3.2 - (T > 0.9 ? (T - 0.9) * 0.6 * Math.max(0, 1.6 - T) : 0);
-      R.root.position.set(x0, y0 + arc, dz);
-      var ang = k === 'guard' ? -1.45 * easeIO(tp) : -(Math.PI * 2 + 1.45) * easeIO(tp);
-      R.flip.rotation.x = ang; R.flip.position.y = 1.0 - 0.72 * easeIO(clamp((T - 0.55) / 0.4, 0, 1));
-      this.pose(T < 0.9 ? { pel: 1, up: 0.5, legs: [[1.2, -1.8], [1.0, -1.8]], arms: [[-2.6, 0.6, 0.6], [-2.6, -0.6, 0.6]], head: 0.3 } : { pel: 1, up: 0, legs: [[0.1, -0.2], [-0.1, -0.6]], arms: [[-2.9, 0.7, 0.1], [-2.9, -0.7, 0.1]], head: -0.3 }, L);
-      if (T > 0.9 && T < 1.4 && Math.random() < 0.4) emit('dust', x0, 0.1, dz, '#c8d4e6', 3, 2, 0.5, 1);
-      if (k === 'babka' && m) {
-        var Rb = m.refs, f = easeOut(T / 0.6);
-        m.position.set(it.x, 0, -it.z);
-        Rb.bob[0].rotation.x = -1.4 * f; Rb.bob[0].position.y = 0.22 * f; Rb.bob[0].position.z = -0.1 * f;
-        if (Rb.legL) { Rb.legL[0].rotation.x = 1.6 * f; Rb.legL[0].rotation.z = 0.9 * f; Rb.legR[0].rotation.x = 0.4 * f; }
-        if (Rb.armL) { Rb.armL[0].rotation.x = -2.6 * f; Rb.armR[0].rotation.x = -2.2 * f; }
-        Rb.cart[0].position.set(0.4 + T * 0.6, Math.max(0, Math.sin(Math.min(T, 1) * Math.PI) * 0.8), 0.3 + T * 1.6); Rb.cart[0].rotation.x = T * 5;
-        if (T > 0.5) { Rb.bob[0].getWorldPosition(head); this.starsAt(PROPS.stars2, head.x - 0.2, 0.75, head.z - 0.9, T); }
-        this.showText('babka', it.x, 2.6, -it.z, T);
-        if (T > 0.35 && T < 2.2) { g.bubble = { text: 'Ой, нога-а-а!', t: 1 }; g.bubbleAnchor = [it.x - 0.3, 1.4, -it.z - 0.8]; }
-      }
-      if (k === 'barrier' && m) { m.position.set(it.x + T * 0.5, Math.max(0, Math.sin(Math.min(T * 1.5, 1) * Math.PI) * 1.2), -it.z - T * 2.5); m.rotation.x = -T * 6 * Math.max(0, 1 - T * 0.5); m.rotation.z = T * 1.5; this.showText('barrier', x0, 2.4, dz + 1, T); }
-      if (k === 'guard') {
-        var gp = clamp(T / 0.7, 0, 1);
-        GUARD.visible = true; GUARD.position.set(x0 + 0.15, Math.sin(Math.PI * gp) * 1.4 + 0.5 * easeIO(gp), 2.4 - gp * 2.6 + dz * 0.95);
-        GUARD.rotation.x = -1.3 * easeIO(gp); GUARD.children[0].position.y = 0;
-        var Rg = GUARD.refs; Rg.armL[0].rotation.x = -2.8; Rg.armR[0].rotation.x = -2.8; Rg.legL[0].rotation.x = 0.4; Rg.legR[0].rotation.x = -0.3;
-        this.showText('guard', x0, 2.8, dz, T);
-      }
-      if (T > 1.0) { R.head.getWorldPosition(head); this.starsAt(PROPS.stars, head.x, head.y + 0.35, head.z, T); }
-    } else if (k === 'samokat') {
-      var sp2 = clamp(T / 1.15, 0, 1);
-      R.root.position.set(x0 + sp2 * 0.8, y0 + Math.sin(Math.PI * sp2) * 3.2, easeOut(sp2) * 4.5);
-      R.flip.rotation.y = sp2 * Math.PI * 4; R.flip.rotation.x = sp2 * (Math.PI * 2 + 1.45); R.flip.position.y = 1.0 - 0.72 * easeIO(clamp((T - 0.9) / 0.3, 0, 1));
-      this.pose(T < 1.15 ? { pel: 1, up: 0, legs: [[0.6, -0.4, 0.4], [-0.3, -0.2, -0.4]], arms: [[-2.8, 1.2, 0.2], [-2.8, -1.2, 0.2]], head: -0.4 } : { pel: 1, up: 0, legs: [[0.2, 0], [0.4, -0.3]], arms: [[-0.4, 1.3, 0.3], [-0.3, -1.3, 0.3]], head: 0.2 }, L);
-      if (m) { var mf2 = easeOut(T / 0.9); m.position.set(it.x - mf2 * 1.8, Math.sin(Math.min(T, 0.9) / 0.9 * Math.PI) * 1.5, -it.z + mf2 * 1.5); m.rotation.z = mf2 * 1.6; m.rotation.y = mf2 * 2.5; if (m.refs.rider) m.refs.rider[0].rotation.z = mf2 * 1.3; }
-      this.showText('samokat', x0, 3.4, 1.5, T);
-      if (T > 1.2) { R.head.getWorldPosition(head); this.starsAt(PROPS.stars, head.x, head.y + 0.4, head.z, T); }
-    } else if (k === 'courier') {
-      R.root.position.set(x0, Math.max(0, y0 - T * 4), 0.4 * easeOut(T / 0.4));
-      R.flip.rotation.x = 0.25 * easeOut(T / 0.3); R.flip.position.y = 1.0 - 0.42 * easeOut(T / 0.3);
-      this.pose({ pel: 0.55, up: 0.2, legs: [[1.45, -0.2], [1.35, -0.4]], arms: [[0.6, 1.0, 0.4], [0.6, -1.0, 0.4]], head: 0.15 }, L);
-      if (m) { var cf = easeOut(T / 0.7); m.position.set(it.x + cf * 1.2, Math.sin(Math.min(T, 0.7) / 0.7 * Math.PI) * 1.0, -it.z - cf * 1.5); m.rotation.z = -cf * 1.55; if (m.refs.rider) m.refs.rider[0].rotation.x = -cf * 0.6; }
-      var bp = clamp((T - 0.05) / 0.6, 0, 1);
-      R.head.getWorldPosition(head);
-      PROPS.box.visible = true;
-      var sx = it.x, sz = -it.z;
-      PROPS.box.position.set(sx + (head.x - sx) * bp, 1.5 + Math.sin(Math.PI * bp) * 2.5 + (head.y + 0.72 - 1.5) * bp, sz + (head.z - sz) * bp); PROPS.box.scale.setScalar(1.15);
-      PROPS.box.rotation.set(bp * 6, bp * 3, 0);
-      if (bp >= 1) { PROPS.box.rotation.set(0.08 * Math.sin(T * 5), 0.2, 0.05); }
-      if (T < 0.1) emit('spark', sx, 1.4, sz, '#ffd23f', 20, 5, 0.9, 3);
-      this.showText('courier', x0, 3.2, 0, T);
-    } else if (k === 'kassa') {
-      R.root.position.set(x0, y0, 0);
-      this.pose({ pel: 1, up: -0.1, legs: [[0, 0], [0, 0]], arms: T < 0.6 ? [[-2.8, 0.5, 0.4], [-2.8, -0.5, 0.4]] : [[-2.4 + Math.sin(T * 18) * 0.5, 0.6, 0.6], [-2.4 - Math.sin(T * 18) * 0.5, -0.6, 0.6]], head: -0.5 }, L);
-      var fp = clamp((T - 0.15) / 0.45, 0, 1), bounce = fp >= 1 ? Math.sin((T - 0.6) * 14) * Math.exp(-(T - 0.6) * 4) * 0.12 : 0;
-      PROPS.bag.visible = true; PROPS.bag.position.set(x0, y0 + (1 - easeIO(fp)) * 6, 0);
-      PROPS.bag.scale.set(1 + bounce, 1 - bounce, 1 + bounce);
-      PROPS.bag.rotation.z = fp >= 1 ? Math.sin(T * 9) * 0.06 : 0;
-      PROPS.knot.scale.setScalar(T > 1.0 ? easeOut((T - 1.0) / 0.3) * 1.2 : 0.01);
-      if (m && m.refs.armR) { m.refs.armR[0].rotation.x = -2.9; m.refs.armR[0].rotation.z = 0.2 + Math.sin(T * 6) * 0.2; }
-      this.showText('kassa', x0, 3.8, 0, T);
-      if (T > 0.1 && T < 2.4) { g.bubble = { text: 'Пакет нужен? Пакет нужен!', t: 1 }; g.bubbleAnchor = [it.x, 2.0, -it.z]; }
-    } else if (k === 'icicle') {
-      var ip = clamp(T / 0.25, 0, 1), slide = Math.max(0, T - 0.4);
-      R.root.position.set(x0, y0, -easeOut(slide / 1.2) * 1.6);
-      PROPS.ice.visible = true; PROPS.ice.position.copy(R.root.position); PROPS.ice.scale.setScalar(easeOut(ip) * 1.0 + 0.0001);
-      var tip = clamp((T - 1.3) / 0.4, 0, 1);
-      R.root.rotation.x = -1.45 * easeIO(tip) * 0; PROPS.ice.rotation.x = 0;
-      R.flip.rotation.x = -1.5 * easeIO(tip); R.flip.position.y = 1.0 - 0.3 * easeIO(tip);
-      PROPS.ice.rotation.x = -1.5 * easeIO(tip); PROPS.ice.position.y = y0 + 0.4 * easeIO(tip); PROPS.ice.position.z = R.root.position.z - 0.5 * easeIO(tip);
-      if (m) m.visible = T < 0.08;
-      if (T < 0.25 && Math.random() < 0.7) emit('spark', x0 + rnd(-0.6, 0.6), rnd(0.2, 2.6), 0, '#bfe9ff', 2, 2, 0.6, 0.5);
-      R.lids.forEach(function (l) { l.rotation.x = 0.1; }); R.mouth.scale.y = 3;
-      this.showText('icicle', x0, 3.6, 0, T);
-    } else if (k === 'arch') {
-      R.root.position.set(x0, y0, 0.4 * easeOut(T / 0.5));
-      var ap = clamp((T - 0.15) / 0.5, 0, 1);
-      R.flip.rotation.x = 1.45 * easeIO(ap); R.flip.position.y = 1.0 - 0.72 * easeIO(ap);
-      this.pose({ pel: 1, up: T < 0.2 ? 0.9 : 0.1, legs: [[-0.4, -0.2], [0.5, -0.6]], arms: [[-0.6, 1.3, 0.3], [-0.4, -1.3, 0.3]], head: T < 0.3 ? -0.6 : 0.2 }, L);
-      if (m) { m.position.set(it.x, 0, -it.z); m.rotation.x = Math.sin(T * 12) * 0.35 * Math.exp(-T * 1.5); }
-      if (T > 0.6) { R.head.getWorldPosition(head); this.starsAt(PROPS.stars, head.x, head.y + 0.35, head.z, T); }
-      R.lids.forEach(function (l) { l.rotation.x = 0.3; });
-      this.showText('arch', x0, 3.6, -it.z, T);
-    } else {
-      R.root.position.set(x0, y0, 0);
-      R.flip.rotation.x = 1.45 * easeIO(T / 0.6); R.flip.position.y = 1.0 - 0.72 * easeIO(T / 0.6);
-    }
-  },
-  cam: function (g) {
-    var k = g.deathKind, r = GEG.root.position, a = Math.min(1, g.deathT / 1.4);
-    var sd = r.x > 0.5 ? -1 : 1;
-    if (k === 'belaz') return [new THREE.Vector3(r.x + sd * 4.4, 1.8 + g.d0.y, r.z + 1.0), new THREE.Vector3(r.x, 1.2 + g.d0.y, r.z - 0.3)];
-    if (k === 'kassa') return [new THREE.Vector3(r.x + sd * 4.2, 2.6 + g.d0.y, r.z + 1.2 - a), new THREE.Vector3(r.x, 1.5 + g.d0.y, r.z - 0.3)];
-    if (k === 'icicle') return [new THREE.Vector3(r.x + sd * (3.0 - a), 2.4 + g.d0.y, r.z - 4.2), new THREE.Vector3(r.x, 1.3 + g.d0.y, r.z)];
-    var ang = 0.5 + a * 1.0, rad = 6.5 - a * 2.0;
-    return [new THREE.Vector3(r.x + sd * Math.sin(ang) * rad, 1.4 + r.y + (1 - a) * 2.2, r.z + Math.cos(ang) * rad), new THREE.Vector3(r.x, r.y + 0.6, r.z)];
-  }
-};
+export var carBtn, Game, RACE;
+var menuEl, overEl, hudEl, sndBtn, downPt, lastTap, tapTimer, glc;
 /* ================= ИГРА ================= */
-var DISTRICTS = ['Невский проспект', 'Купчино', 'Васильевский остров', 'Дворы-колодцы', 'Дворцовый мост', 'Девяткино', 'Парнас', 'Рубинштейна', 'Петроградка', 'Крестовский'];
-var LINES = ['ом-ном', 'это моё', 'ещё', '*жуёт*', 'вкусно', 'НОМ'];
-var CATCH = 'Я люблю наркотики';
+export var DISTRICTS = ['Невский проспект', 'Купчино', 'Васильевский остров', 'Дворы-колодцы', 'Дворцовый мост', 'Девяткино', 'Парнас', 'Рубинштейна', 'Петроградка', 'Крестовский'];
+export var LINES = ['ом-ном', 'это моё', 'ещё', '*жуёт*', 'вкусно', 'НОМ'];
+export var CATCH = 'Я люблю наркотики';
 var OB = { babka: { h: 1.25 }, samokat: { h: 1.3 }, kassa: { h: 1.15 }, courier: { h: 1.4 }, icicle: { h: 1.1 }, barrier: { h: 1.05 }, trap: { h: 0.45 }, post: { h: 1.1 } };
-var ENEMY_NAMES = { courier: 'НОВЫЙ ВРАГ: КУРЬЕР', kassa: 'НОВЫЙ ВРАГ: КАССИРША', icicle: 'НОВЫЙ ВРАГ: СОСУЛЬКИ', belaz: 'БЕЛАЗЫ! ЗАБИРАЙСЯ ПО ЛЕСТНИЦЕ', barrier: 'ОГРАЖДЕНИЕ: ПРЫГАЙ ↑', arch: 'РЕМОНТ: ПОДКАТ ↓' };
-var REASONS = {
+export var ENEMY_NAMES = { courier: 'НОВЫЙ ВРАГ: КУРЬЕР', kassa: 'НОВЫЙ ВРАГ: КАССИРША', icicle: 'НОВЫЙ ВРАГ: СОСУЛЬКИ', belaz: 'БЕЛАЗЫ! ЗАБИРАЙСЯ ПО ЛЕСТНИЦЕ', barrier: 'ОГРАЖДЕНИЕ: ПРЫГАЙ ↑', arch: 'РЕМОНТ: ПОДКАТ ↓' };
+export var REASONS = {
   babka: 'Снёс бабушку с тележкой. У бабушки перелом, у Гегича - позор.',
   samokat: 'Сбит самокатчиком. Классика.',
   belaz: 'Размазало по решётке БелАЗа. Водитель даже не заметил.',
@@ -890,1044 +195,6 @@ var REASONS = {
 };
 
 export var GEG, CAR, LIGHT, HEMI, GUARD;
-export var Game = {
-  screen: 'menu', best: 0, cars: 1, g: null, last: 0, demo: { dist: 0, t: 0, run: 0 }, menuCam: 1,
-
-  init: function () {
-    var self = this;
-    try { this.best = parseInt(localStorage.getItem('gegich_best') || '0', 10) || 0; } catch (e) {}
-    try { this.pyshki = parseInt(localStorage.getItem('gegich_pysh') || '0', 10) || 0; } catch (e) { this.pyshki = 0; }
-    try { var c = localStorage.getItem('gegich_cars'); this.cars = c === null ? 1 : (parseInt(c, 10) || 0); } catch (e) {}
-    resize();
-    HEMI = new THREE.HemisphereLight('#a9b4ff', '#5a4048', 0.62 * LIGHT_K); scene.add(HEMI);
-    LIGHT = new THREE.DirectionalLight('#ffd0a0', 1.5 * LIGHT_K); LIGHT.castShadow = true;
-    LIGHT.shadow.mapSize.set(Math.min(2048, QL.Q.p.shadowMap), Math.min(2048, QL.Q.p.shadowMap)); var sc = LIGHT.shadow.camera; sc.left = -18; sc.right = 18; sc.top = 22; sc.bottom = -14; sc.near = 1; sc.far = 80;
-    LIGHT.shadow.bias = -0.0005; LIGHT.shadow.normalBias = 0.02; scene.add(LIGHT); scene.add(LIGHT.target);
-    var rim = new THREE.DirectionalLight('#6fa8ff', 0.45 * LOOK.menuK); rim.position.set(6, 6, -20); scene.add(rim);
-    if (PBR) { scene.environment = bakeEnv(renderer, LOOK.menuEnv); scene.environmentIntensity = 0.7; }
-    buildCity(); initFx();
-    GEG = buildGegich(); scene.add(GEG.root);
-    CAR = addOutline(buildCar(true), 0.025); CAR.visible = false; scene.add(CAR);
-    GUARD = buildGuard(); GUARD.visible = false; scene.add(GUARD);
-    applyTOD(0.3);
-    updCar();
-    buildProps();
-    var warm = prewarm(); camera.position.set(0, 4, 8); camera.lookAt(0, 1, -20);
-    CAR.visible = GUARD.visible = true; CAR.position.set(-3, 0, -10); GUARD.position.set(3, 0, -10);
-    PROPS.bag.visible = PROPS.ice.visible = PROPS.box.visible = PROPS.stars.visible = true; PROPS.bag.position.set(0, 0, -14); PROPS.ice.position.set(2, 0, -14); PROPS.box.position.set(-2, 1, -12); PROPS.stars.position.set(0, 2, -10);
-    for (var tk in PROPS.txt) { PROPS.txt[tk].visible = true; PROPS.txt[tk].position.set(0, 3, -12); }
-    updateCity(0, 0); renderFrame(renderer, scene, camera, 0.016);
-    CAR.visible = GUARD.visible = false; DeathFX.resetGegich();
-    for (var wi = 0; wi < warm.length; wi++) freeMesh(warm[wi]);
-    GEG.root.rotation.y = 0;
-    bootRace();
-    function loop(ts) {
-      GU.uTime.value = (ts / 1000) % 3600;
-      if (self.hold) { self.last = 0; requestAnimationFrame(loop); return; } // #debug: кадры рисует тест вручную
-      var cap = QL.fpsCap(saverOn()); // 11.3: потолок кадров 120 (экономия батареи 30); кадр экрана пропускаем, если рано
-      if (cap) { var iv = 1000 / cap; if (self.nextT && ts < self.nextT - Math.min(2, iv * 0.1)) { requestAnimationFrame(loop); return; } self.nextT = self.nextT && ts - self.nextT < iv ? self.nextT + iv : ts + iv; } else self.nextT = 0; // 144 Гц и потолок 120 - иногда кадр пропускаем, в среднем 120
-      var raw = self.last ? (ts - self.last) / 1000 : 0.016, dt = Math.min(0.05, raw);
-      self.last = ts;
-      try { if (BENCH.active) BENCH.tick(raw); else if (RACE.active) { if (!RACE.paused) RACE.tick(dt); } else self.tick(dt); } catch (e) { if (window.console) console.error(e); }
-      QL.watch(raw, RACE.active && !RACE.paused && !BENCH.active, qualityScale, qualityLowered, cap); fpsHudTick(raw); raceUiState(); uiTick(raw);
-      requestAnimationFrame(loop);
-    }
-    requestAnimationFrame(loop);
-  },
-  saveCars: function () { try { localStorage.setItem('gegich_cars', String(this.cars)); } catch (e) {} updCar(); },
-
-  setScreen: function (screen, stats) {
-    this.screen = screen;
-    menuEl.classList.toggle('hidden', screen !== 'menu');
-    overEl.classList.toggle('hidden', screen !== 'over');
-    carBtn.classList.toggle('hidden', screen !== 'play');
-    $('vsBar').classList.toggle('hidden', !(VS && screen === 'play'));
-    $('abil').classList.toggle('hidden', !(VS && screen === 'play')); $('radar').classList.toggle('hidden', !(VS && screen === 'play'));
-    if (VS) carBtn.classList.add('hidden');
-    $('pyshCount').classList.toggle('hidden', !!VS);
-    hudEl.classList.toggle('on', screen === 'play' || screen === 'over');
-    if (screen !== 'play') renderMissions();
-    if (stats) {
-      $('reason').textContent = stats.reason; $('sPackets').textContent = stats.packets; $('sMeters').textContent = stats.meters;
-      $('sTime').textContent = stats.time; $('sBelaz').textContent = stats.belaz; $('sBest').textContent = stats.best;
-      $('newrec').classList.toggle('hidden', !stats.rec);
-    }
-  },
-
-  clearItems: function () {
-    if (!this.g) return;
-    for (var i = 0; i < this.g.items.length; i++) this.dropMesh(this.g.items[i]);
-    this.g.items = [];
-  },
-  startGame: function () {
-    if (VS && !this._vsStarting) { set_VS(null); set_RAND(Math.random); }
-    if (!VS) updCar();
-    Snd.start();
-    this.clearItems();
-    this.g = {
-      t: 0, dist: 0, sp: 13, lane: 1, px: 0, py: 0, vy: 0, air: false, land: 0, run: 0, slide: 0, slideQ: false,
-      coyote: 0, jumpBuf: 0, flipT: -1, hitT: 0, deathT: -1, chase: 3.5, guardZ: 3.5, tod: 0, todName: 'ДЕНЬ', stat: { flips: 0, slides: 0, roof: 0, powers: 0, car: 0 }, flipType: 0, flipN: 1, jumps: 0,
-      fat: 0, fatMsg: false, packets: 0, eaten: 0, items: [], cursor: 18, wpos: 0, nextPower: 200, nextKeys: 330, archAt: 140, slowT: 0, stunT: 0, sprintT: 0, energy: 1, trapCd: 0,
-      revives: 0, prevLane: 1, inv: 0, helmet: false, seen: {}, wasDrone: false, car: 0, kick: 0, groundY: 0,
-      fx: { magnet: 0, card: 0, drone: 0, energy: 0, sneakers: 0 }, fxMax: {}, flash: 0, hurt: 0, splashT: 0, chew: 0,
-      bubble: { text: CATCH, t: 2.5 }, bubbleAnchor: null, district: 0, over: false
-    };
-    $('toasts').innerHTML = ''; $('powers').innerHTML = ''; DeathFX.resetGegich(); $('deathTitle').classList.remove('show'); GUARD.rotation.x = 0; this._lookAt = null;
-    this.banner(DISTRICTS[0]);
-    this.showHint();
-    camera.position.set(0, 7, 12); cam.x = 0; cam.y = 4.2;
-    this.setScreen('play');
-  },
-  showHint: function () {
-    var h = $('hint'); h.style.opacity = 1;
-    h.textContent = (IS_TOUCH || window.innerWidth < 760) ? 'Свайпы ← → ↑ ↓ · двойной тап - Гегич-мобиль' : '← → полосы · ↑ прыжок-сальто · ↓ подкат · E / двойной клик - Гегич-мобиль';
-    clearTimeout(this._hint); this._hint = setTimeout(function () { h.style.opacity = 0; }, 6000);
-  },
-  banner: function (text, lbl) { var b = $('banner'); $('bannerTxt').textContent = text; $('bannerLbl').textContent = lbl || 'РАЙОН'; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); },
-  toast: function (text, color) {
-    var box = $('toasts'), d = document.createElement('div'); d.className = 'toast'; d.textContent = text; d.style.color = color || '#ffd23f';
-    box.appendChild(d); while (box.children.length > 3) box.removeChild(box.firstChild);
-    setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 1700);
-  },
-  say: function (text) { if (this.g) this.g.bubble = { text: text, t: 1.8 }; },
-  flash: function (col, k) { var f = $('flash'); f.style.transition = 'none'; f.style.background = col; f.style.opacity = k || 0.45; void f.offsetWidth; f.style.transition = 'opacity .45s'; f.style.opacity = 0; },
-  live: function () { var g = this.g; return g && !g.over && this.screen === 'play'; },
-
-  move: function (d) {
-    var g = this.g; if (!this.live()) return;
-    var nl = Math.max(0, Math.min(2, g.lane + d));
-    if (nl !== g.lane) { g.prevLane = g.lane; g.lane = nl; Snd.whoosh(); }
-  },
-  doJump: function () {
-    var g = this.g, sup = g.fx.sneakers > 0;
-    g.vy = sup ? SUPER_V : JUMP_V; g.air = true; g.coyote = 0; g.jumpBuf = 0; g.slide = 0;
-    g.flipT = 0; g.jumps++; g.stat.flips++; g.flipType = sup ? 0 : [0, 1, 0, 2][g.jumps % 4]; g.flipN = sup ? 2 : 1;
-    Snd.jump();
-    emit('dust', g.px, g.py + 0.05, 0, '#c8d4e6', 12, 2.5, 0.45, 1);
-  },
-  jump: function () {
-    var g = this.g; if (!this.live() || g.fx.drone > 0) return;
-    if (!g.air || g.coyote > 0) this.doJump(); else g.jumpBuf = 0.2;
-  },
-  down: function () {
-    var g = this.g; if (!this.live() || g.fx.drone > 0) return;
-    if (g.air) { g.vy = Math.min(g.vy, -24); g.slideQ = true; g.jumpBuf = 0; }
-    else if (g.slide <= 0) { g.slide = 0.75; g.stat.slides++; Snd.whoosh(); emit('dust', g.px, g.py + 0.05, -0.5, '#c8d4e6', 16, 3, 0.5, 0.5); }
-  },
-  useCar: function () {
-    var g = this.g; if (!this.live()) return;
-    if (VS) { this.vsAbility(0); return; }
-    if (g.car > 0) return;
-    if (this.cars <= 0) { this.toast('НЕТ КЛЮЧЕЙ ОТ 2104', '#aab0bc'); return; }
-    this.cars--; this.saveCars();
-    g.car = 30; g.fxMax.car = 30; g.kick = 1; g.carDrop = 1; g.stat.car++;
-    this.flash('#ff6b6b', 0.4); this.toast('ГЕГИЧ-МОБИЛЬ!', '#ff6b6b'); this.say('би-би');
-    Snd.horn();
-    emit('spark', g.px, g.py + 1, 0, '#ff6b6b', 40, 6, 0.8, 3);
-  },
-
-  enemyKind: function () {
-    var m = this.g.wpos, pool = [['babka', 4], ['samokat', 3]];
-    if (m > 100) { pool.push(['barrier', 3]); pool.push(['arch', 3]); }
-    if (m > 200) pool.push(['courier', 3]);
-    if (m > 420) pool.push(['kassa', 2.5]);
-    if (m > 560) pool.push(['icicle', 2]);
-    var tot = 0, i; for (i = 0; i < pool.length; i++) tot += pool[i][1];
-    var r = RAND() * tot;
-    for (i = 0; i < pool.length; i++) { r -= pool[i][1]; if (r <= 0) return pool[i][0]; }
-    return 'babka';
-  },
-  announce: function (kind) { var g = this.g; if (ENEMY_NAMES[kind] && !g.seen[kind]) { g.seen[kind] = true; this.toast(ENEMY_NAMES[kind], '#ff8c42'); } },
-  add: function (it) {
-    var k = it.kind, key;
-    if (k === 'belaz') key = 'belaz_' + (it.ramp ? 1 : 0) + it.col;
-    else if (k === 'coin') key = 'coin_' + it.type;
-    else if (k === 'power') key = 'pw_' + it.type;
-    else if (k === 'keys') key = 'pw_keys';
-    else key = k;
-    it.mesh = getMesh(key); this.place(it, 0);
-    this.g.items.push(it); return it;
-  },
-  dropMesh: function (it) {
-    if (!it.mesh) return;
-    freeMesh(it.mesh); it.mesh = null;
-  },
-  makeEnemy: function (kind, l, Z, obs) {
-    var it = { kind: kind, lane: l, x: (l - 1) * LANE, y: 0, z: Z, len: 0.6, ph: rndS(0, 6), vz: 0 };
-    if (kind === 'samokat') it.vz = 5;
-    if (kind === 'babka') it.vz = 1.1;
-    if (kind === 'courier') {
-      var opts = []; if (l > 0) opts.push(l - 1); if (l < 2) opts.push(l + 1);
-      var freeOpts = opts.filter(function (o) { return !obs[o]; });
-      var pickFrom = freeOpts.length ? freeOpts : opts;
-      it.to = pickFrom[Math.floor(RAND() * pickFrom.length)]; it.vz = 1.5; it.from = l;
-    }
-    if (kind === 'icicle') it.y = 9;
-    if (kind === 'arch' || kind === 'barrier') it.len = 0.4;
-    this.announce(kind);
-    return this.add(it);
-  },
-  makeBelaz: function (l, z, ramp) {
-    var r = ramp ? RAMP : 0;
-    return this.add({ kind: 'belaz', lane: l, x: (l - 1) * LANE, y: 0, z: z, ramp: r, len: r + BL, ph: rndS(0, 6), col: RAND() < 0.75 ? 0 : 1 });
-  },
-  pickPower: function () {
-    var g = this.g, pool = [], tot = 0;
-    for (var k in PWDEF) {
-      if (VS) { if (k === 'drone' || k === 'pyshka') continue; pool.push(k); tot += PWDEF[k].w; continue; }
-      if (k === 'helmet' && g.helmet) continue;
-      if (g.fx[k] > 0) continue;
-      pool.push(k); tot += PWDEF[k].w;
-    }
-    if (!pool.length) return null;
-    var r = RAND() * tot;
-    for (var i = 0; i < pool.length; i++) { r -= PWDEF[pool[i]].w; if (r <= 0) return pool[i]; }
-    return pool[0];
-  },
-  placePickups: function (freeLanes, Z) {
-    var g = this.g; if (!freeLanes.length) return;
-    var fl = freeLanes[Math.floor(RAND() * freeLanes.length)];
-    if (g.wpos >= g.nextPower) {
-      var pt = this.pickPower();
-      if (pt) { this.add({ kind: 'power', type: pt, x: (fl - 1) * LANE, y: 0, z: Z + 9, ph: 0 }); g.nextPower = g.wpos + rndS(280, 420); return; }
-    }
-    if (!VS && g.wpos >= g.nextKeys) { this.add({ kind: 'keys', x: (fl - 1) * LANE, y: 0, z: Z + 9, ph: 0 }); g.nextKeys = g.wpos + rndS(600, 900); }
-  },
-  coinTrail: function (lane, start, cnt, yfn) {
-    for (var k = 0; k < cnt; k++) {
-      var cz = start + k * 1.6, r = RAND(), type = r < 0.025 ? 'gold' : (r < 0.04 ? 'neest' : 'coin');
-      this.add({ kind: 'coin', type: type, x: (lane - 1) * LANE, y: yfn ? yfn(cz) : 0, z: cz, ph: k * 0.5 });
-    }
-  },
-
-  spawnSegment: function (Z) {
-    var g = this.g, d = Math.min(1, g.wpos / 2600), k;
-    if (g.wpos > g.archAt) { this.add({ kind: 'bigarch', x: 0, y: 0, z: Z + 10, len: 3.2 }); g.archAt += rndS(320, 480); }
-    if (!VS && g.fx.drone > 0.8) {
-      var hl = Math.floor(RAND() * 3);
-      for (k = 0; k < 10; k++) {
-        if (k === 5 && RAND() < 0.6) hl = clamp(hl + (RAND() < 0.5 ? -1 : 1), 0, 2);
-        this.add({ kind: 'coin', type: 'coin', x: (hl - 1) * LANE, y: DRONE_Y - 0.4, z: Z + k * 1.7, ph: k * 0.5 });
-      }
-      return 17;
-    }
-    var lanes = [0, 1, 2];
-    for (var s = 2; s > 0; s--) { var j = Math.floor(RAND() * (s + 1)), tmp = lanes[s]; lanes[s] = lanes[j]; lanes[j] = tmp; }
-    if (g.wpos < 70) { this.coinTrail(1, Z, 8); return 16; }
-    if (g.wpos > 220 && RAND() < 0.3 + 0.15 * d) return this.spawnTrains(lanes, Z, d);
-    return this.spawnRow(lanes, Z, d);
-  },
-  spawnTrains: function (lanes, Z, d) {
-    var g = this.g, nT = RAND() < 0.45 + 0.3 * d ? 2 : 1, maxLen = 0;
-    for (var i = 0; i < nT; i++) {
-      var l = lanes[i], cnt = 1 + Math.floor(RAND() * (d > 0.4 ? 3 : 2)), ramp = RAND() < 0.6;
-      var z = Z + rndS(0, 5), z0 = z, first = true, train = [];
-      for (var c = 0; c < cnt; c++) { var it = this.makeBelaz(l, z, first && ramp); train.push(it); z += it.len + 0.5; first = false; }
-      this.announce('belaz');
-      if (ramp) {
-        this.coinTrail(l, z0 + 1.0, Math.floor((z - z0 - 1.5) / 1.6), function (cz) {
-          for (var q = 0; q < train.length; q++) { var t = train[q], dd = cz - t.z; if (dd >= -0.1 && dd <= t.len + 0.6) return t.ramp && dd < t.ramp ? BH * Math.max(0, dd) / t.ramp : BH; }
-          return BH;
-        });
-      }
-      maxLen = Math.max(maxLen, z - Z);
-    }
-    var free = lanes.slice(nT);
-    if (free.length) {
-      if (RAND() < 0.5) this.makeEnemy(this.enemyKind(), free[0], Z + rndS(2, 8), {});
-      else this.coinTrail(free[0], Z, 8);
-    }
-    this.placePickups(free, Z);
-    return maxLen + rndS(6, 12) - 3 * d;
-  },
-  spawnRow: function (lanes, Z, d) {
-    var g = this.g, k, r = RAND();
-    var n = r < 0.18 + 0.32 * d ? 2 : (r < 0.85 ? 1 : 0);
-    var obs = {};
-    for (k = 0; k < n; k++) obs[lanes[k]] = this.enemyKind();
-    if (g.wpos > 320 && n < 2 && RAND() < 0.2) { var bl = lanes[n]; this.makeBelaz(bl, Z, false); obs[bl] = 'belaz'; n++; this.announce('belaz'); }
-    for (k = 0; k < 3; k++) if (obs[lanes[k]] && obs[lanes[k]] !== 'belaz') this.makeEnemy(obs[lanes[k]], lanes[k], Z, obs);
-    var tl = lanes[Math.min(n, 2)], o0 = obs[lanes[0]];
-    if (o0 && o0 !== 'belaz' && o0 !== 'courier' && RAND() < 0.4) tl = lanes[0];
-    var ok = obs[tl];
-    this.coinTrail(tl, Z - 5, 6 + Math.floor(RAND() * 6), function (cz) {
-      if (!ok) return 0;
-      var rel = (cz - Z) / 2.8;
-      if (ok === 'arch') return 0;
-      if (Math.abs(rel) < 1) return 2.2 * (1 - rel * rel);
-      return 0;
-    });
-    var free = []; for (k = 0; k < 3; k++) if (!obs[lanes[k]] && lanes[k] !== tl) free.push(lanes[k]);
-    if (!free.length) for (k = 0; k < 3; k++) if (!obs[lanes[k]]) free.push(lanes[k]);
-    this.placePickups(free, Z);
-    return rndS(17, 25) - 5 * d;
-  },
-
-  grant: function (type, it) {
-    var g = this.g, fx = g.fx, pw = PWDEF[type];
-    Snd.power(); this.flash(pw.col, 0.35); g.kick = 1; g.stat.powers++;
-    emit('spark', it.x, 1.2 + g.py, 0, pw.col, 45, 7, 0.8, 3);
-    if (pw.dur) { fx[type] = pw.dur; g.fxMax[type] = pw.dur; }
-    if (type === 'energy') { this.toast('ЭНЕРГЕТИК! СНОСИ ВСЁ', pw.col); this.say('ЭЭЭЭ'); }
-    else if (type === 'magnet') this.toast('МАГНИТ', pw.col);
-    else if (type === 'card') this.toast('БОНУСНАЯ КАРТА: ПАКЕТИКИ x2', pw.col);
-    else if (type === 'drone') { g.vy = 0; g.slide = 0; this.toast('ДРОН ДОСТАВКИ', pw.col); this.say('я лечу'); }
-    else if (type === 'sneakers') this.toast('КРОССОВКИ: СУПЕРПРЫЖОК', pw.col);
-    else if (type === 'helmet') { g.helmet = true; this.toast('КАСКА: ЗАЩИТА', pw.col); }
-    else if (type === 'pyshka') { this.pyshki++; this.savePysh(); this.toast('ПЫШКА +1 (ВОСКРЕШЕНИЕ)', pw.col); }
-  },
-  collect: function (it) {
-    var g = this.g, mult = g.fx.card > 0 ? 2 : 1;
-    it.vanish = 0.16;
-    var add = it.type === 'gold' ? 10 : (it.type === 'neest' ? 5 : 1);
-    g.packets += add * mult; g.eaten++; g.chew = 0.35;
-    Snd.coin();
-    emit('spark', it.x, it.y + 0.55, -it.z, it.type === 'gold' ? '#9be564' : '#ffd23f', it.type === 'coin' ? 6 : 20, 3.5, 0.45, 1);
-    flyCoin(it);
-    if (it.type === 'gold') this.toast('ПАКЕТ С ПАКЕТАМИ! +' + (10 * mult), '#9be564');
-    if (it.type === 'neest') { this.toast('АЧИВКА: ЧИТАТЬ НЕ ОБУЧЕН', '#7bdff2'); this.say(CATCH); }
-    g.fat = Math.min(10, g.fat + 0.05 * add);
-    if (g.fat >= 10 && !g.fatMsg) { g.fatMsg = true; this.toast('ГЕГИЧ РАЗЪЕЛСЯ', '#ff8c42'); this.say('я не толстый, я пухлый'); }
-    if (g.eaten % 40 === 0) this.say(CATCH);
-    else if (Math.random() < 0.04) this.say(LINES[Math.floor(Math.random() * LINES.length)]);
-  },
-  smashing: function () { return this.g.fx.energy > 0; },
-  knock: function (it) {
-    it.dead = true; it.fly = true; it.fvx = (it.x >= this.g.px ? 1 : -1) * rnd(5, 9); it.fvy = rnd(8, 12); it.rot = 0; it.fz = it.z;
-    this.g.kick = 0.6; cam.shake = 0.3; Snd.smash();
-    emit('spark', it.x, 1, -it.z, '#ffffff', 20, 6, 0.5, 2);
-  },
-  hit: function (it, side) {
-    var g = this.g;
-    if (it.kind === 'trap' || it.kind === 'post') { if (g.inv > 0) return; netSend({ t: 'hitby', what: it.kind }); it.dead = true; this.knock(it); g.slowT = it.kind === 'post' ? 1.6 : 1.3; g.hitT = 0.6; cam.shake = 0.4; Snd.hit(); this.toast(it.kind === 'post' ? 'ВЛЕТЕЛ В ПОСТ ОХРАНЫ!' : 'ПОСКОЛЬЗНУЛСЯ НА ПАКЕТЕ!', '#ffd23f'); return; }
-    if (this.smashing()) { if (it.kind !== 'belaz' || !side) { this.knock(it); this.toast('БАМ', '#7CFF4F'); } return; }
-    if (g.fx.drone > 0 || g.inv > 0) return;
-    if (side) { this.stumble(it); return; }
-    var big = it.kind === 'belaz';
-    if (VS && VS.role === 'guard') {
-      if (g.helmet) { g.helmet = false; g.inv = 1.3; if (!big) this.knock(it); else this.toRoof(); this.toast('КАСКА СПАСЛА', '#ff8c1a'); Snd.smash(); return; }
-      if (!big) this.knock(it); else this.toRoof();
-      g.stunT = 1.2; g.inv = 2.2; cam.shake = 0.6; Snd.hit(); this.toast('ОХРАННИК УПАЛ! -1.2 сек', '#ff5a5f');
-      return;
-    }
-    if (g.car > 0) {
-      g.car = 0; g.inv = 1.6; cam.shake = 0.7; this.flash('#ffb703', 0.5);
-      if (!big) this.knock(it); else this.toRoof();
-      emit('spark', g.px, g.py + 0.8, 0, '#ff6b6b', 40, 8, 0.8, 3); emit('spark', g.px, g.py + 0.8, 0, '#d0d4da', 30, 7, 0.8, 3); emit('smoke', g.px, g.py + 1, 0, '#777', 14, 1.5, 1.4, 1, true);
-      Snd.crash(); this.toast('ЖИГА ВСЁ! ГЕГИЧ ЖИВ', '#ffb703');
-      return;
-    }
-    if (g.helmet) { g.helmet = false; g.inv = 1.3; if (!big) this.knock(it); else this.toRoof(); this.toast('КАСКА СПАСЛА', '#ff8c1a'); Snd.smash(); return; }
-    this.die(it.kind, it);
-  },
-  toRoof: function () { var g = this.g; g.py = BH; g.vy = 5; g.air = true; g.flipT = -1; emit('dust', g.px, g.py, 0, '#ffd27a', 16, 3, 0.5, 1); },
-  stumble: function (it) {
-    var g = this.g;
-    g.lane = g.prevLane; g.inv = 0.7; g.hitT = 0.5; cam.shake = 0.35; Snd.hit();
-    if (VS) { g.slowT = 1.0; this.toast('СПОТКНУЛСЯ!', '#ff8c42'); return; }
-    var hu = $('hurt'); hu.style.transition = 'none'; hu.style.opacity = 0.6; void hu.offsetWidth; hu.style.transition = 'opacity .6s'; hu.style.opacity = 0;
-    if (g.chase > 0.3) { this.die('guard', null); return; }
-    g.chase = 6; this.toast('СПОТКНУЛСЯ! ОХРАНА ДОГОНЯЕТ', '#ff8c42'); this.say('ой');
-  },
-  die: function (kind, it) {
-    var g = this.g; g.over = true; g.car = 0; g.slide = 0; Snd.die(); carBtn.classList.add('hidden');
-    g.deathReason = kind; g.chaseAtDeath = g.chase > 0;
-    if (VS && !VS.ended) { VS.ended = true; VS.result = { w: 'guard', r: kind }; netSend({ t: 'end', w: 'guard', r: kind }); }
-    DeathFX.start(g, kind, it);
-    $('hint').style.opacity = 0; $('banner').classList.remove('show');
-  },
-  finishDeath: function () {
-    if (VS) { this.vsShowResult(); return; }
-    var g = this.g, rec = g.packets > this.best;
-    if (rec) { this.best = g.packets; try { localStorage.setItem('gegich_best', String(this.best)); } catch (e) {} }
-    var cost = 1 << g.revives;
-    $('reviveBtn').classList.toggle('hidden', this.pyshki < cost);
-    $('reviveBtn').innerHTML = 'ВОСКРЕСНУТЬ <span>' + cost + ' ' + (cost === 1 ? 'пышка' : 'пышки') + ' · есть ' + this.pyshki + '</span>';
-    this.setScreen('over', { reason: REASONS[g.deathReason] || 'Гегич всё.', packets: g.packets, meters: Math.floor(g.dist), time: fmt(g.t), belaz: (g.packets / 300).toFixed(3).replace('.', ','), best: this.best, rec: rec });
-  },
-  revive: function () {
-    var g = this.g; if (!g || !g.over) return;
-    var cost = 1 << g.revives; if (this.pyshki < cost) return;
-    this.pyshki -= cost; this.savePysh(); g.revives++;
-    var self = this;
-    g.items = g.items.filter(function (it) { var kill = it.deathAnim || (it.kind !== 'coin' && it.kind !== 'power' && it.kind !== 'keys' && it.kind !== 'bigarch' && it.z < 40); if (kill) self.dropMesh(it); return !kill; });
-    DeathFX.resetGegich(); $('deathTitle').classList.remove('show');
-    g.over = false; g.deathT = -1; g.inv = 2.5; g.chase = 0; g.py = 0; g.vy = 0; g.air = false; g.flipT = -1; g.bubbleAnchor = null;
-    GUARD.rotation.x = 0;
-    g.sp = Math.min(30, 13 + g.t * 0.1);
-    this.setScreen('play'); this.flash('#ff8fa3', 0.5); this.toast('ВОСКРЕС НА ПЫШКЕ!', '#ff8fa3'); this.say('я вернулся'); Snd.power();
-  },
-  savePysh: function () { try { localStorage.setItem('gegich_pysh', String(this.pyshki)); } catch (e) {} },
-  surf: function (it) {
-    var dd = -it.z;
-    if (it.ramp) { if (dd < -0.05 || dd > it.len + 0.7) return -1; return dd < it.ramp ? BH * Math.max(0, dd) / it.ramp : BH; }
-    if (dd < -0.15 || dd > it.len + 0.7) return -1;
-    return BH;
-  },
-
-  place: function (it, t) {
-    var m = it.mesh; if (!m || it.deathAnim) return;
-    var R = m.refs || {};
-    if (it.vanish !== undefined) {
-      var gg = this.g, k = clamp(it.vanish / 0.16, 0, 1);
-      m.position.set(it.x + (gg.px - it.x) * (1 - k), it.y + 0.6 + (gg.py + 1.4 - it.y - 0.6) * (1 - k), -it.z * k);
-      m.scale.setScalar(0.3 + 0.9 * k); if (R.spin) R.spin[0].rotation.y += 0.6; return;
-    }
-    if (it.fly) { m.position.set(it.x, it.y, -it.z); m.rotation.x = it.rot; m.rotation.z = it.rot * 0.6; return; }
-    if (it.kind === 'belaz') {
-      m.position.set(it.x, 0, -it.z);
-      if (R.light) { var b = 0.55 + 0.25 * Math.sin(t * 5 + it.ph); R.light[0].material.opacity = b; }
-      return;
-    }
-    if (it.kind === 'coin') { m.position.set(it.x, it.y + 0.62 + Math.sin(t * 5 + it.ph) * 0.08, -it.z); R.spin[0].rotation.y = t * 3.5 + it.ph; return; }
-    if (it.kind === 'power' || it.kind === 'keys') {
-      m.position.set(it.x, it.y + 1.05 + Math.sin(t * 3 + it.ph) * 0.15, -it.z); R.inner[0].rotation.y = t * 2; R.inner[0].rotation.z = Math.sin(t * 2.5) * 0.2;
-      R.ring[0].rotation.x = Math.PI / 2 + Math.sin(t * 2) * 0.4; R.ring[0].rotation.y = t * 1.5;
-      R.ring2[0].rotation.x = Math.cos(t * 1.7) * 0.8; R.ring2[0].rotation.y = -t * 2.1;
-      R.halo[0].material.opacity = 0.55 + 0.25 * Math.sin(t * 6); return;
-    }
-    if (it.kind === 'bigarch') { m.position.set(0, 0, -it.z); return; }
-    m.position.set(it.x, 0, -it.z);
-    var ph = t * 7 + it.ph;
-    if (it.kind === 'babka') {
-      var bob = R.bob[0]; bob.position.y = Math.abs(Math.sin(ph)) * 0.04; bob.rotation.z = Math.sin(ph) * 0.05;
-      if (R.legL) { R.legL[0].rotation.x = Math.sin(ph) * 0.5; R.legR[0].rotation.x = -Math.sin(ph) * 0.5; }
-      if (R.armR) { R.armR[0].rotation.x = -0.9; R.armL[0].rotation.x = -0.6 + Math.sin(ph) * 0.2; }
-      if (R.cart) R.cart[0].position.y = Math.abs(Math.sin(ph * 2)) * 0.02;
-      if (R.spinw) for (var w = 0; w < R.spinw.length; w++) R.spinw[w].rotation.x = t * 6;
-    } else if (it.kind === 'samokat') {
-      R.bob[0].rotation.z = Math.sin(t * 3 + it.ph) * 0.1; R.bob[0].position.y = 0.02;
-      if (R.armL) { R.armL[0].rotation.x = -1.3; R.armR[0].rotation.x = -1.3; R.legL[0].rotation.x = 0.25; R.legR[0].rotation.x = -0.2; }
-      if (R.spinw) for (var w2 = 0; w2 < R.spinw.length; w2++) R.spinw[w2].rotation.x = t * 20;
-      if (R.light) R.light[0].material.opacity = 0.6 + 0.3 * Math.sin(t * 9);
-    } else if (it.kind === 'courier') {
-      R.bob[0].rotation.z = Math.sin(t * 2 + it.ph) * 0.06;
-      if (R.legL) { R.legL[0].rotation.x = -0.9 + Math.sin(t * 9) * 0.6; R.legR[0].rotation.x = -0.9 - Math.sin(t * 9) * 0.6; R.armL[0].rotation.x = -1.1; R.armR[0].rotation.x = -1.1; }
-      if (R.spinw) for (var w3 = 0; w3 < R.spinw.length; w3++) R.spinw[w3].rotation.x = t * 10;
-      if (R.arrow) { R.arrow[0].visible = !it.switched && Math.floor(t * 6) % 2 === 0; R.arrow[0].rotation.y = it.to > it.from ? 0 : Math.PI; R.arrow[0].position.y = 2.6 + Math.sin(t * 8) * 0.1; }
-    } else if (it.kind === 'kassa') {
-      if (R.armR) { R.armR[0].rotation.x = -2.6; R.armR[0].rotation.z = 0.3 + Math.sin(t * 8) * 0.4; }
-      if (R.bob) R.bob[0].rotation.y = Math.sin(t * 1.5) * 0.2;
-      if (R.sign) R.sign[0].position.y = 2.3 + Math.sin(t * 3) * 0.06;
-    } else if (it.kind === 'icicle') {
-      R.ice[0].position.y = it.y; R.ice[0].rotation.z = it.y > 8.5 ? Math.sin(t * 30) * 0.06 : 0;
-      R.ring[0].visible = it.y > 0.3; R.ring[0].material.opacity = 0.5 + 0.4 * Math.sin(t * 14); R.ring[0].scale.setScalar(1 + Math.sin(t * 14) * 0.08);
-    }
-    if (R.blink) { var on = Math.floor(t * 4 + it.ph) % 2 === 0; for (var q = 0; q < R.blink.length; q++) { R.blink[q].visible = on; R.blinkg[q].visible = on; } }
-  },
-
-  tick: function (dt) {
-    var g = this.g, playing = this.live(), i, it, t;
-    if (playing) {
-      var fx = g.fx;
-      g.t += dt; t = g.t;
-      for (var k in fx) if (fx[k] > 0) fx[k] = Math.max(0, fx[k] - dt);
-      if (g.inv > 0) g.inv -= dt;
-      if (g.hitT > 0) g.hitT -= dt;
-      if (g.car > 0) { g.car -= dt; if (g.car <= 0) { this.toast('ЖИГА УЕХАЛА', '#aab0bc'); g.inv = Math.max(g.inv, 1); emit('smoke', g.px, 1, 0, '#777', 10, 1, 1.2, 1, true); } }
-      var sp = Math.min(30, 13 + g.t * 0.1);
-      if (fx.energy > 0) sp *= 1.25;
-      if (fx.drone > 0) sp *= 1.15;
-      if (g.car > 0) sp *= 1.08;
-      if (g.slowT > 0) { g.slowT -= dt; sp *= 0.55; }
-      if (g.stunT > 0) { g.stunT -= dt; sp *= 0.05; }
-      if (g.sprintT > 0) { g.sprintT -= dt; sp *= 1.3; }
-      g.sp = sp; g.dist += sp * dt;
-      Snd.intense = fx.energy > 0 || fx.drone > 0 || g.car > 0;
-      var nd = Math.floor(g.dist / 350) % DISTRICTS.length;
-      if (nd !== g.district) { g.district = nd; this.banner(DISTRICTS[nd]); }
-      if (g.bubble.t > 0) g.bubble.t -= dt;
-      ['chew', 'land', 'slide', 'kick', 'coyote', 'jumpBuf', 'carDrop'].forEach(function (key) { if (g[key] > 0) g[key] = Math.max(0, g[key] - dt * (key === 'kick' ? 2 : (key === 'carDrop' ? 2.5 : 1))); });
-      if (g.fatMsg && g.fat > 0) g.fat = Math.max(0, g.fat - dt * 0.02);
-      // движение объектов
-      for (i = 0; i < g.items.length; i++) {
-        it = g.items[i];
-        it.pz = it.z;
-        if (it.vanish !== undefined) { it.vanish -= dt; continue; }
-        if (it.fly) { it.x += it.fvx * dt; it.y += it.fvy * dt; it.fvy -= 24 * dt; it.rot += 8 * dt; it.z -= sp * dt * 0.3; continue; }
-        it.z -= (sp + (it.vz || 0)) * dt;
-        if (it.kind === 'courier') { if (!it.switched && it.z < 24) { it.switched = true; it.lane = it.to; } it.x += ((it.lane - 1) * LANE - it.x) * Math.min(1, 4 * dt); }
-        if (it.kind === 'icicle') it.y = clamp((it.z - 6) * 0.45, 0, 9);
-        if (it.kind === 'belaz' && it.z > 6 && it.z < 50 && Math.random() < 0.08) emit('smoke', it.x + 0.75, BH + 1, -(it.z + it.ramp + 1.2), '#777', 1, 0.3, 1.6, 1.5, true);
-        if (it.kind === 'coin' && !it.dead && fx.magnet > 0 && it.z < 20 && it.z > -1) {
-          var m = Math.min(1, 9 * dt);
-          it.x += (g.px - it.x) * m; it.y += (g.py + 0.3 - it.y) * m; it.z += (0 - it.z) * Math.min(1, 6 * dt);
-        }
-      }
-      // игрок, опора и прыжки
-      var tx = (g.lane - 1) * LANE;
-      g.px += (tx - g.px) * Math.min(1, 13 * dt);
-      var ground = 0, gIt = null, wallIt = null;
-      for (i = 0; i < g.items.length; i++) {
-        it = g.items[i];
-        if (it.kind !== 'belaz' || it.dead || Math.abs(it.x - g.px) > 0.95) continue;
-        var sh = this.surf(it); if (sh > ground) { ground = sh; gIt = it; }
-      }
-      g.groundY = ground;
-      if (fx.drone > 0) { g.py += (Math.max(DRONE_Y, ground + 1.2) - g.py) * Math.min(1, 4 * dt); g.vy = 0; g.air = true; g.slide = 0; g.flipT = -1; }
-      else {
-        if (g.wasDrone) { g.inv = Math.max(g.inv, 1.3); g.vy = 0; g.flipT = -1; }
-        if (!g.air) {
-          if (ground > g.py + 0.02) { if (ground - g.py < 1.0) g.py = ground; else wallIt = gIt; }
-          else if (ground < g.py - 0.05) { g.air = true; g.vy = 0; g.coyote = 0.14; g.flipT = -1; }
-        }
-        if (g.air) {
-          g.vy -= GRAV * dt; g.py += g.vy * dt;
-          if (g.vy > 0 && g.py < ground && ground - g.py < 0.95) g.py = ground;
-          if (g.flipT >= 0) g.flipT += dt;
-          if (g.py <= ground && g.vy <= 0) {
-            if (ground - g.py < 1.0) {
-              g.py = ground; g.vy = 0; g.air = false; g.land = 0.15; g.flipT = -1;
-              emit('dust', g.px, g.py + 0.05, 0, ground > 1 ? '#ffd27a' : '#c8d4e6', 14, 3, 0.45, 1); Snd.land();
-              if (g.slideQ) { g.slide = 0.75; g.slideQ = false; }
-              if (g.jumpBuf > 0) this.doJump();
-            } else wallIt = gIt;
-          }
-        }
-      }
-      if (wallIt && fx.drone <= 0) {
-        var frontal = -wallIt.z < 1.3 && Math.abs(g.px - tx) < 0.4;
-        if (g.inv <= 0) this.hit(wallIt, !frontal);
-        else if (!g.over && frontal) this.toRoof();
-      }
-      g.wasDrone = fx.drone > 0;
-      g.run += dt * (7 + sp * 0.42);
-      g.splashT -= dt;
-      if (g.splashT <= 0 && !g.air && g.car <= 0) { g.splashT = 0.1; emit('dust', g.px + rnd(-0.2, 0.2), g.py + 0.05, 0.1, g.slide > 0 ? '#ffe2a8' : '#b9c9e0', g.slide > 0 ? 6 : 2, 2, 0.35, 1.2); }
-      if (g.car > 0 && Math.random() < 0.5) emit('smoke', g.px + 0.5, g.py + 0.3, 2.2, '#777', 1, 0.4, 0.9, 0.5, true);
-      if (fx.energy > 0 && Math.random() < 0.6) emit('spark', g.px + rnd(-0.5, 0.5), g.py + rnd(0.2, 1.8), rnd(-0.3, 0.3), '#7CFF4F', 1, 1, 0.4, 1);
-      // спавн
-      var guardN = 0;
-      while (g.dist + SPAWN_Z >= g.cursor && guardN++ < 6) { g.wpos = g.cursor; g.cursor += this.spawnSegment(g.cursor - g.dist); }
-      // столкновения
-      var pr = g.car > 0 ? 1.0 : 0.85;
-      for (i = 0; i < g.items.length; i++) {
-        it = g.items[i];
-        if (it.fly || it.dead || it.kind === 'belaz' || it.kind === 'bigarch' || it.vanish !== undefined) continue;
-        var len = it.len || 0.5, pz = it.pz === undefined ? it.z : it.pz;
-        if (!(Math.min(pz, it.z) < 0.5 && Math.max(pz, it.z) + len > -0.5)) continue;
-        var dx = Math.abs(it.x - g.px);
-        if (it.kind === 'coin') {
-          if (dx < pr + 0.1 && Math.abs(it.y - (g.py + 0.3)) < 1.3) { it.dead = true; this.collect(it); }
-        } else if (it.kind === 'power') {
-          if (dx < pr + 0.2 && Math.abs(g.py - it.y) < 2.6) { it.dead = true; this.grant(it.type, it); }
-        } else if (it.kind === 'keys') {
-          if (dx < pr + 0.2 && Math.abs(g.py - it.y) < 2.6) {
-            it.dead = true; this.cars++; this.saveCars();
-            emit('spark', it.x, 1.2, 0, '#7bdff2', 40, 6, 0.8, 3); Snd.power(); this.flash('#7bdff2', 0.35);
-            this.toast('КЛЮЧИ ОТ 2104! +1', '#7bdff2');
-          }
-        } else if (g.py > 2.4 || dx >= pr || fx.drone > 0) {
-          continue;
-        } else {
-          if (it.kind === 'arch') { if (g.slide > 0 || g.py > 2.6) continue; }
-          else if (it.kind === 'icicle') { if (it.y > 0.4 || g.py > 1.0) continue; }
-          else { var ob = OB[it.kind]; if (ob && g.py > ob.h - 0.35) continue; }
-          this.hit(it, pz < 0.45 && Math.abs(g.px - tx) > 0.25);
-          if (g.over) break;
-        }
-      }
-      var self = this;
-      g.items = g.items.filter(function (it) {
-        var keep = it.vanish !== undefined ? it.vanish > 0 : (it.fly ? (it.y > -4 && it.z > -8) : (!it.dead && it.z + (it.len || 0.5) > -9));
-        if (!keep) self.dropMesh(it);
-        return keep;
-      });
-      for (i = 0; i < g.items.length; i++) this.place(g.items[i], t);
-      updateCity(g.dist, dt);
-      if (g.py > 3 && !g.air) g.stat.roof += sp * dt;
-      g.tod = g.t / 160;
-      var td = applyTOD(g.tod);
-      if (td.name !== g.todName) { g.todName = td.name; this.banner(td.name, 'ВРЕМЯ СУТОК'); }
-      if (VS) this.vsTick(g, dt, t);
-      else {
-        if (g.chase > 0) g.chase -= dt;
-        this.animGuard(g, dt, t);
-        this.checkMissions(g);
-        this.animPlayer(g, dt, t);
-      }
-      updateFx(dt, sp);
-      this.updateCam(g, dt, false);
-      this.updHud(g);
-    } else {
-      var dm = this.demo; dm.t += dt; t = dm.t;
-      if (!g || this.screen === 'menu') {
-        Snd.intense = false;
-        // этап 5.3: гараж - своя сцена (бокс ГСК), улица раннера не обновляется и не рисуется
-        if (UI.garage) { garTick(dt); this.updateCam(null, dt, true); renderFrame(renderer, GAR3D.room.scene, camera, dt); return; }
-        updateCity(dm.dist, dt);
-        applyTOD(0.3 + Math.sin(t * 0.05) * 0.02);
-        GUARD.visible = false;
-        this.menuIdle(dt, t);
-        updateFx(dt, 0);
-        this.updateCam(null, dt, true);
-      } else {
-        // кинематографичная смерть
-        if (g.vsFreeze) { updateFx(dt, 0); if (VS && VS.role === 'guard') this.animLocalGuard(g, dt, g.t + dm.t, true); this.updateCam(g, dt, false); }
-        else {
-        g.deathT += dt;
-        if (g.deathT > 2.6 && this.screen === 'play') this.finishDeath();
-        var slow = Math.max(0, 1 - g.deathT * 1.5);
-        g.sp = (g.sp || 13) * Math.pow(0.0005, dt);
-        g.dist += g.sp * dt;
-        for (i = 0; i < g.items.length; i++) { var di = g.items[i]; if (di.deathAnim) continue; if (!di.fly && di.vanish === undefined) di.z -= g.sp * dt; else if (di.fly) { di.x += di.fvx * dt * slow; di.y += di.fvy * dt * slow; di.fvy -= 24 * dt; } this.place(di, g.t + dm.t); }
-        updateCity(g.dist, dt);
-        DeathFX.tick(g, dt);
-        if (g.deathKind !== 'guard' && g.chaseAtDeath) { g.chase = 1; this.animGuard(g, dt, g.t + dm.t, true); } else if (g.deathKind !== 'guard') GUARD.visible = false;
-        if (g.bubbleAnchor && g.bubble.t > 0) { g.bubble.t -= dt * 0.3; this.bubbleAt(g, g.bubbleAnchor[0], g.bubbleAnchor[1], g.bubbleAnchor[2]); }
-        updateFx(dt, g.sp);
-        this.updateCam(g, dt, false, true);
-        if (!g.bubbleAnchor || g.bubble.t <= 0) $('bubble').classList.remove('show');
-        }
-      }
-    }
-    var rp = CITY.rain.geometry.attributes.position.array;
-    for (var r = 0; r < rp.length; r += 6) { rp[r + 1] -= 26 * dt; rp[r + 4] -= 26 * dt; if (rp[r + 1] < 0) { var y0 = rnd(22, 30); rp[r + 4] = y0 - 0.7; rp[r + 1] = y0; } }
-    CITY.rain.geometry.attributes.position.needsUpdate = true;
-    CITY.rain.position.x = camera.position.x;
-    renderFrame(renderer, scene, camera, dt);
-  },
-
-  updateCam: function (g, dt, menu, death) {
-    var k = Math.min(1, 5 * dt);
-    if (death) {
-      var dc = DeathFX.cam(g); dc[0].x = clamp(dc[0].x, -ROAD + 0.2, ROAD - 0.2);
-      camera.position.lerp(dc[0], Math.min(1, 2.5 * dt));
-      if (!this._lookAt) this._lookAt = dc[1].clone();
-      this._lookAt.lerp(dc[1], Math.min(1, 4 * dt));
-      if (cam.shake > 0) { camera.position.x += rnd(-1, 1) * cam.shake * 0.3; camera.position.y += rnd(-1, 1) * cam.shake * 0.3; cam.shake = Math.max(0, cam.shake - dt * 1.5); }
-      camera.fov += (camera.userData.baseFov - 6 - camera.fov) * k; camera.updateProjectionMatrix();
-      camera.lookAt(this._lookAt);
-      return;
-    }
-    if (menu) {
-      this.menuCam = Math.min(1, this.menuCam + dt);
-      menuView();
-      if (UI.garage) {
-        var gm = GAR3D.cur, gk = gm ? Math.max(1, gm.L / 4.3) : 1, gh = gm ? Math.max(0, gm.H - 1.45) : 0;
-        camera.position.lerp(new THREE.Vector3(1.1 * gk, 1.0 + 1.1 * gk + gh * 0.7, -6 + 7.6 * gk), Math.min(1, dt * 4));
-        camera.fov = camera.userData.baseFov; camera.updateProjectionMatrix();
-        camera.lookAt(0, 0.45 + 0.1 * gk + gh * 0.45, -6);
-        LIGHT.position.set(-10, 20, 4); LIGHT.target.position.set(0, 0, -6);
-        return;
-      }
-      var a = this.demo.t * 0.15;
-      var px = Math.sin(a) * 3.4, pz = -5.2 + Math.cos(a) * 0.6;
-      camera.position.lerp(new THREE.Vector3(px, 2.3, pz), k * 0.6);
-      camera.fov = camera.userData.baseFov; camera.updateProjectionMatrix();
-      camera.lookAt(0, 1.6, 0);
-      LIGHT.position.set(-10, 20, 10); LIGHT.target.position.set(0, 0, -6);
-      return;
-    }
-    if (camera.view && camera.view.enabled) camera.clearViewOffset();
-    cam.x += (g.px * 0.55 - cam.x) * Math.min(1, 6 * dt);
-    var far = VS && VS.role === 'gegich' && !VS.ended;
-    cam.y += ((far ? 5.0 : 3.95) + g.py * 0.72 - cam.y) * k;
-    var sx = cam.shake > 0 ? rnd(-1, 1) * cam.shake * 0.5 : 0, sy = cam.shake > 0 ? rnd(-1, 1) * cam.shake * 0.4 : 0;
-    if (cam.shake > 0) cam.shake = Math.max(0, cam.shake - dt * 1.5);
-    var target = new THREE.Vector3(cam.x + sx, cam.y + sy, far ? 9.8 : 7.0);
-    camera.position.lerp(target, this.screen === 'play' && g.t < 1.0 ? Math.min(1, 5 * dt) : 1);
-    var fovT = (far ? 5 : 0) + camera.userData.baseFov + (g.kick || 0) * 7 + clamp((g.sp - 13) / 17, 0, 1) * 6;
-    camera.fov += (fovT - camera.fov) * k; camera.updateProjectionMatrix();
-    camera.lookAt(cam.x * 0.7, 1.45 + g.py * 0.75, -14);
-    this._lookAt = new THREE.Vector3(g.px, g.py + 1, 0);
-    camera.rotateZ(clamp(((g.lane - 1) * LANE - g.px) * 0.02, -0.05, 0.05));
-    LIGHT.position.set(g.px - 10, 22, 8); LIGHT.target.position.set(g.px, 0, -8);
-  },
-
-  startVersus: function (seed, role) {
-    var crng = seededRand(seed + 77), types = [{ id: 'coins', txt: 'КТО БОЛЬШЕ ПАКЕТИКОВ', dur: 15 }, { id: 'flips', txt: 'КТО БОЛЬШЕ САЛЬТО', dur: 15 }, { id: 'slides', txt: 'КТО БОЛЬШЕ ПОДКАТОВ', dur: 15 }, { id: 'roof', txt: 'КТО ДОЛЬШЕ ПО КРЫШАМ БЕЛАЗОВ', dur: 20 }];
-    var chList = [22, 58, 95, 125].map(function (at) { var c = types[Math.floor(crng() * types.length)]; return { id: c.id, txt: c.txt, dur: c.dur, at: at }; });
-    set_VS({ role: role, seed: seed, cd: {}, nets: [], chList: chList, chMine: {}, chRemote: {}, chDone: {}, chIdx: -1, chScore: 0, r: null, rd: null, rx: 0, ry: 0, rrun: 0, rRecv: 0, lastHeard: performance.now(), sendT: 0, ended: false, result: null, gapS: VS_START_GAP });
-    set_RAND(seededRand(seed));
-    this._vsStarting = true; this.startGame(); this._vsStarting = false;
-    var g = this.g;
-    g.dist = role === 'gegich' ? VS_START_GAP : 0; g.chase = 0; g.guardZ = 99; g.bubble = { text: '', t: 0 };
-    GUARD.visible = true; GUARD.rotation.set(0, Math.PI, 0);
-    VS.rd = role === 'gegich' ? 0 : VS_START_GAP;
-    $('ketchup').classList.remove('on'); $('chal').classList.add('hidden');
-    this.toast(role === 'gegich' ? 'УБЕГАЙ ОТ ОХРАНЫ!' : 'ДОГОНИ ГЕГИЧА!', role === 'gegich' ? '#ffd23f' : '#7bdff2');
-    $('hint').textContent = IS_TOUCH ? 'Свайпы - бег · круглые кнопки по краям - способности' : (role === 'gegich' ? '← → ↑ ↓ бег · E ловушка · Q кетчуп · R рывок' : '← → ↑ ↓ бег · E рывок · Q сетка · R рация');
-  },
-  vsGap: function () { var g = this.g; if (!VS || VS.rd === null) return VS_START_GAP; return VS.role === 'gegich' ? g.dist - VS.rd : VS.rd - g.dist; },
-  vsAbilityDefs: function () {
-    return VS.role === 'gegich'
-      ? [{ id: 'trap', key: 'E', name: 'ПАКЕТ-ЛОВУШКА', sh: 'ЛОВУШКА', ico: '🛍️', cd: 7, col: '#ffd23f' }, { id: 'ketchup', key: 'Q', name: 'КЕТЧУП В ЛИЦО', sh: 'КЕТЧУП', ico: '🍅', cd: 14, col: '#ff5a5f' }, { id: 'dash', key: 'R', name: 'РЫВОК', sh: 'РЫВОК', ico: '⚡', cd: 12, col: '#9be564' }]
-      : [{ id: 'sprint', key: 'E', name: 'РЫВОК', sh: 'РЫВОК', ico: '⚡', cd: 7, col: '#7bdff2' }, { id: 'net', key: 'Q', name: 'СЕТКА', sh: 'СЕТКА', ico: '🕸️', cd: 10, col: '#c8b6ff' }, { id: 'post', key: 'R', name: 'РАЦИЯ: ПОСТ', sh: 'ПОСТ', ico: '📻', cd: 16, col: '#ff8c42' }];
-  },
-  vsAbility: function (idx) {
-    var g = this.g, defs = this.vsAbilityDefs(), d = defs[idx || 0]; if (!d) return;
-    if (VS.cd[d.id] > 0) { this.toast(d.name + ': ещё ' + Math.ceil(VS.cd[d.id]) + ' с', '#aab0bc'); return; }
-    VS.cd[d.id] = d.cd;
-    if (d.id === 'trap') { netSend({ t: 'trap', w: g.dist - 1.0, l: g.lane }); emit('spark', g.px, g.py + 0.4, 0.6, '#ffd23f', 18, 3, 0.5, 1); Snd.whoosh(); this.toast('ПАКЕТ-ЛОВУШКА!', '#ffd23f'); }
-    else if (d.id === 'ketchup') { netSend({ t: 'ketchup' }); emit('spark', g.px, g.py + 1.4, 1, '#d62828', 30, 5, 0.6, 3); Snd.whoosh(); this.toast('КЕТЧУП-БОМБА ПОЛЕТЕЛА!', '#ff5a5f'); }
-    else if (d.id === 'dash' || d.id === 'sprint') { g.sprintT = d.id === 'dash' ? 1.1 : 1.4; g.kick = 1; Snd.power(); this.flash(d.col, 0.25); this.toast('РЫВОК!', d.col); }
-    else if (d.id === 'net') { netSend({ t: 'net', w: g.dist + 0.5, l: g.lane }); VS.nets.push({ w: g.dist + 0.5, l: g.lane, mine: true }); Snd.whoosh(); this.toast('СЕТКА ПОЛЕТЕЛА!', d.col); }
-    else if (d.id === 'post') { var rl = VS.r ? VS.r.l : 1; netSend({ t: 'post', w: VS.rd + 45, l: rl }); Snd.honk(); this.toast('ПОСТ ОХРАНЫ ВЫЗВАН!', d.col); }
-  },
-  vsHitConfirm: function (what) {
-    var g = this.g; if (!g) return;
-    if (what === 'net') { g.stat.netHits = (g.stat.netHits || 0) + 1; this.toast('СЕТКА ПОПАЛА!', '#9be564'); }
-    else if (what === 'trap') { g.stat.trapHits = (g.stat.trapHits || 0) + 1; this.toast('ОХРАННИК ПОСКОЛЬЗНУЛСЯ!', '#9be564'); }
-    else if (what === 'post') { this.toast('ГЕГИЧ ВЛЕТЕЛ В ПОСТ!', '#9be564'); }
-    Snd.coin();
-  },
-  vsNets: function (g, dt) {
-    var keep = [];
-    for (var i = 0; i < VS.nets.length; i++) {
-      var nt = VS.nets[i];
-      nt.w += ((g.sp || 13) + 20) * dt; nt.age = (nt.age || 0) + dt;
-      var gegDist = VS.role === 'gegich' ? g.dist : VS.rd;
-      var hit = false;
-      if (nt.w >= gegDist - 0.3) {
-        if (VS.role === 'gegich') {
-          if (g.lane === nt.l && g.slide <= 0 && g.fx.drone <= 0 && g.inv <= 0) {
-            g.slowT = 1.8; g.hitT = 0.6; cam.shake = 0.4; Snd.hit(); this.toast('НА ТЕБЕ СЕТКА! ЗАМЕДЛЕНИЕ', '#c8b6ff'); netSend({ t: 'hitby', what: 'net' });
-            emit('spark', g.px, g.py + 1.2, 0, '#c8b6ff', 25, 4, 0.6, 2); hit = true;
-          } else if (!nt.toasted) { nt.toasted = true; this.toast('УВЕРНУЛСЯ ОТ СЕТКИ', '#9be564'); }
-        }
-        if (hit || nt.w > gegDist + 6) { if (nt.mesh) nt.mesh.visible = false; NETPOOL.push(nt.mesh); continue; }
-      }
-      if (!nt.mesh) { nt.mesh = NETPOOL.pop() || buildNetMesh(); }
-      nt.mesh.visible = true;
-      nt.mesh.position.set((nt.l - 1) * LANE, 1.2 + Math.sin(nt.age * 10) * 0.1, -(nt.w - g.dist));
-      nt.mesh.rotation.z = nt.age * 8; nt.mesh.rotation.x = Math.PI / 2 - 0.2;
-      keep.push(nt);
-    }
-    VS.nets = keep;
-    // предупреждение для Гегича
-    if (VS.role === 'gegich') {
-      var warn = VS.nets.some(function (n) { return n.l === g.lane && g.dist - n.w < 22; });
-      $('netWarn').classList.toggle('on', warn);
-    }
-  },
-  vsChallenges: function (g) {
-    var CH = VS.chList, t = g.t;
-    for (var i = 0; i < CH.length; i++) {
-      var c = CH[i];
-      if (!c.started && t >= c.at) { c.started = true; c.base = this.vsChScore(c, g); this.banner(c.txt, 'СОСТЯЗАНИЕ · ' + c.dur + ' сек'); Snd.horn(); }
-      if (c.started && !c.done) {
-        var my = this.vsChScore(c, g) - c.base; VS.chScore = my; VS.chIdx = i;
-        var rem = c.at + c.dur - t, rs = VS.r && VS.r.ci === i ? VS.r.cs : 0;
-        $('chal').classList.remove('hidden');
-        $('chalT').textContent = c.txt; $('chalS').innerHTML = 'ТЫ <b>' + Math.floor(my) + '</b> : <b>' + Math.floor(rs) + '</b> СОПЕРНИК · ' + Math.max(0, Math.ceil(rem)) + ' с';
-        if (rem <= 0) { c.done = true; VS.chMine[i] = my; netSend({ t: 'chr', i: i, s: my }); this.vsResolveChallenge(i); $('chal').classList.add('hidden'); }
-      }
-    }
-  },
-  vsChScore: function (c, g) { if (c.id === 'coins') return g.packets; if (c.id === 'flips') return g.stat.flips; if (c.id === 'slides') return g.stat.slides; if (c.id === 'roof') return g.stat.roof; return 0; },
-  vsResolveChallenge: function (i) {
-    if (!VS || VS.chMine[i] === undefined || VS.chRemote[i] === undefined || VS.chDone[i]) return;
-    VS.chDone[i] = true;
-    var me = VS.chMine[i], them = VS.chRemote[i], g = this.g;
-    if (me > them) {
-      g.stat.chWins = (g.stat.chWins || 0) + 1;
-      for (var k in VS.cd) VS.cd[k] = 0; g.sprintT = 2.2; g.kick = 1;
-      this.toast('СОСТЯЗАНИЕ ВЫИГРАНО! ' + Math.floor(me) + ':' + Math.floor(them), '#9be564'); setTimeout(function () { Game.toast('НАГРАДА: РЫВОК + ВСЕ СПОСОБНОСТИ', '#9be564'); }, 700);
-      Snd.power(); this.flash('#9be564', 0.3);
-    } else if (me < them) { this.toast('СОСТЯЗАНИЕ ПРОИГРАНО ' + Math.floor(me) + ':' + Math.floor(them), '#ff5a5f'); }
-    else this.toast('НИЧЬЯ В СОСТЯЗАНИИ', '#aab0bc');
-  },
-  vsTick: function (g, dt, t) {
-    var now = performance.now();
-    for (var ck in VS.cd) if (VS.cd[ck] > 0) VS.cd[ck] -= dt;
-    this.vsNets(g, dt);
-    this.vsChallenges(g);
-    this.checkMissions(g);
-    // отправка своего состояния
-    VS.sendT -= dt;
-    if (VS.sendT <= 0) { VS.sendT = 1 / 15; netSend({ t: 's', d: g.dist, x: g.px, y: g.py, l: g.lane, sl: g.slide > 0 ? 1 : 0, a: g.air ? 1 : 0, ft: g.flipT, fy: g.flipType, sp: g.sp, st: g.stunT > 0 ? 1 : 0, sw: g.slowT > 0 ? 1 : 0, sr: g.sprintT > 0 ? 1 : 0, ci: VS.chIdx, cs: VS.chScore }); }
-    // соперник
-    var r = VS.r;
-    if (r) {
-      var ex = Math.min(0.3, (now - VS.rRecv) / 1000), est = r.d + r.sp * ex;
-      VS.rd += (est - VS.rd) * Math.min(1, dt * 10);
-      VS.rx += (r.x - VS.rx) * Math.min(1, dt * 12); VS.ry += (r.y - VS.ry) * Math.min(1, dt * 12);
-      VS.rrun += dt * (7 + (r.sp || 13) * 0.42);
-    } else if (VS.rd !== null) VS.rd += g.sp * dt;
-    var gap = this.vsGap(); VS.gapS += (gap - VS.gapS) * Math.min(1, dt * 8);
-    // свой персонаж и соперник
-    if (VS.role === 'gegich') {
-      this.animPlayer(g, dt, t);
-      this.animRemoteGuard(g, dt, t, gap);
-      if (!VS.ended && r && gap <= 1.0) { VS.ended = true; VS.result = { w: 'guard', r: 'caught' }; netSend({ t: 'end', w: 'guard', r: 'caught' }); this.die('guard', null); }
-      else if (!VS.ended && (g.t >= VS_LIMIT || gap >= 80)) this.vsEnd('gegich', gap >= 80 ? 'far' : 'time', true);
-    } else {
-      this.animLocalGuard(g, dt, t, false);
-      this.animRemoteGegich(g, dt, t, gap);
-    }
-    if (r && now - VS.lastHeard > 6000 && !VS.ended) { this.toast('СВЯЗЬ ПОТЕРЯНА', '#ff5a5f'); this.vsEnd(VS.role, 'disconnect', true); }
-    // HUD
-    var gp = clamp(gap / 40, 0, 1), bar = $('vsGapFill');
-    bar.style.width = (gp * 100) + '%'; bar.style.background = gap < 6 ? '#ff5a5f' : (gap < 14 ? '#ffb703' : '#9be564');
-    $('vsGapTxt').textContent = (VS.role === 'gegich' ? 'ОХРАНА СЗАДИ: ' : 'ГЕГИЧ ВПЕРЕДИ: ') + Math.max(0, gap).toFixed(1) + ' м';
-    $('time').textContent = fmt(Math.max(0, VS_LIMIT - g.t));
-    var defs = this.vsAbilityDefs(), btns = $('abil').children;
-    for (var bi = 0; bi < 3; bi++) {
-      var d = defs[bi], cdv = VS.cd[d.id] || 0, el = btns[bi];
-      var txt = (CMP ? '<i>' + d.ico + '</i><b>' + d.sh + '</b>' + (cdv > 0 ? '<em>' + Math.ceil(cdv) + '</em>' : '') : '<b>' + d.name + '</b><span>' + (cdv > 0 ? Math.ceil(cdv) + ' с' : (IS_TOUCH ? 'ЖМИ!' : 'ГОТОВО · ' + d.key)) + '</span>') + '<u style="height:' + (cdv > 0 ? cdv / d.cd * 100 : 0) + '%"></u>';
-      if (el.innerHTML !== txt) el.innerHTML = txt;
-      el.style.borderColor = d.col; el.classList.toggle('cd', cdv > 0);
-    }
-    // радар
-    var rg2 = clamp(gap / 45, 0, 1), me = $('radMe'), th = $('radThem');
-    var myL = g.lane, thL = r ? r.l : 1;
-    if (VS.role === 'gegich') { me.style.top = '6%'; th.style.top = (6 + rg2 * 86) + '%'; } else { th.style.top = '6%'; me.style.top = (6 + rg2 * 86) + '%'; }
-    me.style.left = (16 + myL * 34) + '%'; th.style.left = (16 + thL * 34) + '%';
-    $('radTxt').textContent = Math.max(0, gap).toFixed(0) + ' м';
-  },
-  vsEnd: function (winner, reason, local) {
-    if (!VS) return;
-    var g = this.g;
-    if (local && !VS.ended) netSend({ t: 'end', w: winner, r: reason });
-    if (VS.ended && !local && VS.result) return;
-    VS.ended = true; VS.result = { w: winner, r: reason };
-    if (VS.role === 'gegich' && reason !== 'caught' && winner === 'guard') return; // своя смерть уже идёт
-    if (g && !g.over) { g.over = true; g.vsFreeze = true; }
-    var self = this; setTimeout(function () { self.vsShowResult(); }, winner === 'gegich' && VS.role === 'gegich' ? 300 : 900);
-    if (winner === NET.role) { Snd.power(); this.flash('#9be564', 0.4); } else Snd.die();
-  },
-  vsShowResult: function () {
-    if (!VS || !VS.result) return;
-    var res = VS.result, win = res.w === VS.role, g = this.g;
-    if (!VS.counted) {
-      VS.counted = true; var st = vsStats(), key = (VS.role === 'gegich' ? 'g' : 'o') + (win ? 'W' : 'L'); st[key] = (st[key] || 0) + 1; vsStatsSave(st);
-      if (g && win) { g.stat.vsWin = 1; this.checkMissions(g); }
-    }
-    $('abil').classList.add('hidden'); $('radar').classList.add('hidden'); $('chal').classList.add('hidden'); $('netWarn').classList.remove('on');
-    $('vsRec').textContent = vsStatsText();
-    var titles = {
-      caught: res.w === 'guard' ? 'ОХРАНА ПОЙМАЛА ГЕГИЧА' : '',
-      time: 'ГЕГИЧ ПРОДЕРЖАЛСЯ ' + fmt(VS_LIMIT) + ' И СБЕЖАЛ',
-      far: 'ГЕГИЧ ОТОРВАЛСЯ НА 80 МЕТРОВ',
-      disconnect: 'СОПЕРНИК ОТКЛЮЧИЛСЯ'
-    };
-    var sub = titles[res.r] || ('ГЕГИЧ РАЗБИЛСЯ: ' + (DEATH_TITLE[res.r] || res.r));
-    $('vsTitle').textContent = win ? 'ПОБЕДА!' : 'ПОРАЖЕНИЕ';
-    $('vsTitle').style.color = win ? '#9be564' : '#ff5a5f';
-    $('vsSub').textContent = sub;
-    $('vsRole').textContent = 'Ты играл за: ' + roleName(VS.role);
-    if ($('vsT')) { $('vsT').textContent = fmt(g ? Math.min(g.t, VS_LIMIT) : 0); $('vsP').textContent = g ? g.packets : 0; $('vsG').textContent = Math.max(0, VS.gapS).toFixed(1) + ' м'; }
-    var canAgain = NET.connected && NET.host;
-    $('vsAgain').classList.toggle('hidden', !canAgain); $('vsSwap').classList.toggle('hidden', !canAgain);
-    $('vsWait').classList.toggle('hidden', canAgain || !NET.connected);
-    this.screen = 'vsover';
-    ['menu', 'over'].forEach(function (id) { $(id).classList.add('hidden'); });
-    $('vsOver').classList.remove('hidden'); carBtn.classList.add('hidden'); $('vsBar').classList.add('hidden');
-  },
-  animRemoteGuard: function (g, dt, t, gap) {
-    var r = VS.r || {};
-    GUARD.visible = gap < 45;
-    GUARD.rotation.set(0, Math.PI, 0);
-    var z = Math.max(0.6, gap);
-    GUARD.position.set(VS.rx, VS.ry, z);
-    this.poseGuard(GUARD, VS.rrun, !!r.a, !!r.sl, !!r.st, t, !!r.sr);
-  },
-  animLocalGuard: function (g, dt, t, frozen) {
-    GUARD.visible = true; GUARD.rotation.set(0, Math.PI, 0);
-    GUARD.position.set(g.px, g.py, 0);
-    var blink = g.inv > 0 && Math.floor(g.inv * 12) % 3 === 0;
-    GUARD.visible = !blink;
-    if (frozen) { this.poseGuard(GUARD, 0, false, false, false, t, false, true); return; }
-    this.poseGuard(GUARD, g.run, g.air, g.slide > 0, g.stunT > 0, t, g.sprintT > 0);
-    var lean = clamp(((g.lane - 1) * LANE - g.px) * 0.15, -0.3, 0.3); GUARD.rotation.z = -lean;
-    GEG.root.visible = false;
-  },
-  poseGuard: function (G, run, air, slide, stun, t, sprint, cheer) {
-    var Rf = G.refs, inner = G.children[0], s = Math.sin(run * (sprint ? 1.25 : 1));
-    inner.rotation.set(0, 0, 0); inner.position.set(0, 0, 0);
-    if (cheer) { Rf.armL[0].rotation.x = -2.9 + Math.sin(t * 10) * 0.3; Rf.armR[0].rotation.x = -2.9 - Math.sin(t * 10) * 0.3; Rf.legL[0].rotation.x = 0; Rf.legR[0].rotation.x = 0; inner.position.y = Math.abs(Math.sin(t * 6)) * 0.3; return; }
-    if (stun) { inner.rotation.x = 1.4; inner.position.y = 0.25; Rf.armL[0].rotation.x = -2.6; Rf.armR[0].rotation.x = -2.6; return; }
-    if (slide) { inner.rotation.x = -1.1; inner.position.y = 0.3; Rf.legL[0].rotation.x = -1.2; Rf.legR[0].rotation.x = -0.9; Rf.armL[0].rotation.x = -0.5; Rf.armR[0].rotation.x = -0.5; return; }
-    if (air) { Rf.legL[0].rotation.x = 1.2; Rf.legR[0].rotation.x = 0.7; Rf.armL[0].rotation.x = -2.6; Rf.armR[0].rotation.x = -2.6; return; }
-    Rf.legL[0].rotation.x = s * 0.95; Rf.legR[0].rotation.x = -s * 0.95;
-    Rf.armL[0].rotation.x = -s * 0.9; Rf.armR[0].rotation.x = s * 0.9 - 0.2;
-    Rf.upper[0].rotation.x = sprint ? -0.45 : -0.25;
-    inner.position.y = Math.abs(Math.cos(run)) * 0.08;
-  },
-  animRemoteGegich: function (g, dt, t, gap) {
-    var r = VS.r || {};
-    var ft = (r.ft !== undefined && r.ft >= 0) ? r.ft + (performance.now() - VS.rRecv) / 1000 : -1;
-    var ps = { px: VS.rx, py: VS.ry, lane: r.l === undefined ? 1 : r.l, run: VS.rrun, air: !!r.a, slide: r.sl ? 1 : 0, flipT: r.a ? ft : -1, flipType: r.fy || 0, flipN: 1, fx: { magnet: 0, card: 0, drone: 0, energy: 0, sneakers: 0 }, fat: 0, car: 0, helmet: false, land: 0, chew: 0, bubble: null, inv: 0, hitT: r.sw ? 0.3 : 0, sp: r.sp || 13, zpos: -Math.max(0.6, gap) };
-    this.animPlayer(ps, dt, t);
-    GEG.root.visible = gap < 60;
-  },
-  animGuard: function (g, dt, t, death) {
-    GUARD.rotation.x = 0;
-    var target = g.chase > 0 ? (death ? 1.6 : 2.4) : 16;
-    g.guardZ += (target - g.guardZ) * Math.min(1, dt * (g.chase > 0 ? 2.5 : 0.8));
-    GUARD.visible = g.guardZ < 15;
-    if (!GUARD.visible) return;
-    var side = g.lane === 2 ? -1.35 : 1.35;
-    var gx = GUARD.position.x + (g.px + (death ? 0.9 : side) - GUARD.position.x) * Math.min(1, dt * 3);
-    GUARD.position.set(gx, Math.max(0, death ? g.groundY : g.py * 0.6), g.guardZ);
-    var R = GUARD.refs, ph = t * 13;
-    if (death) ph = t * 3;
-    R.legL[0].rotation.x = Math.sin(ph) * 0.9; R.legR[0].rotation.x = -Math.sin(ph) * 0.9;
-    R.armL[0].rotation.x = death ? -2.5 : -Math.sin(ph) * 0.9; R.armR[0].rotation.x = death ? -0.3 : Math.sin(ph) * 0.9 - 0.4;
-    R.upper[0].rotation.x = death ? 0 : -0.25; GUARD.children[0].position.y = Math.abs(Math.cos(ph)) * 0.08;
-  },
-  checkMissions: function (g) {
-    var self = this;
-    MS.cur.forEach(function (m, i) {
-      if (m.done) return;
-      var v = missionVal(m, g);
-      if (v >= m.n) {
-        m.done = true; self.cars++; self.saveCars(); Snd.power(); self.flash('#9be564', 0.3);
-        self.toast('ЗАДАНИЕ: ' + m.txt + ' ✓', '#9be564'); setTimeout(function () { self.toast('+1 КЛЮЧИ ОТ 2104', '#7bdff2'); }, 600);
-        MS.cur[i] = newMission(); saveMissions();
-      }
-    });
-  },
-  menuIdle: function (dt, t) {
-    if (MENU_HERO) { menuHeroTick(dt); GEG.root.visible = false; CAR.visible = false; return; }
-    var R = GEG; R.root.visible = true; CAR.visible = false;
-    R.root.position.set(0, 0, 0); R.root.rotation.set(0, 0, 0); R.root.scale.set(1, 1, 1);
-    var cyc = t % 6, L = Math.min(1, dt * 10);
-    var st = { pel: 1.0 + Math.sin(t * 2) * 0.015, up: 0.02 + Math.sin(t * 2) * 0.02, legs: [[0, 0], [0, 0]], arms: [[0, 0.12, 0], [0, -0.12, 0]], head: [Math.sin(t * 0.7) * 0.35, Math.sin(t * 1.3) * 0.05] };
-    var flipA = 0, jumpY = 0;
-    if (cyc > 1.0 && cyc < 2.6) { var wv = (cyc - 1.0) / 1.6; st.arms[1] = [-2.7, -0.35 + Math.sin(t * 14) * 0.35, 0.4]; st.head = [0.15, -0.1]; }
-    if (cyc > 3.6 && cyc < 4.4) {
-      var p = (cyc - 3.6) / 0.8; jumpY = Math.sin(p * Math.PI) * 1.6;
-      flipA = -(p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2) * Math.PI * 2;
-      st.legs = [[1.1, -1.8], [0.9, -1.8]]; st.arms = [[-2.5, 0.5, 0], [-2.5, -0.5, 0]];
-    }
-    R.root.position.y = jumpY; R.flip.rotation.x = flipA;
-    R.pelvis.position.y += (st.pel - R.pelvis.position.y) * L; R.upper.rotation.x += (st.up - R.upper.rotation.x) * L; R.upper.rotation.y = 0;
-    for (var i = 0; i < 2; i++) {
-      R.legs[i].hip.rotation.x += (st.legs[i][0] - R.legs[i].hip.rotation.x) * L; R.legs[i].knee.rotation.x += (st.legs[i][1] - R.legs[i].knee.rotation.x) * L;
-      R.arms[i].sh.rotation.x += (st.arms[i][0] - R.arms[i].sh.rotation.x) * L; R.arms[i].sh.rotation.z += (st.arms[i][1] - R.arms[i].sh.rotation.z) * L; R.arms[i].el.rotation.x += (st.arms[i][2] - R.arms[i].el.rotation.x) * L;
-    }
-    R.head.rotation.y += (st.head[0] - R.head.rotation.y) * L; R.head.rotation.x += (st.head[1] - R.head.rotation.x) * L;
-    R.helmet.visible = false; R.drone.visible = false; R.aura.material.opacity = 0;
-    R.mouth.scale.y = 1;
-  },
-  animDeath: function (g, dt) {
-    var R = GEG, a = Math.min(1, g.deathT / 0.7);
-    R.root.visible = true; CAR.visible = false;
-    if (g.py > g.groundY) { g.py = Math.max(g.groundY, g.py - dt * 6); }
-    R.root.position.set(g.px, g.py, -Math.min(1, g.deathT) * 1.2);
-    R.flip.rotation.x += ((1.45) - R.flip.rotation.x) * Math.min(1, dt * 7);
-    R.flip.position.y = 1.0 - a * 0.65;
-    R.flip.rotation.z = Math.sin(g.deathT * 20) * 0.08 * (1 - a);
-    var L = Math.min(1, dt * 8);
-    for (var i = 0; i < 2; i++) {
-      R.arms[i].sh.rotation.x += (-2.8 - R.arms[i].sh.rotation.x) * L; R.arms[i].sh.rotation.z += ((i ? -1 : 1) * 0.9 - R.arms[i].sh.rotation.z) * L;
-      R.legs[i].hip.rotation.x += ((i ? 0.5 : 0.2) - R.legs[i].hip.rotation.x) * L; R.legs[i].knee.rotation.x += (-0.4 - R.legs[i].knee.rotation.x) * L;
-    }
-    R.head.rotation.y += (0 - R.head.rotation.y) * L;
-    R.mouth.scale.y = 3;
-  },
-  animPlayer: function (g, dt, t) {
-    var R = GEG, car = g.car > 0;
-    R.root.visible = !car; CAR.visible = car;
-    R.flip.position.y = 1.0;
-    var blink = g.inv > 0 && Math.floor(g.inv * 12) % 2 === 0;
-    if (car) {
-      CAR.position.set(g.px, g.py + (g.carDrop || 0) * 6, 0);
-      var lean = clamp(((g.lane - 1) * LANE - g.px) * 0.12, -0.25, 0.25);
-      CAR.rotation.z = -lean * 0.6; CAR.rotation.y = lean * 0.6;
-      CAR.rotation.x = g.air ? -0.12 : Math.sin(g.run * 1.4) * 0.012;
-      CAR.position.y += g.air ? 0 : Math.abs(Math.sin(g.run * 1.4)) * 0.03;
-      if (!CAR.refs) indexRefs(CAR);
-      for (var w = 0; w < CAR.refs.wheel.length; w++) CAR.refs.wheel[w].rotation.x -= (g.sp || 13) * dt / 0.36;
-      CAR.refs.packet[0].rotation.z = Math.sin(t * 9) * 0.05;
-      CAR.visible = !(blink && g.inv > 0);
-      this.bubbleAt(g, CAR.position.x, CAR.position.y + 2.4, 0);
-      return;
-    }
-    R.root.position.set(g.px, g.py, g.zpos || 0);
-    R.root.visible = !blink;
-    var drone = g.fx.drone > 0, sl = g.slide > 0, air = g.air && !drone;
-    var s = Math.sin(g.run), c = Math.cos(g.run);
-    var pelY = 1.0, upX = 0.16, upY = 0, legA = [0, 0], kneeA = [0, 0], armX = [0, 0], armZ = [0.15, -0.15], elb = [0.3, 0.3], headX = 0;
-    if (drone) {
-      legA = [Math.sin(t * 3) * 0.25, -Math.sin(t * 3) * 0.25]; kneeA = [-0.4, -0.5]; armX = [-3.0, -3.0]; armZ = [-0.15, 0.15]; elb = [0.1, 0.1]; upX = 0;
-    } else if (sl) {
-      pelY = 0.8; upX = 1.1; legA = [1.25, 0.95]; kneeA = [-0.05, -0.75]; armX = [-0.3, -2.7]; armZ = [1.1, -0.3]; elb = [0.2, 0.6]; headX = -0.6;
-    } else if (air) {
-      var tuck = g.flipT >= 0 ? 1 : 0.4;
-      legA = [1.0 * tuck + 0.2, 0.85 * tuck + 0.1]; kneeA = [-1.8 * tuck - 0.2, -1.8 * tuck - 0.2]; armX = [-2.4, -2.6]; armZ = [0.5, -0.5]; elb = [0.8 * tuck, 0.8 * tuck]; upX = 0.1 + 0.45 * tuck; headX = 0.2 * tuck;
-    } else {
-      legA = [s * 0.9, -s * 0.9];
-      kneeA = [-(Math.max(0, -c) * 1.4 + 0.15), -(Math.max(0, c) * 1.4 + 0.15)];
-      armX = [-s * 1.0, s * 1.0]; elb = [1.2 + s * 0.25, 1.2 - s * 0.25];
-      pelY = 1.0 + Math.abs(c) * 0.08; upX = 0.22; upY = s * 0.18; headX = Math.abs(c) * 0.05;
-    }
-    var L = Math.min(1, dt * (air || sl ? 14 : 30));
-    R.pelvis.position.y += (pelY - R.pelvis.position.y) * L;
-    R.upper.rotation.x += (upX - R.upper.rotation.x) * L;
-    R.upper.rotation.y += (upY - R.upper.rotation.y) * L;
-    R.pelvis.rotation.y = -upY * 0.5;
-    for (var i = 0; i < 2; i++) {
-      R.legs[i].hip.rotation.x += (legA[i] - R.legs[i].hip.rotation.x) * L;
-      R.legs[i].knee.rotation.x += (kneeA[i] - R.legs[i].knee.rotation.x) * L;
-      R.legs[i].foot.rotation.x = air ? 0.4 : -R.legs[i].knee.rotation.x * 0.25;
-      R.arms[i].sh.rotation.x += (armX[i] - R.arms[i].sh.rotation.x) * L;
-      R.arms[i].sh.rotation.z += (armZ[i] - R.arms[i].sh.rotation.z) * L;
-      R.arms[i].el.rotation.x += (elb[i] - R.arms[i].el.rotation.x) * L;
-    }
-    var fr = 0, fy = 0;
-    if (air && g.flipT >= 0) {
-      var dur = g.flipN > 1 ? 0.9 : 0.55, p = Math.min(1, g.flipT / dur), e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
-      var ang = e * Math.PI * 2 * g.flipN;
-      if (g.flipType === 0) fr = -ang; else if (g.flipType === 2) fr = ang; else fy = ang;
-    }
-    R.flip.rotation.x = fr; R.flip.rotation.y = fy;
-    R.model.rotation.y += ((sl ? -1.15 : 0) - R.model.rotation.y) * Math.min(1, dt * 16);
-    R.flip.rotation.z = g.hitT > 0 ? Math.sin(g.hitT * 30) * 0.25 * g.hitT : 0;
-    var lean = clamp(((g.lane - 1) * LANE - g.px) * 0.15, -0.3, 0.3);
-    R.root.rotation.z = -lean; R.root.rotation.y = lean * 0.4;
-    var land = g.land || 0;
-    R.root.scale.set(1 + land * 1.2, 1 - land * 1.6, 1 + land * 1.2);
-    var f = g.fat || 0;
-    R.torso.scale.set(1 + f * 0.075, 1 + f * 0.02, 0.86 * (1 + f * 0.075));
-    R.mouth.scale.y = g.chew > 0 ? 1 + Math.abs(Math.sin(g.chew * 30)) * 4 : 1;
-    var look = (g.bubble && g.bubble.t > 0 && !air && !sl && !drone) ? Math.PI * 0.8 : 0;
-    R.head.rotation.y += (look - R.head.rotation.y) * Math.min(1, dt * 8);
-    R.head.rotation.x += (headX - R.head.rotation.x) * L;
-    R.brows[0].rotation.z = g.hitT > 0 ? 0.4 : 0; R.brows[1].rotation.z = g.hitT > 0 ? -0.4 : 0;
-    R.helmet.visible = !!g.helmet;
-    R.drone.visible = drone;
-    if (drone) { for (var r = 0; r < 4; r++) R.rotors[r].rotation.y += dt * 40; R.drone.position.y = 3.0 + Math.sin(t * 4) * 0.06; R.drone.rotation.z = Math.sin(t * 2) * 0.05; }
-    var en = g.fx.energy > 0;
-    R.aura.material.opacity += ((en ? 0.55 + 0.2 * Math.sin(t * 12) : 0) - R.aura.material.opacity) * Math.min(1, dt * 6);
-    var sn = g.fx.sneakers > 0;
-    for (var q = 0; q < 2; q++) R.shoes[q].material = sn ? emis('#3bd1ff', 1.2) : mat('#f8f9fa', { roughness: 0.45 });
-    this.bubbleAt(g, g.px, g.py + 2.75 + (drone ? 0.6 : 0), 0);
-  },
-  bubbleAt: function (g, x, y, z) {
-    var b = $('bubble');
-    if (!g.bubble || g.bubble.t <= 0) { b.classList.remove('show'); return; }
-    var v = new THREE.Vector3(x, y, z).project(camera);
-    b.style.left = ((v.x + 1) / 2 * window.innerWidth) + 'px'; b.style.top = ((1 - v.y) / 2 * window.innerHeight) + 'px';
-    if (b.textContent !== g.bubble.text) b.textContent = g.bubble.text;
-    b.classList.add('show');
-  },
-
-  updHud: function (g) {
-    var c = $('coins'), txt = String(g.packets);
-    if (c.textContent !== txt) { c.textContent = txt; c.classList.add('pop'); clearTimeout(this._pop); this._pop = setTimeout(function () { c.classList.remove('pop'); }, 90); }
-    c.classList.toggle('x2', g.fx.card > 0); $('coinLbl').textContent = g.fx.card > 0 ? 'ПАКЕТИКИ x2' : 'ПАКЕТИКИ';
-    $('time').textContent = VS ? fmt(Math.max(0, VS_LIMIT - g.t)) : fmt(g.t); $('fatBar').classList.toggle('hidden', !!VS); $('dist').textContent = Math.floor(g.dist); $('distLbl').textContent = 'МЕТРОВ · рекорд ' + this.best;
-    var hs = $('pyshCount'); var i;
-    var pt = 'ПЫШКИ ×' + this.pyshki; if (hs.textContent !== pt) hs.textContent = pt;
-    $('fatFill').style.width = (g.fat * 10) + '%';
-    var list = [];
-    if (g.car > 0) list.push(['ГЕГИЧ-МОБИЛЬ', g.car / 30, '#ff6b6b']);
-    for (var k in PWDEF) if (g.fx[k] > 0) list.push([PWDEF[k].name, g.fx[k] / (g.fxMax[k] || 1), PWDEF[k].col]);
-    if (g.helmet) list.push(['КАСКА', 1, PWDEF.helmet.col]);
-    var box = $('powers');
-    while (box.children.length < list.length) { var d = document.createElement('div'); d.className = 'pw'; d.innerHTML = '<i></i><span></span><b><u></u></b>'; box.appendChild(d); }
-    while (box.children.length > list.length) box.removeChild(box.lastChild);
-    for (i = 0; i < list.length; i++) {
-      var el = box.children[i];
-      el.children[0].style.background = list[i][2]; el.children[1].textContent = list[i][0];
-      el.children[2].children[0].style.width = (clamp(list[i][1], 0, 1) * 100) + '%'; el.children[2].children[0].style.background = list[i][2];
-      el.classList.toggle('low', list[i][1] < 0.2);
-    }
-  }
-};
 var SHARED = [];
 var MPOOL = [
   { k: 'packets', txt: 'Собери {n} пакетиков', ns: [60, 150, 300] },
@@ -1942,14 +209,14 @@ var MPOOL = [
   { k: 'trapHits', txt: 'Подставь охраннику ловушку {n} раза (онлайн)', ns: [2, 3] },
   { k: 'chWins', txt: 'Выиграй {n} состязания онлайн', ns: [1, 2] }
 ];
-var MS = { cur: [] };
-function newMission() {
+export var MS = { cur: [] };
+export function newMission() {
   var used = MS.cur.map(function (m) { return m && m.k; }), opts = MPOOL.filter(function (p) { return used.indexOf(p.k) < 0; });
   var p = opts[Math.floor(Math.random() * opts.length)], n = p.ns[Math.floor(Math.random() * p.ns.length)];
   return { k: p.k, n: n, txt: p.txt.replace('{n}', n) };
 }
-function missionVal(m, g) { if (m.k === 'packets') return g.packets; if (m.k === 'dist') return g.dist; return g.stat[m.k] || 0; }
-function saveMissions() { try { localStorage.setItem('gegich_missions', JSON.stringify(MS.cur.map(function (m) { return { k: m.k, n: m.n, txt: m.txt }; }))); } catch (e) {} }
+export function missionVal(m, g) { if (m.k === 'packets') return g.packets; if (m.k === 'dist') return g.dist; return g.stat[m.k] || 0; }
+export function saveMissions() { try { localStorage.setItem('gegich_missions', JSON.stringify(MS.cur.map(function (m) { return { k: m.k, n: m.n, txt: m.txt }; }))); } catch (e) {} }
 export function loadMissions() {
   try { var s = JSON.parse(localStorage.getItem('gegich_missions') || 'null'); if (s && s.length === 3) MS.cur = s; } catch (e) {}
   while (MS.cur.length < 3) MS.cur.push(newMission());
@@ -1960,7 +227,7 @@ export function renderMissions() {
   var html = '<div class="mt">ЗАДАНИЯ · награда: ключи от 2104</div>' + MS.cur.map(function (m) { m.done = false; var v = g && Game.screen === 'over' ? Math.min(m.n, Math.floor(missionVal(m, g))) : 0; return '<div class="mi"><span>' + m.txt + '</span><b><u style="width:' + (v / m.n * 100) + '%"></u></b></div>'; }).join('');
   $('missions').innerHTML = html; $('missions2').innerHTML = html;
 }
-function flyCoin(it) {
+export function flyCoin(it) {
   var v = new THREE.Vector3(it.x, it.y + 0.6, -it.z).project(camera);
   var x = (v.x + 1) / 2 * window.innerWidth, y = (1 - v.y) / 2 * window.innerHeight;
   var d = document.createElement('div'); d.className = 'fly'; d.style.left = x + 'px'; d.style.top = y + 'px';
@@ -1969,7 +236,7 @@ function flyCoin(it) {
   requestAnimationFrame(function () { d.style.transform = 'translate(' + (tgt.left + 6 - x) + 'px,' + (tgt.top + 6 - y) + 'px) scale(.6)'; d.style.opacity = 0.4; });
   setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 470);
 }
-function updCar() { carBtn.innerHTML = '<b>ГЕГИЧ-МОБИЛЬ</b> ×' + Game.cars + '<span>двойной тап / E</span>'; carBtn.classList.toggle('empty', Game.cars <= 0); }
+export function updCar() { carBtn.innerHTML = '<b>ГЕГИЧ-МОБИЛЬ</b> ×' + Game.cars + '<span>двойной тап / E</span>'; carBtn.classList.toggle('empty', Game.cars <= 0); }
 function raceRecText() { var s; try { s = JSON.parse(localStorage.getItem('gegich_race') || '{}'); } catch (e) { s = {}; } return 'твой счёт в гонках · за Жигу: ' + (s.gW || 0) + ' побед / ' + (s.gL || 0) + ' пораж. · за полицию: ' + (s.cW || 0) + ' / ' + (s.cL || 0); }
 export function showLobby() {
   $('lobbyRec').textContent = raceRecText();
@@ -2117,626 +384,6 @@ export function raceSolo(role) { goFullscreen(); Snd.start(); raceTrack.prime();
 export function raceCity() { RACE.nextMode = 'city'; raceSolo('gegich'); } // этап 5.2: «Свободный город»
 export function raceRally(id) { RACE.nextMode = 'rally'; RACE.rallyId = id || 'nevsky'; raceSolo('gegich'); } // этап 5.4: «Пакетное ралли»
 var RKEYS = { KeyW: 'gas', ArrowUp: 'gas', KeyS: 'brake', ArrowDown: 'brake', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'hb', ControlLeft: 'fire', ControlRight: 'fire', ShiftLeft: 'nitro', ShiftRight: 'nitro' };
-
-/* =====================================================================
-   ГОНКА v2: бандиты с пулемётами, Вася с бустом и треком, капсулы,
-   ящики-сюрпризы, ульты, задания, камеры, шлагбаумы, глюки
-   ===================================================================== */
-var TRACK_URL = trackUrl;
-/* ---------- фразочки ---------- */
-var VASYA_LINES = [
-  'Я видел, как голубь обогнал ласточку на самокате!', 'Гегич, верни мой кетчуп! Это был подарок от Луны!', 'Нева - это просто очень длинная лужа, мне дед сказал!',
-  'Я вчера разговаривал с батоном. Он всё понял!', 'Полиция, я вам не Вася, я Василий Третий!', 'Кто спрятал мои тапки в Эрмитаже?!',
-  'Пышки правят миром! Запомните это!', 'Я жду маршрутку с две тысячи седьмого года!', 'Жигули - это ламборгини для души!',
-  'Эй, водила! У тебя колесо круглое!', 'Я продал голубя за три крышки от кефира!', 'Велосипед придумали гуси, я точно знаю!',
-  'Где тут выход из Питера? Я с понедельника ищу!', 'Я тоже когда-то был машиной!', 'Кетчуп - это соус, а я - личность!',
-  'Сегодня вторник? Тогда я ещё не проснулся!', 'Гегич, ты пакет забыл! А, нет, это моя душа!', 'Мост развели, а меня нет! Обидно!',
-  'Купите слона! Ну хоть семечку купите!', 'Я король шавермы! На колени, голуби!', 'У меня есть план. Но он в другой куртке!',
-  'Я разговариваю с фонарями. Они хотя бы светятся, когда я прихожу!', 'Если долго смотреть на Неву, Нева начнёт смотреть на тебя!',
-  'Вчера меня укусил комар. Сегодня я комар!', 'Мне сосед сказал, что я странный. А у самого четыре колеса!',
-  'Я видел НЛО. Оно припарковалось на газоне, представляешь?!', 'Кто здесь главный? Я? Отлично, тогда всем пышки!',
-  'Тсс! Асфальт подслушивает!', 'Я на диете. Ем только то, что падает с неба!', 'Не трогай мои капсулы, они мне маршрут показывают!'
-];
-var VASYA_CALL = ['Тормози, братан! Встань на кружок!', 'Эй, Жига! Сюда! На кружочек вставай!', 'Стой-стой-стой! У меня для тебя кое-что есть!', 'Притормози, я тебе ускорение дам!'];
-var VASYA_GIVE = ['Держи, братан! Только никому!', 'Вот, это заряжает лучше трёх энергетиков!', 'Это мой фирменный буст! Газуй!', 'Бери, пока я добрый! И пока я тут!'];
-var VASYA_BAD = ['Ой... кажется, это был не тот пакетик...', 'Упс. Этот я на солнце забыл...', 'Странно, раньше он был белый...'];
-var VASYA_COP = ['Менты! А, нет, это мороженщик!', 'Товарищ полицейский, у вас мигалка мигает!', 'Не стреляйте, я просто дерево!', 'Полиция! Я ничего не видел! Я вообще моргаю!'];
-var VASYA_GEG = ['Гегич! Подкинь до Луны, плачу семечками!', 'Гегич, газуй! Они близко! Или далеко! Я не вижу!', 'О, Жигули! Моя первая любовь!', 'Гегич, ты легенда! Распишись мне на кепке!'];
-var VASYA_DODGE = ['Аааа! Мои семечки!', 'Эй! Я пешеход высшей категории!', 'Чуть не задавили легенду!', 'Вжух! Я как ниндзя!'];
-var MEGAPHONE = ['Водитель Жигулей, прижмитесь к обочине!', 'Гегич, отдай пакеты по-хорошему!', 'Гражданин, вы превысили скорость поедания пышек!',
-  'ВАЗ две тысячи сто четыре, заглушите двигатель!', 'Не заставляйте меня включать крякалку!', 'Гегич, у тебя фара не горит! Шучу, стоять!',
-  'Внимание! Разыскивается Жига с пакетами!', 'Гегич, мама звонила, сказала - сдавайся!', 'Это последнее предупреждение! Ну, предпоследнее!', 'Всем постам! Жига уходит дворами!'];
-var GEG_HORN = ['ПИ-ПИ! ДОРОГУ ЛЕГЕНДЕ!', 'ПИЛИК-ПИЛИК!', 'ЖИГА ИДЁТ НА РЕКОРД!', 'ТУ-ТУ, Я ПОЕЗД!'];
-var GEG_PACK = ['ПАКЕТ МОЙ!', 'ДОСТАВКА ПО-ГЕГИЧЕВСКИ!', 'КЛИЕНТ ДОВОЛЕН!', 'ЕЩЁ ТЁПЛЫЙ!'];
-var TRAFFIC_LINES = ['ЭЙ, КУДА ПРЁШЬ?!', 'У МЕНЯ КРЕДИТ ЗА МАШИНУ!', 'ПРАВА КУПИЛ?!', 'Я ЖЕ С ДАЧИ ЕДУ!', 'МОЯ ЛАСТОЧКА!', 'ВИДЕОРЕГИСТРАТОР ВСЁ ПИШЕТ!'];
-var BANDIT_LINES = ['Стоять, Жига!', 'Пакеты гони!', 'Это наш район!', 'Тра-та-та, я художник!', 'Полиция? Не слышали!', 'Кто тут без пропуска?!', 'Гегич, должок!', 'Гони пышки!'];
-export var ONB_LINES = ['Гегич, пакет на Казанской, у тебя минута!', 'Красава. Дальше сам.']; // этап 5.4: онбординг
-var STUNT_LINES = ['ВОТ ЭТО ПОЛЁТ!', 'ЖИГА УМЕЕТ ЛЕТАТЬ!', 'ГРАВИТАЦИЯ? НЕ СЛЫШАЛИ!', 'КАСКАДЁР ГОДА!', 'ПРИЗЕМЛЕНИЕ НА ПЯТЁРКУ!'];
-var HALU_TEXT = ['ПОЧЕМУ АСФАЛЬТ ФИОЛЕТОВЫЙ?', 'ГЕГИЧ, ТЫ КТО?', 'ФОНАРИ ПОЮТ...', 'Я СЛЫШУ ЦВЕТА', 'ПЫШКА СМОТРИТ НА МЕНЯ', 'КТО ВКЛЮЧИЛ РАДУГУ?', 'ДОРОГА ДЫШИТ...', 'ВАСЯ, ЧТО ЭТО БЫЛО?!'];
-var HALU_EMOJI = ['🐘', '🦄', '🍩', '🌈', '👁️', '🐙', '🥒', '🦩', '🍄', '🐸', '⭐', '🌀', '🐌', '🦖'];
-
-/* ---------- трек в машине ---------- */
-export var raceTrack = {
-  el: null, primed: false, playing: false, fadeI: null,
-  init: function () { if (this.el) return; this.el = new Audio(TRACK_URL); this.el.preload = 'auto'; },
-  prime: function () {
-    this.init(); if (!this.el || this.primed) return; var e = this.el, self = this; e.muted = true;
-    try { var p = e.play(); if (p && p.then) p.then(function () { if (!self.playing) e.pause(); e.muted = false; self.primed = true; }).catch(function () { e.muted = false; }); else { e.pause(); e.muted = false; } } catch (er) { e.muted = false; }
-  },
-  play: function (rate) {
-    this.init(); var e = this.el; if (!e) return;
-    clearInterval(this.fadeI);
-    try {
-      if (e.paused && (e.currentTime < 23 || e.currentTime > 186)) e.currentTime = 23;
-      e.playbackRate = rate || 1; e.preservesPitch = e.mozPreservesPitch = e.webkitPreservesPitch = !(rate && rate !== 1);
-      e.volume = 0.9 * PREF.music; e.muted = !Snd.on; var p = e.play(); if (p && p.catch) p.catch(function () {});
-      this.playing = true; if (Snd.ctx) Snd.music.gain.setTargetAtTime(0.03, Snd.ctx.currentTime, 0.3);
-    } catch (er) {}
-  },
-  rate: function (r) { if (this.el) { this.el.playbackRate = r; this.el.preservesPitch = this.el.webkitPreservesPitch = r === 1; } },
-  stop: function () {
-    if (!this.el || !this.playing) return; this.playing = false; var e = this.el, self = this;
-    var n = 0; clearInterval(this.fadeI); this.fadeI = setInterval(function () { e.volume = Math.max(0, e.volume - 0.08); if (e.volume <= 0.01 || ++n > 14) { clearInterval(self.fadeI); e.pause(); } }, 60); // на iPhone volume не меняется - пауза по счётчику
-    if (Snd.ctx) Snd.music.gain.setTargetAtTime(RACE.active ? 0.28 : 0.55, Snd.ctx.currentTime, 0.6);
-  },
-  sync: function () { if (this.el) this.el.muted = !Snd.on; },
-  tick: function () { if (this.playing && this.el && this.el.currentTime > 188) this.el.currentTime = 23; }
-};
-
-/* ---------- модели ---------- */
-function buildShooter() {
-  // 9.2: бандит на крыше - тело рисует толпа (настоящая модель бандита), здесь держатель, дуло и вспышка
-  var root = new THREE.Group(), mz = new THREE.Vector3(0.02, 1.43, 0.62);
-  var fl = glow('#ffd27a', 1.6, root, 0, null, true); fl.position.copy(mz);
-  return { root: root, body: null, muz: mz, flash: fl };
-}
-function buildHeli() {
-  var g = new THREE.Group(), dk = mat('#20304a');
-  rbox(2.4, 1.6, 4.2, 0.6, dk, 0, 0, 0, g); rbox(0.4, 0.4, 4, 0.1, dk, 0, 0.2, 3.6, g); rbox(0.2, 1.2, 0.8, 0.05, dk, 0, 0.8, 5.4, g);
-  var lb = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.5), new THREE.MeshBasicMaterial({ map: textTex(['ДПС'], null, '#ffffff', 256, 64, 52), transparent: true, side: THREE.DoubleSide })); lb.rotation.y = Math.PI / 2; lb.position.set(1.22, 0, 0); g.add(lb);
-  var rot = new THREE.Group(); rot.position.y = 1.1; g.add(rot); rbox(9, 0.06, 0.4, 0.02, mat('#111111'), 0, 0, 0, rot); rbox(0.4, 0.06, 9, 0.02, mat('#111111'), 0, 0, 0, rot);
-  var cone = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 7, 30, 24, 1, true), new THREE.MeshBasicMaterial({ color: '#fff4c8', transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
-  cone.position.y = -15; g.add(cone);
-  var spot = new THREE.Mesh(new THREE.CircleGeometry(7, 32), new THREE.MeshBasicMaterial({ color: '#fff4c8', transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending })); spot.rotation.x = -Math.PI / 2;
-  g.userData = { rot: rot, spot: spot };
-  return g;
-}
-
-/* ---------- подготовка ---------- */
-function raceExtrasPrepare(R) {
-  var sc = R.scene;
-  R.sh = RW.shooters.map(function (s) { var M = buildShooter(); M.root.position.set(s.x, s.y + 0.14, s.z); sc.add(M.root); return { x: s.x, z: s.z, y: s.y, M: M }; });
-  // пули (трассеры)
-  R.bul = []; var bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(160 * 6), 3));
-  R.bulL = new THREE.LineSegments(bg, new THREE.LineBasicMaterial({ color: '#ffd27a', transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false })); R.bulL.frustumCulled = false; sc.add(R.bulL);
-  // капсулы и энергетики
-  var N = 220;
-  var capW = new THREE.CapsuleGeometry(0.16, 0.34, 4, 10), capR = new THREE.CapsuleGeometry(0.168, 0.16, 4, 10); capR.translate(0, 0.13, 0);
-  R.cW = new THREE.InstancedMesh(capW, mat('#ffffff', { emissive: '#ffffff', emissiveIntensity: 0.35 }), N);
-  R.cR = new THREE.InstancedMesh(capR, mat('#e63946', { emissive: '#e63946', emissiveIntensity: 0.5 }), N);
-  R.cC = new THREE.InstancedMesh(CylG(0.17, 0.17, 0.52, 14), mat('#2a6bff', { emissive: '#1d3d9a', emissiveIntensity: 0.7 }), N);
-  R.cT = new THREE.InstancedMesh(CylG(0.15, 0.15, 0.06, 12), mat('#d6dae0'), N);
-  [R.cW, R.cR, R.cC, R.cT].forEach(function (m) { m.frustumCulled = false; m.count = 0; sc.add(m); });
-  var gp = new THREE.BufferGeometry(); gp.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3)); gp.setAttribute('color', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
-  R.cG = new THREE.Points(gp, new THREE.PointsMaterial({ size: 1.6, map: GLOW, vertexColors: true, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending })); R.cG.frustumCulled = false; sc.add(R.cG);
-  // ящики-сюрпризы
-  var qtex = cachedTex('crateq', function () { return canvasTex(128, 128, function (c) { c.fillStyle = '#b5823c'; c.fillRect(0, 0, 128, 128); c.strokeStyle = '#7a5420'; c.lineWidth = 10; c.strokeRect(5, 5, 118, 118); c.beginPath(); c.moveTo(5, 5); c.lineTo(123, 123); c.stroke(); c.fillStyle = '#ffd23f'; c.font = '900 84px Unbounded, Inter, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.strokeStyle = '#1d2026'; c.lineWidth = 8; c.strokeText('?', 64, 70); c.fillText('?', 64, 70); }); });
-  R.crM = new THREE.InstancedMesh(new THREE.BoxGeometry(1.3, 1.3, 1.3), new THREE.MeshToonMaterial({ map: qtex, gradientMap: TOON_GRAD, emissive: '#3a2a00', emissiveIntensity: 0.4 }), RW.crateSpots.length); R.crM.frustumCulled = false; sc.add(R.crM);
-  // зона у Васи, летящий пакетик, трос гарпуна, вертолёт
-  R.vZone = new THREE.Mesh(new THREE.RingGeometry(2.4, 3.2, 40), new THREE.MeshBasicMaterial({ color: '#c77dff', transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })); R.vZone.rotation.x = -Math.PI / 2; R.vZone.visible = false; sc.add(R.vZone);
-  R.vZoneTxt = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTex(['ВСТАНЬ СЮДА'], 'rgba(120,40,200,0.85)', '#ffffff', 512, 96, 46), depthTest: false })); R.vZoneTxt.scale.set(3.6, 0.68, 1); R.vZoneTxt.visible = false; sc.add(R.vZoneTxt);
-  R.flyBag = rbox(0.4, 0.3, 0.12, 0.04, mat('#ffffff', { emissive: '#ffffff', emissiveIntensity: 0.6 }), 0, -50, 0, sc); R.flyBag.visible = false;
-  var cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
-  R.cable = new THREE.Line(cg, new THREE.LineBasicMaterial({ color: '#d6dae0' })); R.cable.frustumCulled = false; R.cable.visible = false; sc.add(R.cable);
-  R.heli = buildHeli(); R.heli.visible = false; sc.add(R.heli); sc.add(R.heli.userData.spot); R.heli.userData.spot.visible = false;
-  // шлагбаумы в арках
-  R.gates = RW.arches.map(function (a) {
-    var g = new THREE.Group(); g.position.set(a.gx, 0, a.gz); sc.add(g);
-    var w = a.alongZ ? a.w : a.d; rbox(0.3, 1.1, 0.3, 0.05, mat('#2b2d35'), -w / 2 + 0.3, 0.55, 0, g);
-    var arm = new THREE.Group(); arm.position.set(-w / 2 + 0.3, 1.05, 0); g.add(arm);
-    for (var k = 0; k < 6; k++) rbox(w / 6 - 0.02, 0.14, 0.14, 0.04, mat(k % 2 ? '#e63946' : '#f4f1de'), (k + 0.5) * (w - 0.6) / 6, 0, 0, arm);
-    vcMats(); vcCollapse(arm, VC_TOON); // этап 2.2: 6 полосок стрелы - один меш (стрела поднимается целиком)
-    if (!a.alongZ) g.rotation.y = Math.PI / 2;
-    var col = a.alongZ ? { box: true, x0: a.gx - w / 2, x1: a.gx + w / 2, z0: a.gz - 0.3, z1: a.gz + 0.3, h: 1.2 } : { box: true, x0: a.gx - 0.3, x1: a.gx + 0.3, z0: a.gz - w / 2, z1: a.gz + w / 2, h: 1.2 };
-    return { a: a, g: g, arm: arm, col: col, st: 0, t: 0, cd: 0, ang: 1.45, inG: false };
-  });
-}
-
-/* ---------- старт/стоп ---------- */
-var TASKDEF = {
-  plane: { t: 'Поймай самолётик с Дома Зингера', g: 1 }, // только счётчик (в TASKPOOL нет): самолётики летают лишь на карте Петербурга
-  jump: { t: 'Прыгни с трамплина', g: 3 }, canal: { t: 'Перелети канал или озеро', g: 1 }, arch: { t: 'Проедь через арки дворов', g: 3 }, smash: { t: 'Снеси знаки, фонари, урны', g: 15 },
-  caps: { t: 'Собери капсулы и энергетики', g: 10 }, steal: { t: 'Угони машину', g: 1 }, npc: { t: 'Сбей прохожих (бедняги)', g: 3 }, nuke: { t: 'Скинь ядерку', g: 1 }, vasya: { t: 'Возьми буст у Васи', g: 1 }, far: { t: 'Оторвись от полиции на 160 м', g: 160, max: true, u: ' м' },
-  drift: { t: 'Дрифтуй без остановки', g: 3, max: true, u: ' с' }, knock: { t: 'Сбей бандитов с пулемётами', g: 2 }, speed: { t: 'Разгонись до 110 км/ч', g: 110, max: true, u: '' },
-  roof: { t: 'Заедь на крышу паркинга или стройки', g: 1 }, crate: { t: 'Используй предметы из ящиков', g: 2 }, wreckT: { t: 'Разбей машины в потоке', g: 2 },
-  ram: { t: 'Протарань Жигу', g: 3 }, spike: { t: 'Попади шипами по Жиге', g: 1 }, close: { t: 'Держись рядом с Жигой', g: 10, u: ' с' }, cams: { t: 'Камеры засекли Жигу', g: 2 }
-};
-var TASKPOOL = { gegich: ['steal', 'npc', 'jump', 'canal', 'arch', 'smash', 'caps', 'vasya', 'far', 'drift', 'knock', 'speed', 'roof', 'crate', 'wreckT'], guard: ['ram', 'steal', 'spike', 'close', 'cams', 'jump', 'arch', 'smash', 'caps', 'vasya', 'drift', 'knock', 'speed', 'roof', 'crate', 'wreckT'] };
-var RITEMS = {
-  gegich: [{ id: 'smoke', n: 'ДЫМОВУХА', i: '💨' }, { id: 'nails', n: 'ГВОЗДИ', i: '🔩' }, { id: 'emp', n: 'ЭМИ', i: '⚡' }, { id: 'decoy', n: 'ДВОЙНИК', i: '👥' }, { id: 'fix', n: 'РЕМКОМПЛЕКТ', i: '🔧' }],
-  guard: [{ id: 'harpoon', n: 'ГАРПУН', i: '🪝' }, { id: 'drone', n: 'ДРОН-ШИПЫ', i: '🛸' }, { id: 'emp', n: 'ЭМИ', i: '⚡' }, { id: 'tip', n: 'НАВОДКА', i: '📡' }, { id: 'fix', n: 'РЕМКОМПЛЕКТ', i: '🔧' }]
-};
-var RULTS = {
-  gegich: [{ id: 'fly', n: 'ЛЕТАЮЩАЯ ЖИГА', i: '🛸', d: '9 секунд летишь над крышами' }, { id: 'nuke', n: 'ЯДЕРКА', i: '☢️', d: 'бомба на ближайшего мента через 4 с' }, { id: 'fakes', n: 'ТРИ ДВОЙНИКА', i: '👥', d: '12 с у ментов на радаре 4 Жиги' }, { id: 'cloud', n: 'ОБЛАКО ВАСИ', i: '🍄', d: 'менты в облаке ловят глюки' }],
-  guard: [{ id: 'fly', n: 'ЛЕТАЮЩАЯ ПАТРУЛЬКА', i: '🚀', d: '9 секунд летишь над крышами' }, { id: 'nuke', n: 'ЯДЕРКА', i: '☢️', d: 'бомба по Жиге через 4 с' }, { id: 'heli', n: 'ВЕРТОЛЁТ ДПС', i: '🚁', d: '12 с Жига медленнее на 22%' }, { id: 'jam', n: 'ГЛУШИЛКА', i: '📡', d: 'до 130 м: Жига глохнет, способности off' }]
-};
-function raceExtrasStart(R) {
-  R.pts = 0; R.item = null; R.reveal = 0; R.botReveal = 0; R.heliT = 0; R.decoyT = 0; R.lastSeen = null; R.tasksDone = 0; R.otTasks = 0; R.cableT = 0; R.haluT = 0; R.haluFx = 0;
-  R.bul = []; R.st = {}; R.base = {}; R.driftT = 0; R.roofDone = false; R.met = false;
-  // в Петербурге нет заданий про арки дворов и крыши паркингов
-  var pool = TASKPOOL[R.role].filter(function (k) { return !RW.spb || (k !== 'arch' && k !== 'roof'); }); for (var i = pool.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = pool[i]; pool[i] = pool[j]; pool[j] = t; }
-  R.taskQ = pool; R.tasks = [];
-  for (i = 0; i < 3; i++) raceNextTask(R);
-  R.sh.forEach(function (s) { s.st = 'idle'; s.cd = 1 + Math.random() * 2; s.burst = 0; s.bt = 0; s.losT = 0; s.los = false; s.said = 0; s.fall = 0; s.M.root.position.set(s.x, s.y + 0.14, s.z); s.M.root.rotation.set(0, Math.random() * 6, 0); s.yaw = s.M.root.rotation.y; });
-  R.coll = RW.canSpots.map(function (p) { return { x: p[0], z: p[1], y: 0, type: 'can', alive: true, resp: 0, perm: true }; });
-  R.crates = RW.crateSpots.map(function (p) { return { x: p[0], z: p[1], y: p[2] || 0, alive: true, resp: 0 }; });
-  RW.cams.forEach(function (c) { c.cd = 0; c.fl.material.opacity = 0; c.fl.visible = false; });
-  R.gates.forEach(function (G) { G.st = 0; G.t = 0; G.cd = 0; G.ang = 1.45; G.arm.rotation.z = 1.45; var k = R.dyn.indexOf(G.col); if (k >= 0) R.dyn.splice(k, 1); });
-  var V = R.vasya; V.on = false; V.st = 'off'; V.m.visible = false; V.next = 10 + Math.random() * 8; R.vZone.visible = R.vZoneTxt.visible = false; R.flyBag.visible = false;
-  R.heli.visible = false; R.heli.userData.spot.visible = false; R.cable.visible = false;
-  document.body.classList.remove('halu'); $('rHalu').innerHTML = ''; $('rUlt').classList.remove('show'); $('rEmp').classList.remove('on');
-}
-function raceExtrasStop(R) { raceTrack.stop(); document.body.classList.remove('halu'); $('rHalu').innerHTML = ''; $('rUlt').classList.remove('show'); $('rEmp').classList.remove('on'); if (R.scene) R.scene.fog.color.set(LOOK.raceFog); }
-
-/* ---------- задания и очки ---------- */
-function raceNextTask(R) {
-  while (R.taskQ.length) { var k = R.taskQ.shift(); if (R.tasks.some(function (t) { return t.k === k; })) continue; R.tasks.push({ k: k, base: TASKDEF[k].max ? 0 : (R.st[k] || 0) }); return; }
-}
-function raceTaskProg(R, t) { var d = TASKDEF[t.k], v = R.st[t.k] || 0; return d.max ? v : v - t.base; }
-function raceStat(R, k, v) {
-  if (!R.st || R.ended || R.frozen) return;
-  var d = TASKDEF[k]; if (!d) return;
-  if (d.max) R.st[k] = Math.max(R.st[k] || 0, v); else R.st[k] = (R.st[k] || 0) + v;
-  for (var i = 0; i < R.tasks.length; i++) {
-    var t = R.tasks[i];
-    if (t.k === k && raceTaskProg(R, t) >= d.g) {
-      R.tasks.splice(i, 1); R.tasksDone++; R.addPts(3); Snd.power(); R.earn = (R.earn || 0) + PROFILE.TASK_PAY;
-      R.toast('ЗАДАНИЕ ' + R.tasksDone + (R.city ? '' : '/' + TASKS_WIN) + ' ✓', '#12A150', 'b'); R.toast(d.t + ' · +' + PROFILE.rub(PROFILE.TASK_PAY), '#9be564');
-      if (R.tasksDone >= TASKS_WIN && R.mode !== 'city') { R.end(R.role, 'tasks', true); return; }
-      raceNextTask(R); break;
-    }
-  }
-}
-function raceAddPts(R, n) {
-  var was = R.pts; R.pts += n;
-  if (was < ULT_COST && R.pts >= ULT_COST) { R.toast('УЛЬТА ГОТОВА', '#FFD400', 'b'); R.toast(IS_TOUCH ? 'жми жёлтую наклейку «ульта»' : 'жми F', '#ffd23f'); RA.ping(); }
-}
-function raceUltMenu(R) {
-  if (R.frozen || R.ended) return;
-  var box = $('rUlt');
-  if (box.classList.contains('show')) { box.classList.remove('show'); return; }
-  if (R.pts < ULT_COST) { R.toast('для ульты нужно ' + ULT_COST + ' молний, есть ' + R.pts, '#aab0bc'); return; }
-  var html = '<div class="pp uc"><div class="uh"><span>ВЫБЕРИ УЛЬТУ</span><span>' + ULT_COST + ' МОЛНИЙ</span></div>';
-  RULTS[R.role].forEach(function (u, i) { html += '<button type="button" data-i="' + i + '"><b>' + u.n + '</b><span>' + u.d + '</span><s>' + (IS_TOUCH ? '' : i + 1) + '</s></button>'; });
-  box.innerHTML = html + '</div>'; box.classList.add('show');
-  Array.prototype.forEach.call(box.querySelectorAll('button'), function (b) { b.addEventListener('pointerdown', function (e) { e.stopPropagation(); e.preventDefault(); raceBuyUlt(R, +b.getAttribute('data-i')); }); });
-}
-function raceBuyUlt(R, i) {
-  var u = RULTS[R.role][i]; if (!u || R.pts < ULT_COST) return;
-  $('rUlt').classList.remove('show');
-  if (raceUlt4(R, u) === false) return;
-  R.pts -= ULT_COST; Snd.power(); R.flash = 1; R.stat('ult', 1); postPunch(1);
-}
-function raceUseItem(R) {
-  var me = R.me, it = R.item;
-  if (R.frozen || R.ended || me.wreck > 0) return;
-  if (me.foot && it && it.id !== 'fix' && it.id !== 'emp' && it.id !== 'tip') { R.toast('ЭТОТ ПРЕДМЕТ - ИЗ МАШИНЫ', '#aab0bc'); return; }
-  if (!it) { R.toast('ПРЕДМЕТА НЕТ - ИЩИ ЯЩИКИ "?"', '#aab0bc'); return; }
-  if (me.emp > 0) { R.toast('ЭМИ! ПРЕДМЕТЫ НЕ РАБОТАЮТ', '#aab0bc'); return; }
-  var fx = -Math.sin(me.a), fz = -Math.cos(me.a), h = null, g = R.geg || me, ot = R.ot;
-  R.item = null; R.stat('crate', 1); Snd.whoosh();
-  if (it.id === 'smoke') { h = { k: 'smoke', x: me.x - fx * 5, z: me.z - fz * 5 }; R.toast('ДЫМОВАЯ ЗАВЕСА! 💨', '#d6d9e0'); }
-  else if (it.id === 'nails') { h = { k: 'nails', x: me.x - fx * 4, z: me.z - fz * 4, a: me.a }; R.toast('ГВОЗДИ НА ДОРОГЕ! 🔩', '#d6d9e0'); }
-  else if (it.id === 'emp') {
-    R.fx.emit('spark', me.x, me.y + 1, me.z, '#5cc8ff', 60, 14, 0.6, 1); var hitN = 0;
-    R.list.forEach(function (c) { if (c.role === me.role || Math.hypot(c.x - me.x, c.z - me.z) > 90) return; hitN++; if (c.remote) netSend({ t: 'remp', to: c.id }); else if (c.bot) c.emp = 6; });
-    R.toast(hitN ? 'ЭМИ-ИМПУЛЬС! У СОПЕРНИКОВ ВСЁ ЗАГЛОХЛО ⚡ (' + hitN + ')' : 'ЭМИ ВПУСТУЮ - НИКОГО РЯДОМ', '#5cc8ff');
-  }
-  else if (it.id === 'decoy') { if (!R.solo) netSend({ t: 'rdec' }); else if (ot.bot) { ot.ai.last = [me.x + rnd(-120, 120), me.z + rnd(-120, 120)]; R.botReveal = 0; } R.toast('ДВОЙНИК ЗАПУЩЕН! ПОЛИЦИЯ ГОНИТСЯ ЗА ФАНТОМОМ 👥', '#c8b6ff'); }
-  else if (it.id === 'fix') { me.hp = Math.min(100, me.hp + 45); R.toast('РЕМКОМПЛЕКТ! +45 🔧', '#9be564'); }
-  else if (it.id === 'harpoon') {
-    var d = Math.hypot(g.x - me.x, g.z - me.z); R.cableT = 0.8;
-    if (d < 42) { R.toast('ГАРПУН В ЖИГУ! 🪝', '#7bdff2'); if (g.remote) netSend({ t: 'rharp', to: g.id }); else if (g.bot) { g.flat = 2.5; g.vx *= 0.45; g.vz *= 0.45; R.damage(g, 6, 'harpoon'); } }
-    else R.toast('ГАРПУН НЕ ДОСТАЛ - ЖИГА ДАЛЕКО', '#aab0bc');
-  }
-  else if (it.id === 'drone') { var gf = Math.hypot(g.vx, g.vz) > 3 ? [g.vx / Math.hypot(g.vx, g.vz), g.vz / Math.hypot(g.vx, g.vz)] : [-Math.sin(g.a), -Math.cos(g.a)]; h = { k: 'spikes', x: g.x + gf[0] * 16, z: g.z + gf[1] * 16, a: Math.atan2(-gf[0], -gf[1]) }; R.toast('ДРОН СБРОСИЛ ШИПЫ ПЕРЕД ЖИГОЙ! 🛸', '#7bdff2'); }
-  else if (it.id === 'tip') { R.reveal = 10; R.botReveal = 10; R.toast('НАВОДКА: ЖИГА НА КАРТЕ 10 СЕКУНД 📡', '#7bdff2'); }
-  if (h) { R.addHaz(h, true); if (!R.solo) netSend({ t: 'rhz', h: h }); }
-}
-
-/* ---------- поверхность: лужи, грязь ---------- */
-function raceSurface(R, car) {
-  car.mud = 0; if (car.y > 0.6 || car.fly > 0) return;
-  for (var i = 0; i < RW.pits.length; i++) { var p = RW.pits[i]; if (Math.hypot(car.x - p.x, car.z - p.z) < p.r) { car.mud = 1; if (Math.random() < 0.4) R.fx.emit('spark', car.x, 0.3, car.z, '#6b4f33', 2, 3, 0.5, 2); if (car.local && !(R.cd.mudMsg > 0)) { R.cd.mudMsg = 4; R.toast('ГРЯЗЬ! РЕМОНТ ДОРОГИ', '#c8a070'); } } }
-  for (i = 0; i < RW.puddles.length; i++) { var q = RW.puddles[i]; if (Math.hypot(car.x - q.x, car.z - q.z) < q.r) { car.slick = 0.8; if (Math.random() < 0.5) R.fx.emit('splash', car.x, 0.2, car.z, '#9fc6ff', 2, 3, 0.5, 2); if (Math.hypot(car.vx, car.vz) > 8 && Math.random() < 0.6) R.fx.emit('spray', car.x + Math.sin(car.a) * 1.5, car.y + 0.3, car.z + Math.cos(car.a) * 1.5, '#d8e8f2', 1, 1.2, 0.9, 0.8, car.vx * 0.35, car.vz * 0.35); if (car.local && !(R.cd.slickMsg > 0)) { R.cd.slickMsg = 4; R.toast('СКОЛЬЗКО!', '#9fc6ff'); } } }
-}
-function raceOnLand(R, car) {
-  if (car.airT > 0.6) { R.stat('jump', 1); playEvent(R, 'jump', Math.round(40 + 100 * Math.min(4, car.airT))); }
-  if (car.airT > 1.2) { R.toast(pick(STUNT_LINES), '#7bdff2'); R.addPts(1); }
-  if (car.airX !== undefined && Math.hypot(car.x - car.airX, car.z - car.airZ) > 12 && rwInWater((car.x + car.airX) / 2, (car.z + car.airZ) / 2) && !rwInWater(car.x, car.z)) { R.stat('canal', 1); R.addPts(2); R.toast('ПЕРЕЛЁТ ЧЕРЕЗ ВОДУ! +2 ⚡', '#ffd23f'); playEvent(R, 'water'); }
-  car.airX = car.airZ = undefined; // точка отрыва - только для этого прыжка
-}
-
-/* ---------- видимость Гегича для полиции ---------- */
-function raceGegVisible(R) { return true; }
-/* ---------- кадр систем ---------- */
-function raceExtrasTick(R, dt) {
-  var me = R.me, ot = R.ot, t = R.t;
-  ['reveal', 'botReveal', 'heliT', 'decoyT', 'cableT'].forEach(function (k) { if (R[k] > 0) R[k] -= dt; });
-  ['boost', 'halu', 'nonitro'].forEach(function (k) { R.list.forEach(function (c) { if (c[k] > 0) c[k] -= dt; }); });
-  if (me.boost <= 0 && raceTrack.playing) raceTrack.stop();
-  raceTrack.tick();
-  if (!R.sbx) raceShooters(R, dt); else (R.sh || []).forEach(function (s) { s.M.root.visible = false; });
-  raceBullets(R, dt);
-  if (R.sbx) { raceCams(R, dt); raceGates(R, dt); R.dropM.visible = false; R.drop.on = false; if (R.crM) R.crM.visible = false; R.crates.forEach(function (c) { c.alive = false; c.resp = 1e9; }); if (R.vasya && R.vasya.h) R.vasya.h.root.visible = false; return; } // этап 8: в песочнице нет ящиков, дропов, Васи с бустом и дискотек
-  raceCollect(R, dt);
-  raceVasya(R, dt);
-  raceCams(R, dt);
-  raceGates(R, dt);
-  raceHalu(R, dt);
-  // видимость и последняя засечка
-  if (R.role === 'guard') { if (raceGegVisible(R)) R.lastSeen = { x: ot.x, z: ot.z, t: t }; }
-  if (R.decoyT > 0) { var D = R.decoy; D.x += D.vx * dt; D.z += D.vz * dt; if (Math.abs(D.x) > RW.LIMX - 10) D.vx *= -1; if (Math.abs(D.z) > RW.LIMZ - 10) D.vz *= -1; }
-  // статистика для заданий
-  if (!R.frozen && !R.ended) {
-    var sp = Math.abs(me.vF || 0) * 3.6; R.stat('speed', Math.round(sp));
-    var dO = Math.hypot(me.x - ot.x, me.z - ot.z);
-    if (R.role === 'gegich') { if (dO < 40) R.met = true; if (R.met) R.stat('far', Math.round(dO)); } else if (dO < 20 && ot.wreck <= 0) R.stat('close', dt);
-    if (me.slip > 5 && sp > 25 && !me.air) { R.driftT += dt; R.stat('drift', Math.floor(R.driftT * 10) / 10); } else R.driftT = 0;
-    if (!me.air && me.y > 2.8 && !R.roofDone) { R.roofDone = true; R.stat('roof', 1); R.toast('НА КРЫШЕ! ВИД ОТСЮДА ШИКАРНЫЙ', '#ffd23f'); }
-    RW.arches.forEach(function (a) { var inA = Math.abs(me.x - a.x) < a.w / 2 && Math.abs(me.z - a.z) < a.d / 2 && me.y < 4; if (inA && !a.inMe) R.stat('arch', 1); a.inMe = inA; });
-  }
-  // ящики
-  for (var i = 0; i < R.crates.length; i++) {
-    var c = R.crates[i];
-    if (!c.alive) { c.resp -= dt; if (c.resp <= 0) c.alive = true; continue; }
-    if (R.item && R.gun && (R.gun.res || 0) < 96 && Math.hypot(me.x - c.x, me.z - c.z) < 2.6 && Math.abs(me.y - c.y) < 2 && !R.frozen) { c.alive = false; c.resp = 20; R.gun.res = Math.min(144, R.gun.res + 48); if (R.gun.mag <= 0 && R.gun.rel <= 0) R.gun.rel = 0.6; Snd.coin(); R.toast('ЯЩИК: +48 ПАТРОНОВ', '#9be564'); continue; } // этап 5.5
-    if (!R.item && Math.hypot(me.x - c.x, me.z - c.z) < 2.6 && Math.abs(me.y - c.y) < 2 && !R.frozen) {
-      c.alive = false; c.resp = 20; R.item = pick(RITEMS[R.role]); Snd.power(); R.fx.emit('spark', c.x, c.y + 1, c.z, '#ffd23f', 24, 5, 0.6, 3);
-      R.toast('ЯЩИК: ' + R.item.n + ' ' + R.item.i + (IS_TOUCH ? '' : ' (R)'), '#9be564');
-      if (R.gun) { R.gun.res = Math.min(144, (R.gun.res || 0) + 48); if (R.gun.mag <= 0 && R.gun.rel <= 0) R.gun.rel = 0.6; R.toast('+48 патронов', '#9be564'); } // этап 5.5
-    }
-  }
-  var M = new THREE.Matrix4(), Rm = new THREE.Matrix4(), Z = new THREE.Matrix4().makeScale(0, 0, 0);
-  R.crates.forEach(function (c, i) { if (c.alive) { Rm.makeRotationY(t * 1.2 + i); M.makeTranslation(c.x, c.y + 0.9 + Math.sin(t * 2 + i) * 0.15, c.z).multiply(Rm); R.crM.setMatrixAt(i, M); } else R.crM.setMatrixAt(i, Z); });
-  R.crM.instanceMatrix.needsUpdate = true;
-  // вертолёт и трос
-  var g = R.geg;
-  var CH = R.city && R.city.heli.on ? R.city.heli : null; // этап 5.2: вертолёт розыска - летит сам, прожектор на Жиге, когда видит
-  R.heli.visible = R.heliT > 0 || !!CH; R.heli.userData.spot.visible = R.heli.visible;
-  if (CH) {
-    R.heli.position.set(CH.x, CH.y, CH.z); R.heli.rotation.y = CH.a + Math.sin(t * 0.5) * 0.15; R.heli.userData.rot.rotation.y = t * 30;
-    var sx = CH.seen ? me.x : CH.x + Math.sin(t * 0.9) * 12, sz = CH.seen ? me.z : CH.z + Math.cos(t * 0.8) * 12; R.heli.userData.spot.position.set(sx, rwGroundH(sx, sz, 0) + 0.12, sz);
-    if (Snd.ok() && Math.floor(t * 11) !== Math.floor((t - dt) * 11)) Snd.tone('sine', 62, Snd.ctx.currentTime, 0.06, 0.08 * clamp(1 - Math.hypot(CH.x - me.x, CH.z - me.z) / 260, 0.1, 1), 400, Snd.sfx);
-  } else if (R.heliT > 0) {
-    R.heli.position.set(g.x + Math.sin(t * 0.7) * 6, g.y + 30, g.z + 10 + Math.cos(t * 0.6) * 4); R.heli.rotation.y = t * 0.3; R.heli.userData.rot.rotation.y = t * 30;
-    R.heli.userData.spot.position.set(g.x, g.y + 0.1, g.z);
-    if (Snd.ok() && Math.floor(t * 11) !== Math.floor((t - dt) * 11)) Snd.tone('sine', 62, Snd.ctx.currentTime, 0.06, 0.08, 400, Snd.sfx);
-  }
-  R.cable.visible = R.cableT > 0;
-  if (R.cableT > 0) { var cp = R.cable.geometry.attributes.position.array, cop = R.copNear(g.x, g.z) || g; cp[0] = cop.x; cp[1] = cop.y + 1; cp[2] = cop.z; cp[3] = g.x; cp[4] = g.y + 1; cp[5] = g.z; R.cable.geometry.attributes.position.needsUpdate = true; }
-  if (me.emp > 0) $('rEmp').classList.add('on'); else $('rEmp').classList.remove('on');
-}
-
-/* ---------- бандиты с пулемётами ---------- */
-function raceShooters(R, dt) {
-  var me = R.me, cars = R.list;
-  R.sh.forEach(function (s) {
-    var root = s.M.root, dMe = Math.hypot(me.x - s.x, me.z - s.z);
-    root.visible = dMe < 130;
-    s.M.flash.material.opacity = Math.max(0, s.M.flash.material.opacity - dt * 20);
-    if (dMe > 130 || R.frozen) return;
-    if (s.st === 'down') {
-      s.fall -= dt;
-      if (s.fly > 0) { s.fly -= dt; s.vy -= 20 * dt; root.position.x += s.vx * dt; root.position.z += s.vz * dt; root.position.y = Math.max(s.y + 0.3, root.position.y + s.vy * dt); if (R.crowd) pplNpcClip(s, 'airfall'); else root.rotation.x -= dt * 9; }
-      else if (R.crowd) { root.position.y = s.y + 0.14; pplNpcClip(s, s.fall < 1.3 ? 'getup' : 'impact'); } else root.rotation.x = -Math.PI / 2;
-      if (R.crowd) pplNpcAnim(s, dt, 0);
-      if (s.fall <= 0) { s.st = 'idle'; root.rotation.x = 0; root.position.set(s.x, s.y + 0.14, s.z); s.cd = 2; }
-      return;
-    }
-    // наезд
-    for (var c = 0; c < cars.length; c++) {
-      var car = cars[c], dd = Math.hypot(car.x - root.position.x, car.z - root.position.z), sp = Math.hypot(car.vx, car.vz);
-      if (dd < 2 && Math.abs(car.y - s.y) < 1.6 && sp > 4) {
-        s.st = 'down'; s.fall = 9; s.fly = 0.8; s.vy = 7; s.vx = car.vx * 0.5; s.vz = car.vz * 0.5; Snd.smash();
-        R.fx.emit('spark', root.position.x, s.y + 1, root.position.z, '#ffd27a', 14, 5, 0.5, 3);
-        if (car === me) { R.stat('knock', 1); R.addPts(1); R.toast(pick(['БАНДИТ ОТДЫХАЕТ!', 'СТРАЙК!', 'МИНУС ПУЛЕМЁТЧИК!']), '#9be564'); }
-        return;
-      }
-    }
-    // цель
-    var best = null, bd = 64;
-    cars.forEach(function (car) { if (car.wreck > 0 || car.sunk || (car.ghost > 0 && car !== me) || racePerk(car).bandit) return; var d = Math.hypot(car.x - s.x, car.z - s.z); if (d < bd && Math.abs(car.y - s.y) < 14) { bd = d; best = car; } });
-    if (R.crowd) { pplNpcClip(s, s.burst > 0 ? 'shoot' : best && s.los ? 'aim' : 'look'); pplNpcAnim(s, dt, 0); }
-    if (!best) { s.burst = 0; return; }
-    s.losT -= dt; if (s.losT <= 0) { s.losT = 0.4; s.los = rwLOS(s.x, s.y + 1.5, s.z, best.x, best.y + 0.9, best.z); }
-    if (!s.los) { s.burst = 0; return; }
-    var want = Math.atan2(best.x - s.x, best.z - s.z), da = want - s.yaw; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2;
-    s.yaw += da * Math.min(1, dt * 6); root.rotation.y = s.yaw;
-    if (best === me && t0(s, R)) { s.said = R.t + 12; R.toast('🔫 БАНДИТ: ' + pick(BANDIT_LINES).toUpperCase(), '#ff5a5f'); }
-    if (s.burst > 0) { s.bt -= dt; if (s.bt <= 0) { s.bt = 0.1; s.burst--; raceShoot(R, s, best); } }
-    else { s.cd -= dt; if (s.cd <= 0 && Math.abs(da) < 0.4) { s.burst = 5 + Math.floor(Math.random() * 4); s.cd = 1.5 + Math.random() * 1.2; if (R.crowd) { s.clip = 'aim'; pplNpcClip(s, 'shoot'); } } }
-  });
-}
-function t0(s, R) { return R.t > (s.said || 0); }
-function raceShoot(R, s, tgt) {
-  var root = s.M.root; root.updateMatrixWorld(true);
-  var mp = s.M.muz.clone().applyMatrix4(root.matrixWorld), d = Math.hypot(tgt.x - mp.x, tgt.z - mp.z), lead = d / 58 * 0.8;
-  var ax = tgt.x + tgt.vx * lead + rnd(-1.3, 1.3), ay = tgt.y + 0.6 + Math.random() * 0.7, az = tgt.z + tgt.vz * lead + rnd(-1.3, 1.3);
-  var vx = ax - mp.x, vy = ay - mp.y, vz = az - mp.z, l = Math.hypot(vx, vy, vz) || 1;
-  if (R.bul.length > 150) R.bul.shift();
-  R.bul.push({ x: mp.x, y: mp.y, z: mp.z, vx: vx / l * 58, vy: vy / l * 58, vz: vz / l * 58, life: 1.5 });
-  s.M.flash.material.opacity = 1; s.M.flash.scale.setScalar(1.2 + Math.random());
-  if (Math.hypot(R.me.x - s.x, R.me.z - s.z) < 90) { var bry = s.yaw || 0; R.fx.gpu.casing(mp.x - Math.sin(bry) * 0.3, mp.y, mp.z - Math.cos(bry) * 0.3, -Math.cos(bry), Math.sin(bry)); }
-  RA.shot(clamp(1 - Math.hypot(R.me.x - s.x, R.me.z - s.z) / 95, 0, 1));
-}
-function raceBullets(R, dt) {
-  var pos = R.bulL.geometry.attributes.position.array, me = R.me, cars = R.list, n = 0;
-  for (var i = R.bul.length - 1; i >= 0; i--) {
-    var b = R.bul[i], ox = b.x, oy = b.y, oz = b.z, dead = false;
-    b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.life -= dt;
-    for (var c = 0; c < cars.length && !dead; c++) {
-      var car = cars[c]; if (car.wreck > 0 || car.sunk) continue;
-      var cx = car.x, cy = car.y + 0.8, cz = car.z, sx = b.x - ox, sy = b.y - oy, sz = b.z - oz, L2 = sx * sx + sy * sy + sz * sz || 1;
-      var f = clamp(((cx - ox) * sx + (cy - oy) * sy + (cz - oz) * sz) / L2, 0, 1), qx = ox + sx * f - cx, qy = oy + sy * f - cy, qz = oz + sz * f - cz;
-      if (qx * qx + qy * qy * 2 + qz * qz < 1.7 * 1.7) {
-        dead = true; R.fx.emit('spark', cx + qx, cy + qy, cz + qz, '#ffe08a', 6, 4, 0.3, 1);
-        if (car.local || car.bot) R.damage(car, 2.2, 'bullet');
-        if (car === me) { RA.ping(); R.shake = Math.max(R.shake, 0.12); }
-      }
-    }
-    if (!dead && (b.y < 0.05 || b.life <= 0 || rwInBuilding(b.x, b.z, b.y))) { dead = true; if (b.life > 0 && Math.hypot(b.x - me.x, b.z - me.z) < 120) R.fx.impact(ox, Math.max(0.15, oy), oz, '#a89f92'); }
-    if (dead) { R.bul.splice(i, 1); continue; }
-    if (n < 160) { var l = Math.hypot(b.vx, b.vy, b.vz) || 1; pos[n * 6] = b.x; pos[n * 6 + 1] = b.y; pos[n * 6 + 2] = b.z; pos[n * 6 + 3] = b.x - b.vx / l * 2.4; pos[n * 6 + 4] = b.y - b.vy / l * 2.4; pos[n * 6 + 5] = b.z - b.vz / l * 2.4; n++; }
-  }
-  for (var k = n; k < 160; k++) { pos[k * 6 + 1] = -50; pos[k * 6 + 4] = -50; }
-  R.bulL.geometry.attributes.position.needsUpdate = true;
-}
-
-/* ---------- капсулы и энергетики ---------- */
-function raceCollect(R, dt) {
-  var me = R.me, t = R.t, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3(1, 1, 1), P = new THREE.Vector3();
-  var nc = 0, nk = 0, gp = R.cG.geometry.attributes.position.array, gc = R.cG.geometry.attributes.color.array, ng = 0;
-  for (var i = R.coll.length - 1; i >= 0; i--) {
-    var c = R.coll[i];
-    if (!c.alive) { if (c.perm) { c.resp -= dt; if (c.resp <= 0) c.alive = true; } else { R.coll.splice(i, 1); } continue; }
-    var dx = me.x - c.x, dz = me.z - c.z, d2 = dx * dx + dz * dz;
-    if (d2 < 2.4 * 2.4 && Math.abs(me.y - c.y) < 2 && !R.frozen && me.wreck <= 0) {
-      c.alive = false; c.resp = 25; R.addPts(1); R.stat('caps', 1); Snd.coin(); R.fx.emit('spark', c.x, c.y + 0.8, c.z, c.type === 'can' ? '#5c9dff' : '#ff6a8a', 8, 3, 0.4, 2);
-      if (!c.perm) R.coll.splice(i, 1);
-      continue;
-    }
-    if (d2 > 140 * 140) continue;
-    var y = c.y + 0.7 + Math.sin(t * 3 + i) * 0.12;
-    if (c.type === 'cap') {
-      if (nc >= 220) continue; E.set(0.5, t * 2 + i, 1.2); Q.setFromEuler(E); P.set(c.x, y, c.z); M.compose(P, Q, S); R.cW.setMatrixAt(nc, M); R.cR.setMatrixAt(nc, M); nc++;
-    } else {
-      if (nk >= 220) continue; E.set(0, t * 2 + i, 0.25); Q.setFromEuler(E); P.set(c.x, y, c.z); M.compose(P, Q, S); R.cC.setMatrixAt(nk, M); P.set(c.x, y + 0.27, c.z); M.compose(P, Q, S); R.cT.setMatrixAt(nk, M); nk++;
-    }
-    if (ng < 220) { gp[ng * 3] = c.x; gp[ng * 3 + 1] = y; gp[ng * 3 + 2] = c.z; var col = c.type === 'can' ? [0.3, 0.5, 1] : [1, 0.35, 0.5]; gc[ng * 3] = col[0]; gc[ng * 3 + 1] = col[1]; gc[ng * 3 + 2] = col[2]; ng++; }
-  }
-  R.cW.count = R.cR.count = nc; R.cC.count = R.cT.count = nk;
-  [R.cW, R.cR, R.cC, R.cT].forEach(function (m) { m.instanceMatrix.needsUpdate = true; });
-  for (var k = ng; k < 220; k++) gp[k * 3 + 1] = -50;
-  R.cG.geometry.attributes.position.needsUpdate = true; R.cG.geometry.attributes.color.needsUpdate = true;
-}
-
-/* ---------- Вася: след из капсул, кружок, пакетик, буст, трек, глюки ---------- */
-function raceVasyaSpot(R) {
-  var me = R.me, V = RW.gv, near = RW.vgrid ? rwVertsNear(me.x, me.z, 165) : null;
-  for (var tries = 0; tries < 60; tries++) {
-    var v = near ? V[near[Math.floor(Math.random() * near.length)]] : V[Math.floor(Math.random() * V.length)]; if (!v) return null;
-    if (v.round || v.n.length !== 2 || v.k === 'pier') continue;
-    var nb = V[v.n[0]], dx = nb.x - v.x, dz = nb.z - v.z, l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
-    var side = Math.random() < 0.5 ? -1 : 1, px = -dz * side, pz = dx * side, x = v.x + px * (v.w / 2 + 1.3), z = v.z + pz * (v.w / 2 + 1.3);
-    var d = Math.hypot(x - me.x, z - me.z);
-    if (d < 60 || d > 160 || rwInWater(x, z) || rwInBuilding(x, z, 0.5) || rwNearRound(x, z, 18) || rwJuncNear(v.x, v.z, 6)) continue;
-    return { x: x, z: z, zx: v.x + px * 3.5, zz: v.z + pz * 3.5, face: Math.atan2(-px, -pz) };
-  }
-  return null;
-}
-function raceVasyaTrail(R, sp) {
-  var me = R.me, fx = -Math.sin(me.a), fz = -Math.cos(me.a), t0 = [me.x + fx * 16, me.z + fz * 16];
-  var path = R.bfs(R.nearNode(t0[0], t0[1]), R.nearNode(sp.zx, sp.zz)).map(R.nodePos);
-  var pts = [t0].concat(path).concat([[sp.zx, sp.zz]]), acc = 6, items = 0;
-  for (var i = 0; i < pts.length - 1 && items < 40; i++) {
-    var a = pts[i], b = pts[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    while (acc < L && items < 40) { var f = acc / L, x = a[0] + (b[0] - a[0]) * f + rnd(-0.8, 0.8), z = a[1] + (b[1] - a[1]) * f + rnd(-0.8, 0.8); if (!rwInWater(x, z) && !rwInBuilding(x, z, 0.5)) { R.coll.push({ x: x, z: z, y: 0, type: items % 3 === 2 ? 'can' : 'cap', alive: true, trail: true }); items++; } acc += 7; }
-    acc -= L;
-  }
-  for (var k = 0; k < 10; k++) { var an = Math.random() * 6.28, r = 1.2 + Math.random() * 2.2; R.coll.push({ x: sp.x + Math.cos(an) * r, z: sp.z + Math.sin(an) * r, y: 0.1, type: k % 2 ? 'can' : 'cap', alive: true, trail: true }); }
-}
-function raceVasya(R, dt) {
-  var V = R.vasya, m = V.m, me = R.me, t;
-  if (V.st === 'off' || !V.st) {
-    V.next -= dt; if (V.next > 0 || R.frozen || R.ended) return;
-    var sp = raceVasyaSpot(R); if (!sp) { V.next = 3; return; }
-    V.st = 'on'; V.on = true; V.t = 0; V.gave = 0; V.x = sp.x; V.z = sp.z; V.zx = sp.zx; V.zz = sp.zz; V.face = sp.face; V.said = 0; V.called = 0; V.react = 0; V.dodge = 0; V.hold = 0;
-    m.visible = true; m.position.set(sp.x, Math.max(0.14, rwBaseY(sp.x, sp.z) + 0.02), sp.z); m.rotation.set(0, sp.face, 0); m.refs.wbag.visible = false;
-    if (V.h) { m.position.y = rwBaseY(sp.x, sp.z) + 0.01; m.rotation.set(0, sp.face + Math.PI, 0); V.h.play('dance', { fade: 0 }); V.flip = false; }
-    R.vZone.position.set(sp.zx, rwBaseY(sp.zx, sp.zz) + 0.06, sp.zz); R.vZone.visible = true; R.vZoneTxt.position.set(sp.zx, 2.4, sp.zz); R.vZoneTxt.visible = true;
-    raceVasyaTrail(R, sp);
-    R.toast('💊 ВАСЯ ГДЕ-ТО РЯДОМ - ИДИ ПО СЛЕДУ ИЗ КАПСУЛ!', '#c77dff');
-    return;
-  }
-  V.t += dt; t = V.t;
-  var Rf = m.refs, dme = Math.hypot(me.x - V.x, me.z - V.z), dz = Math.hypot(me.x - V.zx, me.z - V.zz), ot = R.ot, dot = Math.hypot(ot.x - V.x, ot.z - V.z);
-  R.vZone.material.opacity = 0.5 + Math.sin(R.t * 6) * 0.35; R.vZone.scale.setScalar(1 + Math.sin(R.t * 4) * 0.06);
-  if (V.st === 'on') {
-    if (!V.said && dme < 45) { V.said = 1; raceVasSay(R, pick(VASYA_LINES)); }
-    else if (V.said && !V.called && dme < 24) { V.called = 1; setTimeout(function () { if (V.st === 'on') raceVasSay(R, pick(VASYA_CALL)); }, 2600); }
-    if (V.said && !V.react && dot < 14 && t > 3) { V.react = 1; raceVasSay(R, ot.role === 'guard' ? pick(VASYA_COP) : pick(VASYA_GEG)); }
-    if (V.dodge <= 0 && ((dme < 4 && Math.hypot(me.vx, me.vz) > 6) || (dot < 4 && Math.hypot(ot.vx, ot.vz) > 6))) { V.dodge = 0.001; raceVasSay(R, pick(VASYA_DODGE)); }
-    if (V.h) raceVasyaHero(R, V, dt, 'on');
-    var wob = Math.sin(t * 9);
-    Rf.armL.rotation.set(Math.sin(t * 11) * 0.5, 0, -2.4 - Math.sin(t * 13) * 0.6); Rf.armR.rotation.set(Math.cos(t * 10) * 0.5, 0, 2.4 + Math.cos(t * 12) * 0.6);
-    Rf.legL.rotation.x = Math.sin(t * 9) * 0.5; Rf.legR.rotation.x = -Math.sin(t * 9) * 0.5; Rf.head.rotation.z = Math.sin(t * 5) * 0.35; Rf.head.rotation.y = Math.sin(t * 3.3) * 0.5; Rf.upper.rotation.z = wob * 0.12;
-    var y = 0.14 + Math.abs(Math.sin(t * 6)) * 0.25;
-    if (V.h) { y = m.position.y; if (V.dodge > 0) { V.dodge += dt; if (V.dodge > 1.8) V.dodge = 0; } }
-    else if (V.dodge > 0) { V.dodge += dt; var k = clamp((V.dodge - 0.001) / 0.8, 0, 1); y += Math.sin(k * Math.PI) * 2.5; m.rotation.x = -k * Math.PI * 2; if (k >= 1) { V.dodge = 0; m.rotation.x = 0; } }
-    m.position.y = y;
-    if (Math.random() < 0.02 && !R.frozen) R.coll.push({ x: V.x + rnd(-1.5, 1.5), z: V.z + rnd(-1.5, 1.5), y: 0.1, type: 'cap', alive: true, trail: true });
-    // встал на кружок и почти стоит
-    if (dz < 3.4 && Math.hypot(me.vx, me.vz) < 3.5 && me.y < 1 && me.wreck <= 0) { V.hold += dt; if (V.hold > 0.5) { V.st = 'give'; V.gt = 0; Snd.steal(); } } else V.hold = 0;
-    if (t > 80 && dme > 40) raceVasyaLeave(R);
-  } else if (V.st === 'give') {
-    V.gt += dt; var gt = V.gt;
-    var want = Math.atan2(me.x - V.x, me.z - V.z); m.rotation.set(0, want, 0); m.position.y = 0.14;
-    if (V.h) { raceVasyaHero(R, V, dt, 'give', want); }
-    else Rf.armL.rotation.set(0, 0, -0.2); Rf.legL.rotation.x = Rf.legR.rotation.x = 0; Rf.head.rotation.set(0, 0, 0);
-    if (!V.h) Rf.armR.rotation.set(-clamp(gt / 0.5, 0, 1) * 1.5, 0, 0); Rf.wbag.visible = V.h ? gt < 1.15 : gt < 0.9;
-    if (gt < 0.9) { var step = clamp(gt / 0.9, 0, 1) * 1.2; m.position.x = V.x + Math.sin(want) * step; m.position.z = V.z + Math.cos(want) * step; }
-    if (gt >= 0.9 && gt < 1.4) {
-      var f = (gt - 0.9) / 0.5, hp = new THREE.Vector3(); if (V.h) { V.h.root.updateMatrixWorld(true); V.h.bones.hand_r.getWorldPosition(hp); } else { Rf.armR.updateMatrixWorld(true); hp.set(0, -0.55, 0.08).applyMatrix4(Rf.armR.matrixWorld); }
-      R.flyBag.visible = true; R.flyBag.position.set(hp.x + (me.x - hp.x) * f, hp.y + (me.y + 1.2 - hp.y) * f + Math.sin(f * Math.PI) * 1.4, hp.z + (me.z - hp.z) * f); R.flyBag.rotation.set(f * 8, f * 5, 0);
-    }
-    if (gt >= 1.4 && !V.gave) {
-      V.gave = 1; R.flyBag.visible = false;
-      var bad = Math.random() < 0.25;
-      me.boost = 18; me.nitro = 1; R.stat('vasya', 1); R.addPts(2);
-      R.fx.emit('spark', me.x, me.y + 1.5, me.z, '#ffffff', 40, 8, 0.8, 3);
-      if (bad) { raceVasSay(R, pick(VASYA_BAD)); if (PREF.glitch !== false) { me.halu = 7; R.toast('БРАКОВАННЫЙ ПАКЕТИК! ГЛЮКИ', '#c77dff'); raceTrack.play(0.9); } else R.toast('бракованный пакетик - Вася извиняется', '#c77dff'); } // этап 5.5: короче, мягче, выключается
-      else { raceVasSay(R, pick(VASYA_GIVE)); R.toast('🚀 БУСТ ОТ ВАСИ! 18 СЕКУНД', '#ffd23f'); raceTrack.play(1); }
-      if (!R.solo) R.send();
-    }
-    if (gt > 2.2) raceVasyaLeave(R);
-  } else if (V.st === 'leave') {
-    V.lt += dt; var lt = V.lt;
-    if (V.h) raceVasyaHero(R, V, dt, 'leave');
-    else { Rf.armL.rotation.set(0, 0, -2.6 - Math.sin(lt * 14) * 0.4); Rf.armR.rotation.set(0, 0, 2.6 + Math.sin(lt * 14) * 0.4); }
-    if (lt > 1.5) { var away = V.face + Math.PI; m.rotation.y = V.h ? away + Math.PI : away; m.position.x += Math.sin(away) * 2.5 * dt; m.position.z += Math.cos(away) * 2.5 * dt; if (!V.h) { Rf.legL.rotation.x = Math.sin(lt * 10) * 0.6; Rf.legR.rotation.x = -Math.sin(lt * 10) * 0.6; } }
-    if (lt > 3.5) { m.visible = false; V.st = 'off'; V.on = false; V.next = 30 + Math.random() * 20; for (var i = R.coll.length - 1; i >= 0; i--) if (R.coll[i].trail && Math.hypot(R.coll[i].x - V.x, R.coll[i].z - V.z) < 6) R.coll.splice(i, 1); }
-  }
-}
-function raceVasyaLeave(R) { var V = R.vasya; V.st = 'leave'; V.lt = 0; V.gave = 0; if (V.h) V.h.play('cheer', { fade: 0.2, speed: 1.2 }); R.vZone.visible = R.vZoneTxt.visible = false; V.m.refs.wbag.visible = false; R.flyBag.visible = false; }
-function raceVasSay(R, line) {
-  var b = $('vasBubble'); $('vasTxt').textContent = line; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
-  clearTimeout(R._vb); R._vb = setTimeout(function () { b.classList.remove('show'); }, 3800);
-  rSay(line, 1.85, 1.2);
-}
-
-/* ---------- камеры скорости ---------- */
-function raceCams(R, dt) {
-  var g = R.geg, sim = g.local || g.bot;
-  RW.cams.forEach(function (c, i) {
-    if (c.cd > 0) c.cd -= dt; c.fl.material.opacity = Math.max(0, c.fl.material.opacity - dt * 3); c.fl.visible = c.fl.material.opacity > 0.01;
-    if (!sim || c.cd > 0 || R.frozen || R.ended) return;
-    if (Math.hypot(g.x - c.x, g.z - c.z) < 7.5 && Math.hypot(g.vx, g.vz) > 16.7 && g.y < 2) {
-      c.cd = 10; c.fl.material.opacity = 1; if (Math.hypot(R.me.x - c.x, R.me.z - c.z) < 60) RA.click();
-      if (g.local) { R.toast('КАМЕРА ЗАСЕКЛА', '#FF8A1F', 'b'); R.toast('полиция знает, где ты', '#ff8c42'); if (!R.solo) netSend({ t: 'rcam', i: i }); else R.botReveal = 6; if (R.city) cityOffense(R, 'camera'); }
-      else { R.reveal = 6; R.stat('cams', 1); R.toast('📸 КАМЕРА ЗАСЕКЛА ЖИГУ!', '#9be564'); }
-    }
-  });
-}
-/* ---------- шлагбаумы в арках: падают за Гегичем ---------- */
-function raceGates(R, dt) {
-  var g = R.geg;
-  R.gates.forEach(function (G) {
-    var a = G.a, inA = Math.abs(g.x - a.x) < a.w / 2 + 0.5 && Math.abs(g.z - a.z) < a.d / 2 + 0.5 && g.y < 4;
-    if (G.cd > 0) G.cd -= dt;
-    if (inA && !G.inG && G.st === 0 && G.cd <= 0) { G.st = 1; G.t = 1.0; }
-    G.inG = inA;
-    if (G.st === 1) { G.t -= dt; if (G.t <= 0) { G.st = 2; G.t = 6; R.dyn.push(G.col); if (Math.hypot(R.me.x - a.gx, R.me.z - a.gz) < 60) { RA.click(); if (R.role === 'gegich') R.toast('ШЛАГБАУМ ЗАКРЫЛСЯ ЗА ТОБОЙ!', '#9be564'); else R.toast('ШЛАГБАУМ! ЖИГА УШЛА ДВОРАМИ', '#ff8c42'); } } }
-    else if (G.st === 2) { G.t -= dt; if (G.t <= 0) { G.st = 0; G.cd = 10; var k = R.dyn.indexOf(G.col); if (k >= 0) R.dyn.splice(k, 1); } }
-    var tgt = G.st === 2 ? 0 : 1.45; G.ang += (tgt - G.ang) * Math.min(1, dt * 6); G.arm.rotation.z = G.ang;
-  });
-}
-/* ---------- глюки ---------- */
-function raceHalu(R, dt) {
-  var me = R.me, on = me.halu > 0;
-  document.body.classList.toggle('halu', on);
-  if (!on) { if (R.haluWas) { R.haluWas = false; $('rHalu').innerHTML = ''; R.scene.fog.color.set(LOOK.raceFog); if (raceTrack.playing) raceTrack.rate(1); } return; }
-  R.haluWas = true;
-  R.scene.fog.color.setHSL((R.t * 0.08) % 1, 0.35, 0.4); // этап 5.5: туман переливается медленнее и бледнее
-  R.haluFx -= dt;
-  if (R.haluFx <= 0) {
-    R.haluFx = 0.9; var box = $('rHalu'), e = document.createElement('span');
-    if (Math.random() < 0.22) { e.className = 'ht'; e.textContent = pick(HALU_TEXT); } else { e.textContent = pick(HALU_EMOJI); e.style.fontSize = (30 + Math.random() * 70) + 'px'; }
-    e.style.left = (5 + Math.random() * 85) + '%'; e.style.top = (10 + Math.random() * 70) + '%'; e.style.animationDuration = (2.5 + Math.random() * 2) + 's';
-    box.appendChild(e); setTimeout(function () { if (e.parentNode) e.parentNode.removeChild(e); }, 4500);
-    while (box.children.length > 6) box.removeChild(box.firstChild);
-  }
-}
-
-/* ---------- сеть ---------- */
-export function raceExtrasNet(R, m) {
-  var me = R.me;
-  if (m.t === 'rcam') { if (R.role !== 'guard') return; R.reveal = 6; R.stat('cams', 1); var c = RW.cams[m.i]; if (c) c.fl.material.opacity = 1; R.toast('📸 КАМЕРА ЗАСЕКЛА ЖИГУ!', '#9be564'); RA.radio(1); return; }
-  if (m.t === 'remp') { me.emp = 6; R.toast('ЭМИ!', '#2453FF', 'b'); R.toast('нитро, способности и предметы отключены', '#5cc8ff'); RA.radio(1); return; }
-  if (m.t === 'rdec') { if (R.role !== 'guard') return; R.decoyT = 10; var a = Math.random() * 6.28; R.decoy = { x: (R.geg || me).x + Math.cos(a) * 70, z: (R.geg || me).z + Math.sin(a) * 70, vx: Math.cos(a + 1) * 22, vz: Math.sin(a + 1) * 22 }; return; }
-  if (m.t === 'rharp') { me.flat = 2.5; me.vx *= 0.45; me.vz *= 0.45; R.damage(me, 6, 'harpoon'); R.cableT = 0.8; R.toast('ГАРПУН! ЗАЦЕПИЛИ', '#D9261C', 'b'); Snd.hit(); return; }
-  if (m.t === 'rheli') { R.heliT = 12; if (R.role === 'gegich') { me.heliSlow = 12; R.toast('ВЫЗВАЛИ ВЕРТОЛЁТ', '#D9261C', 'b'); R.toast('машина едет медленнее', '#ff5a5f'); } else { R.reveal = 12; R.toast('🚁 НАПАРНИК ВЫЗВАЛ ВЕРТОЛЁТ!', '#7bdff2'); } return; }
-}
-
-/* ---------- интерфейс ---------- */
-function raceHudSlow(R) {
-  var vb = $('vasBubble'), V = R.vasya;
-  if (V.on && vb.classList.contains('show')) {
-    var v = new THREE.Vector3(V.m.position.x, V.m.position.y + 3.4, V.m.position.z).project(R.cam);
-    if (v.z < 1 && Math.abs(v.x) < 0.85 && v.y < 0.75 && v.y > -0.6) { vb.style.left = ((v.x + 1) / 2 * window.innerWidth) + 'px'; vb.style.top = ((1 - v.y) / 2 * window.innerHeight) + 'px'; vb.classList.remove('free'); } else vb.classList.add('free');
-  } else if (!V.on) vb.classList.add('free');
-}
-function raceMinimap(R) {
-  var cv = $('rMap'), x = cv.getContext('2d'), S = cv.width, me = R.me, t = R.t, VW = 240, s = S / VW, k = RW.mmK, cx = me.x, cz = me.z;
-  function X(v) { return (v - cx) * s + S / 2; } function Y(v) { return (v - cz) * s + S / 2; }
-  x.fillStyle = '#2f6ea0'; x.fillRect(0, 0, S, S);
-  x.drawImage(RW.mm, (cx - VW / 2 - RW.mmX0) * k, (cz - VW / 2 - RW.mmZ0) * k, VW * k, VW * k, 0, 0, S, S);
-  function edge(px, pz, col, r) {
-    var ex = X(px), ey = Y(pz), m = 10;
-    if (ex >= m && ex <= S - m && ey >= m && ey <= S - m) { x.fillStyle = col; x.beginPath(); x.arc(ex, ey, r, 0, 7); x.fill(); return; }
-    var ang = Math.atan2(ey - S / 2, ex - S / 2), q = Math.min((S / 2 - m) / Math.abs(Math.cos(ang) || 1e-6), (S / 2 - m) / Math.abs(Math.sin(ang) || 1e-6));
-    x.save(); x.translate(S / 2 + Math.cos(ang) * q, S / 2 + Math.sin(ang) * q); x.rotate(ang); x.fillStyle = col; x.strokeStyle = '#111'; x.lineWidth = 2; x.beginPath(); x.moveTo(9, 0); x.lineTo(-6, -7); x.lineTo(-6, 7); x.closePath(); x.fill(); x.stroke(); x.restore();
-  }
-  x.fillStyle = '#ff6a3d'; for (var n = 0; n < RW.nitroSpots.length; n++) if (R.nitro[n] <= 0) x.fillRect(X(RW.nitroSpots[n][0]) - 2, Y(RW.nitroSpots[n][1]) - 2, 4, 4);
-  x.fillStyle = '#9be564'; x.font = 'bold 11px Inter, sans-serif'; R.crates.forEach(function (c) { if (c.alive) x.fillText('?', X(c.x) - 3, Y(c.z) + 4); });
-  x.fillStyle = '#ffffff'; RW.cams.forEach(function (c) { x.fillRect(X(c.x) - 1.5, Y(c.z) - 1.5, 3, 3); });
-  R.haz.forEach(function (h) { if (h.k === 'block') { x.fillStyle = '#ff2030'; x.fillRect(X(h.x) - 4, Y(h.z) - 4, 8, 8); } });
-  x.fillStyle = '#ff6a8a'; R.coll.forEach(function (c) { if (c.trail && c.alive && Math.hypot(c.x - me.x, c.z - me.z) < 90) x.fillRect(X(c.x) - 1.5, Y(c.z) - 1.5, 3, 3); });
-  var V = R.vasya; if (V.on && Math.hypot(V.x - me.x, V.z - me.z) < 90) { x.fillStyle = '#c77dff'; x.beginPath(); x.arc(X(V.x), Y(V.z), 5, 0, 7); x.fill(); }
-  x.fillStyle = '#ff4060'; R.sh.forEach(function (sh) { if (sh.st !== 'down' && Math.hypot(sh.x - me.x, sh.z - me.z) < 90) x.fillRect(X(sh.x) - 2, Y(sh.z) - 2, 4, 4); });
-  var CHd = R.city ? cityHud(R) : null; // этап 5.2: зона поиска и вертолёт
-  if (CHd && CHd.zone) { x.save(); x.strokeStyle = 'rgba(255,70,60,0.9)'; x.fillStyle = 'rgba(255,70,60,0.13)'; x.lineWidth = 2; x.setLineDash([6, 4]); x.beginPath(); x.arc(X(CHd.zone.x), Y(CHd.zone.z), Math.max(8, CHd.zone.r * s), 0, 7); x.fill(); x.stroke(); x.restore(); }
-  if (CHd && CHd.heli) { var hx = X(CHd.heli.x), hy = Y(CHd.heli.z); if (hx > 4 && hx < S - 4 && hy > 4 && hy < S - 4) { x.strokeStyle = '#7bdff2'; x.lineWidth = 2; x.beginPath(); x.moveTo(hx - 6, hy - 6); x.lineTo(hx + 6, hy + 6); x.moveTo(hx + 6, hy - 6); x.lineTo(hx - 6, hy + 6); x.stroke(); } }
-  if (RW.spanOn) (RW.spans || []).forEach(function (sp) { if (sp.st === 'closed') return; x.save(); x.strokeStyle = sp.st === 'warn' ? '#ffd23f' : '#ff2030'; x.lineWidth = 5; x.beginPath(); x.moveTo(X(sp.x - sp.nx * 14), Y(sp.z - sp.nz * 14)); x.lineTo(X(sp.x + sp.nx * 14), Y(sp.z + sp.nz * 14)); x.stroke(); x.restore(); }); // этап 5.4: разводят
-  (R.extra || []).forEach(function (e) { var sx = R.spotOf(e.ptr); edge(sx[0], sx[1], '#ff8c42', 5 + Math.sin(t * 6 + 1) * 1.5); }); // этап 5.3: доп. заказы
-  var STh = R.stz && R.stz.hint; // этап 7.4: подсказка, где заначка
-  if (STh) { x.save(); x.strokeStyle = 'rgba(255,225,74,0.95)'; x.fillStyle = 'rgba(255,225,74,0.12)'; x.lineWidth = 2; x.setLineDash([5, 4]); x.beginPath(); x.arc(X(STh.x), Y(STh.z), Math.max(7, STh.r * s), 0, 7); x.fill(); x.stroke(); x.restore(); if (Math.hypot(STh.x - cx, STh.z - cz) > VW / 2 - 12) edge(STh.x, STh.z, '#ffe14a', 5); } // круг за краем - стрелка
-  var BQs = R.bq; // этап 7.5: бабушка с корюшкой (зовёт) и Валя (ждёт корюшку) - пунктир маршрута
-  if (BQs && BQs.ph === 'offer' && BQs.g) edge(BQs.g.x, BQs.g.z, '#4fd2ff', 6 + Math.sin(t * 7) * 2);
-  if (BQs && BQs.ph === 'carry' && BQs.s) {
-    var BP = BQs.path; if (BP && BP.length > 3) { x.save(); x.strokeStyle = 'rgba(79,210,255,0.9)'; x.lineWidth = 3; x.setLineDash([7, 5]); x.lineJoin = 'round'; x.beginPath(); x.moveTo(X(BP[0]), Y(BP[1])); for (var bi = 2; bi < BP.length; bi += 2) x.lineTo(X(BP[bi]), Y(BP[bi + 1])); x.stroke(); x.restore(); }
-    edge(BQs.s.x, BQs.s.z, '#4fd2ff', 6 + Math.sin(t * 7) * 2);
-  }
-  var SRp = srOn(R) ? R.sr.path : null; // этап 7.2: маршрут уличной гонки
-  if (SRp && SRp.length > 3) { x.save(); x.strokeStyle = 'rgba(216,255,58,0.9)'; x.lineWidth = 3; x.lineJoin = 'round'; x.beginPath(); x.moveTo(X(SRp[0]), Y(SRp[1])); for (var pi = 2; pi < SRp.length; pi += 2) x.lineTo(X(SRp[pi]), Y(SRp[pi + 1])); x.stroke(); x.restore(); }
-  if (!R.sbx) { var s0 = R.pkSpot(); edge(s0[0], s0[1], SRp ? '#d8ff3a' : '#ffd23f', 6 + Math.sin(t * 6) * 2); }
-  else { // этап 8: песочница - враги точками (полиция синяя, бандиты красные; в бою мигают), боты-игроки, своя тачка
-    (R.foes || []).forEach(function (f) { if (f.st === 'dead' || Math.hypot(f.x - me.x, f.z - me.z) > 110) return; x.fillStyle = f.T.law ? (f.hostile && Math.floor(t * 5) % 2 ? '#ffffff' : '#3b6bff') : (f.hostile ? '#ff3b3b' : '#b8616a'); x.beginPath(); x.arc(X(f.x), Y(f.z), f.hostile ? 3.5 : 2.5, 0, 7); x.fill(); });
-    (R.sbBots || []).forEach(function (b) { if (b.dead) return; x.fillStyle = '#7bdff2'; x.beginPath(); x.arc(X(b.x), Y(b.z), 3.5, 0, 7); x.fill(); });
-    (R.parked || []).forEach(function (P) { if (P.own) edge(P.x, P.z, '#ffd23f', 5); });
-    milMinimap(R, x, X, Y); // 10.3
-  }
-  function car(c, col, isMe, a) {
-    var ex = X(c.x), ey = Y(c.z);
-    if (ex < 6 || ex > S - 6 || ey < 6 || ey > S - 6) { edge(c.x, c.z, col, 5); return; }
-    x.save(); x.translate(ex, ey); x.rotate(-(a === undefined ? c.a : a)); x.fillStyle = col; x.strokeStyle = isMe ? '#ffffff' : '#111'; x.lineWidth = 2; x.beginPath(); x.moveTo(0, -9); x.lineTo(6, 7); x.lineTo(-6, 7); x.closePath(); x.fill(); x.stroke(); x.restore();
-  }
-  var g = R.geg, flash = Math.floor(t * 5) % 2 ? '#3b6bff' : '#ffffff';
-  R.cops.forEach(function (c) { if (c !== me && R.role === 'gegich' && Math.hypot(c.x - me.x, c.z - me.z) > 150) return; car(c, c === me ? '#7bdff2' : (c.calm ? '#9aa0aa' : flash), c === me); });
-  var SRc = R.sr && R.sr.car && !R.sr.car.gone && R.sr.ph !== 'done' ? R.sr.car : null; if (SRc) car(SRc, '#d8ff3a', false); // этап 7.2: уличный гонщик
-  if (R.coop) { // этап 7.20: полиция друзей и сами друзья (в погоне - мигают)
-    (R.phan || []).forEach(function (ph) { car(ph, ph.fl & 1 ? '#9aa0aa' : flash, false); });
-    R.list.forEach(function (c) { if (c.remote && !c.off) car(c, c.cst === 1 && Math.floor(t * 4) % 2 ? '#ff5a4a' : '#ffd23f', false, c.foot ? 0 : undefined); });
-  }
-  if (!g) return;
-  if (R.role === 'gegich') car(g, '#ff4d4d', true);
-  else {
-    if (raceGegVisible(R)) car(g, '#ff4d4d', false);
-    else if (R.decoyT > 0) car(R.decoy, '#ff4d4d', false, 0);
-    else if (R.lastSeen) { x.fillStyle = 'rgba(255,77,77,0.6)'; x.font = 'bold 14px Inter, sans-serif'; x.fillText('?', X(R.lastSeen.x) - 4, Y(R.lastSeen.z) + 5); }
-    if (R.reveal > 0 || R.heliT > 0) { x.strokeStyle = '#ff4d4d'; x.lineWidth = 2; x.beginPath(); x.arc(X(g.x), Y(g.z), 10 + Math.sin(t * 8) * 3, 0, 7); x.stroke(); }
-  }
-}
 /* =====================================================================
    v4: пешком и вид от первого лица, оружие, угон машин, прохожие с фразами,
    ядерка, автомойки, грузовые дропы, дискотека, радар, джойстик, коробка передач
@@ -3046,118 +693,6 @@ export function raceTracer(R, ax, ay, az, bx, by, bz) {
   var T = R.trc.shift(); R.trc.push(T); var p = T.l.geometry.attributes.position.array; p[0] = ax; p[1] = ay; p[2] = az; p[3] = bx; p[4] = by; p[5] = bz; T.l.geometry.attributes.position.needsUpdate = true; T.l.material.opacity = 0.95; T.l.visible = true; T.t = 0.09;
 }
 
-/* ---------- ядерка ---------- */
-export function raceNuke(R, x, z, own) {
-  var g = new THREE.Group(); R.scene.add(g);
-  var ring = new THREE.Mesh(new THREE.RingGeometry(54, 57, 64), new THREE.MeshBasicMaterial({ color: '#ff2030', transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.set(x, 0.3, z); g.add(ring);
-  var disc = new THREE.Mesh(new THREE.CircleGeometry(54, 48), new THREE.MeshBasicMaterial({ color: '#ff2030', transparent: true, opacity: 0.12, depthWrite: false })); disc.rotation.x = -Math.PI / 2; disc.position.set(x, 0.25, z); g.add(disc);
-  var bomb = new THREE.Group(); mesh(CylG(0.9, 0.9, 4.2, 14), mat('#3d4a2a'), 0, 0, 0, bomb); mesh(SphG(0.9, 14, 10), mat('#3d4a2a'), 0, -2.1, 0, bomb);
-  for (var i = 0; i < 4; i++) { var f = rbox(0.1, 1.2, 1.2, 0.02, mat('#2b2d35'), 0, 2.2, 0, bomb); f.rotation.y = i * Math.PI / 2; f.position.x = Math.cos(i * Math.PI / 2) * 0.6; f.position.z = Math.sin(i * Math.PI / 2) * 0.6; }
-  var lb = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.5), new THREE.MeshBasicMaterial({ map: textTex(['☢ ГЕГИЧ'], '#ffd23f', '#111', 256, 80, 44), side: THREE.DoubleSide })); lb.position.set(0, 0.6, 0.92); bomb.add(lb);
-  bomb.position.set(x, 170, z); g.add(bomb);
-  R.nukes.push({ x: x, z: z, t: 0, own: own, g: g, ring: ring, disc: disc, bomb: bomb, boom: false, beep: 0 });
-  var d = Math.hypot(R.me.x - x, R.me.z - z);
-  R.toast(d < 70 ? 'ЯДЕРКА! БЕГИ ИЗ КРУГА' : 'ЯДЕРКА ЧЕРЕЗ 4 С', '#D9261C', 'b'); hap('heavy');
-}
-export function raceNukes(R, dt) {
-  var me = R.me;
-  R.nukes.slice().forEach(function (N) {
-    N.t += dt;
-    if (!N.boom) {
-      var f = Math.min(1, N.t / 4); N.bomb.position.y = 170 * (1 - f * f) + 2; N.bomb.rotation.y += dt * 2;
-      N.ring.material.opacity = 0.5 + Math.sin(N.t * 14) * 0.4; N.disc.material.opacity = 0.1 + f * 0.15;
-      if (Math.random() < 0.8) R.fx.emit('smoke', N.x, N.bomb.position.y + 3, N.z, '#ddd', 1, 0.5, 1.2, 0.5);
-      N.beep -= dt; if (N.beep <= 0) { N.beep = Math.max(0.12, 0.5 - N.t * 0.1); if (Snd.ok()) Snd.tone('square', 880, Snd.ctx.currentTime, 0.08, 0.05); }
-      if (N.t >= 4) raceNukeBoom(R, N);
-      return;
-    }
-    var k = N.t - 4, gy = N.gy || 0;
-    if (k < 9 && Math.random() < 0.6) R.fx.gpu.burst('fire', N.x + rnd(-26, 26), gy + 0.6, N.z + rnd(-26, 26), '#ffffff', 1, 1, 1.3, 1.6, 0, 0, { size: 2.2 });
-    if (k < 16 && Math.random() < 0.15) R.fx.gpu.burst('dark', N.x + rnd(-22, 22), gy + 1.5, N.z + rnd(-22, 22), '#3a3431', 1, 1, 4.5, 2.5, 0, 0, { size: 3 });
-    if (k > 40) { R.scene.remove(N.g); R.nukes.splice(R.nukes.indexOf(N), 1); }
-  });
-}
-function raceNukeBoom(R, N) {
-  N.boom = true; N.g.remove(N.bomb); N.g.remove(N.ring); N.g.remove(N.disc); if (Math.hypot(R.me.x - N.x, R.me.z - N.z) < 220) postPunch(1);
-  var x = N.x, z = N.z, me = R.me, gy = rwBaseY(x, z), F = R.fx, G = F.gpu; N.gy = gy;
-  N.fxB = R.nukeFx.boom(x, gy, z);
-  // пыльная стена: кольцо больших клубов несётся от центра и оседает
-  for (var di = 0, dn = F.n(64); di < dn; di++) { var da = di / dn * 6.283 + Math.random() * 0.15, ds = 34 + Math.random() * 28, dr = 8 + Math.random() * 10; G.one('dust', x + Math.cos(da) * dr, gy + 1.5 + Math.random() * 4, z + Math.sin(da) * dr, Math.cos(da) * ds, 1.5 + Math.random() * 4, Math.sin(da) * ds, 5.5 + Math.random() * 3, '#7b7066', 9 + Math.random() * 7, 0.85); }
-  G.burst('spark', x, gy + 4, z, '#ffd27a', F.n(90), 32, 2.4, 14);
-  G.burst('ember', x, gy + 10, z, '#ff8a2a', F.n(70), 9, 6.5, 9, 0, 0, { spread: 18 });
-  G.debris(x, gy + 1, z, '#3b3a38', F.n(42), 26, 15, 0.32, 0, 0, 8);
-  G.one('flash', x, gy + 14, z, 0, 0, 0, 0.55, '#fff3d0', 110);
-  var dm = Math.hypot(me.x - x, me.z - z); R.flashN = clamp(0.85 - dm / 600, 0.2, 0.75);
-  R.shake = Math.max(R.shake, clamp(1.8 - dm / 250, 0.3, 1.8)); hap('heavy');
-  // земля гудит несколько секунд, ударная волна доходит до камеры позже (120 м/с), общий план с грибом
-  var nk = clamp(1 - dm / 400, 0.15, 1); R.shk.rumble(0.28 * nk, 3.4, { f: 6, rot: 0.028 * nk, att: 0.2 }); R.shk.kick(me.x - x, 0.35, me.z - z, 0.55 * nk, { f: 2.6, d: 3.5, rp: 0.045 * nk, delay: dm / 120, dur: 1.6 });
-  R.cine.nuke(x, z, me);
-  if (Snd.ok()) { RA.boom(3); setTimeout(function () { RA.boom(2); }, 250); setTimeout(function () { RA.boom(1.5); }, 600); }
-  for (var i = 0; i < 60; i++) R.fx.emit(i % 2 ? 'fire' : 'dark', x + rnd(-15, 15), rnd(1, 12), z + rnd(-15, 15), '#ff7a1a', 2, 14, 2.5, 6);
-  R.props.forEach(function (P) { if (P.st) return; var dx = P.x - x, dz = P.z - z, d = Math.hypot(dx, dz); if (d > 65) return; var D = R.propK[P.k].D; R.knock(P, D, { x: x, z: z, vx: dx / (d || 1) * 30, vz: dz / (d || 1) * 30 }, 30, false); });
-  R.traffic.forEach(function (T) { if (!T.stolen && Math.hypot(T.x - x, T.z - z) < 65) R.trafficHit(T, 999); });
-  R.npcs.forEach(function (n) { if ((n.st === 'walk' || n.st === 'flee' || n.st === 'down' || n.st === 'stand' || n.st === 'up') && Math.hypot(n.x - x, n.z - z) < 75) { var dx = n.x - x, dz = n.z - z, d = Math.hypot(dx, dz) || 1; raceNpcHit(R, n, dx / d * 18, dz / d * 18, false); n.vy = 12; } });
-  R.sh.forEach(function (s) { if (s.st !== 'down' && Math.hypot(s.x - x, s.z - z) < 65) { s.st = 'down'; s.fall = 12; s.fly = 1; s.vy = 12; s.vx = (s.x - x) * 0.3; s.vz = (s.z - z) * 0.3; } });
-  R.locals().forEach(function (c) {
-    var dx = c.x - x, dz = c.z - z, d = Math.hypot(dx, dz); if (d > 60) return;
-    var k = 1 - d / 60, nx = dx / (d || 1), nz = dz / (d || 1);
-    if (c.foot) raceFootHurt(R, c, 40 + 80 * k, 'nuke');
-    else { c.vx += nx * 30 * k; c.vz += nz * 30 * k; c.air = true; c.airT = 0; c.vy = 6 + 10 * k; R.damage(c, 25 + 70 * k, 'nuke'); }
-  });
-  if (N.own) { R.stat('nuke', 1); }
-}
-
-/* ---------- ульты / способности v4 ---------- */
-function race3Ability(R, car, d) {
-  var cdk = (car.local ? 'me' : 'bot') + d.id;
-  if (car.emp > 0) { if (car.local) R.toast('ЭМИ! СПОСОБНОСТИ НЕ РАБОТАЮТ', '#aab0bc'); return; }
-  if ((R.cd[cdk] || 0) > 0) { if (car.local) R.toast(d.name + ': ещё ' + Math.ceil(R.cd[cdk]) + ' с', '#aab0bc'); return; }
-  var fx = -Math.sin(car.a), fz = -Math.cos(car.a);
-  if (d.id === 'smoke') { R.cd[cdk] = d.cd; var h = { k: 'smoke', x: car.x - fx * 5, z: car.z - fz * 5 }; h.o = car.id; R.addHaz(h, car.local); if (car.local && !R.solo) netSend({ t: 'rhz', h: h }); if (car.local) R.toast('ДЫМОВАЯ ЗАВЕСА! 💨', '#d6d9e0'); Snd.whoosh(); }
-  else if (d.id === 'taser') {
-    var g = R.geg; if (!g) return; var dd = Math.hypot(g.x - car.x, g.z - car.z);
-    if (dd > 48 || !rwLOS(car.x, car.y + 1.5, car.z, g.x, g.y + 1, g.z)) { if (car.local) R.toast('ТАЗЕР НЕ ДОСТАЁТ (48 м И ВИДИМОСТЬ)', '#aab0bc'); R.cd[cdk] = 2; return; }
-    R.cd[cdk] = d.cd; raceZap(R, car, g);
-    if (g.remote) netSend({ t: 'rtaz', to: g.id, f: car.id }); else { g.stall = 2.5; g.emp = Math.max(g.emp || 0, 4); if (g.local) R.toast('ТАЗЕР! МОТОР ЗАГЛОХ', '#D9261C', 'b'); }
-    if (car.local) { R.toast('ТАЗЕР! ЖИГА ЗАГЛОХЛА ⚡', '#7bdff2'); R.stat('spike', 1); }
-    if (!R.solo && (car.local || (car.bot && car.nbot))) netSend({ t: 'rzap', a: car.id });
-  }
-}
-function raceZap(R, a, b) {
-  var pts = [], n = 10; for (var i = 0; i <= n; i++) { var f = i / n; pts.push(new THREE.Vector3(a.x + (b.x - a.x) * f + (i && i < n ? rnd(-0.8, 0.8) : 0), a.y + 1.5 + (b.y - a.y) * f + (i && i < n ? rnd(-0.8, 0.8) : 0), a.z + (b.z - a.z) * f + (i && i < n ? rnd(-0.8, 0.8) : 0))); }
-  var l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: '#7bdff2', transparent: true })); R.scene.add(l);
-  R.fx.emit('spark', b.x, b.y + 1, b.z, '#5cc8ff', 30, 6, 0.6, 2); RA.radio(1);
-  var t = 0, iv = setInterval(function () { t++; l.material.opacity = 1 - t / 6; if (t >= 6) { clearInterval(iv); R.scene.remove(l); } }, 60);
-}
-function raceUlt4(R, u) {
-  var me = R.me;
-  if (u.id === 'fly') { if (me.foot) { R.toast('ДЛЯ ПОЛЁТА СЯДЬ В МАШИНУ', '#aab0bc'); return false; } me.fly = 9; me.air = false; R.toast(R.role === 'gegich' ? 'ЖИГА ВЗЛЕТАЕТ! 🛸' : 'ПАТРУЛЬКА В НЕБЕ! 🚀', '#7bdff2'); Snd.whoosh(); }
-  else if (u.id === 'nuke') {
-    var t = R.role === 'gegich' ? R.copNear(me.x, me.z) : R.geg, x, z;
-    if (t && t !== me) { x = t.x + t.vx * 1.5; z = t.z + t.vz * 1.5; } else { x = me.x - Math.sin(me.a) * 90; z = me.z - Math.cos(me.a) * 90; }
-    x = clamp(x, -RW.LIMX + 10, RW.LIMX - 10); z = clamp(z, -RW.LIMZ + 10, RW.LIMZ - 10);
-    raceNuke(R, x, z, true); if (!R.solo) netSend({ t: 'rnuke', x: Math.round(x), z: Math.round(z) }); if (R.city) cityOffense(R, 'nuke');
-  }
-  else if (u.id === 'fakes') { R.toast('ТРИ ДВОЙНИКА ЖИГИ НА РАДАРАХ ПОЛИЦИИ! 👥', '#c8b6ff'); if (!R.solo) netSend({ t: 'rfake', x: Math.round(me.x), z: Math.round(me.z) }); else R.cops.forEach(function (c) { if (c.bot) { c.ai.last = [me.x + rnd(-150, 150), me.z + rnd(-150, 150)]; R.botReveal = 0; } }); }
-  else if (u.id === 'cloud') { raceCloud(R, me.x, me.z); if (!R.solo) netSend({ t: 'rcloud', x: Math.round(me.x), z: Math.round(me.z) }); R.toast('ОБЛАКО ВАСИ! МЕНТЫ ПОПЛЫЛИ 🍄', '#c77dff'); }
-  else if (u.id === 'heli') { R.heliT = 12; R.reveal = 12; if (!R.solo) netSend({ t: 'rheli' }); else if (R.geg && R.geg.bot) R.geg.heliSlow = 12; R.toast('ВЕРТОЛЁТ ДПС! ЖИГА ТЕПЕРЬ ЕДЕТ МЕДЛЕННЕЕ 🚁', '#7bdff2'); }
-  else if (u.id === 'jam') {
-    var g = R.geg, d = g ? Math.hypot(g.x - me.x, g.z - me.z) : 999; raceWave(R, me.x, me.z, '#5cc8ff');
-    if (d < 130) { if (g.remote) netSend({ t: 'rjam', to: g.id }); else { g.stall = 3.5; g.emp = 9; } R.toast('ГЛУШИЛКА! У ЖИГИ ВСЁ ЗАГЛОХЛО ⚡', '#7bdff2'); }
-    else R.toast('ГЛУШИЛКА ВПУСТУЮ - ЖИГА ДАЛЬШЕ 130 м', '#aab0bc');
-  }
-  return true;
-}
-function raceWave(R, x, z, col) {
-  var m = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 48), new THREE.MeshBasicMaterial({ color: col, transparent: true, depthWrite: false, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; m.position.set(x, 1, z); R.scene.add(m);
-  var t = 0, iv = setInterval(function () { t += 0.05; m.scale.setScalar(1 + t * 160); m.material.opacity = 1 - t; if (t >= 1) { clearInterval(iv); R.scene.remove(m); } }, 50);
-}
-function raceCloud(R, x, z) {
-  var g = new THREE.Group(); g.position.set(x, 0, z); R.scene.add(g);
-  for (var i = 0; i < 14; i++) { var c = glow(i % 2 ? '#c77dff' : '#ff4fd8', 14 + Math.random() * 8, g, 0.45, null, true); c.material.blending = THREE.NormalBlending; c.position.set(rnd(-16, 16), 2 + Math.random() * 6, rnd(-16, 16)); }
-  R.clouds.push({ x: x, z: z, t: 12, g: g });
-}
-
 /* ---------- зоны: мойка, дискотека, дроп ---------- */
 export function raceZones(R, dt) {
   var me = R.me, t = R.t, sp = Math.hypot(me.vx, me.vz);
@@ -3234,200 +769,6 @@ export function race3Net(R, m) {
   if (m.t === 'rcloud') { raceCloud(R, m.x, m.z); return true; }
   if (m.t === 'rfake') { if (me.role === 'guard') { for (var i = 0; i < 3; i++) { var a2 = Math.random() * 6.28; R.fakes.push({ x: m.x, z: m.z, vx: Math.cos(a2) * 22, vz: Math.sin(a2) * 22, t: 12 }); } R.toast('👥 НА РАДАРЕ ЧЕТЫРЕ ЖИГИ! КАКАЯ НАСТОЯЩАЯ?', '#c8b6ff'); } return true; }
   return false;
-}
-var BQ_VALYA = { sx: 'f', top: 0x8a5a3a, bot: 0x3d4250, shoe: 0x1b1b1e, hair: 0xd0d0d0, skin: 0.08, style: 2, flags: 0 };
-export function bqBusy(R) { var S = R.bq; return !!(S && (S.ph === 'offer' || S.ph === 'carry')); }
-export function bqCands() { // места на набережных - один раз на карту (растр воды без разведённых мостов)
-  if (RW.bqC) return RW.bqC;
-  if (!RW.spb) return (RW.bqC = []);
-  RW.bqC = grannySpots(cityNet(), { onRoad: function (x, z) { return spbOnRoad(RW, x, z); }, inWater: function (x, z) { return spbInWater(RW, x, z); }, inBld: function (x, z) { return spbRoofH(RW, x, z) > 3; } }, RW.spb.R - 90, BQ.spacing);
-  return RW.bqC;
-}
-function bqSidewalk(x, z) { // тротуар у точки заказа (она на краю полосы): Валя - на 0,8 м за бордюром, лицом к дороге
-  for (var s = 0.5; s <= 9; s += 0.5) for (var k = 0; k < 12; k++) {
-    var a = k / 12 * Math.PI * 2, dx = Math.cos(a), dz = Math.sin(a), qx = x + dx * s, qz = z + dz * s;
-    if (spbOnRoad(RW, qx, qz) || rwInWater(qx, qz) || rwInBuilding(qx, qz, 1)) continue;
-    var px = qx + dx * 0.8, pz = qz + dz * 0.8; if (spbOnRoad(RW, px, pz) || rwInWater(px, pz) || rwInBuilding(px, pz, 1)) { px = qx; pz = qz; }
-    return [px, pz, Math.atan2(dx, dz)];
-  }
-  return [x, z, 0];
-}
-export function questBeam(R, col) { // столб света над точкой (как маяк заказа): материал - как у маяка, шейдер уже собран
-  var bm = null; R.beacon.traverse(function (o) { if (!bm && o.isMesh && o.material && o.material.map && o.material.blending === THREE.AdditiveBlending) bm = o.material; });
-  var b = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 34, 16, 1, true), new THREE.MeshBasicMaterial({ map: bm && bm.map, color: col, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
-  b.visible = false; b.userData.dyn = true; R.scene.add(b); return b;
-}
-function bqStallMesh(R) { // столик: клеёнка, эмалированный таз с горкой корюшки, рыбки на газете, ведро; картонка «КОРЮШКА» - на краю столика
-  if (R.bqStall) return R.bqStall;
-  var mb = new MB(), Tb = vmt('#d9dccf', 0.6, 0.05), Lg = vmt('#3a3d44', 0.45, 0.6), Bs = vmt('#2f67b5', 0.3, 0.1), Bi = vmt('#e9ecef', 0.3, 0.05), Fs = vmt('#c3ccd0', 0.28, 0.7), Fb = vmt('#7d958e', 0.35, 0.5), Np = vmt('#e6dfcb', 0.9, 0), Bk = vmt('#9aa1a6', 0.35, 0.75), f;
-  vbox(mb, Tb, 0, 0, 0.76, -0.7, 1.0, 0.035, 0.6, 0.008);
-  for (var i = -1; i <= 1; i += 2) for (var j = -1; j <= 1; j += 2) vcyl(mb, Lg, 0, vT(i * 0.44, 0.38, -0.7 + j * 0.25), 0.014, 0.014, 0.76, 6);
-  vcyl(mb, Bs, 0, vT(-0.2, 0.855, -0.7), 0.29, 0.2, 0.15, 20, true);
-  vcyl(mb, Bi, 0, vT(-0.2, 0.855, -0.7), 0.285, 0.195, 0.148, 20, true, 0, 0, true);
-  vcyl(mb, Bi, 0, vT(-0.2, 0.785, -0.7), 0.195, 0.195, 0.006, 20);
-  vtor(mb, Bi, 0, vT(-0.2, 0.93, -0.7, Math.PI / 2, 0, 0), 0.29, 0.012, 0, 6, 24);
-  vsph(mb, Fs, 0, vT(-0.2, 0.86, -0.7, 0, 0, 0, 1, 0.38, 1), 0.25, 16, 8, 0, Math.PI / 2);
-  for (f = 0; f < 7; f++) { var an = f * 2.4, rr = 0.05 + (f % 3) * 0.06; vsph(mb, f % 2 ? Fb : Fs, 0, vT(-0.2 + Math.cos(an) * rr, 0.95 - rr * 0.3, -0.7 + Math.sin(an) * rr, 0, an, 0.1, 0.085, 0.02, 0.028), 1, 8, 5); }
-  vbox(mb, Np, 0, 0.24, 0.781, -0.72, 0.4, 0.005, 0.3, 0);
-  for (f = 0; f < 5; f++) vsph(mb, f === 2 ? Fb : Fs, 0, vT(0.24, 0.797, -0.82 + f * 0.05, 0, 0.12 * (f - 2), 0, 0.09, 0.016, 0.024), 1, 8, 5);
-  vcyl(mb, Bk, 0, vT(0.74, 0.17, -0.38), 0.15, 0.12, 0.34, 14, true); vcyl(mb, Bk, 0, vT(0.74, 0.17, -0.38), 0.146, 0.116, 0.338, 14, true, 0, 0, true);
-  vcyl(mb, Bk, 0, vT(0.74, 0.005, -0.38), 0.12, 0.12, 0.01, 14); vtor(mb, Lg, 0, vT(0.74, 0.34, -0.38, 0, 0, 0), 0.15, 0.006, Math.PI, 4, 12);
-  var body = new THREE.Mesh(mb.build(), carM().body); body.castShadow = !!QL.Q.p.detailShadows; body.receiveShadow = true;
-  var tex = canvasTex(512, 224, function (c, W, H) {
-    c.fillStyle = '#a8814f'; c.fillRect(0, 0, W, H); c.fillStyle = 'rgba(70,45,20,0.18)'; for (var q = 0; q < W; q += 14) c.fillRect(q, 0, 5, H); // картон
-    c.strokeStyle = 'rgba(230,225,200,0.55)'; c.lineWidth = 16; c.beginPath(); c.moveTo(-10, 30); c.lineTo(80, -10); c.moveTo(W - 80, -10); c.lineTo(W + 10, 30); c.stroke(); // скотч по углам
-    c.fillStyle = '#1d140b'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.save(); c.translate(W / 2, 94); c.rotate(-0.035); c.font = '700 104px Caveat, cursive'; c.fillText('КОРЮШКА', 0, 0); c.restore();
-    c.font = '700 44px Caveat, cursive'; c.fillText('свежая! пахнет огурцом', W / 2, 182);
-  });
-  var sg = new THREE.Mesh(new THREE.PlaneGeometry(0.84, 0.37), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
-  sg.position.set(0, 0.515, -1.025); sg.rotation.set(0, Math.PI, 0); // чуть ниже края столешницы - видна щель, тень от угла не съедает надпись
-  var g = new THREE.Group(); g.add(body); g.add(sg); g.visible = false; g.name = 'babushka'; [g, body, sg].forEach(function (o) { o.userData.dyn = true; });
-  R.scene.add(g); return (R.bqStall = g);
-}
-function bqStallAt(R, G) { var M = bqStallMesh(R); M.position.set(G.x, G.y, G.z); M.rotation.set(0, G.a, 0); M.visible = true; }
-function bqBeamAt(R, p) { if (!R.bqBeam) R.bqBeam = questBeam(R, '#3aa8ff'); R.bqBeam.position.set(p.x, p.y + 17, p.z); R.bqBeam.visible = true; }
-function bqHide(R) { if (R.bqStall) R.bqStall.visible = false; if (R.bqBeam) R.bqBeam.visible = false; }
-function bqInView(R, p) { // видно ли место (чтобы бабушка не пропадала на глазах)
-  if (!p || Math.hypot(p.x - R.cam.position.x, p.z - R.cam.position.z) > 90) return false;
-  BQV.set(p.x, p.y + 1, p.z).project(R.cam); return BQV.z < 1 && Math.abs(BQV.x) < 1.15 && Math.abs(BQV.y) < 1.15;
-}
-function bqStart(R) { R.bq = { ph: 'idle', next: BQ.first, n: 0, got: 0, fresh: 0, money: 0, t: 0, g: null, s: null }; R.bqRes = null; }
-function bqStop(R) { bqHide(R); R.bq = null; }
-function bqGone(R, S, txt, clip) { R.toast(txt, '#aab0bc'); if (S.g) pplNpcClip(S.g, clip || 'no'); S.ph = 'gone'; S.t = 0; if (R.bqBeam) R.bqBeam.visible = false; }
-function bqIdle(R, S) { S.g = S.s = null; bqHide(R); S.ph = 'idle'; S.t = 0; S.next = bqNextIn(Math.random); }
-function bqTick(R, dt) {
-  var S = R.bq, me = R.me; if (!S || R.ended || !R.city) return;
-  var rdt = R.rdt || dt, calm = R.city.W.state === 'calm';
-  if (S.g) pplNpcAnim(S.g, rdt, 0); if (S.s) pplNpcAnim(S.s, rdt, 0);
-  if (S.ph === 'idle') {
-    if (R.frozen || me.foot || !calm || (R.sr && R.sr.ph !== 'idle') || R.onb || R.mode !== 'city') return;
-    if ((S.next -= dt) > 0 && !R.bqForce) return;
-    var C = bqCands(), hx = me.vx || -Math.sin(me.a), hz = me.vz || -Math.cos(me.a), i = pickGranny(C, me.x, me.z, hx, hz, Math.random);
-    if (i < 0) { S.next = 10; return; }
-    var c = C[i]; R.bqForce = false;
-    S.g = { x: c.x, z: c.z, y: rwBaseY(c.x, c.z), a: Math.atan2(c.dx, c.dz), dx: c.dx, dz: c.dz, v: c.v }; pplNpcClip(S.g, 'talk');
-    S.s = null; S.ph = 'offer'; S.t = 0; S.gst = raceStreetAt(c.x, c.z);
-    bqStallAt(R, S.g); bqBeamAt(R, S.g);
-    R.toast('БАБУШКА С КОРЮШКОЙ', '#4fd2ff', 'b'); R.toast(GRANNY.n + ': «' + bqLine('call') + '»', '#bfefff');
-    R.toast('подъедь к ней и притормози' + (S.gst ? ' · ' + shortStreet(S.gst) : ''), '#bfefff'); RA.ping && RA.ping();
-    return;
-  }
-  S.t += rdt;
-  if (S.ph === 'offer') {
-    var G = S.g, d = Math.hypot(me.x - G.x, me.z - G.z), sp = Math.hypot(me.vx || 0, me.vz || 0);
-    pplNpcClip(G, d < 45 ? 'talk' : 'idle'); if (R.bqBeam) R.bqBeam.visible = d > 25; // вблизи столб не нужен (и красит бабушку)
-    if (!calm) { bqGone(R, S, GRANNY.n + ': «' + bqLine('cops') + '»', 'scared'); return; }
-    if (S.t > BQ.offerT) { bqGone(R, S, bqLine('gone'), 'no'); return; }
-    if (d < BQ.rudeR && sp > BQ.rudeV && !me.foot) { bqGone(R, S, GRANNY.n + ': «' + bqLine('rude') + '»', 'scared'); cityOffense(R, 'ped'); hap('heavy'); R.fx.emit('spark', G.x - G.dx * 0.7, G.y + 0.9, G.z - G.dz * 0.7, '#c3ccd0', 18, 4, 0.7, 2); return; } // корюшка - по всей набережной
-    if (d < BQ.acceptR && sp < BQ.acceptV && !me.air && Math.abs(me.y - G.y) < 2.5) bqAccept(R, S);
-    return;
-  }
-  if (S.ph === 'gone') { if (S.t > 2.5 && (!bqInView(R, S.g) || S.t > 14)) bqIdle(R, S); return; }
-  if (S.ph === 'carry') {
-    var Sv = S.s, left = S.T - (R.t - S.t0), N = cityNet();
-    if (S.g && S.t > 3 && Math.hypot(me.x - S.g.x, me.z - S.g.z) > BQ.hideD && !bqInView(R, S.g)) { S.g = null; if (R.bqStall) R.bqStall.visible = false; }
-    if (left < BQ.warn && left > 0 && !S.warned) { S.warned = 1; R.toast(bqLine('warn'), '#ffd27a'); }
-    if (left < 0 && !S.stale) { S.stale = 1; R.toast(bqLine('stale'), '#ff8a6a'); }
-    if (S.smellT > 0 && (S.smellT -= rdt) <= 0 && left > 10) R.toast(bqLine('smell'), '#c77dff');
-    if ((S.fieldT -= rdt) <= 0) { S.fieldT = 4; N.field(Sv.v, S.Ff, 4000); } // мосты разводят - путь на миникарте пересчитать
-    if ((S.pathT -= rdt) <= 0) { S.pathT = 0.5; S.path = srPath(N, S.Ff, me.x, me.z, S.path); }
-    var dS = Math.hypot(me.x - Sv.x, me.z - Sv.z); if (R.bqBeam) R.bqBeam.visible = dS > 25;
-    if (dS < BQ.finR && Math.abs(me.y - Sv.y) < 2.5 && !me.air) bqDeliver(R, S, left);
-    return;
-  }
-  if (S.ph === 'done') { if (S.t > BQ.doneT && (!bqInView(R, S.s) || S.t > 12)) bqIdle(R, S); }
-}
-function bqAccept(R, S) {
-  var N = cityNet(), G = S.g, cur = R.pkSpot(), vg = N.nearest(G.x, G.z, N.okMain, 120);
-  var F = S.Ff || (S.Ff = new Float32Array(N.N)), L = vg < 0 ? [] : sisterOrder(RW.spots, G.x, G.z, Math.random, rwInWater, function (i) { var q = RW.spots[i]; return Math.hypot(q[0] - cur[0], q[1] - cur[1]) < 80; });
-  for (var k = 0; k < L.length && k < 8; k++) {
-    var q = RW.spots[L[k]], v = N.nearest(q[0], q[1], N.okMain, 60); if (v < 0) continue;
-    N.field(v, F, 4000); if (!isFinite(F[vg])) continue;
-    var P = bqSidewalk(q[0], q[1]), st = raceStreetAt(P[0], P[1]);
-    S.s = { x: P[0], z: P[1], y: rwBaseY(P[0], P[1]), a: P[2], v: v }; pplNpcClip(S.s, 'look');
-    S.road = F[vg] + Math.hypot(G.x - N.x[vg], G.z - N.z[vg]) + Math.hypot(q[0] - N.x[v], q[1] - N.z[v]);
-    S.T = bqTime(S.road); S.t0 = R.t; S.dents = 0; S.dentT = -9; S.warned = S.stale = 0; S.smellT = 14 + Math.random() * 18;
-    S.ph = 'carry'; S.t = 0; S.n++; S.fieldT = 4; S.pathT = 0; S.addr = st ? shortStreet(st) : 'к Вале';
-    pplNpcClip(G, 'cheer'); bqBeamAt(R, S.s);
-    R.toast('КОРЮШКА В БАГАЖНИКЕ', '#4fd2ff', 'b'); R.toast(GRANNY.n + ': «' + bqLine('ask') + '»', '#bfefff');
-    R.toast('сестра ' + GRANNY.s + (st ? ', ' + S.addr : '') + ' · срок ' + (S.T / 60 | 0) + ':' + ('0' + S.T % 60).slice(-2), '#bfefff'); Snd.whoosh(); hap('light');
-    return;
-  }
-  bqGone(R, S, GRANNY.n + ': «Ой, Валька на даче... в другой раз»', 'no');
-}
-function bqDeliver(R, S, left) {
-  var me = R.me, pay = bqPay(S.road, left, S.dents), fresh = left >= 0;
-  R.earn = (R.earn || 0) + pay; S.got++; S.money += pay; if (fresh) S.fresh++; coopEv(R, 'bq', pay);
-  R.bqRes = { n: S.got, fresh: S.fresh, money: S.money };
-  if (fresh) { me.hp = Math.min(100, me.hp + BQ.pies); if (!me.foot && me.hp > 70) carRepair(me); playEvent(R, 'koryushka'); }
-  R.toast((fresh ? 'ВАЛЯ ДОВОЛЬНА' : 'КОРЮШКА ПОДВЯЛА') + ' · +' + PROFILE.rub(pay), fresh ? '#12A150' : '#ffd27a', 'b');
-  R.toast(GRANNY.s + ': «' + bqLine(fresh ? 'fresh' : 'late') + '»', '#bfefff');
-  if (fresh) R.toast('пирожки с капустой · ремонт +' + BQ.pies, '#bfefff');
-  Snd.coin(); hap('medium'); R.fx.emit('spark', S.s.x, S.s.y + 1.2, S.s.z, '#4fd2ff', 30, 5, 0.9, 4);
-  pplNpcClip(S.s, 'cheer'); S.ph = 'done'; S.t = 0; if (R.bqBeam) R.bqBeam.visible = false;
-}
-export function bqPeople(R, C) { // бабушка и Валя - в общей толпе (первыми, чтобы им хватило места)
-  var S = R.bq; if (!S) return;
-  if (S.g) C.add({ x: S.g.x, y: S.g.y, z: S.g.z, yaw: S.g.a, look: BQ_ZINA, clip: S.g.clip, t: S.g.at, clip2: S.g.clip2, t2: S.g.t2, w2: S.g.w2 });
-  if (S.s) C.add({ x: S.s.x, y: S.s.y, z: S.s.z, yaw: S.s.a, look: BQ_VALYA, clip: S.s.clip, t: S.s.at, clip2: S.s.clip2, t2: S.s.t2, w2: S.s.w2 });
-}
-/* перекраска своей машины: основная краска - вершины с признаком pbr.z = 1 (мойка в «Свободном городе», позже - гараж) */
-export function carRepaint(M, hex) {
-  if (!M || !M.bodyMesh) return; var g = M.bodyMesh.geometry, col = g.attributes.color, pb = g.attributes.pbr; if (!col || !pb) return;
-  var c = new THREE.Color(hex); for (var i = 0; i < pb.count; i++) if (pb.getZ(i) > 0.75) col.setXYZ(i, c.r, c.g, c.b);
-  col.needsUpdate = true; M.paint = hex;
-}
-
-/* загрузка: мир гонки строим по шагам, чтобы было видно прогресс */
-/* 11 (оптимизация): шейдеры, заказанные на загрузке (precompile), видеокарта собирает в фоне, а three проверяет их только при первом
-   кадре с ними - раньше это и был фриз на секунды при нажатии ИГРАТЬ. Здесь, ещё на экране загрузки, ждём готовности каждой программы
-   (KHR_parallel_shader_compile - без блокировки) и сразу делаем её «первое использование» (проверка, адреса uniform) - по нескольку за раз,
-   чтобы экран загрузки не замирал. Дольше 20 с не ждём. */
-function gpuSceneTex(sc) {
-  var set = new Set(), add = function (v) { if (v && v.isTexture && !v.isRenderTargetTexture && v.image && (v.image.width || (v.image.data && v.image.data.length) || v.image.length)) set.add(v); };
-  sc.traverse(function (o) {
-    var ms = o.material; if (!ms) return; ms = Array.isArray(ms) ? ms : [ms];
-    for (var i = 0; i < ms.length; i++) { var m = ms[i]; for (var k in m) { var v = m[k]; if (v && v.isTexture) add(v); } if (m.uniforms) for (var u in m.uniforms) { var uu = m.uniforms[u]; if (uu && uu.value && uu.value.isTexture) add(uu.value); } }
-  });
-  return Array.from(set);
-}
-function gpuSettle(cb) {
-  var t0 = performance.now(), done = false, texQ = null;
-  function fin() { if (!done) { done = true; cb(); } }
-  // небо золотого часа: панорама -> куб для фона (раньше - в первом кадре игры, на телефоне ~0,3 с и больше)
-  try { if (HDRI.skyGold && RACE.cam) { var bs = new THREE.Scene(), brt = new THREE.WebGLRenderTarget(4, 4); bs.background = skyCube(HDRI.skyGold); renderer.setRenderTarget(brt); renderer.render(bs, RACE.cam); renderer.setRenderTarget(null); brt.dispose(); } } catch (e) { /* в игре соберётся сам */ } // и программа фона
-  (function poll() {
-    try {
-      // текстуры мира - в видеокарту заранее (three грузит их при первом кадре, где они видны: фриз на старте); по 30 мс за шаг
-      if (!texQ) texQ = RACE.scene ? gpuSceneTex(RACE.scene) : [];
-      var tt = performance.now();
-      while (texQ.length && performance.now() - tt < 30) renderer.initTexture(texQ.pop());
-      if (texQ.length) { setTimeout(poll, 16); return; }
-      var P = renderer.info.programs || [], all = true, t1 = performance.now();
-      for (var i = 0; i < P.length; i++) {
-        var pr = P[i]; if (pr.__warm) continue;
-        if (!pr.isReady || pr.isReady() || performance.now() - t0 > 20000) { if (pr.getUniforms && renderer.getContext().getProgramParameter(pr.program, 0x8B82)) { pr.getUniforms(); pr.getAttributes(); } pr.__warm = 1; /* не собралась - не трогаем (её никто не рисует, а проверка пишет ошибку) */ if (performance.now() - t1 > 40) { all = false; break; } }
-        else all = false;
-      }
-      if (all) { warmFrame(); fin(); return; }
-    } catch (e) { fin(); return; }
-    setTimeout(poll, 16);
-  })();
-  // один невидимый кадр с места старта (под экраном загрузки): геометрия в видеокарту, шейдеры теней - не в первом кадре игры
-  function warmFrame() {
-    try {
-      var c = RACE.cam, sp = RW.spawnG; if (!c || !sp || !RACE.scene) return;
-      var a = sp[2] || 0; c.position.set(sp[0] + Math.sin(a) * 6, 3, sp[1] + Math.cos(a) * 6); c.lookAt(sp[0], 1.5, sp[1]); c.updateMatrixWorld();
-      if (RACE.pcull) propCull(RACE, c);
-      if (RACE.sun) sunAt(RACE.sun, sp[0], 0, sp[1]);
-      // техника (танк, вертолёт, самолёт) стоит далеко от старта - её геометрия уходила в видеокарту при первом взгляде (танк - ~0,2 с);
-      // ставим их на этот кадр перед камерой (геометрия общая - milGeo), потом убираем
-      var tmp = []; try { ['tank', 'heli', 'plane'].forEach(function (k, i) { var o = milMesh(k); o.root.position.set(sp[0] + (i - 1) * 6, -40, sp[1]); o.root.traverse(function (q) { q.frustumCulled = false; }); RACE.scene.add(o.root); tmp.push(o.root); }); } catch (e) { /* без техники */ }
-      staticCheck(); renderFrame(renderer, RACE.scene, c, 0.016);
-      tmp.forEach(function (r) { RACE.scene.remove(r); });
-    } catch (e) { /* не страшно - соберётся в игре */ }
-  }
 }
 function bootRace() {
   Load.set('city', 'ok'); Load.set('world', 'run');
@@ -3593,89 +934,388 @@ export function carDispose(M) {
   [M.bodyMesh, M.emMesh, M.glassMesh, M.decMesh].forEach(function (ms) { if (ms) ms.geometry.dispose(); });
   [M.mats[0] && M.mats[0].m, M.emM, M.glM].forEach(function (m) { if (m) m.dispose(); });
 }
-/* ---------- этап 5.4: «Пакетное ралли» - контрольные пункты на время, призрак лучшего заезда ----------
-   Маршрут строится по графу улиц через знаковые места (src/play/rally.js), пункты - через ~300 м. Погода - ночь, мосты сведены
-   (рекорды честные). Лучший заезд (время, отсечки, призрак) - localStorage 'gegich_rally'. */
-var RALLY_NET = null, RALLY_ROUTES = {};
-export function rallyRecs() { try { return JSON.parse(localStorage.getItem('gegich_rally') || '{}') || {}; } catch (e) { return {}; } }
-function rallySaveRec(id, rec) { var all = rallyRecs(); all[id] = rec; try { localStorage.setItem('gegich_rally', JSON.stringify(all)); } catch (e) { /* место кончилось - без призрака */ try { rec.ghost = ''; all[id] = rec; localStorage.setItem('gegich_rally', JSON.stringify(all)); } catch (e2) {} } }
-function rallyRoute(id) {
-  if (RALLY_ROUTES[id]) return RALLY_ROUTES[id];
-  var route = ROUTES.filter(function (r) { return r.id === id; })[0] || ROUTES[0];
-  if (!RALLY_NET) RALLY_NET = new RoadNet(RW.gv);
-  var path = RW.spb ? routePath(RALLY_NET, RW.spb.places || [], route) : null;
-  if (!path) return null;
-  return (RALLY_ROUTES[id] = { route: route, path: path, cps: checkpoints(path, route.step) });
-}
-function rallyStart(R) {
-  var RT = rallyRoute(R.rallyId); if (!RT) { R.toast('маршрут не построился', '#ff5a5f'); return; }
-  var me = R.me, P = RT.path, k = Math.min(P.length - 1, 3), best = rallyRecs()[RT.route.id] || null;
-  me.x = P[0][0]; me.z = P[0][1]; me.y = rwBaseY(me.x, me.z); me.a = Math.atan2(-(P[k][0] - P[0][0]), -(P[k][1] - P[0][1])); me.vx = me.vz = 0;
-  var gh = best && best.ghost ? Ghost.unpack(best.ghost) : null, gm = null;
-  if (gh && gh.len) {
-    var GM = garModel(best.car && SHOP_BY[best.car] ? best.car : 'zhiga', STOCK_COS, 'classic');
-    gm = new THREE.Mesh(GM.V.body, new THREE.MeshBasicMaterial({ color: '#8fe3ff', transparent: true, opacity: 0.22, depthWrite: false })); gm.renderOrder = 3; R.scene.add(gm);
-    GM.V.glass && GM.V.glass.dispose(); GM.V.em && GM.V.em.dispose(); GM.V.dec && GM.V.dec.dispose();
-  }
-  R.rally = { RT: RT, run: new RallyRun(RT.route, RT.cps, best), rec: new Ghost(), ghost: gh, gm: gm, t0: -1, best: best, gp: {} };
-  R.toast('РАЛЛИ: ' + RT.route.n.toUpperCase(), '#FFD400', 'b');
-  R.toast(RT.cps.length + ' пунктов · ' + (best ? 'рекорд ' + fmtT(best.t) + ' - догоняй призрака' : 'первый заезд'), '#ffe9b0');
-}
-function rallyStop(R) { var L = R.rally; if (L && L.gm) { R.scene.remove(L.gm); L.gm.geometry.dispose(); L.gm.material.dispose(); } }
-function rallyTick(R, dt) {
-  var L = R.rally, me = R.me; if (!L || R.ended) return;
-  if (R.frozen) return;
-  if (L.t0 < 0) L.t0 = R.t;
-  var t = R.t - L.t0, ev = L.run.tick(t, me.x, me.z);
-  L.rec.rec(t, me.x, me.z, me.a);
-  if (ev) {
-    var dl = ev.delta === null ? '' : ' · ' + fmtD(ev.delta);
-    if (ev.e === 'fin') { L.finT = t; Snd.coin(); R.end('gegich', 'rally', true); }
-    else { R.toast('КП ' + (ev.i + 1) + '/' + L.RT.cps.length + dl, ev.delta === null ? '#FFD400' : (ev.delta < 0 ? '#12A150' : '#D9261C'), 'b'); Snd.coin(); hap('light'); }
-  }
-  if (L.gm) { var p = L.ghost.at(t, L.gp); if (p) { L.gm.visible = !p.end; L.gm.position.set(p.x, rwBaseY(p.x, p.z) + 0.02, p.z); L.gm.rotation.y = p.a; } }
-}
-function rallyResults(R, w, r) {
-  var L = R.rally, fin = r === 'rally' && L && L.finT !== undefined, t = fin ? L.finT : (L ? L.run.t : 0), best = L ? L.best : null, record = fin && (!best || t < best.t - 0.01);
-  var cpN = L ? L.run.splits.length : 0, pay = rallyPay(cpN, fin, record), kmh = Math.round(R.maxSpd * 3.6), id = L ? L.RT.route.id : R.rallyId;
-  if (record) rallySaveRec(id, { t: t, splits: L.run.splits.slice(), ghost: L.rec.pack(), car: R.geg ? R.geg.carId : 'zhiga', date: Date.now() });
-  var res = { role: 'gegich', win: fin, solo: true, mode: 'rally', fin: fin, record: record, pk: 0, tasks: 0, kmh: kmh, st: R.st || {}, reason: r, t: R.t, car: R.geg ? R.geg.carId : 'zhiga', rallyPay: pay.money, rallyXp: pay.xp };
-  var got = PROFILE.applyRace(res); R.lastRes = res;
-  var lines = [['маршрут', L ? L.RT.route.n : '-'], ['время', fin ? fmtT(t) : 'сошёл на ' + fmtT(t)], ['пункты', cpN + ' из ' + (L ? L.RT.cps.length : 0)]];
-  if (best) lines.push(['прошлый рекорд', fmtT(best.t) + (fin ? ' · ' + fmtD(t - best.t) + ' с' : '')]);
-  if (R.geg && R.geg.carId && R.geg.carId !== 'zhiga') lines.push(['машина', (VSPEC[R.geg.carId] || VSPEC.zhiga).name]);
-  lines.push(['макс. скорость', kmh + ' км/ч']);
-  resultsFill({ verdict: record ? 'НОВЫЙ РЕКОРД' : (fin ? 'ФИНИШ · ' + fmtT(t) : 'СОШЁЛ С ДИСТАНЦИИ'), win: fin, who: 'пакетное ралли · ' + (L ? L.RT.route.n.toLowerCase() : ''),
-    sub: record ? fmtT(t) + ' - теперь это твой призрак' : (fin ? (best ? 'рекорд остался ' + fmtT(best.t) : '') : 'без финиша рекорд не считается'),
-    money: got.money, xp: got.xp, lvl: got.lvl, up: got.up, daily: got.daily, season: got.season, lines: lines,
-    players: [{ g: true, nick: 'Ты', note: fin ? fmtT(t) : 'сошёл' }, { g: true, nick: 'Призрак', note: best ? fmtT(best.t) : 'нет' }],
-    caseLine: record ? 'Вася засёк по телефону. Говорит, «быстрее, чем такси»' : (fin ? 'секундомер не врёт: ещё попытка' : 'пакет вернулся в гараж') });
-  $('vsAgain').classList.remove('hidden'); $('vsSwap').classList.add('hidden'); $('vsWait').classList.add('hidden');
-  $('vsAgain').children[0].textContent = 'ЕЩЁ ЗАЕЗД'; $('vsAgain').children[1].textContent = 'тот же маршрут';
-  $('vsOver').classList.remove('hidden'); Game.screen = 'vsover'; document.body.classList.add('results');
-  raceTrack.stop();
-}
-export function rallyOpen() { $('menu').classList.add('hidden'); $('rally').classList.remove('hidden'); rallyRender(ROUTES, rallyRecs(), fmtT, function (id) { $('rally').classList.add('hidden'); raceRally(id); }); }
 
 /* запуск: исполняемый код всех модулей строго в исходном порядке */
 pre_init();
 snd_init();
 state_init();
-BUILDERS = {
-  coin_coin: function () { return buildCoin('coin'); }, coin_gold: function () { return buildCoin('gold'); }, coin_neest: function () { return buildCoin('neest'); },
-  belaz_00: function () { return buildBelaz(false, 0); }, belaz_01: function () { return buildBelaz(false, 1); }, belaz_10: function () { return buildBelaz(true, 0); }, belaz_11: function () { return buildBelaz(true, 1); },
-  bigarch: buildBigArch
-};
-['babka', 'samokat', 'courier', 'kassa', 'icicle', 'barrier', 'arch', 'trap', 'post'].forEach(function (k) { BUILDERS[k] = function () { return addOutline(buildEnemy(k), 0.02); }; });
-['magnet', 'card', 'helmet', 'drone', 'energy', 'sneakers', 'pyshka', 'keys'].forEach(function (k) { BUILDERS['pw_' + k] = function () { return addOutline(buildPickup(k), 0.018); }; });
-['belaz_00', 'belaz_01', 'belaz_10', 'belaz_11', 'coin_coin', 'coin_gold', 'coin_neest'].forEach(function (k) { var b = BUILDERS[k]; BUILDERS[k] = function () { return addOutline(b(), k.indexOf('coin') === 0 ? 0.016 : 0.03); }; });
+runnermodels_init();
 facades_init();
 toon_init();
 sky_init();
 transport_init();
 lobby_init();
 menuEl = $('menu'); overEl = $('over'); hudEl = $('hud'); sndBtn = $('snd'); carBtn = $('carBtn');
+Game = {
+  screen: 'menu', best: 0, cars: 1, g: null, last: 0, demo: { dist: 0, t: 0, run: 0 }, menuCam: 1,
 
+  init: function () {
+    var self = this;
+    try { this.best = parseInt(localStorage.getItem('gegich_best') || '0', 10) || 0; } catch (e) {}
+    try { this.pyshki = parseInt(localStorage.getItem('gegich_pysh') || '0', 10) || 0; } catch (e) { this.pyshki = 0; }
+    try { var c = localStorage.getItem('gegich_cars'); this.cars = c === null ? 1 : (parseInt(c, 10) || 0); } catch (e) {}
+    resize();
+    HEMI = new THREE.HemisphereLight('#a9b4ff', '#5a4048', 0.62 * LIGHT_K); scene.add(HEMI);
+    LIGHT = new THREE.DirectionalLight('#ffd0a0', 1.5 * LIGHT_K); LIGHT.castShadow = true;
+    LIGHT.shadow.mapSize.set(Math.min(2048, QL.Q.p.shadowMap), Math.min(2048, QL.Q.p.shadowMap)); var sc = LIGHT.shadow.camera; sc.left = -18; sc.right = 18; sc.top = 22; sc.bottom = -14; sc.near = 1; sc.far = 80;
+    LIGHT.shadow.bias = -0.0005; LIGHT.shadow.normalBias = 0.02; scene.add(LIGHT); scene.add(LIGHT.target);
+    var rim = new THREE.DirectionalLight('#6fa8ff', 0.45 * LOOK.menuK); rim.position.set(6, 6, -20); scene.add(rim);
+    if (PBR) { scene.environment = bakeEnv(renderer, LOOK.menuEnv); scene.environmentIntensity = 0.7; }
+    buildCity(); initFx();
+    GEG = buildGegich(); scene.add(GEG.root);
+    CAR = addOutline(buildCar(true), 0.025); CAR.visible = false; scene.add(CAR);
+    GUARD = buildGuard(); GUARD.visible = false; scene.add(GUARD);
+    applyTOD(0.3);
+    updCar();
+    buildProps();
+    var warm = prewarm(); camera.position.set(0, 4, 8); camera.lookAt(0, 1, -20);
+    CAR.visible = GUARD.visible = true; CAR.position.set(-3, 0, -10); GUARD.position.set(3, 0, -10);
+    PROPS.bag.visible = PROPS.ice.visible = PROPS.box.visible = PROPS.stars.visible = true; PROPS.bag.position.set(0, 0, -14); PROPS.ice.position.set(2, 0, -14); PROPS.box.position.set(-2, 1, -12); PROPS.stars.position.set(0, 2, -10);
+    for (var tk in PROPS.txt) { PROPS.txt[tk].visible = true; PROPS.txt[tk].position.set(0, 3, -12); }
+    updateCity(0, 0); renderFrame(renderer, scene, camera, 0.016);
+    CAR.visible = GUARD.visible = false; DeathFX.resetGegich();
+    for (var wi = 0; wi < warm.length; wi++) freeMesh(warm[wi]);
+    GEG.root.rotation.y = 0;
+    bootRace();
+    function loop(ts) {
+      GU.uTime.value = (ts / 1000) % 3600;
+      if (self.hold) { self.last = 0; requestAnimationFrame(loop); return; } // #debug: кадры рисует тест вручную
+      var cap = QL.fpsCap(saverOn()); // 11.3: потолок кадров 120 (экономия батареи 30); кадр экрана пропускаем, если рано
+      if (cap) { var iv = 1000 / cap; if (self.nextT && ts < self.nextT - Math.min(2, iv * 0.1)) { requestAnimationFrame(loop); return; } self.nextT = self.nextT && ts - self.nextT < iv ? self.nextT + iv : ts + iv; } else self.nextT = 0; // 144 Гц и потолок 120 - иногда кадр пропускаем, в среднем 120
+      var raw = self.last ? (ts - self.last) / 1000 : 0.016, dt = Math.min(0.05, raw);
+      self.last = ts;
+      try { if (BENCH.active) BENCH.tick(raw); else if (RACE.active) { if (!RACE.paused) RACE.tick(dt); } else self.tick(dt); } catch (e) { if (window.console) console.error(e); }
+      QL.watch(raw, RACE.active && !RACE.paused && !BENCH.active, qualityScale, qualityLowered, cap); fpsHudTick(raw); raceUiState(); uiTick(raw);
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  },
+  saveCars: function () { try { localStorage.setItem('gegich_cars', String(this.cars)); } catch (e) {} updCar(); },
+
+  setScreen: function (screen, stats) {
+    this.screen = screen;
+    menuEl.classList.toggle('hidden', screen !== 'menu');
+    overEl.classList.toggle('hidden', screen !== 'over');
+    carBtn.classList.toggle('hidden', screen !== 'play');
+    $('vsBar').classList.toggle('hidden', !(VS && screen === 'play'));
+    $('abil').classList.toggle('hidden', !(VS && screen === 'play')); $('radar').classList.toggle('hidden', !(VS && screen === 'play'));
+    if (VS) carBtn.classList.add('hidden');
+    $('pyshCount').classList.toggle('hidden', !!VS);
+    hudEl.classList.toggle('on', screen === 'play' || screen === 'over');
+    if (screen !== 'play') renderMissions();
+    if (stats) {
+      $('reason').textContent = stats.reason; $('sPackets').textContent = stats.packets; $('sMeters').textContent = stats.meters;
+      $('sTime').textContent = stats.time; $('sBelaz').textContent = stats.belaz; $('sBest').textContent = stats.best;
+      $('newrec').classList.toggle('hidden', !stats.rec);
+    }
+  },
+  clearItems: GRUN.clearItems,
+  startGame: GRUN.startGame,
+  showHint: GRUN.showHint,
+  banner: function (text, lbl) { var b = $('banner'); $('bannerTxt').textContent = text; $('bannerLbl').textContent = lbl || 'РАЙОН'; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); },
+  toast: function (text, color) {
+    var box = $('toasts'), d = document.createElement('div'); d.className = 'toast'; d.textContent = text; d.style.color = color || '#ffd23f';
+    box.appendChild(d); while (box.children.length > 3) box.removeChild(box.firstChild);
+    setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 1700);
+  },
+  say: function (text) { if (this.g) this.g.bubble = { text: text, t: 1.8 }; },
+  flash: function (col, k) { var f = $('flash'); f.style.transition = 'none'; f.style.background = col; f.style.opacity = k || 0.45; void f.offsetWidth; f.style.transition = 'opacity .45s'; f.style.opacity = 0; },
+  live: function () { var g = this.g; return g && !g.over && this.screen === 'play'; },
+  move: GRUN.move,
+  doJump: GRUN.doJump,
+  jump: GRUN.jump,
+  down: GRUN.down,
+  useCar: GRUN.useCar,
+  enemyKind: GRUN.enemyKind,
+  announce: GRUN.announce,
+  add: GRUN.add,
+  dropMesh: GRUN.dropMesh,
+  makeEnemy: GRUN.makeEnemy,
+  makeBelaz: GRUN.makeBelaz,
+  pickPower: GRUN.pickPower,
+  placePickups: GRUN.placePickups,
+  coinTrail: GRUN.coinTrail,
+  spawnSegment: GRUN.spawnSegment,
+  spawnTrains: GRUN.spawnTrains,
+  spawnRow: GRUN.spawnRow,
+  grant: GRUN.grant,
+  collect: GRUN.collect,
+  smashing: GRUN.smashing,
+  knock: GRUN.knock,
+  hit: GRUN.hit,
+  toRoof: GRUN.toRoof,
+  stumble: GRUN.stumble,
+  die: GRUN.die,
+  finishDeath: GRUN.finishDeath,
+  revive: GRUN.revive,
+  savePysh: GRUN.savePysh,
+  surf: GRUN.surf,
+  place: GRUN.place,
+
+  tick: function (dt) {
+    var g = this.g, playing = this.live(), i, it, t;
+    if (playing) {
+      var fx = g.fx;
+      g.t += dt; t = g.t;
+      for (var k in fx) if (fx[k] > 0) fx[k] = Math.max(0, fx[k] - dt);
+      if (g.inv > 0) g.inv -= dt;
+      if (g.hitT > 0) g.hitT -= dt;
+      if (g.car > 0) { g.car -= dt; if (g.car <= 0) { this.toast('ЖИГА УЕХАЛА', '#aab0bc'); g.inv = Math.max(g.inv, 1); emit('smoke', g.px, 1, 0, '#777', 10, 1, 1.2, 1, true); } }
+      var sp = Math.min(30, 13 + g.t * 0.1);
+      if (fx.energy > 0) sp *= 1.25;
+      if (fx.drone > 0) sp *= 1.15;
+      if (g.car > 0) sp *= 1.08;
+      if (g.slowT > 0) { g.slowT -= dt; sp *= 0.55; }
+      if (g.stunT > 0) { g.stunT -= dt; sp *= 0.05; }
+      if (g.sprintT > 0) { g.sprintT -= dt; sp *= 1.3; }
+      g.sp = sp; g.dist += sp * dt;
+      Snd.intense = fx.energy > 0 || fx.drone > 0 || g.car > 0;
+      var nd = Math.floor(g.dist / 350) % DISTRICTS.length;
+      if (nd !== g.district) { g.district = nd; this.banner(DISTRICTS[nd]); }
+      if (g.bubble.t > 0) g.bubble.t -= dt;
+      ['chew', 'land', 'slide', 'kick', 'coyote', 'jumpBuf', 'carDrop'].forEach(function (key) { if (g[key] > 0) g[key] = Math.max(0, g[key] - dt * (key === 'kick' ? 2 : (key === 'carDrop' ? 2.5 : 1))); });
+      if (g.fatMsg && g.fat > 0) g.fat = Math.max(0, g.fat - dt * 0.02);
+      // движение объектов
+      for (i = 0; i < g.items.length; i++) {
+        it = g.items[i];
+        it.pz = it.z;
+        if (it.vanish !== undefined) { it.vanish -= dt; continue; }
+        if (it.fly) { it.x += it.fvx * dt; it.y += it.fvy * dt; it.fvy -= 24 * dt; it.rot += 8 * dt; it.z -= sp * dt * 0.3; continue; }
+        it.z -= (sp + (it.vz || 0)) * dt;
+        if (it.kind === 'courier') { if (!it.switched && it.z < 24) { it.switched = true; it.lane = it.to; } it.x += ((it.lane - 1) * LANE - it.x) * Math.min(1, 4 * dt); }
+        if (it.kind === 'icicle') it.y = clamp((it.z - 6) * 0.45, 0, 9);
+        if (it.kind === 'belaz' && it.z > 6 && it.z < 50 && Math.random() < 0.08) emit('smoke', it.x + 0.75, BH + 1, -(it.z + it.ramp + 1.2), '#777', 1, 0.3, 1.6, 1.5, true);
+        if (it.kind === 'coin' && !it.dead && fx.magnet > 0 && it.z < 20 && it.z > -1) {
+          var m = Math.min(1, 9 * dt);
+          it.x += (g.px - it.x) * m; it.y += (g.py + 0.3 - it.y) * m; it.z += (0 - it.z) * Math.min(1, 6 * dt);
+        }
+      }
+      // игрок, опора и прыжки
+      var tx = (g.lane - 1) * LANE;
+      g.px += (tx - g.px) * Math.min(1, 13 * dt);
+      var ground = 0, gIt = null, wallIt = null;
+      for (i = 0; i < g.items.length; i++) {
+        it = g.items[i];
+        if (it.kind !== 'belaz' || it.dead || Math.abs(it.x - g.px) > 0.95) continue;
+        var sh = this.surf(it); if (sh > ground) { ground = sh; gIt = it; }
+      }
+      g.groundY = ground;
+      if (fx.drone > 0) { g.py += (Math.max(DRONE_Y, ground + 1.2) - g.py) * Math.min(1, 4 * dt); g.vy = 0; g.air = true; g.slide = 0; g.flipT = -1; }
+      else {
+        if (g.wasDrone) { g.inv = Math.max(g.inv, 1.3); g.vy = 0; g.flipT = -1; }
+        if (!g.air) {
+          if (ground > g.py + 0.02) { if (ground - g.py < 1.0) g.py = ground; else wallIt = gIt; }
+          else if (ground < g.py - 0.05) { g.air = true; g.vy = 0; g.coyote = 0.14; g.flipT = -1; }
+        }
+        if (g.air) {
+          g.vy -= GRAV * dt; g.py += g.vy * dt;
+          if (g.vy > 0 && g.py < ground && ground - g.py < 0.95) g.py = ground;
+          if (g.flipT >= 0) g.flipT += dt;
+          if (g.py <= ground && g.vy <= 0) {
+            if (ground - g.py < 1.0) {
+              g.py = ground; g.vy = 0; g.air = false; g.land = 0.15; g.flipT = -1;
+              emit('dust', g.px, g.py + 0.05, 0, ground > 1 ? '#ffd27a' : '#c8d4e6', 14, 3, 0.45, 1); Snd.land();
+              if (g.slideQ) { g.slide = 0.75; g.slideQ = false; }
+              if (g.jumpBuf > 0) this.doJump();
+            } else wallIt = gIt;
+          }
+        }
+      }
+      if (wallIt && fx.drone <= 0) {
+        var frontal = -wallIt.z < 1.3 && Math.abs(g.px - tx) < 0.4;
+        if (g.inv <= 0) this.hit(wallIt, !frontal);
+        else if (!g.over && frontal) this.toRoof();
+      }
+      g.wasDrone = fx.drone > 0;
+      g.run += dt * (7 + sp * 0.42);
+      g.splashT -= dt;
+      if (g.splashT <= 0 && !g.air && g.car <= 0) { g.splashT = 0.1; emit('dust', g.px + rnd(-0.2, 0.2), g.py + 0.05, 0.1, g.slide > 0 ? '#ffe2a8' : '#b9c9e0', g.slide > 0 ? 6 : 2, 2, 0.35, 1.2); }
+      if (g.car > 0 && Math.random() < 0.5) emit('smoke', g.px + 0.5, g.py + 0.3, 2.2, '#777', 1, 0.4, 0.9, 0.5, true);
+      if (fx.energy > 0 && Math.random() < 0.6) emit('spark', g.px + rnd(-0.5, 0.5), g.py + rnd(0.2, 1.8), rnd(-0.3, 0.3), '#7CFF4F', 1, 1, 0.4, 1);
+      // спавн
+      var guardN = 0;
+      while (g.dist + SPAWN_Z >= g.cursor && guardN++ < 6) { g.wpos = g.cursor; g.cursor += this.spawnSegment(g.cursor - g.dist); }
+      // столкновения
+      var pr = g.car > 0 ? 1.0 : 0.85;
+      for (i = 0; i < g.items.length; i++) {
+        it = g.items[i];
+        if (it.fly || it.dead || it.kind === 'belaz' || it.kind === 'bigarch' || it.vanish !== undefined) continue;
+        var len = it.len || 0.5, pz = it.pz === undefined ? it.z : it.pz;
+        if (!(Math.min(pz, it.z) < 0.5 && Math.max(pz, it.z) + len > -0.5)) continue;
+        var dx = Math.abs(it.x - g.px);
+        if (it.kind === 'coin') {
+          if (dx < pr + 0.1 && Math.abs(it.y - (g.py + 0.3)) < 1.3) { it.dead = true; this.collect(it); }
+        } else if (it.kind === 'power') {
+          if (dx < pr + 0.2 && Math.abs(g.py - it.y) < 2.6) { it.dead = true; this.grant(it.type, it); }
+        } else if (it.kind === 'keys') {
+          if (dx < pr + 0.2 && Math.abs(g.py - it.y) < 2.6) {
+            it.dead = true; this.cars++; this.saveCars();
+            emit('spark', it.x, 1.2, 0, '#7bdff2', 40, 6, 0.8, 3); Snd.power(); this.flash('#7bdff2', 0.35);
+            this.toast('КЛЮЧИ ОТ 2104! +1', '#7bdff2');
+          }
+        } else if (g.py > 2.4 || dx >= pr || fx.drone > 0) {
+          continue;
+        } else {
+          if (it.kind === 'arch') { if (g.slide > 0 || g.py > 2.6) continue; }
+          else if (it.kind === 'icicle') { if (it.y > 0.4 || g.py > 1.0) continue; }
+          else { var ob = OB[it.kind]; if (ob && g.py > ob.h - 0.35) continue; }
+          this.hit(it, pz < 0.45 && Math.abs(g.px - tx) > 0.25);
+          if (g.over) break;
+        }
+      }
+      var self = this;
+      g.items = g.items.filter(function (it) {
+        var keep = it.vanish !== undefined ? it.vanish > 0 : (it.fly ? (it.y > -4 && it.z > -8) : (!it.dead && it.z + (it.len || 0.5) > -9));
+        if (!keep) self.dropMesh(it);
+        return keep;
+      });
+      for (i = 0; i < g.items.length; i++) this.place(g.items[i], t);
+      updateCity(g.dist, dt);
+      if (g.py > 3 && !g.air) g.stat.roof += sp * dt;
+      g.tod = g.t / 160;
+      var td = applyTOD(g.tod);
+      if (td.name !== g.todName) { g.todName = td.name; this.banner(td.name, 'ВРЕМЯ СУТОК'); }
+      if (VS) this.vsTick(g, dt, t);
+      else {
+        if (g.chase > 0) g.chase -= dt;
+        this.animGuard(g, dt, t);
+        this.checkMissions(g);
+        this.animPlayer(g, dt, t);
+      }
+      updateFx(dt, sp);
+      this.updateCam(g, dt, false);
+      this.updHud(g);
+    } else {
+      var dm = this.demo; dm.t += dt; t = dm.t;
+      if (!g || this.screen === 'menu') {
+        Snd.intense = false;
+        // этап 5.3: гараж - своя сцена (бокс ГСК), улица раннера не обновляется и не рисуется
+        if (UI.garage) { garTick(dt); this.updateCam(null, dt, true); renderFrame(renderer, GAR3D.room.scene, camera, dt); return; }
+        updateCity(dm.dist, dt);
+        applyTOD(0.3 + Math.sin(t * 0.05) * 0.02);
+        GUARD.visible = false;
+        this.menuIdle(dt, t);
+        updateFx(dt, 0);
+        this.updateCam(null, dt, true);
+      } else {
+        // кинематографичная смерть
+        if (g.vsFreeze) { updateFx(dt, 0); if (VS && VS.role === 'guard') this.animLocalGuard(g, dt, g.t + dm.t, true); this.updateCam(g, dt, false); }
+        else {
+        g.deathT += dt;
+        if (g.deathT > 2.6 && this.screen === 'play') this.finishDeath();
+        var slow = Math.max(0, 1 - g.deathT * 1.5);
+        g.sp = (g.sp || 13) * Math.pow(0.0005, dt);
+        g.dist += g.sp * dt;
+        for (i = 0; i < g.items.length; i++) { var di = g.items[i]; if (di.deathAnim) continue; if (!di.fly && di.vanish === undefined) di.z -= g.sp * dt; else if (di.fly) { di.x += di.fvx * dt * slow; di.y += di.fvy * dt * slow; di.fvy -= 24 * dt; } this.place(di, g.t + dm.t); }
+        updateCity(g.dist, dt);
+        DeathFX.tick(g, dt);
+        if (g.deathKind !== 'guard' && g.chaseAtDeath) { g.chase = 1; this.animGuard(g, dt, g.t + dm.t, true); } else if (g.deathKind !== 'guard') GUARD.visible = false;
+        if (g.bubbleAnchor && g.bubble.t > 0) { g.bubble.t -= dt * 0.3; this.bubbleAt(g, g.bubbleAnchor[0], g.bubbleAnchor[1], g.bubbleAnchor[2]); }
+        updateFx(dt, g.sp);
+        this.updateCam(g, dt, false, true);
+        if (!g.bubbleAnchor || g.bubble.t <= 0) $('bubble').classList.remove('show');
+        }
+      }
+    }
+    var rp = CITY.rain.geometry.attributes.position.array;
+    for (var r = 0; r < rp.length; r += 6) { rp[r + 1] -= 26 * dt; rp[r + 4] -= 26 * dt; if (rp[r + 1] < 0) { var y0 = rnd(22, 30); rp[r + 4] = y0 - 0.7; rp[r + 1] = y0; } }
+    CITY.rain.geometry.attributes.position.needsUpdate = true;
+    CITY.rain.position.x = camera.position.x;
+    renderFrame(renderer, scene, camera, dt);
+  },
+
+  updateCam: function (g, dt, menu, death) {
+    var k = Math.min(1, 5 * dt);
+    if (death) {
+      var dc = DeathFX.cam(g); dc[0].x = clamp(dc[0].x, -ROAD + 0.2, ROAD - 0.2);
+      camera.position.lerp(dc[0], Math.min(1, 2.5 * dt));
+      if (!this._lookAt) this._lookAt = dc[1].clone();
+      this._lookAt.lerp(dc[1], Math.min(1, 4 * dt));
+      if (cam.shake > 0) { camera.position.x += rnd(-1, 1) * cam.shake * 0.3; camera.position.y += rnd(-1, 1) * cam.shake * 0.3; cam.shake = Math.max(0, cam.shake - dt * 1.5); }
+      camera.fov += (camera.userData.baseFov - 6 - camera.fov) * k; camera.updateProjectionMatrix();
+      camera.lookAt(this._lookAt);
+      return;
+    }
+    if (menu) {
+      this.menuCam = Math.min(1, this.menuCam + dt);
+      menuView();
+      if (UI.garage) {
+        var gm = GAR3D.cur, gk = gm ? Math.max(1, gm.L / 4.3) : 1, gh = gm ? Math.max(0, gm.H - 1.45) : 0;
+        camera.position.lerp(new THREE.Vector3(1.1 * gk, 1.0 + 1.1 * gk + gh * 0.7, -6 + 7.6 * gk), Math.min(1, dt * 4));
+        camera.fov = camera.userData.baseFov; camera.updateProjectionMatrix();
+        camera.lookAt(0, 0.45 + 0.1 * gk + gh * 0.45, -6);
+        LIGHT.position.set(-10, 20, 4); LIGHT.target.position.set(0, 0, -6);
+        return;
+      }
+      var a = this.demo.t * 0.15;
+      var px = Math.sin(a) * 3.4, pz = -5.2 + Math.cos(a) * 0.6;
+      camera.position.lerp(new THREE.Vector3(px, 2.3, pz), k * 0.6);
+      camera.fov = camera.userData.baseFov; camera.updateProjectionMatrix();
+      camera.lookAt(0, 1.6, 0);
+      LIGHT.position.set(-10, 20, 10); LIGHT.target.position.set(0, 0, -6);
+      return;
+    }
+    if (camera.view && camera.view.enabled) camera.clearViewOffset();
+    cam.x += (g.px * 0.55 - cam.x) * Math.min(1, 6 * dt);
+    var far = VS && VS.role === 'gegich' && !VS.ended;
+    cam.y += ((far ? 5.0 : 3.95) + g.py * 0.72 - cam.y) * k;
+    var sx = cam.shake > 0 ? rnd(-1, 1) * cam.shake * 0.5 : 0, sy = cam.shake > 0 ? rnd(-1, 1) * cam.shake * 0.4 : 0;
+    if (cam.shake > 0) cam.shake = Math.max(0, cam.shake - dt * 1.5);
+    var target = new THREE.Vector3(cam.x + sx, cam.y + sy, far ? 9.8 : 7.0);
+    camera.position.lerp(target, this.screen === 'play' && g.t < 1.0 ? Math.min(1, 5 * dt) : 1);
+    var fovT = (far ? 5 : 0) + camera.userData.baseFov + (g.kick || 0) * 7 + clamp((g.sp - 13) / 17, 0, 1) * 6;
+    camera.fov += (fovT - camera.fov) * k; camera.updateProjectionMatrix();
+    camera.lookAt(cam.x * 0.7, 1.45 + g.py * 0.75, -14);
+    this._lookAt = new THREE.Vector3(g.px, g.py + 1, 0);
+    camera.rotateZ(clamp(((g.lane - 1) * LANE - g.px) * 0.02, -0.05, 0.05));
+    LIGHT.position.set(g.px - 10, 22, 8); LIGHT.target.position.set(g.px, 0, -8);
+  },
+  startVersus: GVS.startVersus,
+  vsGap: GVS.vsGap,
+  vsAbilityDefs: GVS.vsAbilityDefs,
+  vsAbility: GVS.vsAbility,
+  vsHitConfirm: GVS.vsHitConfirm,
+  vsNets: GVS.vsNets,
+  vsChallenges: GVS.vsChallenges,
+  vsChScore: GVS.vsChScore,
+  vsResolveChallenge: GVS.vsResolveChallenge,
+  vsTick: GVS.vsTick,
+  vsEnd: GVS.vsEnd,
+  vsShowResult: GVS.vsShowResult,
+  animRemoteGuard: GVS.animRemoteGuard,
+  animLocalGuard: GVS.animLocalGuard,
+  poseGuard: GVS.poseGuard,
+  animRemoteGegich: GVS.animRemoteGegich,
+  animGuard: GVS.animGuard,
+  checkMissions: GRUN.checkMissions,
+  menuIdle: function (dt, t) {
+    if (MENU_HERO) { menuHeroTick(dt); GEG.root.visible = false; CAR.visible = false; return; }
+    var R = GEG; R.root.visible = true; CAR.visible = false;
+    R.root.position.set(0, 0, 0); R.root.rotation.set(0, 0, 0); R.root.scale.set(1, 1, 1);
+    var cyc = t % 6, L = Math.min(1, dt * 10);
+    var st = { pel: 1.0 + Math.sin(t * 2) * 0.015, up: 0.02 + Math.sin(t * 2) * 0.02, legs: [[0, 0], [0, 0]], arms: [[0, 0.12, 0], [0, -0.12, 0]], head: [Math.sin(t * 0.7) * 0.35, Math.sin(t * 1.3) * 0.05] };
+    var flipA = 0, jumpY = 0;
+    if (cyc > 1.0 && cyc < 2.6) { var wv = (cyc - 1.0) / 1.6; st.arms[1] = [-2.7, -0.35 + Math.sin(t * 14) * 0.35, 0.4]; st.head = [0.15, -0.1]; }
+    if (cyc > 3.6 && cyc < 4.4) {
+      var p = (cyc - 3.6) / 0.8; jumpY = Math.sin(p * Math.PI) * 1.6;
+      flipA = -(p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2) * Math.PI * 2;
+      st.legs = [[1.1, -1.8], [0.9, -1.8]]; st.arms = [[-2.5, 0.5, 0], [-2.5, -0.5, 0]];
+    }
+    R.root.position.y = jumpY; R.flip.rotation.x = flipA;
+    R.pelvis.position.y += (st.pel - R.pelvis.position.y) * L; R.upper.rotation.x += (st.up - R.upper.rotation.x) * L; R.upper.rotation.y = 0;
+    for (var i = 0; i < 2; i++) {
+      R.legs[i].hip.rotation.x += (st.legs[i][0] - R.legs[i].hip.rotation.x) * L; R.legs[i].knee.rotation.x += (st.legs[i][1] - R.legs[i].knee.rotation.x) * L;
+      R.arms[i].sh.rotation.x += (st.arms[i][0] - R.arms[i].sh.rotation.x) * L; R.arms[i].sh.rotation.z += (st.arms[i][1] - R.arms[i].sh.rotation.z) * L; R.arms[i].el.rotation.x += (st.arms[i][2] - R.arms[i].el.rotation.x) * L;
+    }
+    R.head.rotation.y += (st.head[0] - R.head.rotation.y) * L; R.head.rotation.x += (st.head[1] - R.head.rotation.x) * L;
+    R.helmet.visible = false; R.drone.visible = false; R.aura.material.opacity = 0;
+    R.mouth.scale.y = 1;
+  },
+  animDeath: GRUN.animDeath,
+  animPlayer: GRUN.animPlayer,
+  bubbleAt: GRUN.bubbleAt,
+  updHud: GRUN.updHud
+};
 /* ================= УПРАВЛЕНИЕ ================= */
 $('startBtn').addEventListener('click', function () { raceSandbox(); }); // этап 8: песочница - единый открытый город пешком // этап 5.2: главный одиночный режим - «Свободный город»
 $('chaseBtn').addEventListener('click', function () { raceSolo('gegich'); });
@@ -4186,77 +1826,11 @@ RACE = {
     if (IS_TOUCH && brk && Math.abs(steer) > 0.5 && this.me && !this.me.foot && Math.abs(this.me.vF || 0) > 11) { hb = true; brk = 0.3; }
     return { jump: !!(k.hb || t.jump), gas: gas, brake: brk, steer: steer, hb: hb, nitro: !!(k.nitro || t.nitro), mx: clamp((k.right ? 1 : 0) - (k.left ? 1 : 0) + jx, -1, 1), mz: clamp((k.gas ? 1 : 0) - (k.brake ? 1 : 0) - jy, -1, 1) };
   },
-  nearNode: function (x, z) { return rwNearV(x, z, function (v) { return !rwInWater(v.x, v.z); }); },
-  nodePos: function (n) { var v = RW.gv[n]; return [v.x, v.z]; },
-  bfs: function (a, b) {
-    var V = RW.gv, prev = {}, q = [a], seen = {}, qi = 0; seen[a] = 1;
-    while (qi < q.length) { var c = q[qi++]; if (c === b) break; V[c].n.forEach(function (n) { if (seen[n]) return; seen[n] = 1; prev[n] = c; q.push(n); }); }
-    var path = [], cur = b; while (cur !== undefined && cur !== a) { path.unshift(cur); cur = prev[cur]; }
-    return path;
-  },
-  aiInput: function (car, dt) {
-    if (car.racer) return streetAI(this, car, dt); // этап 7.2: уличный гонщик
-    if (car.unit && this.city) return cityAI(this, car, dt); // этап 5.2: полиция «Свободного города»
-    var tgt, ai = car.ai, other = car.role === 'guard' ? this.geg : (this.copNear(car.x, car.z) || car);
-    if (car.role === 'guard') {
-      var vis = (Math.hypot(other.x - car.x, other.z - car.z) < 75 && other.ghost <= 0) || this.botReveal > 0;
-      if (vis) { ai.last = [other.x, other.z]; tgt = [other.x + other.vx * 0.5, other.z + other.vz * 0.5]; }
-      else if (ai.last && Math.hypot(ai.last[0] - car.x, ai.last[1] - car.z) > 12) tgt = ai.last;
-      else { ai.last = null; var ps = this.pkSpot(); tgt = [ps[0], ps[1]]; }
-    } else { var s = this.pkSpot(); tgt = [s[0], s[1]]; }
-    var dT = Math.hypot(tgt[0] - car.x, tgt[1] - car.z);
-    ai.tPlan -= dt;
-    if (ai.tPlan <= 0) { ai.tPlan = 0.8; ai.direct = dT < 150 && rwClear(car.x, car.z, tgt[0], tgt[1]); if (!ai.direct) ai.path = this.bfs(this.nearNode(car.x, car.z), this.nearNode(tgt[0], tgt[1])); }
-    var wp = tgt;
-    if (dT > 30 && !ai.direct && ai.path.length) {
-      var n0 = ai.path[0], p0 = this.nodePos(n0);
-      if (Math.hypot(p0[0] - car.x, p0[1] - car.z) < 10 && ai.path.length > 1) { ai.path.shift(); n0 = ai.path[0]; p0 = this.nodePos(n0); }
-      if (RW.gv[n0].round) { var vx0 = p0[0] - car.x, vz0 = p0[1] - car.z, l0 = Math.hypot(vx0, vz0) || 1; p0 = [p0[0] - vz0 / l0 * 8, p0[1] + vx0 / l0 * 8]; }
-      wp = p0;
-    }
-    var want = Math.atan2(-(wp[0] - car.x), -(wp[1] - car.z)), diff = want - car.a;
-    while (diff > Math.PI) diff -= Math.PI * 2; while (diff < -Math.PI) diff += Math.PI * 2;
-    var spd = Math.hypot(car.vx, car.vz), inp = { gas: 1, brake: 0, steer: clamp(-diff * 2.4, -1, 1), hb: false, nitro: false };
-    if (Math.abs(diff) > 0.9 && spd > 15) { inp.gas = 0; inp.brake = 1; }
-    if (Math.abs(diff) > 1.2 && spd > 9) inp.hb = true;
-    if (car.blind > 0) inp.steer = clamp(inp.steer + Math.sin(this.t * 7) * 0.9, -1, 1);
-    if (spd < 2.2 && !this.frozen && car.wreck <= 0) ai.stuck += dt; else ai.stuck = Math.max(0, ai.stuck - dt * 2);
-    if (ai.stuck > 1.1) { ai.rev = 1.2; ai.stuck = 0; ai.stuckN = (this.t - (ai.stuckT || -99) < 14 ? ai.stuckN || 0 : 0) + 1; ai.stuckT = this.t; if (ai.stuckN >= 4 && RW.spb) { ai.stuckN = 0; this.respawn(car); } } // застрял насмерть - на ближайшую дорогу
-    if (ai.rev > 0) { ai.rev -= dt; inp.gas = 0; inp.brake = 1; inp.steer = -inp.steer || 1; }
-    var dO = Math.hypot(other.x - car.x, other.z - car.z);
-    inp.nitro = Math.abs(diff) < 0.25 && (car.role === 'guard' ? dO > 60 : dO < 35) && spd > 12; // полиция жмёт нитро, только чтобы догнать
-    ai.abT -= dt;
-    if (ai.abT <= 0 && !this.frozen) {
-      ai.abT = 1;
-      var toO = Math.atan2(-(other.x - car.x), -(other.z - car.z)) - car.a; while (toO > Math.PI) toO -= Math.PI * 2; while (toO < -Math.PI) toO += Math.PI * 2;
-      if (car.role === 'guard') { if (dO < 38 && Math.abs(toO) < 0.3 && Math.random() < 0.5) this.ability(car, 0); else if (dO > 60 && dO < 120 && Math.random() < 0.12) this.ability(car, 1); }
-      else { if (dO < 25 && Math.abs(toO) > 2.4 && Math.random() < 0.5) this.ability(car, 0); else if (dO < 35 && Math.random() < 0.08) this.ability(car, 1); }
-    }
-    return inp;
-  },
-  ability: function (car, idx) {
-    var defs = RABIL[car.role], d = defs[idx]; if (!d || this.frozen || this.ended || car.wreck > 0) return;
-    if (car.foot) { if (car.local) this.toast('СПОСОБНОСТИ - ТОЛЬКО ИЗ МАШИНЫ', '#aab0bc'); return; }
-    if (d.id === 'smoke' || d.id === 'taser') { race3Ability(this, car, d); return; }
-    if (car.emp > 0) { if (car.local) this.toast('ЭМИ! СПОСОБНОСТИ НЕ РАБОТАЮТ', '#aab0bc'); return; }
-    var cdk = (car.local ? 'me' : 'bot') + d.id; if ((this.cd[cdk] || 0) > 0) { if (car.local) this.toast(d.name + ': ещё ' + Math.ceil(this.cd[cdk]) + ' с', '#aab0bc'); return; }
-    this.cd[cdk] = d.cd;
-    var fx = -Math.sin(car.a), fz = -Math.cos(car.a), sp = Math.hypot(car.vx, car.vz), h;
-    if (d.id === 'oil') h = { k: 'oil', x: car.x - fx * 3.6, z: car.z - fz * 3.6, a: car.a };
-    else if (d.id === 'spikes') { var v = Math.max(sp, 8) + 15; h = { k: 'spikes', x: car.x + fx * 3.4, z: car.z + fz * 3.4, a: car.a, vx: fx * v, vz: fz * v }; }
-    else if (d.id === 'block') { h = this.blockSpot(); if (!h) { if (car.local) this.toast('НЕКУДА СТАВИТЬ ПОСТ', '#aab0bc'); this.cd[cdk] = 2; return; } }
-    else if (d.id === 'ketchup') {
-      var cop = this.copNear(car.x, car.z), dd = cop ? Math.hypot(cop.x - car.x, cop.z - car.z) : 999;
-      Snd.whoosh(); this.fx.emit('spark', car.x, car.y + 1.6, car.z, '#d62828', 26, 6, 0.7, 4);
-      if (dd > 45) { if (car.local) this.toast('КЕТЧУП МИМО - ПОЛИЦИЯ ДАЛЕКО', '#aab0bc'); return; }
-      if (car.local) this.toast('КЕТЧУП НА ЛОБОВОЕ!', '#ff5a5f');
-      if (cop.remote) netSend({ t: 'rket', to: cop.id }); else if (cop.bot) cop.blind = 3.4; else { ketchupScreen(); Snd.hit(); this.toast('КЕТЧУП НА ЛОБОВОМ!', '#ff5a5f'); }
-      return;
-    }
-    if (h) { h.o = car.id; this.addHaz(h, car.local); if ((car.local || (car.bot && car.nbot)) && !this.solo) netSend({ t: 'rhz', h: h }); } // этап 6.5: и шипы/блокпост ботов
-    if (car.local) this.toast({ oil: 'МАСЛО НА ДОРОГЕ!', spikes: 'ШИПЫ ПОЛЕТЕЛИ!', block: 'БЛОКПОСТ ВПЕРЕДИ ЖИГИ!' }[d.id], '#ffd23f');
-    Snd.whoosh();
-  },
+  nearNode: RCHASE.nearNode,
+  nodePos: RCHASE.nodePos,
+  bfs: RCHASE.bfs,
+  aiInput: RCHASE.aiInput,
+  ability: RCHASE.ability,
   blockSpot: RHAZ.blockSpot,
   addHaz: RHAZ.addHaz,
   updHaz: RHAZ.updHaz,
@@ -4687,8 +2261,7 @@ $('rCam').addEventListener('click', function (e) { e.stopPropagation(); RACE.cam
   gl.addEventListener('wheel', function (e) { if (!RACE.active) return; RACE.camZoom = clamp(RACE.camZoom * (e.deltaY > 0 ? 1.1 : 0.9), 0.6, 2); e.preventDefault(); }, { passive: false });
   gl.addEventListener('contextmenu', function (e) { if (RACE.active) e.preventDefault(); });
 })();
-voiceRegister('vasya', ONB_LINES.concat(VASYA_CALL, VASYA_GIVE, VASYA_BAD, VASYA_COP, VASYA_GEG, VASYA_DODGE, VASYA_LINES), 'Вася'); voiceRegister('dps', MEGAPHONE, 'ДПС (мегафон)', 'mega'); // этап 5.4: голоса друзей
-['pointerdown', 'keydown', 'touchend'].forEach(function (ev) { document.addEventListener(ev, function f() { raceTrack.prime(); document.removeEventListener(ev, f); }); });
+extras_init();
 (function () {
   var gl = $('gl'), joy = $('pJoy'), knob = $('pKnob'), jid = null, look = null;
   if (joy) {
@@ -4714,22 +2287,7 @@ voiceRegister('vasya', ONB_LINES.concat(VASYA_CALL, VASYA_GIVE, VASYA_BAD, VASYA
 peopleglue_init();
 quality_init();
 citycops_init();
-/* ---------- этап 7.5: бабушка с корюшкой (src/play/babushka.js) - побочный квест «Свободного города» ----------
-   R.bq: ph idle -> offer (бабушка Зина зовёт у столика) -> carry (корюшка в багажнике, сестра Валя ждёт) -> done (Валя радуется) -> idle;
-   gone - бабушка ушла (погоня, не дождалась, обидели): пропадает, только когда её не видно. Люди - в толпе (racePeopleDraw),
-   столик - свой меш (материал кузова машин и вывески мойки - шейдеры уже собраны), столб света - как у уличного гонщика. */
-BQ_ZINA = { sx: 'f', top: 0x5d4a6e, bot: 0x2b3448, shoe: 0x2a2420, hair: 0x9a9a9a, skin: 0.05, style: 3, flags: PFLAG.hat };
-BQV = new THREE.Vector3();
-cityInit({ RW: RW, los: function (x0, y0, z0, x1, y1, z1) { return rwLOS(x0, y0, z0, x1, y1, z1); }, roadDist: rwRoadDist, inWater: rwInWater, clear: rwClear,
-  unitAdd: cityUnitAdd, unitDrop: cityUnitDrop, haz: function (R, h) { h.o = 'police'; R.addHaz(h, false); },
-  cap: coopCap, ev: function (R, e) { if (!R.coop) return; if (e.e === 'evaded') coopEv(R, 'evade', e.bounty); else if (e.e === 'star' && e.stars >= 3) coopEv(R, 'star', e.stars); else if (e.e === 'spotted') coopEv(R, 'chase', 1); }, /* этап 7.20: события - друзьям */ nearWall: function (x, z) { if (!RW.spb) return false; for (var a = 0; a < 6; a++) if (spbRoofH(RW, x + Math.cos(a * 1.047) * 1.7, z + Math.sin(a * 1.047) * 1.7) > 3) return true; return false; }, /* этап 5.4: парадные */ prof: function () { return { lvl: PROFILE.level(PROFILE.PROF.xp).lvl, evaded: PROFILE.PROF.evaded || 0, busted: PROFILE.PROF.busted || 0 }; },
-  snd: { radio: function () { RA.radio(1); }, power: function () { Snd.power(); } }, hap: hap, repaint: carRepaint, style: function (R, k, p) { playEvent(R, k, p); } });
-playInit({ RW: RW, streetAt: raceStreetAt, hap: hap, snd: { coin: function () { Snd.coin(); }, power: function () { Snd.power(); }, whoosh: function () { Snd.whoosh(); }, ping: function () { RA.ping(); } } });
-HUD.init({
-  order: playOrder, cityHud: cityHud,
-  RACE_PK: RACE_PK, RACE_LIMIT: RACE_LIMIT, TASKS_WIN: TASKS_WIN, ULT_COST: ULT_COST, TASKDEF: TASKDEF, RABIL: RABIL, fmt: fmt, taskProg: raceTaskProg, isTouch: IS_TOUCH, hap: hap,
-  onAbility: function (i) { RACE.ability(RACE.me, i); }, onItem: function () { raceUseItem(RACE); }, onUlt: function () { raceUltMenu(RACE); }, onHorn: function () { RACE.horn(RACE.me); }
-});
+babushka_init();
 $('pResume').addEventListener('click', function () { pauseClose(); });
 $('pQuit').addEventListener('click', pauseQuit);
 $('hPause').addEventListener('pointerdown', function (e) { e.stopPropagation(); e.preventDefault(); pauseOpen(); });

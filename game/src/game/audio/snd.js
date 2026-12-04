@@ -1,7 +1,7 @@
 // Snd - музыка меню и звуки (синтез)
 // Этап 13: перенесено из game.js без изменений логики (tools/modules/split.mjs). Описание системы - docs/modules/.
 import { P as PREF } from '../../core/prefs.js';
-import { raceTrack } from '../../legacy/game.js';
+import { raceTrack } from '../oldmodes/extras.js';
 
 /* ================= МУЗЫКА И ЗВУКИ (всё генерируется) ================= */
 var STEP = 60 / 132 / 4;
