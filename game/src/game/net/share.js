@@ -2,8 +2,9 @@
 // Этап 13: перенесено из game.js без изменений логики (tools/modules/split.mjs). Описание системы - docs/modules/.
 import * as THREE from 'three';
 import { stateRoute, SVC } from '../../net/room.js';
-import { IS_TOUCH, NET, RA, RW, SBX, netPeerIds, netSend, pplNpcAnim, pplNpcClip, raceNpcHit, rwGroundH, rwInBuilding, rwInWater, rwVertsNear, seededRand, setBurnt } from '../../legacy/game.js';
+import { IS_TOUCH, NET, RA, RW, netPeerIds, netSend, pplNpcAnim, pplNpcClip, raceNpcHit, rwGroundH, rwInBuilding, rwInWater, rwVertsNear, seededRand, setBurnt } from '../../legacy/game.js';
 import { clamp, hap } from '../state.js';
+import { SBX } from '../sbx/core.js';
 
 
 

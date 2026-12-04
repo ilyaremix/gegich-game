@@ -8,9 +8,12 @@ import { foeDamage, foeKnock, foeHear } from '../../play/foes.js';
 import { milModel, milWheels } from '../../vehicles/mil.js';
 import { milMats } from '../../vehicles/milmat.js';
 import { milState, MIL, tankStep, heliStep, planeStep } from '../../vehicles/milphys.js';
-import { CM, IS_TOUCH, RA, RACE, RW, SBX, netSend, raceNpcHit, raceTracer, rwBaseY, rwGroundH, rwInBuilding, rwInWater, sbxAfterHit, sbxApply, sbxAudio, sbxBotHurt, sbxExplode, sbxHurt, sbxLaw, sbxNorm, sbxPanic, sbxTrace } from '../../legacy/game.js';
+import { CM, IS_TOUCH, RA, RACE, RW, netSend, raceNpcHit, raceTracer, rwBaseY, rwGroundH, rwInBuilding, rwInWater } from '../../legacy/game.js';
 import { PBR } from '../boot/pre.js';
 import { $, clamp, hap, hash } from '../state.js';
+import { SBX, sbxAudio, sbxNorm } from './core.js';
+import { sbxAfterHit, sbxApply, sbxExplode, sbxHurt, sbxLaw, sbxPanic, sbxTrace } from './shoot.js';
+import { sbxBotHurt } from './bots.js';
 import { danceStop } from './dance.js';
 import { milBotOut } from './milbots.js';
 
