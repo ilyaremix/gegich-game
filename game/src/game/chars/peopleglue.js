@@ -79,7 +79,7 @@ export function racePeopleDraw(R) {
 }
 function peopleShadows(R) {
   if (!CM || !CM.sh) return;
-  if (!R.pShd) { var g = new THREE.PlaneGeometry(1, 1); g.rotateX(-Math.PI / 2); R.pShd = new THREE.InstancedMesh(g, CM.sh, 96); R.pShd.frustumCulled = false; R.pShd.renderOrder = 1; R.pShd.userData.dyn = true; R.scene.add(R.pShd); }
+  if (!R.pShd) { var g = new THREE.PlaneGeometry(1, 1); g.rotateX(-Math.PI / 2); R.pShd = new THREE.InstancedMesh(g, pplShdMat(), 96); /* 15.8: своя круглая тень (машинная - вытянутая, на человеке давала квадрат) */ R.pShd.frustumCulled = false; R.pShd.renderOrder = 1; R.pShd.userData.dyn = true; R.scene.add(R.pShd); }
   var S = R.pShd, n = 0, cx = R.cam.position.x, cz = R.cam.position.z;
   var put = function (x, y, z, k) { if (n >= 96 || (x - cx) * (x - cx) + (z - cz) * (z - cz) > 2025) return; PSH_M.makeScale(PSH_S.x * k, 1, PSH_S.z * k); PSH_M.setPosition(x, y + 0.03, z); S.setMatrixAt(n++, PSH_M); };
   for (var i = 0; i < R.npcs.length; i++) { var q = R.npcs[i]; if (q.st === 'off' || !q.look || q.st === 'fly') continue; put(q.x, q.y, q.z, 1); }
@@ -113,7 +113,7 @@ export function racePersonTick(R, c, dt) {
   // 9.1: торс крутится к прицелу только в бою (тело и так смотрит туда же - поворот небольшой); без боя тело смотрит, куда идёт,
   // и поворачивается лишь голова - и только если взгляд впереди (бежишь на камеру - голова прямо, без «выкручивания» назад)
   var sbTw = 0, sbTk = 0;
-  if (R.sbx && c.foot) { if (c.sbAim) { sbTw = clamp(sbT, -0.8, 0.8); sbTk = 1; } else if (Math.abs(sbT) < 1.2) { sbTw = sbT * 0.45; sbP *= 0.5; sbTk = 0.6; } else sbP = 0; }
+  if (R.sbx && c.foot) { if (c.sbAim) { sbTw = clamp(sbT, -1.0, 1.0); sbTk = 1; } /* 15.8: до 1 рад - ноги к ходу */ else if (Math.abs(sbT) < 1.2) { sbTw = sbT * 0.45; sbP *= 0.5; sbTk = 0.6; } else sbP = 0; }
   var dnc = R.sbx && danceHero(R, c, P); if (dnc) { aim = 0; sbTw = 0; sbP = 0; sbTk = 0; }
   var busy = P.rider.update(dt, { x: c.x, y: c.y, z: c.z, a: c.a, vx: dnc ? 0 : c.vx, vz: dnc ? 0 : c.vz, aim: aim, pitch: R.sbx ? clamp(sbP / 0.8, -1, 1) : (c === me ? clamp((R.footPitch || 0) / 0.8, -1, 1) : 0), down: c.down, dead: c.wasted, swim: c.local !== false && c === me ? c.swim || 0 : (c.y < -1.6 && rwInWater(c.x, c.z) ? 1 : 0), gun: true, wid: R.sbx ? (dnc ? 'fist' : (c.sbW || 'ak')) : null, twY: sbTw, twP: sbP, tw: sbTk }, function (x, z) { return rwGroundH(x, z, c.y); });
   P.root.visible = (c.foot || busy) && !(c === me && R.camMode === 2) && P.rider.mode !== 'car';
@@ -152,4 +152,12 @@ export function menuHeroTick(dt) {
 export function init() {
 /** 7.17: мягкое пятно-тень под ногами прохожих, бандитов и пеших игроков (один вызов, ближе 45 м к камере) */
 PSH_M = new THREE.Matrix4(); PSH_S = new THREE.Vector3(0.95, 1, 0.95);
+}
+/** 15.8: круглое мягкое пятно-тень человека: к краю прозрачно (без углов квадрата) */
+var PSH_MAT = null;
+function pplShdMat() {
+  if (PSH_MAT) return PSH_MAT; var c = document.createElement('canvas'); c.width = c.height = 64; var x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 2, 32, 32, 31);
+  gr.addColorStop(0, 'rgba(0,0,0,0.62)'); gr.addColorStop(0.45, 'rgba(0,0,0,0.38)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+  var tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace;
+  return (PSH_MAT = new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false }));
 }

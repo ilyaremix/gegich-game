@@ -155,9 +155,11 @@ export class Hero {
     const strafe = this.aimT > 0.5 && s > 0.6;
     if (s < 0.08) W[this.idleKind === 'idle' ? 'idle' : 'idle'] = 1;
     else if (strafe) {
-      const k = Math.min(1, s / 1.2); W.idle = 1 - k;
-      const c = Math.cos(this.dir), sn = Math.sin(this.dir), f = Math.max(0, c), b = Math.max(0, -c), l = Math.max(0, sn), r = Math.max(0, -sn), t = f + b + l + r || 1;
-      W.jog = k * f / t; W.jogb = k * b / t; W.jogl = k * l / t; W.jogr = k * r / t;
+      // 15.8: как в GTA - ноги бегут вперёд или назад (тело само развёрнуто к ходу на угол до 0,8 рад - raceFootStep, корпус к прицелу -
+      // поворот торса aimTwist). Раньше смешивались клипы «вперёд» и «вбок» - ноги заплетались крестом и колени сводились
+      const k = Math.min(1, s / 1.2), ad = Math.abs(this.dir); W.idle = 1 - k;
+      if (this.sMode !== 'b' && ad > 1.92) this.sMode = 'b'; else if (this.sMode === 'b' && ad < 1.66) this.sMode = 'f';
+      if (this.sMode === 'b') W.jogb = k; else W.jog = k;
     } else if (s < LOCO.walk) { const k = s / LOCO.walk; W.idle = 1 - k; W.walk = k; }
     else if (s < LOCO.jog) { const k = (s - LOCO.walk) / (LOCO.jog - LOCO.walk); W.walk = 1 - k; W.jog = k; }
     else { const k = Math.min(1, (s - LOCO.jog) / (LOCO.sprint - LOCO.jog)); W.jog = 1 - k; W.sprint = k; }
@@ -201,7 +203,7 @@ export class Hero {
     const tq = Math.min(1, dt * 12); this.twYs = (this.twYs || 0) + (this.twY - (this.twYs || 0)) * tq; this.twPs = (this.twPs || 0) + (this.twP - (this.twPs || 0)) * tq;
     if (twk > 0.01 && (Math.abs(this.twYs) > 0.005 || Math.abs(this.twPs) > 0.005)) {
       this.root.updateMatrixWorld(true);
-      const yw = Math.max(-0.9, Math.min(0.9, this.twYs)) * twk, pt = Math.max(-0.9, Math.min(0.9, this.twPs)) * twk, ay = this.root.rotation.y;
+      const yw = Math.max(-1.05, Math.min(1.05, this.twYs)) * twk, pt = Math.max(-0.9, Math.min(0.9, this.twPs)) * twk, ay = this.root.rotation.y;
       _ax.set(Math.cos(ay), 0, -Math.sin(ay)); // вправо от тела - ось наклона
       const B = this.bones, aimK = this.aimW;
       // рыскание: по позвоночнику, остаток - шея и голова; наклон: при прицеле позы уже наклоняют руки, торс - добавка, голова - всегда
@@ -217,7 +219,7 @@ export class Hero {
     let gpw = 0;
     if (this.gp && !this.ikOff) {
       const w = this.wid, held = w === 'ak' ? !!this._gun : !!(this.hw[w] && this.hw[w].visible);
-      gpw = this.gp.update(dt, { wid: w, aim: this.aimW, yaw: this.root.rotation.y + Math.max(-0.9, Math.min(0.9, this.twYs || 0)) * twk, pitch: (this.aimP || 0) * 0.8,
+      gpw = this.gp.update(dt, { wid: w, aim: this.aimW, yaw: this.root.rotation.y + Math.max(-1.05, Math.min(1.05, this.twYs || 0)) * twk, pitch: (this.aimP || 0) * 0.8,
         on: held ? rest : 0, left: 1 - u1 });
     }
     // ---- процедурная отдача и вздрагивание от попадания

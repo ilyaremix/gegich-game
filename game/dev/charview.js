@@ -68,4 +68,4 @@ for (const q of people) q.t += t0;
 drawCrowd();
 R.render(sc, cam);
 window.__info = { bake: window.__bake, calls: R.info.render.calls, tris: R.info.render.triangles, kit: kit.info.bytes, geo: Object.fromEntries(Object.entries(kit.geo).map(([k, v]) => [k, { v: v.attributes.position.count, t: v.index.count / 3 }])) };
-window.__ready = true;
+window.__heroes = heroes; window.__ready = true;
