@@ -507,7 +507,7 @@ export function milModel(kind, MM, seed) {
   const node = (k) => { if (N[k]) return N[k]; const d = G.nodes[k], g = new THREE.Group(); g.position.fromArray(d[1]); if (G.rest && G.rest[k]) g.rotation.fromArray(G.rest[k]); node(d[0]).add(g); N[k] = g; return g; };
   const meshes = [], smalls = [];
   G.parts.forEach(([nk, geo, mk]) => {
-    const small = mk === 'em' || /^[mch]\d/.test(nk), ms = new THREE.Mesh(geo, mats[mk]); ms.castShadow = mk === 'paint' && !small; ms.receiveShadow = mk !== 'glass'; ms.userData.dyn = true; node(nk).add(ms); meshes.push(ms); if (small) smalls.push(ms);
+    const small = mk === 'em' || /^[mch]\d/.test(nk) || /^([aef][LR]|rd|nz)$/.test(nk), /* 15: рули самолёта и пламя - только вблизи, без тени */ ms = new THREE.Mesh(geo, mats[mk]); ms.castShadow = mk === 'paint' && !small; ms.receiveShadow = mk !== 'glass'; ms.userData.dyn = true; node(nk).add(ms); meshes.push(ms); if (small) smalls.push(ms);
     if (mk === 'paint') U.push(milMeshU(ms, { seed: seed || 0, panel: G.panel, mud: G.mud, soot: (G.soot && G.soot[nk]) || null, crew: /^c\d/.test(nk), dust: G.nodust && G.nodust[nk] ? 0 : 1 }));
   });
   const wheels = (G.wheels || []).map((w) => {
