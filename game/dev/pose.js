@@ -51,8 +51,8 @@ const WIDS = { deagle: 'Пистолет', ak: 'Автомат', shotgun: 'Др�
 const G0 = { FIST: [...GunPose.FIST], TWK: GunPose.TWK, CURLK: GunPose.CURLK, PALMN: GunPose.PALMN, PALMA: GunPose.PALMA, LAX: [...GunPose.LAX] };
 const W0 = JSON.parse(JSON.stringify(W));
 const S = { wid: 'ak', aim: 0, speed: 0, pause: false, rings: true };
-try { const sv = JSON.parse(localStorage.getItem('gegich-pose') || 'null'); if (sv) applyJSON(sv, true); } catch (e) { /* нет сохранения */ }
-function save() { try { localStorage.setItem('gegich-pose', JSON.stringify(exportJSON())); } catch (e) { /* приватный режим */ } }
+try { const sv = JSON.parse(localStorage.getItem('gegich-pose-2') || 'null'); if (sv) applyJSON(sv, true); } catch (e) { /* нет сохранения */ }
+function save() { try { localStorage.setItem('gegich-pose-2', JSON.stringify(exportJSON())); } catch (e) { /* приватный режим */ } }
 function exportJSON() {
   return { pose_stand: 1, W: JSON.parse(JSON.stringify(W)), G: { FIST: GunPose.FIST, TWK: GunPose.TWK, CURLK: GunPose.CURLK, PALMN: GunPose.PALMN, PALMA: GunPose.PALMA, LAX: GunPose.LAX } };
 }
@@ -92,7 +92,7 @@ function build() {
   sel.value = S.wid; sel.onchange = () => setWeapon(sel.value);
   const bc = document.createElement('button'); bc.className = 'main'; bc.id = 'copy'; bc.textContent = 'Скопировать JSON'; bc.onclick = copyJSON;
   const bp = document.createElement('button'); bp.textContent = 'Вставить JSON'; bp.onclick = pasteJSON;
-  const br = document.createElement('button'); br.textContent = 'Сбросить к игре'; br.onclick = () => { applyJSON({ W: W0, G: G0 }, true); try { localStorage.removeItem('gegich-pose'); } catch (e) { /* - */ } build(); };
+  const br = document.createElement('button'); br.textContent = 'Сбросить к игре'; br.onclick = () => { applyJSON({ W: W0, G: G0 }, true); try { localStorage.removeItem('gegich-pose-2'); } catch (e) { /* - */ } build(); };
   top.append(sel, bc, bp, br); P.appendChild(top);
   const m = sec('Режим', true);
   row(m, 'Прицел (0 - наготове)', () => S.aim, (v) => { S.aim = v; }, 0, 1, 0.05);
