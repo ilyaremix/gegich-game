@@ -145,14 +145,14 @@ export function milTick(R, dt) {
 /** 15: самолёт - рули и элероны по скорости изменения крена/тангажа/курса (у друзей - так же, без новых полей сети), закрылки и шасси
  * к посадке, фонарь открыт на стоянке, пламя сопел по газу */
 function milPlaneAnim(V, dt) {
-  var s = V.st, N = V.m.N, p = V.pa || (V.pa = { r: s.roll, p: s.pitch, a: s.a, ail: 0, el: 0, ru: 0, fl: 1, cn: 1 }), k = Math.min(1, dt * 8), idt = 1 / Math.max(dt, 1e-3), da = s.a - p.a;
+  var s = V.st, N = V.m.N, p = V.pa || (V.pa = { r: s.roll, p: s.pitch, a: s.a, ail: 0, el: 0, ru: 0, fl: 0, cn: 1 }), k = Math.min(1, dt * 8), idt = 1 / Math.max(dt, 1e-3), da = s.a - p.a;
   da = Math.atan2(Math.sin(da), Math.cos(da));
   p.ail += (clamp((s.roll - p.r) * idt * 0.45, -1, 1) - p.ail) * k; p.el += (clamp((s.pitch - p.p) * idt * 0.9, -1, 1) - p.el) * k; p.ru += (clamp(da * idt * 0.8, -1, 1) - p.ru) * k;
   p.r = s.roll; p.p = s.pitch; p.a = s.a; var alt = s.alt || 0, sp = s.sp || 0;
-  p.fl += clamp((s.ground || (sp < 70 && alt < 80) ? 1 : 0) - p.fl, -dt * 0.5, dt * 0.5);
+  p.fl += clamp(((!s.ground && sp < 70 && alt < 80) || (s.ground && sp > 3) ? 1 : 0) - p.fl, -dt * 0.5, dt * 0.5); // 15.6: на стоянке убраны, на разбеге и заходе - выпущены
   p.cn += clamp((s.ground && sp < 1 && (s.thr || 0) < 0.2 ? 1 : 0) - p.cn, -dt * 0.7, dt * 0.7);
   V.gearWant = s.ground ? 1 : alt < 35 && sp < 85 ? 1 : alt > 12 ? 0 : V.gearWant === undefined ? 1 : V.gearWant;
-  if (N.aL) { N.aL.rotation.x = p.ail * 0.35; N.aR.rotation.x = -p.ail * 0.35; N.eL.rotation.x = N.eR.rotation.x = p.el * 0.4; N.rd.rotation.y = p.ru * 0.4; N.fL.rotation.x = N.fR.rotation.x = -p.fl * 0.6; N.cnp.rotation.z = -p.cn * 1.0; }
+  if (N.aL) { N.aL.rotation.x = p.ail * 0.35; N.aR.rotation.x = -p.ail * 0.35; N.eL.rotation.x = N.eR.rotation.x = p.el * 0.4; N.rd.rotation.y = p.ru * 0.4; N.fL.rotation.x = N.fR.rotation.x = -p.fl * 0.35; N.cnp.rotation.z = -p.cn * 1.0; }
   if (N.nz) { var th = s.thr || 0; N.nz.visible = th > 0.25 && V.m.near; N.nz.scale.set(1, 1, 0.6 + 0.8 * th); }
 }
 /** 15: следы гусениц (отпечаток каждые 0,62 м пути или при развороте на месте) и пыль из-под кормы на скорости */

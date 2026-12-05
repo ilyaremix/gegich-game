@@ -35,6 +35,8 @@ const FRAG = `
       c = mix( c, c3, smoothstep( 0.66 - w2, 0.66 + w2, n2 ) * ( 1.0 - smoothstep( 0.53, 0.57, n1 ) ) );
       c = mix( c, c4, smoothstep( 0.74 - w1, 0.74 + w1, n1 ) );
       base = c;
+      // 15.6: авиация (вид > 0,955) - низ светло-серо-голубой, как у настоящих Су-25 и Ми-24 (граница по нормали, мягко)
+      if ( kind > 0.955 ) base = mix( base, vec3( 0.47, 0.53, 0.57 ), smoothstep( -0.15, -0.55, vMn.y ) );
       // выцветание и подтёки сверху вниз
       float st = mlN( vec3( p.x * 6.0, p.y * 0.6, p.z * 6.0 ) );
       base *= 0.9 + 0.16 * st;
@@ -110,7 +112,7 @@ export function milMats(pbr, carM) {
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mlR;')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = clamp( vMl.y + mlW * 0.5, 0.0, 1.0 ) * ( 1.0 - 0.8 * mlBn );');
   };
-  m.customProgramCacheKey = function () { return 'milpaint3' + (pbr ? 'p' : 'l'); };
+  m.customProgramCacheKey = function () { return 'milpaint4' + (pbr ? 'p' : 'l'); };
   // стёкла кабин светлее машинных (видно переплёты и кресла), с отражениями неба
   const glass = pbr ? new THREE.MeshPhysicalMaterial({ color: '#41525c', metalness: 0.1, roughness: 0.04, reflectivity: 0.6, transparent: true, opacity: 0.62, envMapIntensity: 1.2, depthWrite: false }) : carM.glass;
   return { paint: m, em: carM.em, glass: glass, U: U };

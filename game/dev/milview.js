@@ -34,6 +34,7 @@ types.forEach((t, i) => {
   if (P.crew) { const occ = String(P.crew).split('').map((c) => (c === '1' ? 'x' : null)); for (let k = 0; k < 40; k++) milCrew(o, occ, 0.1); } // 15: crew=0111 - кто сидит
   if (P.rpm) milRotor(o, Number(P.rpm)); // 15: rpm=1 - размытый диск винта
   if (P.gear) milGear(o, Number(P.gear)); // 15: gear=0 - шасси убрано
+  if (o.N.nz) o.N.nz.visible = !!P.thr; // 15.6: пламя сопел - только с thr=1 (в игре - по газу)
   if (P.cnp && o.N.cnp) o.N.cnp.rotation.z = -Number(P.cnp); // 15: фонарь
   if (P.burn) milBurn(o, Number(P.burn)); // 15: burn=0.45 - подбита, 1 - остов
   if (P.rec) milRecoil(o, Number(P.rec)); // 15: откат ствола через rec с после выстрела
