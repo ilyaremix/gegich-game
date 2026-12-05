@@ -34,7 +34,7 @@ let x = -(ids.length - 1) * 0.6;
 for (const id of ids) {
   const h = pplHero(id);
   h.root.position.set(x, 0, 0); h.root.rotation.y = Number(P.ry === undefined ? Math.PI : P.ry); sc.add(h.root); x += 1.2;
-  h.gun = !!P.gun; if (P.wpn) h.setWeapon(P.wpn);
+  h.gun = !!P.gun; if (P.wpn) h.setWeapon(P.wpn); if (P.shd !== undefined) h.shDrop = Number(P.shd); // 15.8: опустить плечи (рад)
   heroes.push(h);
 }
 const kit = PPL.kit;

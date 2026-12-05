@@ -17,7 +17,7 @@ const AIM = ['aimn', 'aimu', 'aimd'];
 const UPPER1 = ['jab', 'cross', 'hook', 'upper', 'slashA', 'slashB', 'reload', 'throw', 'shoot'];
 // дуло оружия в кисти hand_r (точка ствола через GUN_LOCAL build.py: (x, y, z) -> (-x - 0.02, z + 0.02, y + 0.042))
 const MUZ = { deagle: [-0.02, 0.2, 0.09], shotgun: [-0.02, 0.61, 0.068], rpg: [-0.02, 0.97, 0.072] };
-const _pq = new THREE.Quaternion(), _q = new THREE.Quaternion(), _t = new THREE.Quaternion(), _ax = new THREE.Vector3(), UPY = new THREE.Vector3(0, 1, 0);
+const _fw = new THREE.Vector3(), _pq = new THREE.Quaternion(), _q = new THREE.Quaternion(), _t = new THREE.Quaternion(), _ax = new THREE.Vector3(), UPY = new THREE.Vector3(0, 1, 0);
 /** повернуть кость вокруг оси в мире (ось и угол - в мировых координатах) */
 function rotWorld(b, ax, ang) { if (!b || !ang) return; b.parent.getWorldQuaternion(_pq); _q.setFromAxisAngle(ax, ang); _t.copy(_pq).invert().multiply(_q).multiply(_pq); b.quaternion.premultiply(_t); b.updateMatrixWorld(true); }
 
@@ -65,7 +65,7 @@ export class Hero {
     this.act = {};
     const A = (name, clip) => { const a = this.mixer.clipAction(clip); a.enabled = true; a.setEffectiveWeight(0); a.play(); this.act[name] = a; return a; };
     for (const k in this.sub) { const a = A(k, this.sub[k]); a.timeScale = 0; }
-    this.phase = 0; this.locoW = { idle: 1 }; this.aimW = 0; this.aimP = 0; this.speed = 0; this.dir = 0;
+    this.shDrop = 0.22; /* 15.8: плечи ниже (рад) */ this.phase = 0; this.locoW = { idle: 1 }; this.aimW = 0; this.aimP = 0; this.speed = 0; this.dir = 0;
     this.full = null; this.fullW = 0; this.fullFade = 0.2; this.fullOut = false; this.fullHold = false; this.fullThen = null; this.fullT = 0;
     this.recoil = 0; this.hitK = 0; this.lean = 0;
     this.muzzle = new THREE.Object3D(); this.bones.hand_r.add(this.muzzle);
@@ -196,6 +196,9 @@ export class Hero {
       for (const k of AIM) this.act[k].setEffectiveWeight(this.act[k].getEffectiveWeight() * (1 - u1));
     }
     this.mixer.update(dt);
+    // ---- 15.8: плечи опущены (ключицы из клипов UAL на этих скелетах подняты - герой будто пожимает плечами); до хвата оружия (IK от плеч)
+    if (this.shDrop && this.bones.clavicle_r) { const ay = this.root.rotation.y; this.root.updateMatrixWorld(true); _fw.set(-Math.sin(ay), 0, -Math.cos(ay));
+      rotWorld(this.bones.clavicle_r, _fw, this.shDrop); rotWorld(this.bones.clavicle_l, _fw, -this.shDrop); }
     // ---- поворот торса и головы к прицелу (мировые оси: вверх и вправо от тела)
     this.twW += ((this.twT || 0) - this.twW) * Math.min(1, dt * 10);
     const twk = this.twW * rest;
