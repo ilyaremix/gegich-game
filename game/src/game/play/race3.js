@@ -246,6 +246,7 @@ export function race3RemoteModel(R, o, vm) {
 }
 
 /* ---------- пешком ---------- */
+var FOOT_Q = []; // 14: список для rwQuery в шаге пешком (результат читается сразу)
 export function raceFootStep(R, p, inp, dt) {
   var yaw = p.local ? R.footYaw : p.a, fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
   var mx = inp.mx || 0, mz = inp.mz || 0, l = hyp(mx, mz); if (l > 1) { mx /= l; mz /= l; }
@@ -258,7 +259,7 @@ export function raceFootStep(R, p, inp, dt) {
   p.vx += (tvx - p.vx) * k; p.vz += (tvz - p.vz) * k;
   var nx = p.x + p.vx * dt, nz = p.z + p.vz * dt, r = 0.45;
   if (rwInWater(nx, nz)) { nx = p.x; nz = p.z; p.vx = p.vz = 0; }
-  var L = rwQuery(nx, nz, r + 1);
+  var L = rwQuery(nx, nz, r + 1, FOOT_Q); /* 14: общий список, без мусора */
   for (var i = 0; i < L.length; i++) {
     var c = L[i]; if (p.y > (c.h || 99) - 0.4 || p.y + 1.7 < (c.y0 || 0) || c.plat && p.y >= c.h - 0.8) continue;
     if (c.box) { var qx = clamp(nx, c.x0, c.x1), qz = clamp(nz, c.z0, c.z1), dx = nx - qx, dz = nz - qz, d = hyp(dx, dz); if (d < r) { if (d < 1e-4) { nx = p.x; nz = p.z; } else { nx = qx + dx / d * r; nz = qz + dz / d * r; } } }

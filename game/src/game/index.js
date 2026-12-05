@@ -3,6 +3,7 @@
 // Внешние модули - первыми и в прежнем порядке (порядок их выполнения не меняется).
 import 'three';
 import 'peerjs';
+import '../render/batchcull.js'; // 14: быстрое отсечение в пачках (BatchedMesh) - до создания любых пачек
 import '../assets/track.mp3?url';
 import '../play/dances.js';
 import '../audio/dance.js';

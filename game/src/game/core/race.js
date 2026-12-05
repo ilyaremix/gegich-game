@@ -889,7 +889,7 @@ RACE = {
     var me = this.me;
     this.hudT -= dt; var slow = this.hudT <= 0; if (slow) this.hudT = 0.1;
     if (slow) { HUD.slow(this); raceHudSlow(this); race3Hud(this); }
-    this.mmT = (this.mmT || 0) - dt; if (QL.Q.desktop || this.mmT <= 0) { this.mmT = 1 / 30; raceMinimap(this); } // 11: на телефоне миникарта не чаще 30 раз в секунду (холст 2D)
+    this.mmT = (this.mmT || 0) - dt; if (this.mmT <= 0) { this.mmT = QL.Q.desktop ? 1 / 60 : 1 / 30; raceMinimap(this); } // 11: на телефоне миникарта не чаще 30 раз в секунду (холст 2D); 14: на ПК - 60 (при 120 кадрах на глаз то же)
   },
   renderAbil: function () { HUD.renderAbil(this); },
   stat: function (k, v) { raceStat(this, k, v); },
