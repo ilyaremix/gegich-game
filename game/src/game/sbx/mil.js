@@ -5,7 +5,7 @@ import { spbOnRoad } from '../../world/spb.js';
 import { cityOffense } from '../../play/city.js';
 import { WEAPONS, WIDX } from '../../play/arsenal.js';
 import { foeDamage, foeKnock, foeHear } from '../../play/foes.js';
-import { milModel, milWheels } from '../../vehicles/mil.js';
+import { milModel, milWheels, milBurn, milRestNodes } from '../../vehicles/mil.js';
 import { milMats } from '../../vehicles/milmat.js';
 import { milState, MIL, tankStep, heliStep, planeStep } from '../../vehicles/milphys.js';
 import { PBR } from '../boot/pre.js';
@@ -147,6 +147,34 @@ export function milReset(R, V) {
   V.st = milState(V.kind, S.x, rwGroundH(S.x, S.z, rwBaseY(S.x, S.z) + 1), S.z, S.a);
   V.dead = 0; V.by = null; V.remoteBy = null; V.idleT = 0; V.stolen = false; V.cd = [0, 0]; V.salvo = 0; V.rest = 0; V.pod = 0; V.home = [S.x, S.z];
   V.mt = {}; V.mcd = {}; V.crew = {}; V.m.root.visible = true; V.trk0 = null;
+  if (V.wk) { milRestNodes(V.m); V.wk = null; } milBurn(V.m, 0);
+}
+/** 15: остов вместо исчезновения: выгорел (uBurn 1), у танка срывает башню, вертолёт и самолёт падают; горит ~20 с, дымит до возврата */
+export function milWreck(R, V) {
+  var s = V.st, m = V.m, rnd = function (a, b) { return a + Math.random() * (b - a); };
+  V.wk = { t: 0, fall: V.kind !== 'tank' && !s.ground, tv: null }; milBurn(m, 1);
+  Object.keys(m.N).forEach(function (k) { if (/^c\d/.test(k)) m.N[k].visible = false; });
+  if (m.tur) { V.wk.tv = [rnd(-2.5, 2.5), rnd(7, 10), rnd(-2, 2)]; V.wk.tw = [rnd(-3, 3), rnd(-2, 2), rnd(-3, 3)]; }
+  if (m.tail) m.tail.visible = false; s.rpm = 0; s.vy = s.vy || 0;
+  if (V.kind !== 'tank') V.col.forEach(function (c) { c.h = -99; });
+}
+/** 15: кадр остова: падение летающих, полёт башни, огонь и дым, в конце - уходит в землю (дальше milReset) */
+export function milWreckTick(R, V, dt) {
+  var w = V.wk; if (!w) return; var s = V.st, m = V.m; w.t += dt;
+  if (w.fall) {
+    s.vy -= 9.8 * dt; s.x += (s.vx || 0) * dt; s.z += (s.vz || 0) * dt; s.y += s.vy * dt; s.roll += dt * 1.6; s.pitch -= dt * 0.4; if (m.rot) m.rot.rotation.y += dt * 3;
+    var g = rwGroundH(s.x, s.z, s.y + 2); if (s.y <= g) { s.y = g; w.fall = false; s.vx = s.vz = s.vy = 0; s.pitch = clamp(s.pitch, -0.25, 0.25); s.roll = clamp(s.roll, -0.6, 0.6); R.boom(s.x, s.y + 1, s.z, 1.3); }
+    m.root.position.set(s.x, s.y, s.z); m.root.rotation.set(s.pitch, s.a, -s.roll, 'YXZ');
+  }
+  if (w.tv && m.tur) { // башня: вверх и вбок, кувырком; падает на корпус или рядом на землю
+    var T0 = m.G.nodes.tur[1], p = m.tur.position, off = Math.abs(p.x - T0[0]) > 1.9 || Math.abs(p.z - T0[2]) > 3.6, floor = off ? 0.15 : T0[1];
+    w.tv[1] -= 9.8 * dt; p.x += w.tv[0] * dt; p.y += w.tv[1] * dt; p.z += w.tv[2] * dt; m.tur.rotation.x += w.tw[0] * dt; m.tur.rotation.z += w.tw[2] * dt; m.tur.rotation.y += w.tw[1] * dt;
+    if (p.y <= floor && w.tv[1] < 0) { p.y = floor; w.tv = null; m.tur.rotation.x = clamp(m.tur.rotation.x % 6.283, -0.5, 0.5); m.tur.rotation.z = clamp(m.tur.rotation.z % 6.283, -0.5, 0.5); }
+  }
+  var cdx = s.x - R.cam.position.x, cdz = s.z - R.cam.position.z, near = cdx * cdx + cdz * cdz < 360000;
+  if (near && w.t < 22 && Math.random() < dt * 14) R.fx.gpu.one('fire', s.x + (Math.random() - 0.5) * 2.4, s.y + 1.4 + Math.random(), s.z + (Math.random() - 0.5) * 3, 0, 2.5, 0, 0.9, '#ff8a3a', 2.2, 0.9);
+  if (near && V.dead > 3 && Math.random() < dt * (w.t < 22 ? 7 : 3)) R.fx.emit('dark', s.x, s.y + 2.2, s.z, '#24211f', 1, 1.2, 2.6, 2.4);
+  if (V.dead < 2) m.root.position.y -= dt * 1.4;
 }
 export function milInit(R) {
   milStop(R);
@@ -293,7 +321,7 @@ export function milDestroy(R, V, mine, why) {
   else if (mine) sbxExplode(R, s.x, s.y + 1, s.z, true, 1.4);
   if (why === 'water' && R.fx) R.fx.emit('splash', s.x, 0, s.z, '#cfe8ff', 40, 9, 1.2, 3);
   (R.sbBots || []).forEach(function (b) { if (b.mv && b.mv.V === V) { milBotOut(R, b); sbxBotHurt(R, b, 999, null, 0, 0); } });
-  V.m.root.visible = false; V.by = null; V.remoteBy = null;
+  if (why === 'water') V.m.root.visible = false; else milWreck(R, V); V.by = null; V.remoteBy = null;
   R.toast(why === 'water' ? MIL[V.kind].n + ' - НА ДНЕ' : MIL[V.kind].n + ' - В КЛОЧЬЯ', '#ff7a1a');
   if (!R.solo && mine) netSend({ t: 'rmv', i: V.id, d: 1 });
 }

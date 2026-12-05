@@ -517,6 +517,13 @@ export function milCrew(o, occ, dt, hideSeat) {
     if (fig) { fig.visible = on && o.near && o.hatch[s] > 0.55 && String(hideSeat) !== s; fig.position.y = o.G.nodes[c[0]][1][1] - 0.35 * (1 - Math.min(1, (o.hatch[s] - 0.55) / 0.4)); }
   }
 }
+/** 15: обгорание всех мешей модели (0 - целая, 0,45 - подбита, 1 - остов) */
+export function milBurn(o, k) { if (o.burn === k) return; o.burn = k; o.U.forEach((u) => { u.burn = k; }); }
+/** 15: узлы модели в исходное положение (после остова: башня улетала, хвостовой винт оторван) */
+export function milRestNodes(o) {
+  const G = o.G; for (const k in G.nodes) { const n = o.N[k]; if (!n) continue; n.position.fromArray(G.nodes[k][1]); if (G.rest && G.rest[k]) n.rotation.fromArray(G.rest[k]); else if (k !== 'rot' && k !== 'tail') n.rotation.set(0, 0, 0); n.visible = !/^c\d/.test(k); }
+  o.root.position.y = 0; o.root.visible = true; milBurn(o, 0);
+}
 /** 15: откат ствола: t - сколько секунд с выстрела (быстро назад, плавно накатывается) */
 export function milRecoil(o, t) {
   if (!o.brl) return; const k = t < 0.045 ? t / 0.045 : Math.max(0, 1 - (t - 0.045) / 0.7);

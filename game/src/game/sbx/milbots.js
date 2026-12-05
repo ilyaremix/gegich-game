@@ -1,7 +1,7 @@
 // техника: боты-стрелки, кадр, HUD, камера, звук, сеть
 // Этап 13: перенесено из game.js без изменений логики (tools/modules/split.mjs). Описание системы - docs/modules/.
 import * as THREE from 'three';
-import { milLod, milCrew, milRecoil } from '../../vehicles/mil.js';
+import { milLod, milCrew, milRecoil, milBurn } from '../../vehicles/mil.js';
 import { MIL } from '../../vehicles/milphys.js';
 import { $, clamp, pick } from '../state.js';
 import { netSend } from '../net/transport.js';
@@ -9,7 +9,7 @@ import { IS_TOUCH } from '../net/lobby.js';
 import { rwInBuilding, rwLOS } from '../world/rw.js';
 import { rwGroundH, rwInWater } from '../world/rwgraph.js';
 import { sbxHurt } from './shoot.js';
-import { milSeat, milSightSet } from './mil.js';
+import { milSeat, milSightSet, milWreck, milWreckTick } from './mil.js';
 import { MilVoice } from '../../audio/mil.js';
 import { spatial } from '../../audio/cars.js';
 import { Snd } from '../audio/snd.js';
@@ -79,7 +79,7 @@ export function milTick(R, dt) {
   R.milNear = me.foot && !me.mv && !me.pass && !me.wasted ? milNearest(R) : null;
   R.mil.forEach(function (V) {
     var s = V.st, m = V.m, c0;
-    if (V.dead > 0) { V.dead -= dt; V.col.forEach(function (c) { c.h = -99; }); if (V.dead <= 0) milReset(R, V); return; }
+    if (V.dead > 0) { V.dead -= dt; if (V.wk) m.root.visible = hyp(s.x - cp.x, s.z - cp.z) < 700; milWreckTick(R, V, dt); if (!V.wk) V.col.forEach(function (c) { c.h = -99; }); if (V.dead <= 0) milReset(R, V); return; } // 15: остов (виден и тем, кто подошёл позже)
     if (V.remoteBy) {
       var c = R.byId[V.remoteBy];
       if (!c || !Array.isArray(c.mv) || c.mv[0] !== V.id) { V.remoteBy = null; s.y = rwGroundH(s.x, s.z, s.y + 2); s.pitch = s.roll = 0; s.vx = s.vz = 0; s.sp = 0; }
@@ -117,7 +117,10 @@ export function milTick(R, dt) {
       if (V.kind === 'heli' && s.rpm > 0.6 && (s.alt || 0) < 14 && Math.random() < dt * 14) { var ga2 = Math.random() * 6.283, gr = 4 + Math.random() * 5, gy = rwGroundH(s.x, s.z, s.y); R.fx.gpu.one('dust', s.x + Math.cos(ga2) * gr, gy + 0.4, s.z + Math.sin(ga2) * gr, Math.cos(ga2) * 9, 0.6, Math.sin(ga2) * 9, 1.4, '#9c9186', 2.2, 0.7); }
       if (V.kind === 'plane' && s.thr > 0.5 && Math.random() < dt * 20) { m.root.updateMatrixWorld(true); m.G.nozzles.forEach(function (nz) { var pn = milPt(V, nz); R.fx.gpu.one('fire', pn.x, pn.y, pn.z, s.vx * 0.6, s.vy * 0.6, s.vz * 0.6, 0.12, '#ffb46a', 0.7 * s.thr, 0.6); }); }
     }
-    if (s.hp < MIL[V.kind].hp * 0.35 && Math.random() < dt * 6) R.fx.emit('dark', s.x, s.y + 2.2, s.z, '#2b2826', 1, 1, 1.5, 1.8); // подбит - дымит
+    // 15: стадии урона: до 60% - серый дымок, до 35% - чёрный дым (было), до 15% - огонь из моторного отсека; корпус в пятнах копоти
+    var hk = s.hp / MIL[V.kind].hp; milBurn(m, hk < 0.6 ? Math.round((0.6 - hk) / 0.6 * 0.45 * 20) / 20 : 0);
+    if (hk < 0.6 && dcam < 400) { var ep = V.kind === 'plane' ? [0, 2.4, 5.2] : V.kind === 'heli' ? [0, 3.4, 1.2] : m.G.exhaust[0];
+      if (Math.random() < dt * (hk < 0.35 ? 6 : 3)) { m.root.updateMatrixWorld(true); var pd = milPt(V, ep); R.fx.emit(hk < 0.35 ? 'dark' : 'smoke', pd.x, pd.y + 0.3, pd.z, hk < 0.35 ? '#2b2826' : '#8d8a86', 1, 1, 1.5, 1.8); if (hk < 0.15) R.fx.gpu.one('fire', pd.x, pd.y + 0.2, pd.z, 0, 2, 0, 0.6, '#ff8a3a', 1.3, 0.9); } }
     for (var kk in V.mcd) V.mcd[kk] = Math.max(0, V.mcd[kk] - dt);
   });
   (R.sbBots || []).forEach(function (b) { if (b.mv && (!b.mv.V || b.mv.V.dead > 0)) milBotOut(R, b); });
@@ -231,7 +234,7 @@ export function milNet(R, m) {
   var V = R.milById && R.milById[m.i]; if (!V) return;
   if (m.t === 'rmh') { if (V.by === R.me.id && m.to === R.me.id) { V.st.hp -= Math.max(0, +m.d || 0); V.hitT = 0.25; if (V.st.hp <= 0) milDestroy(R, V, true, 'boom'); } return; }
   if (m.d) {
-    if (V.dead <= 0) { V.m.root.visible = false; V.dead = 40; R.boom(V.st.x, V.st.y + 1.2, V.st.z, 2); }
+    if (V.dead <= 0) { V.dead = 40; milWreck(R, V); R.boom(V.st.x, V.st.y + 1.2, V.st.z, 2); } // 15: у друзей тоже остов
     if (R.me.mv === V.id && V.by !== R.me.id) { milExit(R, true); if (R.me.hp > 0 && !R.me.wasted) sbxHurt(R, R.me, 999, 'boom'); } // сидел стрелком - взорвался вместе с техникой
     V.by = V.by === R.me.id ? V.by : null; V.remoteBy = null; return;
   }

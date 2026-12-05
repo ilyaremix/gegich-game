@@ -12,8 +12,9 @@ from playwright.sync_api import sync_playwright
 
 SRC = Path(sys.argv[1]).resolve(); OUT = Path(sys.argv[2]).resolve(); OUT.mkdir(parents=True, exist_ok=True)
 Q = sys.argv[3] if len(sys.argv) > 3 else 'high'
-ONLY = next((a.split(',') for a in sys.argv[4:] if a != 'ride'), ['tank', 'heli', 'plane'])
+ONLY = next((a.split(',') for a in sys.argv[4:] if a not in ('ride', 'wreck')), ['tank', 'heli', 'plane'])
 RIDE = 'ride' in sys.argv[4:]
+WRECK = 'wreck' in sys.argv[4:]  # 15: взорвать каждую и снять остов (башня, огонь)
 class Q0(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
 srv = socketserver.ThreadingTCPServer(("127.0.0.1", 0), functools.partial(Q0, directory=str(SRC.parent))); srv.daemon_threads = True
@@ -55,6 +56,13 @@ with sync_playwright() as p:
         ev("(id) => { const R = __G.RACE, V = R.milById[id]; R.scene.remove(V.m.root); }", vid); step(1); f0 = info()
         ev("(id) => { const R = __G.RACE, V = R.milById[id]; R.scene.add(V.m.root); R.dbgCam = null; }", vid)
         res[vid] = {'near': {'calls': n1[0] - n0[0], 'tri': n1[1] - n0[1], 'frame_calls': n1[0]}, 'far': {'calls': f1[0] - f0[0], 'tri': f1[1] - f0[1], 'frame_calls': f1[0]}}
+    if WRECK:
+        for vid in ONLY:
+            d, h, c = DIST[vid]
+            ev("([id, d, h, c]) => { const R = __G.RACE, V = R.milById[id], s = V.st, a = s.a + 0.9; R.me.x = s.x - Math.sin(a) * (d + 40); R.me.z = s.z - Math.cos(a) * (d + 40); R.me.hp = 100; __G.milDestroy(R, V, false, 'boom'); R.dbgCam = [s.x - Math.sin(a) * d, s.y + h, s.z - Math.cos(a) * d, s.x, s.y + c, s.z, 50]; }", [vid, d, h, c])
+            step(20); pg.screenshot(path=str(OUT / f"{vid}_{Q}_wreck1.png")); step(60); pg.screenshot(path=str(OUT / f"{vid}_{Q}_wreck2.png"))
+            res.setdefault(vid, {})['wreck'] = ev("(id) => { const V = __G.RACE.milById[id]; return { dead: +V.dead.toFixed(1), vis: V.m.root.visible, burn: V.m.burn, tur: V.m.tur ? +V.m.tur.position.y.toFixed(2) : null }; }", vid)
+            ev("() => { __G.RACE.dbgCam = null; }")
     if RIDE:
         for vid in ONLY:
             ev("""(id) => { const R = __G.RACE, m = R.me, V = R.milById[id], s = V.st; m.x = s.x + Math.cos(s.a) * 4.5; m.z = s.z - Math.sin(s.a) * 4.5; m.y = __G.rwGroundH(m.x, m.z, s.y + 1); m.vx = m.vz = 0; R.foes.length = 0; }""", vid)
