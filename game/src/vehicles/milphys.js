@@ -7,7 +7,8 @@ export const MIL = {
     // 15: подвеска корпуса (пружина susK, затухание susC; клевок от ускорения pitchA, крен от поворота rollA), уклон (climb - доля потери скорости
     // на подъёме на 1 рад, slopeG - тяжесть вдоль склона), башня с инерцией (turA - разгон поворота, рад/с²), откат корпуса от выстрела (kick)
     susK: 70, susC: 8, pitchA: 0.011, rollA: 0.009, susMax: 0.07, climb: 1.6, slopeG: 0.55, turA: 3.2, kick: 0.9 },
-  heli: { n: 'ВЕРТОЛЁТ МИ-24', hp: 520, max: 72, lift: 21, sink: 17, tilt: 0.42, bank: 0.5, yawR: 1.5, drag: 0.085, spin: 3.2, r: 6 },
+  heli: { n: 'ВЕРТОЛЁТ МИ-24', hp: 520, max: 72, lift: 21, sink: 17, tilt: 0.42, bank: 0.5, yawR: 1.5, drag: 0.085, spin: 3.2, r: 6,
+    gE: 0.4, gEh: 9 }, // 15: эффект земли - у земли (ниже gEh м) подъём сильнее на gE, спуск мягче
   plane: { n: 'ШТУРМОВИК СУ-25', hp: 420, vMax: 150, vRot: 36, vStall: 30, thrA: 12, drag: 0.00055, pitchR: 1.9, rollR: 4.2, yawR: 1.15, r: 7, gear: 1.65 },
 };
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -91,7 +92,8 @@ export function heliStep(v, inp, dt, W) {
   v.vx += ax * dt; v.vz += az * dt;
   // по вертикали - аркадно: шаг-газ задаёт скорость подъёма, без оборотов винта - падаем
   const sinkT = Math.max(col * S.sink, -(2 + Math.max(0, v.alt === undefined ? 99 : v.alt) * 1.1)); // у земли спуск сам замедляется (мягкая посадка)
-  if (v.rpm > 0.85) v.vy += ((col > 0 ? col * S.lift : sinkT) - v.vy) * Math.min(1, dt * (col ? 3.2 : 6)); else v.vy += (v.rpm * v.rpm * G - G) * dt; // 12: вверх-вниз вдвое быстрее
+  const gEk = v.alt !== undefined && v.alt < S.gEh ? 1 - Math.max(0, v.alt) / S.gEh : 0; // 15: эффект земли
+  if (v.rpm > 0.85) v.vy += ((col > 0 ? col * S.lift * (1 + S.gE * gEk) : sinkT * (1 - 0.35 * gEk)) - v.vy) * Math.min(1, dt * (col ? 3.2 : 6)); else v.vy += (v.rpm * v.rpm * G * (1 + S.gE * gEk) - G) * dt; // 12: вверх-вниз вдвое быстрее
   const dr = Math.exp(-S.drag * dt); v.vx *= dr; v.vz *= dr;
   const hsp = hyp(v.vx, v.vz); if (hsp > S.max) { v.vx *= S.max / hsp; v.vz *= S.max / hsp; } v.sp = Math.min(hsp, S.max);
   return airMove(v, dt, W, S);

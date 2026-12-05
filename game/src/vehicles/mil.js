@@ -304,6 +304,8 @@ function frameRing(mb, m, s, w, d) { const o = d || 0.02; loft(mb, m, [[s[0] - w
 /* ================= ВЕРТОЛЁТ (как Ми-24В) ================= */
 export function heliGeo() {
   const m = M(), body = new MB(), glass = new MB(), rotor = new MB(), tail = new MB(), em = new MB(), nose = new MB(), noseP = new MB(), dgL = new MB(), dgLP = new MB(), dgR = new MB(), dgRP = new MB();
+  // 15: шасси убирается (узлы gL/gR/gN), экипаж: лётчик, оператор, бортстрелки (c0-c3)
+  const gL = new MB(), gR = new MB(), gN = new MB(), c0 = new MB(), c1 = new MB(), c2 = new MB(), c3 = new MB();
   const O = m.heli, D = m.dark;
   // фюзеляж: нос с кабиной оператора, ступенька, кабина лётчика, грузовая кабина (плоские борта), хвостовая балка
   loft(body, O, [
@@ -353,9 +355,12 @@ export function heliGeo() {
   body.push(T(0, 0, -7.45)); lathe(body, D, [[0.001, -0.35], [0.12, -0.3], [0.16, 0.1], [0.14, 0.3], [0.001, 0.32]], 0.95, 12, -0.5); body.pop(); body.geo(new THREE.CircleGeometry(0.1, 12), m.glass, 0, T(-0.5, 0.95, -7.81, 0, PI, 0));
   cyl(body, m.steel, 0, T(0.42, 1.3, -8.6, PI / 2, 0, 0), 0.02, 0.04, 2.2, 6); cyl(body, m.steel, 0, T(0.42, 1.3, -9.75, PI / 2, 0, 0), 0.008, 0.02, 0.4, 6);
   // шасси: основные под крылом, носовая двойная
-  for (const sd of [-1, 1]) { cylX(body, m.rub, sd * 1.55, 0.36, -0.35, 0.36, 0.26, 18); cylX(body, D, sd * 1.55, 0.36, -0.35, 0.2, 0.28, 12); box(body, D, 0, sd * 1.35, 0.95, -0.35, 0.1, 1.1, 0.12, 0.02, 0, 0, sd * 0.35); box(body, D, 0, sd * 1.25, 0.8, -0.8, 0.08, 0.08, 1.0, 0.02, 0.5, 0, 0); }
-  for (const sd of [-1, 1]) { cylX(body, m.rub, sd * 0.2, 0.3, -6.0, 0.3, 0.17, 16); cylX(body, D, sd * 0.2, 0.3, -6.0, 0.16, 0.19, 10); }
-  box(body, D, 0, 0, 0.72, -6.0, 0.1, 0.85, 0.12, 0.02);
+  // 15: ноги - от шарнира (узел) вниз; убираются назад (поворот вокруг x)
+  for (const [g, sd] of [[gL, -1], [gR, 1]]) { cylX(g, m.rub, sd * 0.3, -1.09, 0, 0.36, 0.26, 18); cylX(g, D, sd * 0.3, -1.09, 0, 0.2, 0.28, 12); box(g, D, 0, sd * 0.12, -0.52, 0, 0.1, 1.1, 0.12, 0.02, 0, 0, sd * 0.35); box(g, D, 0, 0, -0.62, -0.45, 0.08, 0.08, 1.0, 0.02, 0.5, 0, 0); cylY(g, m.steel, sd * 0.2, -0.75, 0, 0.05, 0.5, 8); }
+  for (const sd of [-1, 1]) { cylX(gN, m.rub, sd * 0.2, -0.85, 0, 0.3, 0.17, 16); cylX(gN, D, sd * 0.2, -0.85, 0, 0.16, 0.19, 10); }
+  box(gN, D, 0, 0, -0.43, 0, 0.1, 0.85, 0.12, 0.02); cylY(gN, m.steel, 0, -0.62, 0.05, 0.045, 0.4, 8);
+  for (const sd of [-1, 1]) box(body, D, 0, sd * 1.2, 1.32, 0.15, 0.36, 0.3, 1.3, 0.1); // обтекатели ниш основных стоек
+  crewGeo(c0, true); crewGeo(c1, true); crewGeo(c2); crewGeo(c3);
   // антенны, огни
   for (const [x, y, z, h] of [[0, 3.5, 2.2, 0.5], [0, 0.2, -2.5, 0.4], [0.3, 3.4, 4.0, 0.35]]) cyl(body, m.black, 0, T(x, y, z, 0, 0, 0), 0.008, 0.02, h, 5);
   em.geo(new THREE.SphereGeometry(0.06, 8, 6), EM.red, 0, T(-3.45, 1.15, -0.45)); em.geo(new THREE.SphereGeometry(0.06, 8, 6), EM.green, 0, T(3.45, 1.15, -0.45));
@@ -383,10 +388,15 @@ export function heliGeo() {
   cylX(tail, D, 0, 0, 0, 0.13, 0.28, 12);
   for (let k = 0; k < 3; k++) { tail.push(T(0, 0, 0, k / 3 * PI * 2, 0, 0)); side(tail, m.blade, [[0.05, -0.12], [1.75, -0.1], [1.75, 0.1], [0.05, 0.12]], 0.05, 0.005, -0.08); box(tail, m.yel, 0, -0.08, 1.65, 0, 0.06, 0.16, 0.22, 0.005); tail.pop(); }
   return {
-    parts: [['body', body, 'paint'], ['body', em, 'em'], ['body', glass, 'glass'], ['rot', rotor, 'paint'], ['tail', tail, 'paint'], ['m1y', nose, 'paint'], ['m1p', noseP, 'paint'], ['m2y', dgL, 'paint'], ['m2p', dgLP, 'paint'], ['m3y', dgR, 'paint'], ['m3p', dgRP, 'paint']],
+    parts: [['body', body, 'paint'], ['body', em, 'em'], ['body', glass, 'glass'], ['rot', rotor, 'paint'], ['tail', tail, 'paint'], ['m1y', nose, 'paint'], ['m1p', noseP, 'paint'], ['m2y', dgL, 'paint'], ['m2p', dgLP, 'paint'], ['m3y', dgR, 'paint'], ['m3p', dgRP, 'paint'],
+      ['gL', gL, 'paint'], ['gR', gR, 'paint'], ['gN', gN, 'paint'], ['c0', c0, 'paint'], ['c1', c1, 'paint'], ['c2', c2, 'paint'], ['c3', c3, 'paint']],
     nodes: { rot: ['body', [0, 3.85, -0.8]], tail: ['body', [-0.36, 4.62, 10.62]], m1y: ['body', [0, 0.72, -7.45]], m1p: ['m1y', [0, -0.12, 0]],
-      m2y: ['body', [-1.16, 1.62, -1.05]], m2p: ['m2y', [0, 0.22, 0]], m3y: ['body', [1.16, 1.62, -1.05]], m3p: ['m3y', [0, 0.22, 0]] },
+      m2y: ['body', [-1.16, 1.62, -1.05]], m2p: ['m2y', [0, 0.22, 0]], m3y: ['body', [1.16, 1.62, -1.05]], m3p: ['m3y', [0, 0.22, 0]],
+      gL: ['body', [-1.25, 1.45, -0.35]], gR: ['body', [1.25, 1.45, -0.35]], gN: ['body', [0, 1.15, -6.0]],
+      c0: ['body', [0, 1.98, -4.3]], c1: ['body', [0, 1.4, -6.6]], c2: ['m2y', [0, -0.38, 0.45]], c3: ['m3y', [0, -0.38, 0.45]] },
     rest: { m2y: [0, PI / 2, 0], m3y: [0, -PI / 2, 0] },
+    crew: { 0: ['c0', null, 0], 1: ['c1', null, 0], 2: ['c2', null, 0], 3: ['c3', null, 0] }, gearN: { gL: -1.45, gR: -1.45, gN: -1.5 },
+    discs: [['rot', 8.95, 5, 0], ['tail', 1.8, 3, 1]], nodust: { rot: 1, tail: 1 }, soot: { body: [1.05, 2.7, 3.3, 0.9] },
     gunAt: [0, 0.6, -8.6], pods: [[-1.85, 1.07, -1.2], [1.85, 1.07, -1.2], [-2.8, 0.85, -1.2], [2.8, 0.85, -1.2]], mounts: { 1: [0, 0, -1.2], 2: [0, 0.01, -0.86], 3: [0, 0.01, -0.86] },
     L: 18, W: 7, H: 4.2, R: 8.9, seat: [0, 2.6, -4.4], panel: 1, mud: 0.6,
   };
@@ -397,6 +407,8 @@ function sphM(mb, m, x, y, z, r) { mb.geo(new THREE.SphereGeometry(r, 14, 10), m
 export function planeGeo() {
   const m = M(), body = new MB(), glass = new MB(), em = new MB();
   const O = m.plane, D = m.dark;
+  // 15: подвижное - фонарь (cnp, cnG - стекло), рули и элероны (aL/aR, eL/eR, rd), закрылки (fL/fR), шасси (gL/gR/gN), пламя сопел (nz), лётчики (c0/c1)
+  const cnp = new MB(), cnG = new MB(), aL = new MB(), aR = new MB(), eL = new MB(), eR = new MB(), rd = new MB(), fL = new MB(), fR = new MB(), gL = new MB(), gR = new MB(), gN = new MB(), nz = new MB(), c0 = new MB(), c1p = new MB();
   loft(body, O, [
     [-8.6, 2.0, 0.02, 0.02, 2], [-8.4, 2.0, 0.17, 0.17, 2], [-7.6, 2.02, 0.36, 0.38, 2.2], [-6.6, 2.06, 0.52, 0.56, 2.4], [-5.6, 2.1, 0.62, 0.68, 2.6],
     [-4.4, 2.16, 0.68, 0.8, 2.8], [-3.0, 2.2, 0.72, 0.86, 3], [0.0, 2.22, 0.74, 0.86, 3], [3.0, 2.3, 0.62, 0.74, 2.8], [5.5, 2.48, 0.4, 0.5, 2.4], [7.6, 2.62, 0.24, 0.28, 2.2], [7.95, 2.64, 0.09, 0.09, 2],
@@ -409,14 +421,18 @@ export function planeGeo() {
     loft(body, O, [[-2.45, 2.08, 0.3, 0.34, 2.6, sd * 0.98], [-2.15, 2.08, 0.5, 0.58, 2.8, sd * 1.02], [-0.5, 2.08, 0.58, 0.62, 3, sd * 1.06], [3.5, 2.1, 0.55, 0.58, 2.8, sd * 1.03], [5.4, 2.14, 0.42, 0.45, 2.4, sd * 0.96], [5.7, 2.14, 0.38, 0.4, 2, sd * 0.94]], 20, false, false);
     lathe(body, m.black, [[0.001, -2.3], [0.4, -2.38], [0.44, -2.42]], 2.08, 16, sd * 1.0);
     const g = new THREE.CylinderGeometry(0.36, 0.41, 0.55, 16, 1, true); body.geo(g, m.steel, 0, T(sd * 0.94, 2.14, 5.92, PI / 2, 0, 0)); g.dispose();
-    em.geo(new THREE.CircleGeometry(0.3, 14), EM.noz, 0, T(sd * 0.94, 2.14, 6.1));
+    nz.geo(new THREE.CircleGeometry(0.3, 14), EM.noz, 0, T(sd * 0.94, 0, 0.02)); body.geo(new THREE.CircleGeometry(0.33, 14), m.black, 0, T(sd * 0.94, 2.14, 5.98)); // 15: тёмное сопло, пламя - по газу
   }
   // фонарь: две кабины ступенькой (задняя выше), переплёты
   const c1 = [[-5.55, 2.58, 0.05, 0.05, 2], [-5.25, 2.7, 0.36, 0.3, 2.2], [-4.6, 2.84, 0.48, 0.42, 2.4], [-4.0, 2.86, 0.48, 0.42, 2.4]];
   const c2 = [[-4.0, 2.9, 0.47, 0.5, 2.4], [-3.3, 3.05, 0.48, 0.5, 2.4], [-2.65, 3.0, 0.42, 0.38, 2.2], [-2.25, 2.88, 0.15, 0.1, 2]];
-  loft(glass, m.glass, c1, 18, true, false); loft(glass, m.glass, c2, 18, false, true);
-  for (const s of [c1[1], c1[3], c2[1], c2[2]]) frameRing(body, D, s, 0.06, 0.015);
-  box(body, D, 0, 0, 3.32, -3.6, 0.05, 0.05, 2.4, 0.01);
+  // 15: фонарь откидывается вправо (шарнир по правому борту кабины) - стекло и переплёты в узле cnp
+  cnG.push(T(-0.47, -2.62, 3.9)); cnp.push(T(-0.47, -2.62, 3.9));
+  loft(cnG, m.glass, c1, 18, true, false); loft(cnG, m.glass, c2, 18, false, true);
+  for (const s of [c1[1], c1[3], c2[1], c2[2]]) frameRing(cnp, D, s, 0.06, 0.015);
+  box(cnp, D, 0, 0, 3.32, -3.6, 0.05, 0.05, 2.4, 0.01); cnG.pop(); cnp.pop();
+  for (const [z, y] of [[-4.75, 2.38], [-3.4, 2.55]]) { box(body, m.black, 0, 0, y, z, 0.62, 0.25, 0.8, 0.04); box(body, D, 0, 0, y + 0.42, z + 0.45, 0.5, 0.75, 0.12, 0.04); } // кабины: приборная доска, кресла
+  crewGeo(c0, true); crewGeo(c1p, true);
   // крыло: высокоплан, на законцовках - контейнеры тормозных щитков; 4 пилона на крыло
   for (const sd of [-1, 1]) {
     wing(body, O, [sd * 0.62, -1.5, 3.7, 0.34], [sd * 7.2, 0.25, 1.5, 0.14], 2.38, -0.28, 0.34);
@@ -430,13 +446,23 @@ export function planeGeo() {
       else { lathe(body, m.white, [[0.001, -1.1], [0.06, -0.95], [0.065, 0.8], [0.001, 0.82]], y - 0.42, 10, x); for (let f = 0; f < 4; f++) { const a = f * PI / 2; body.geo(new THREE.BoxGeometry(0.01, 0.16, 0.2), m.white, 0, T(x + Math.cos(a) * 0.08, y - 0.42 + Math.sin(a) * 0.08, zc + 0.6, 0, 0, a)); } }
     }
     wing(body, O, [sd * 0.3, 5.55, 1.95, 0.1], [sd * 2.85, 6.4, 1.0, 0.06], 2.58, 0.28, 0.1);
+    // 15: элерон (x 4,7-7,0) и закрылок (1,2-4,5) - пластины от задней кромки, руль высоты за стабилизатором (узлы, шарнир - кромка)
+    const te = (x) => 2.2 + (1.75 - 2.2) * (Math.abs(x) - 0.62) / 6.58, wy = (x) => 2.38 - 0.28 * (Math.abs(x) - 0.62) / 6.58, sw = Math.atan2(2.2 - 1.75, 6.58);
+    box(sd < 0 ? aL : aR, O, 0, 0, 0, 0.21, 2.3, 0.045, 0.42, 0.01, 0, -sd * sw, 0);
+    box(sd < 0 ? fL : fR, O, 0, 0, -0.03, 0.26, 3.3, 0.05, 0.52, 0.01, 0, -sd * sw, 0);
+    box(sd < 0 ? eL : eR, O, 0, 0, 0, 0.2, 2.2, 0.035, 0.38, 0.01);
+    void te; void wy;
   }
+  side(rd, O, [[0, 0], [1.6, 0], [1.6, 0.36], [0, 0.42]], 0.12, 0.01, 0); // руль направления
   side(body, O, [[2.62, 4.7], [5.25, 6.55], [5.25, 7.5], [4.3, 7.4], [2.62, 7.75]], 0.18, 0.03, 0);
-  box(body, D, 0, 0, 3.6, 7.1, 0.19, 1.7, 0.02, 0, 0, 0, 0); // руль направления - шов
+  box(body, D, 0, 0, 3.6, 7.45, 0.19, 1.7, 0.02, 0, 0, 0, 0); // шов руля
   // шасси: основное на гондолах, носовое смещено влево; пушка ГШ-30-2 под носом слева
-  for (const [x, z, r] of [[-1.35, 0.7, 0.4], [1.35, 0.7, 0.4], [-0.25, -5.3, 0.33]]) {
-    cylX(body, m.rub, x, r, z, r, 0.26, 18); cylX(body, D, x, r, z, r * 0.55, 0.28, 12);
-    box(body, D, 0, x * 0.92, r + (1.75 - r) / 2, z, 0.12, 1.75 - r, 0.12, 0.02); box(body, D, 0, x * 0.92, r + 0.6, z + 0.45, 0.07, 0.07, 0.95, 0.01, -0.9, 0, 0);
+  // 15: стойки в узлах (шарнир сверху): основные убираются вперёд в гондолы, носовая - назад; толще, с амортизатором
+  for (const [g, x, z, r] of [[gL, -1.35, 0.7, 0.4], [gR, 1.35, 0.7, 0.4], [gN, -0.25, -5.3, 0.33]]) {
+    const dx = x * 0.08, h = 1.75 - r;
+    cylX(g, m.rub, dx, r - 1.75, 0, r, 0.26, 18); cylX(g, D, dx, r - 1.75, 0, r * 0.55, 0.28, 12); cylX(g, m.steel, dx, r - 1.75, 0, r * 0.25, 0.3, 10);
+    cylY(g, D, 0, -h * 0.35, 0, 0.075, h * 0.7, 10); cylY(g, m.steel, dx * 0.6, -h * 0.8, 0, 0.05, h * 0.45, 8);
+    box(g, D, 0, 0, -h * 0.45, 0.4, 0.07, 0.07, 0.95, 0.01, -0.9, 0, 0); box(g, O, 0, x > 0 ? 0.13 : -0.13, -h * 0.4, 0, 0.02, h * 0.7, 0.42, 0.01); // створка
   }
   box(body, D, 0, -0.35, 1.55, -5.0, 0.32, 0.2, 1.2, 0.04); cylZ(body, m.gun, -0.38, 1.5, -5.9, 0.045, 0.9, 8); cylZ(body, m.gun, -0.3, 1.5, -5.85, 0.045, 0.8, 8);
   cyl(body, m.steel, 0, T(0.18, 2.25, -9.1, PI / 2, 0, 0), 0.012, 0.03, 1.2, 6);
@@ -446,7 +472,13 @@ export function planeGeo() {
   em.geo(new THREE.SphereGeometry(0.06, 8, 6), EM.red, 0, T(-7.35, 2.1, 0.5)); em.geo(new THREE.SphereGeometry(0.06, 8, 6), EM.green, 0, T(7.35, 2.1, 0.5));
   em.geo(new THREE.SphereGeometry(0.06, 8, 6), mt('#ffffff'), 0, T(0, 5.3, 7.5));
   return {
-    parts: [['body', body, 'paint'], ['body', em, 'em'], ['body', glass, 'glass']], nodes: {},
+    parts: [['body', body, 'paint'], ['body', em, 'em'], ['body', glass, 'glass'], ['cnp', cnp, 'paint'], ['cnp', cnG, 'glass'], ['aL', aL, 'paint'], ['aR', aR, 'paint'], ['fL', fL, 'paint'], ['fR', fR, 'paint'],
+      ['eL', eL, 'paint'], ['eR', eR, 'paint'], ['rd', rd, 'paint'], ['gL', gL, 'paint'], ['gR', gR, 'paint'], ['gN', gN, 'paint'], ['nz', nz, 'em'], ['c0', c0, 'paint'], ['c1', c1p, 'paint']],
+    nodes: { cnp: ['body', [0.47, 2.62, -3.9]], aL: ['body', [-5.85, 2.16, 1.84]], aR: ['body', [5.85, 2.16, 1.84]], fL: ['body', [-2.85, 2.28, 1.82]], fR: ['body', [2.85, 2.28, 1.82]],
+      eL: ['body', [-1.55, 2.72, 7.45]], eR: ['body', [1.55, 2.72, 7.45]], rd: ['body', [0, 2.95, 7.52]],
+      gL: ['body', [-1.24, 1.75, 0.7]], gR: ['body', [1.24, 1.75, 0.7]], gN: ['body', [-0.23, 1.75, -5.3]], nz: ['body', [0, 2.14, 6.08]],
+      c0: ['body', [0, 2.12, -4.62]], c1: ['body', [0, 2.3, -3.28]] },
+    crew: { 0: ['c0', null, 0], 1: ['c1', null, 0] }, gearN: { gL: 1.5, gR: 1.5, gN: -1.55 }, gearHide: true, soot: { body: [0.94, 2.14, 5.7, 1.0] },
     gunAt: [-0.34, 1.5, -6.4], pods: [[-1.9, 1.6, -2.0], [1.9, 1.6, -2.0], [-3.15, 1.45, -1.7], [3.15, 1.45, -1.7]], bombs: [[-4.4, 1.55, -0.1], [4.4, 1.55, -0.1]], rails: [[-5.65, 1.75, -1.3], [5.65, 1.75, -1.3]],
     nozzles: [[-0.94, 2.14, 6.15], [0.94, 2.14, 6.15]], L: 16.5, W: 14.5, H: 5.3, seat: [0, 2.95, -4.6], gear: 1.75, panel: 1, mud: 0.2,
   };
@@ -476,7 +508,7 @@ export function milModel(kind, MM, seed) {
   const meshes = [], smalls = [];
   G.parts.forEach(([nk, geo, mk]) => {
     const small = mk === 'em' || /^[mch]\d/.test(nk), ms = new THREE.Mesh(geo, mats[mk]); ms.castShadow = mk === 'paint' && !small; ms.receiveShadow = mk !== 'glass'; ms.userData.dyn = true; node(nk).add(ms); meshes.push(ms); if (small) smalls.push(ms);
-    if (mk === 'paint') U.push(milMeshU(ms, { seed: seed || 0, panel: G.panel, mud: G.mud, soot: (G.soot && G.soot[nk]) || null, crew: /^c\d/.test(nk) }));
+    if (mk === 'paint') U.push(milMeshU(ms, { seed: seed || 0, panel: G.panel, mud: G.mud, soot: (G.soot && G.soot[nk]) || null, crew: /^c\d/.test(nk), dust: G.nodust && G.nodust[nk] ? 0 : 1 }));
   });
   const wheels = (G.wheels || []).map((w) => {
     const im = new THREE.InstancedMesh(w.geo, MM.paint, w.at.length); im.castShadow = false; im.receiveShadow = true; smalls.push(im); im.userData.dyn = true; im.frustumCulled = false;
@@ -484,8 +516,11 @@ export function milModel(kind, MM, seed) {
   });
   Object.keys(G.nodes || {}).forEach(node);
   root.userData.dyn = true;
+  // 15: размытый диск винта на оборотах (прозрачный, прозрачность - по оборотам, milRotor)
+  const discs = (G.discs || []).map(([nk, r, n, side]) => { const ms = new THREE.Mesh(discGeo(r, side), discMat(n)); ms.userData.dyn = true; ms.renderOrder = 2; ms.visible = false; node(nk).add(ms); ms.userData.k = 0;
+    ms.onBeforeRender = function (rr, s, c, g, mat) { mat.opacity = this.userData.k; mat.uniformsNeedUpdate = true; }; return ms; });
   const o = { root: root, body: body, G: G, N: N, U: U, wheels: wheels, meshes: meshes, smalls: smalls, near: true, tur: N.tur, gun: N.gun, rot: N.rot, tail: N.tail, spin: [0, 0], trk: [0, 0],
-    hb: N.hb || null, brl: N.brl || null, crewOn: {}, hatch: {} };
+    hb: N.hb || null, brl: N.brl || null, crewOn: {}, hatch: {}, discs: discs, gear: 1 };
   // 15: экипаж в люках/окнах - скрыт, пока место пустое (milCrew); люки закрыты
   Object.keys(G.crew || {}).forEach((s) => { const c = G.crew[s]; if (N[c[0]]) N[c[0]].visible = false; o.crewOn[s] = false; o.hatch[s] = 0; });
   milWheels(o, 0, 0);
@@ -516,6 +551,27 @@ export function milCrew(o, occ, dt, hideSeat) {
     if (hat) hat.rotation.x = c[2] * (o.hatch[s] < 0.002 ? 0 : o.hatch[s]);
     if (fig) { fig.visible = on && o.near && o.hatch[s] > 0.55 && String(hideSeat) !== s; fig.position.y = o.G.nodes[c[0]][1][1] - 0.35 * (1 - Math.min(1, (o.hatch[s] - 0.55) / 0.4)); }
   }
+}
+/* 15: диск винта - кольцо с размытыми лопастями и жёлтыми законцовками (canvas, без файлов); side - в плоскости yz (рулевой винт) */
+const DG = {}, DM = {};
+function discGeo(r, side) { const k = r + '_' + side; if (DG[k]) return DG[k]; const g = new THREE.RingGeometry(r * 0.08, r, 48, 1); if (side) g.rotateY(PI / 2); else g.rotateX(-PI / 2); return (DG[k] = g); }
+function discMat(n) {
+  if (DM[n]) return DM[n]; const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'), R0 = 128;
+  for (let i = 0; i < 360; i += 2) { const a = i / 180 * PI, f = 0.5 + 0.5 * Math.cos(a * n); x.strokeStyle = 'rgba(30,32,30,' + (0.18 + 0.5 * Math.pow(f, 6)).toFixed(3) + ')'; x.lineWidth = 3.5; x.beginPath(); x.moveTo(R0, R0); x.lineTo(R0 + Math.cos(a) * R0, R0 + Math.sin(a) * R0); x.stroke(); }
+  x.globalCompositeOperation = 'destination-out'; const gr = x.createRadialGradient(R0, R0, 0, R0, R0, R0); gr.addColorStop(0, 'rgba(0,0,0,0.75)'); gr.addColorStop(0.85, 'rgba(0,0,0,0.25)'); gr.addColorStop(1, 'rgba(0,0,0,0.9)'); x.fillStyle = gr; x.fillRect(0, 0, 256, 256);
+  x.globalCompositeOperation = 'source-over'; x.strokeStyle = 'rgba(200,160,40,0.32)'; x.lineWidth = 4; x.beginPath(); x.arc(R0, R0, R0 * 0.95, 0, PI * 2); x.stroke();
+  const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace;
+  return (DM[n] = new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false, side: THREE.DoubleSide, opacity: 0, toneMapped: true }));
+}
+/** 15: винты: rpm 0..1 - на оборотах лопасти почти прозрачны, виден размытый диск */
+export function milRotor(o, rpm) {
+  if (!o.discs.length) return; const k = Math.max(0, Math.min(1, (rpm - 0.45) / 0.4));
+  o.discs.forEach((d) => { d.userData.k = 0.75 * k; d.visible = k > 0.02 && o.near; });
+}
+/** 15: шасси: down 0..1 (1 - выпущено) - узлы gearN поворачиваются к убранному положению */
+export function milGear(o, down) {
+  const G = o.G.gearN; if (!G) return; o.gear = down;
+  for (const k in G) { const n = o.N[k]; if (n) { n.rotation.x = G[k] * (1 - down); n.visible = down > 0.02 || !o.G.gearHide; } }
 }
 /** 15: обгорание всех мешей модели (0 - целая, 0,45 - подбита, 1 - остов) */
 export function milBurn(o, k) { if (o.burn === k) return; o.burn = k; o.U.forEach((u) => { u.burn = k; }); }

@@ -64,4 +64,8 @@ const flat = { ground: () => 0, block: () => false, water: () => false };
   t(h.sp < fl.sp * 0.8 && h.sp > 3, 'на подъёме 14° медленнее: ' + h.sp.toFixed(1) + ' против ' + fl.sp.toFixed(1));
   const q = milState('tank', 0, 0, 0, 0); tankStep(q, { yaw: 1.5 }, 1 / 30, flat); const w1 = Math.abs(q.turW); for (let i = 0; i < 90; i++) tankStep(q, { yaw: 1.5 }, 1 / 30, flat);
   t(w1 < 0.2 && Math.abs(q.tur - 1.5) < 0.02, 'башня разгоняется плавно (' + w1.toFixed(2) + ') и встаёт на цель ' + q.tur.toFixed(3)); }
+// 15: эффект земли - у земли вертолёт отрывается быстрее, чем набирает на высоте
+{ const a = milState('heli', 0, 0, 0, 0); a.rpm = 1; a.alt = 0; for (let i = 0; i < 6; i++) heliStep(a, { up: 1 }, 1 / 30, flat);
+  const b = milState('heli', 0, 60, 0, 0); b.rpm = 1; b.ground = false; b.alt = 60; for (let i = 0; i < 6; i++) heliStep(b, { up: 1 }, 1 / 30, flat);
+  t(a.vy > b.vy * 1.1, 'эффект земли: у земли ' + a.vy.toFixed(1) + ' м/с, на высоте ' + b.vy.toFixed(1)); }
 console.log(`мил: ${ok} ок, ${bad} ошибок`); process.exit(bad ? 1 : 0);

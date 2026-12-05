@@ -721,10 +721,10 @@ body.milon #milHud { display: flex; }
 #milHud > * { flex: none; }
 #milHud .w { display: flex; flex-direction: column; gap: calc(3px * var(--k)); min-width: calc(120px * var(--k)); }
 #milHud .w span { display: flex; align-items: center; gap: calc(5px * var(--k)); font-size: calc(9.5px * var(--k)); opacity: .75; }
-#milHud .w span.rd { opacity: 1; }
+#milHud .w span.mlok { opacity: 1; }
 #milHud .w em { font-style: normal; font-size: calc(8px * var(--k)); padding: 0 calc(4px * var(--k)); border-radius: 3px; background: rgba(155,229,100,.2); color: #b9f08c; }
 #milHud .w u { display: block; width: calc(46px * var(--k)); height: calc(3px * var(--k)); background: rgba(255,255,255,.12); border-radius: 2px; overflow: hidden; }
-#milHud .w u i { display: block; height: 100%; background: #ffb43c; } #milHud .w span.rd u i { background: #7fd44a; }
+#milHud .w u i { display: block; height: 100%; background: #ffb43c; } #milHud .w span.mlok u i { background: #7fd44a; }
 #milHud .c { display: flex; flex-direction: column; gap: calc(1px * var(--k)); font-size: calc(8.5px * var(--k)); opacity: .8; }
 #milHud .c span { display: flex; gap: calc(4px * var(--k)); align-items: center; }
 #milHud .c b { display: inline-block; min-width: calc(11px * var(--k)); text-align: center; border-radius: 3px; background: rgba(255,255,255,.14); }
@@ -733,7 +733,7 @@ body.milon #milHud { display: flex; }
 #milHud .c span { pointer-events: auto; } #milHud .c .vw { opacity: .7; margin-top: calc(2px * var(--k)); }
 /* 15: куда смотрит ствол танка; прицел/кабина (V) */
 #milGun { display: none; position: fixed; left: -9px; top: -9px; width: 18px; height: 18px; border-radius: 50%; border: 2px solid rgba(255,180,60,.9); box-sizing: border-box; pointer-events: none; z-index: 5; }
-#milGun.rd { border-color: rgba(155,229,100,.95); } body:not(.milon) #milGun, body.milsight #milGun { display: none !important; }
+#milGun.mlok { border-color: rgba(155,229,100,.95); } body:not(.milon) #milGun, body.milsight #milGun { display: none !important; }
 #milSight { display: none; position: absolute; inset: 0; pointer-events: none; }
 body.milsight #milSight { display: block; } body.milsight #sbCross, body.milsight .sb-cross { display: none !important; }
 #milSight.ms-tank, #milSight.ms-mg, #milSight.ms-agl { background: radial-gradient(circle at 50% 50%, transparent 0 calc(165px * var(--k)), rgba(0,0,0,.9) calc(185px * var(--k))); }

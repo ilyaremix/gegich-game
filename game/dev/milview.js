@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { bakeEnv } from '../src/render/env.js';
 import { carMats } from '../src/vehicles/mats.js';
 import { milMats } from '../src/vehicles/milmat.js';
-import { milModel, milWheels, milLod, milCrew, milRecoil, milBurn } from '../src/vehicles/mil.js';
+import { milModel, milWheels, milLod, milCrew, milRecoil, milBurn, milRotor, milGear } from '../src/vehicles/mil.js';
 
 const P = Object.fromEntries(location.hash.slice(1).split('&').filter(Boolean).map((s) => s.split('=')));
 const R = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true });
@@ -32,6 +32,9 @@ types.forEach((t, i) => {
   for (const k of ['m1', 'm2', 'm3']) { if (o.N[k + 'y']) o.N[k + 'y'].rotation.y += mv[0]; if (o.N[k + 'p']) o.N[k + 'p'].rotation.x = mv[1]; }
   if (P.trk) milWheels(o, Number(P.trk), Number(P.trk));
   if (P.crew) { const occ = String(P.crew).split('').map((c) => (c === '1' ? 'x' : null)); for (let k = 0; k < 40; k++) milCrew(o, occ, 0.1); } // 15: crew=0111 - кто сидит
+  if (P.rpm) milRotor(o, Number(P.rpm)); // 15: rpm=1 - размытый диск винта
+  if (P.gear) milGear(o, Number(P.gear)); // 15: gear=0 - шасси убрано
+  if (P.cnp && o.N.cnp) o.N.cnp.rotation.z = -Number(P.cnp); // 15: фонарь
   if (P.burn) milBurn(o, Number(P.burn)); // 15: burn=0.45 - подбита, 1 - остов
   if (P.rec) milRecoil(o, Number(P.rec)); // 15: откат ствола через rec с после выстрела
   if (o.hb && P.hp) { const q = P.hp.split(',').map(Number); o.hb.rotation.set(q[0], 0, q[1] || 0); } // 15: качание корпуса на подвеске

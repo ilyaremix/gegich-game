@@ -1,7 +1,7 @@
 // техника: боты-стрелки, кадр, HUD, камера, звук, сеть
 // Этап 13: перенесено из game.js без изменений логики (tools/modules/split.mjs). Описание системы - docs/modules/.
 import * as THREE from 'three';
-import { milLod, milCrew, milRecoil, milBurn } from '../../vehicles/mil.js';
+import { milLod, milCrew, milRecoil, milBurn, milRotor, milGear } from '../../vehicles/mil.js';
 import { MIL } from '../../vehicles/milphys.js';
 import { $, clamp, pick } from '../state.js';
 import { netSend } from '../net/transport.js';
@@ -110,11 +110,17 @@ export function milTick(R, dt) {
     if (m.brl) { V.recT = (V.recT === undefined ? 9 : V.recT) + dt; if (V.recT < 1) milRecoil(m, V.recT); else if (m.brl.position.z) m.brl.position.z = 0; }
     if (m.G.crew && dcam < 140) milCrew(m, milOcc(R, V), dt, me.mv === V.id && R.milSight ? me.mseat || 0 : -1);
     if (V.kind === 'tank' && dcam < 160) milTrackFx(R, V, dt);
-    if (m.rot) { V.rotA += s.rpm * dt * 26; m.rot.rotation.y = V.rotA; V.tailA += s.rpm * dt * 70; m.tail.rotation.x = V.tailA; }
-    milMountPose(V);
+    if (m.rot) { V.rotA += s.rpm * dt * 26; m.rot.rotation.y = V.rotA; V.tailA += s.rpm * dt * 70; m.tail.rotation.x = V.tailA; milRotor(m, s.rpm); }
+    if (m.G.gearN) { // 15: шасси - убирается в полёте (вертолёт: выше 9 м и быстрее 36 км/ч; самолёт - milPlaneGear), выпускается к посадке
+      var gT = V.kind === 'heli' ? (s.ground || (s.alt || 0) < 9 || (s.sp || 0) < 10 ? 1 : 0) : V.gearWant === undefined ? 1 : V.gearWant;
+      V.gearT = V.gearT === undefined ? 1 : V.gearT + clamp(gT - V.gearT, -dt * 0.45, dt * 0.45); if (V.gearT !== m.gear) milGear(m, V.gearT); }
+    milMountPose(V); if (V.kind === 'plane' && dcam < 300) milPlaneAnim(V, dt);
     if (V.by || V.remoteBy) {
       if (V.kind === 'tank' && Math.random() < dt * 8) { var ex = m.G.exhaust[0]; m.root.updateMatrixWorld(true); var pe = milPt(V, ex); R.fx.emit('dark', pe.x, pe.y, pe.z, '#3d3a37', 1, 0.8, 1.2, 1.4); }
-      if (V.kind === 'heli' && s.rpm > 0.6 && (s.alt || 0) < 14 && Math.random() < dt * 14) { var ga2 = Math.random() * 6.283, gr = 4 + Math.random() * 5, gy = rwGroundH(s.x, s.z, s.y); R.fx.gpu.one('dust', s.x + Math.cos(ga2) * gr, gy + 0.4, s.z + Math.sin(ga2) * gr, Math.cos(ga2) * 9, 0.6, Math.sin(ga2) * 9, 1.4, '#9c9186', 2.2, 0.7); }
+      if (V.kind === 'heli' && s.rpm > 0.6 && (s.alt || 0) < 16 && Math.random() < dt * 16 * (1 - (s.alt || 0) / 18)) { // пыль от винта, над водой - брызги кольцом (15)
+        var ga2 = Math.random() * 6.283, gr = 4 + Math.random() * 5, wx2 = s.x + Math.cos(ga2) * gr, wz2 = s.z + Math.sin(ga2) * gr, wet = rwInWater(wx2, wz2), gy = wet ? 0 : rwGroundH(s.x, s.z, s.y);
+        if (wet) R.fx.gpu.one('spray', wx2, gy + 0.2, wz2, Math.cos(ga2) * 11, 1.2, Math.sin(ga2) * 11, 0.9, '#e6f0f5', 1.6, 0.6);
+        else R.fx.gpu.one('dust', wx2, gy + 0.4, wz2, Math.cos(ga2) * 9, 0.6, Math.sin(ga2) * 9, 1.4, '#9c9186', 2.2, 0.7); }
       if (V.kind === 'plane' && s.thr > 0.5 && Math.random() < dt * 20) { m.root.updateMatrixWorld(true); m.G.nozzles.forEach(function (nz) { var pn = milPt(V, nz); R.fx.gpu.one('fire', pn.x, pn.y, pn.z, s.vx * 0.6, s.vy * 0.6, s.vz * 0.6, 0.12, '#ffb46a', 0.7 * s.thr, 0.6); }); }
     }
     // 15: стадии урона: до 60% - серый дымок, до 35% - чёрный дым (было), до 15% - огонь из моторного отсека; корпус в пятнах копоти
@@ -135,6 +141,19 @@ export function milTick(R, dt) {
   if (seat === 0) milBots(R, V, dt);
   R.milHudT = (R.milHudT || 0) - dt; if (R.milHudT <= 0) { R.milHudT = 0.1; milHud(R, V); }
   milGunMark(R, V);
+}
+/** 15: самолёт - рули и элероны по скорости изменения крена/тангажа/курса (у друзей - так же, без новых полей сети), закрылки и шасси
+ * к посадке, фонарь открыт на стоянке, пламя сопел по газу */
+function milPlaneAnim(V, dt) {
+  var s = V.st, N = V.m.N, p = V.pa || (V.pa = { r: s.roll, p: s.pitch, a: s.a, ail: 0, el: 0, ru: 0, fl: 1, cn: 1 }), k = Math.min(1, dt * 8), idt = 1 / Math.max(dt, 1e-3), da = s.a - p.a;
+  da = Math.atan2(Math.sin(da), Math.cos(da));
+  p.ail += (clamp((s.roll - p.r) * idt * 0.45, -1, 1) - p.ail) * k; p.el += (clamp((s.pitch - p.p) * idt * 0.9, -1, 1) - p.el) * k; p.ru += (clamp(da * idt * 0.8, -1, 1) - p.ru) * k;
+  p.r = s.roll; p.p = s.pitch; p.a = s.a; var alt = s.alt || 0, sp = s.sp || 0;
+  p.fl += clamp((s.ground || (sp < 70 && alt < 80) ? 1 : 0) - p.fl, -dt * 0.5, dt * 0.5);
+  p.cn += clamp((s.ground && sp < 1 && (s.thr || 0) < 0.2 ? 1 : 0) - p.cn, -dt * 0.7, dt * 0.7);
+  V.gearWant = s.ground ? 1 : alt < 35 && sp < 85 ? 1 : alt > 12 ? 0 : V.gearWant === undefined ? 1 : V.gearWant;
+  if (N.aL) { N.aL.rotation.x = p.ail * 0.35; N.aR.rotation.x = -p.ail * 0.35; N.eL.rotation.x = N.eR.rotation.x = p.el * 0.4; N.rd.rotation.y = p.ru * 0.4; N.fL.rotation.x = N.fR.rotation.x = -p.fl * 0.6; N.cnp.rotation.z = -p.cn * 1.0; }
+  if (N.nz) { var th = s.thr || 0; N.nz.visible = th > 0.25 && V.m.near; N.nz.scale.set(1, 1, 0.6 + 0.8 * th); }
 }
 /** 15: следы гусениц (отпечаток каждые 0,62 м пути или при развороте на месте) и пыль из-под кормы на скорости */
 function milTrackFx(R, V, dt) {
@@ -166,7 +185,7 @@ function milHud(R, V) {
   if (V.kind === 'plane' && !s.ground && s.sp < MIL.plane.vStall * 1.15 && !seat) txt += ' · СВАЛИВАНИЕ!';
   h.querySelector('.s').textContent = txt;
   var wEl = h.querySelector('.w'); if (!h._w) { h._w = []; wEl.innerHTML = ''; W.forEach(function (w, i) { if (i && w.n === W[0].n) return; var d = document.createElement('span'); d.innerHTML = '<em>' + (i ? (IS_TOUCH ? 'ЦЕЛЬ' : 'ПКМ') : (IS_TOUCH ? 'ОГОНЬ' : 'ЛКМ')) + '</em>' + w.n + '<u><i></i></u>'; wEl.appendChild(d); h._w.push([i, d.querySelector('u i'), d]); }); }
-  h._w.forEach(function (q) { var w = W[q[0]], cd = V.mcd[seat + '_' + q[0]] || 0, k = w.salvo && V.rest > 0 ? 1 - V.rest / w.rest : cd > 0 ? 1 - cd / w.cd : 1; q[1].style.width = Math.round(clamp(k, 0, 1) * 100) + '%'; q[2].classList.toggle('rd', k >= 1); });
+  h._w.forEach(function (q) { var w = W[q[0]], cd = V.mcd[seat + '_' + q[0]] || 0, k = w.salvo && V.rest > 0 ? 1 - V.rest / w.rest : cd > 0 ? 1 - cd / w.cd : 1; q[1].style.width = Math.round(clamp(k, 0, 1) * 100) + '%'; q[2].classList.toggle('mlok', k >= 1); });
   var occ = milOcc(R, V), cEl = h.querySelector('.c'); if (!h._c) { cEl.innerHTML = SE.map(function (q, i) { return '<span data-s="' + i + '"><b>' + (i + 1) + '</b>' + q.n.toLowerCase() + '<em></em></span>'; }).join('') + '<span class="vw"><b>V</b>прицел / кабина</span>'; h._c = [].slice.call(cEl.children, 0, SE.length);
     // 15: на телефоне места и вид - кнопками (на ПК - клавиши 1-4 и V)
     h._c.forEach(function (el, i) { el.onpointerdown = function (e) { e.stopPropagation(); milSeat(R, i); }; }); cEl.lastChild.onpointerdown = function (e) { e.stopPropagation(); milSightSet(R, !R.milSight); }; }
@@ -180,7 +199,7 @@ function milGunMark(R, V) {
   var f = milPt(V, [0, 0, -5.3 - d], V.m.gun).project(R.cam);
   if (f.z > 1) { el.style.display = 'none'; return; }
   el.style.display = 'block'; el.style.transform = 'translate(' + ((f.x * 0.5 + 0.5) * innerWidth).toFixed(0) + 'px,' + ((-f.y * 0.5 + 0.5) * innerHeight).toFixed(0) + 'px)';
-  el.classList.toggle('rd', !((V.mcd['0_0'] || 0) > 0));
+  el.classList.toggle('mlok', !((V.mcd['0_0'] || 0) > 0)); /* не .rd - занят точками радара (style.css) */
 }
 /* камера: за техникой по направлению взгляда (мышь), стрела не в дома и не под землю; у стрелков - своя дистанция */
 export function milCamera(R, rdt) {

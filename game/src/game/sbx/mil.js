@@ -5,7 +5,7 @@ import { spbOnRoad } from '../../world/spb.js';
 import { cityOffense } from '../../play/city.js';
 import { WEAPONS, WIDX } from '../../play/arsenal.js';
 import { foeDamage, foeKnock, foeHear } from '../../play/foes.js';
-import { milModel, milWheels, milBurn, milRestNodes } from '../../vehicles/mil.js';
+import { milModel, milWheels, milBurn, milRestNodes, milRotor } from '../../vehicles/mil.js';
 import { milMats } from '../../vehicles/milmat.js';
 import { milState, MIL, tankStep, heliStep, planeStep } from '../../vehicles/milphys.js';
 import { PBR } from '../boot/pre.js';
@@ -155,7 +155,7 @@ export function milWreck(R, V) {
   V.wk = { t: 0, fall: V.kind !== 'tank' && !s.ground, tv: null }; milBurn(m, 1);
   Object.keys(m.N).forEach(function (k) { if (/^c\d/.test(k)) m.N[k].visible = false; });
   if (m.tur) { V.wk.tv = [rnd(-2.5, 2.5), rnd(7, 10), rnd(-2, 2)]; V.wk.tw = [rnd(-3, 3), rnd(-2, 2), rnd(-3, 3)]; }
-  if (m.tail) m.tail.visible = false; s.rpm = 0; s.vy = s.vy || 0;
+  if (m.tail) m.tail.visible = false; s.rpm = 0; s.vy = s.vy || 0; milRotor(m, 0);
   if (V.kind !== 'tank') V.col.forEach(function (c) { c.h = -99; });
 }
 /** 15: кадр остова: падение летающих, полёт башни, огонь и дым, в конце - уходит в землю (дальше milReset) */
