@@ -47,18 +47,59 @@ function splitClips(clips) {
   return c;
 }
 
+// 15.12: кости-скрутки предплечья. У скелета UAL их нет, и поворот кисти вокруг предплечья (держать цевьё снизу, обхватить пистолет)
+// ложился на одну кость - кожа у запястья или локтя сминалась «фантиком», рука становилась тонкой. Своя копия геометрии героя (атрибуты
+// положения, нормалей и т.д. общие с набором, свои только веса): вес предплечья делится между самим предплечьем и тремя скрутками по длине
+// (1/3, 2/3, 1), каждая поворачивается на свою долю скрутки вокруг оси предплечья - кожа закручивается плавно, как у человека.
+export const TWN = 3;
+const TW_CACHE = new WeakMap();
+function twistGeo(geo, S) {
+  const c = TW_CACHE.get(geo); if (c) return c;
+  const N = S.names.length, idx = (n) => S.names.indexOf(n), bindPos = (i) => new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().fromArray(S.ibm, i * 16).invert());
+  const g = new THREE.BufferGeometry();
+  for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]);
+  g.setIndex(geo.index); for (const gr of geo.groups) g.addGroup(gr.start, gr.count, gr.materialIndex);
+  g.morphAttributes = geo.morphAttributes; g.userData = geo.userData; g.boundingSphere = geo.boundingSphere; g.boundingBox = geo.boundingBox; g.name = geo.name;
+  const si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight, pa = geo.attributes.position, nv = si.count;
+  const J = new Uint16Array(nv * 4), Wt = new Float32Array(nv * 4), v = new THREE.Vector3();
+  const arms = ['l', 'r'].map((sd, s) => { const lo = idx('lowerarm_' + sd), hd = idx('hand_' + sd); if (lo < 0 || hd < 0) return null;
+    const a = bindPos(lo), b = bindPos(hd), ax = b.clone().sub(a), L = ax.length(); return { lo, a, ax: ax.divideScalar(L), L, tw: [lo, ...Array.from({ length: TWN }, (_, k) => N + s * TWN + k)] }; });
+  const inf = [];
+  for (let i = 0; i < nv; i++) {
+    inf.length = 0;
+    for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w > 0) inf.push([si.getComponent(i, k), w]); }
+    for (const A of arms) {
+      if (!A) continue; const j = inf.findIndex((e) => e[0] === A.lo); if (j < 0) continue;
+      const w = inf[j][1]; v.fromBufferAttribute(pa, i); const tt = Math.max(0, Math.min(1, v.sub(A.a).dot(A.ax) / A.L)) * TWN, k0 = Math.min(TWN - 1, Math.floor(tt)), f = tt - k0;
+      inf.splice(j, 1, [A.tw[k0], w * (1 - f)], [A.tw[k0 + 1], w * f]);
+    }
+    inf.sort((x, y) => y[1] - x[1]); let s = 0; for (let k = 0; k < 4 && k < inf.length; k++) s += inf[k][1];
+    for (let k = 0; k < 4; k++) { const e = inf[k]; J[i * 4 + k] = e ? e[0] : 0; Wt[i * 4 + k] = e ? e[1] / s : 0; }
+  }
+  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(J, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(Wt, 4));
+  TW_CACHE.set(geo, g); return g;
+}
+
 export class Hero {
   /** kit - loadKit(), id - наряд (gegich|cop|vasya), mat - материал наряда (у героя будет своя копия) */
   constructor(kit, id, mat) {
-    const geo = kit.geo[id], sx = geo.userData.sex, S = kit.skel[sx];
+    const geo0 = kit.geo[id], sx = geo0.userData.sex, S = kit.skel[sx], geo = twistGeo(geo0, S);
     this.id = id; this.clips = kit.clips[sx]; this.sub = splitClips(this.clips);
     this.root = new THREE.Group(); this.root.name = 'hero:' + id;
     this.inner = new THREE.Group(); this.inner.rotation.y = Math.PI; this.root.add(this.inner);
     const bones = makeBones(S); this.bones = Object.fromEntries(bones.map((b) => [b.name, b]));
+    // 15.12: скрутки предплечий - дети предплечья в той же точке (поворот - только вокруг оси предплечья), обратная матрица - как у предплечья
+    const skel = makeSkeleton(S, bones), tw = this.tw = {};
+    for (const sd of ['l', 'r']) {
+      const lo = this.bones['lowerarm_' + sd], li = S.names.indexOf('lowerarm_' + sd); tw[sd] = [];
+      for (let k = 0; k < TWN; k++) { const b = new THREE.Bone(); b.name = 'lowerarm_tw' + (k + 1) + '_' + sd; if (lo) lo.add(b); tw[sd].push(b); skel.bones.push(b); skel.boneInverses.push(skel.boneInverses[li].clone()); }
+      tw[sd].axis = this.bones['hand_' + sd] ? this.bones['hand_' + sd].position.clone().normalize() : new THREE.Vector3(1, 0, 0);
+    }
+    skel.boneMatrices = null; skel.init();
     this.inner.add(bones[0]);
     this.mat = cloneHeroMat(mat);
     const mesh = this.mesh = new THREE.SkinnedMesh(geo, this.mat);
-    mesh.bind(makeSkeleton(S, bones), new THREE.Matrix4());
+    mesh.bind(skel, new THREE.Matrix4());
     mesh.castShadow = true; mesh.receiveShadow = true;
     mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.6);
     this.inner.add(mesh);
@@ -198,7 +239,15 @@ export class Hero {
       for (const k of SPLIT) { const up = this.act[k + '_up']; if (up) up.setEffectiveWeight(up.getEffectiveWeight() * (1 - u1)); }
       for (const k of AIM) this.act[k].setEffectiveWeight(this.act[k].getEffectiveWeight() * (1 - u1));
     }
+    // 15.12: микшер three пишет кость, только если её значение из клипов изменилось с прошлого кадра (PropertyMixer.apply). Стоит
+    // поза на месте (прицел - одна поза, пауза, удержание последнего кадра) - кость не перезаписывается, и наши поправки поверх клипов
+    // (плечи, дыхание, поворот к прицелу, хват оружия) накапливались каждый кадр: руки скручивало, плечи выворачивало, рукава рвало.
+    // Поэтому перед микшером кости возвращаются к позе из клипов прошлого кадра, а после микшера поза запоминается.
+    const BL = this._bl || (this._bl = Object.values(this.bones).filter((b, i, a) => b && a.indexOf(b) === i));
+    if (this._bq) for (let i = 0; i < BL.length; i++) { BL[i].quaternion.copy(this._bq[i]); BL[i].position.copy(this._bp[i]); }
     this.mixer.update(dt);
+    if (!this._bq) { this._bq = BL.map((b) => b.quaternion.clone()); this._bp = BL.map((b) => b.position.clone()); }
+    else for (let i = 0; i < BL.length; i++) { this._bq[i].copy(BL[i].quaternion); this._bp[i].copy(BL[i].position); }
     // ---- 15.8: плечи опущены (ключицы из клипов UAL на этих скелетах подняты - герой будто пожимает плечами); до хвата оружия (IK от плеч)
     if (this.shDrop && this.bones.clavicle_r) { const ay = this.root.rotation.y; this.root.updateMatrixWorld(true); _fw.set(-Math.sin(ay), 0, -Math.cos(ay));
       rotWorld(this.bones.clavicle_r, _fw, this.shDrop); rotWorld(this.bones.clavicle_l, _fw, -this.shDrop); }
@@ -215,7 +264,7 @@ export class Hero {
           hb.getWorldQuaternion(_q); _vc.copy(hf.s).applyQuaternion(_q); _vc.addScaledVector(_vb, -_vc.dot(_vb)).normalize();
           _vd.copy(_fw).addScaledVector(_vb, -_fw.dot(_vb)).normalize();
           let an = Math.acos(Math.max(-1, Math.min(1, _vc.dot(_vd)))); if (_ve.crossVectors(_vc, _vd).dot(_vb) < 0) an = -an;
-          rotWorld(lo, _vb, an * 0.85 * iw);
+          rotWorld(lo, _vb, Math.max(-0.6, Math.min(0.6, an * 0.5)) * iw); // 15.12: не больше 35° - без костей-скруток сильнее мнёт кожу
         }
         this.gp.curl('r', RELAX, iw * 0.8); this.gp.curl('l', RELAX, iw * 0.8); // пальцы расслаблены, чуть согнуты
       } }
@@ -240,6 +289,7 @@ export class Hero {
       rotWorld(B.spine_02, _ax, sp); rotWorld(B.spine_03, _ax, sp);
       rotWorld(B.neck_01, _ax, pt * 0.18); rotWorld(B.Head, _ax, pt * 0.26 * (1 - 0.4 * aimK));
     }
+    if (this.tw) for (const sd in this.tw) for (const b of this.tw[sd]) b.quaternion.identity(); // 15.12: скрутки - только у хвата оружия
     // ---- 9.8б: оружие двумя руками (руки, кисти, пальцы - поверх клипов)
     let gpw = 0;
     if (this.gp && !this.ikOff) {

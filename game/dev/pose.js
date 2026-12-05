@@ -135,13 +135,20 @@ function build() {
   row(e, 'Левый: в сторону', ...arr(c, 'poleL', 0, 1, [0.45, 0.05]), -0.5, 1.5, 0.01);
   row(e, 'Левый: вперёд', ...arr(c, 'poleL', 1, 1, [0.45, 0.05]), -1, 1, 0.01);
   const k = sec('Кисти и пальцы');
+  if (c.lc) {
+    row(k, 'Левая ладонь: вверх (доля)', ...num(c, 'palmUp', 1, 0.6), 0, 1, 0.01);
+    row(k, 'Обхват: радиус, см', ...num(c, 'lr', 100, 0.03), 1, 10, 0.1);
+    row(k, 'Цевьё вперёд, см', ...arr(c, 'lc', 2, 100), -20, 40, 0.5);
+  }
   row(k, 'Левая ладонь глубже, см', ...num(c, 'palmN', 100, GunPose.PALMN), -1, 5, 0.1);
-  row(k, 'Пальцы левой: вправо', ...arr(c, 'lax', 0, 1, GunPose.LAX), -1, 1, 0.01);
-  row(k, 'Пальцы левой: вперёд', ...arr(c, 'lax', 1, 1, GunPose.LAX), -1, 1, 0.01);
-  row(k, 'Пальцы левой: вверх', ...arr(c, 'lax', 2, 1, GunPose.LAX), -1, 1, 0.01);
+  if (!c.lc) {
+    row(k, 'Пальцы левой: вправо', ...arr(c, 'lax', 0, 1, GunPose.LAX), -1, 1, 0.01);
+    row(k, 'Пальцы левой: вперёд', ...arr(c, 'lax', 1, 1, GunPose.LAX), -1, 1, 0.01);
+    row(k, 'Пальцы левой: вверх', ...arr(c, 'lax', 2, 1, GunPose.LAX), -1, 1, 0.01);
+  }
   row(k, 'Сжатие левой', ...num(c, 'curlL', 1, 1), 0, 1.6, 0.01);
   row(k, 'Сжатие правой (все)', () => GunPose.CURLK, (v) => { GunPose.CURLK = v; }, 0, 1.6, 0.01);
-  row(k, 'Запястья: доля скрутки', () => GunPose.TWK, (v) => { GunPose.TWK = v; }, 0, 1, 0.01);
+  row(k, 'Скрутка: доля предплечья', () => GunPose.TWK, (v) => { GunPose.TWK = v; }, 0, 1, 0.01);
   row(k, 'Оружие в кулаке: к пальцам', () => GunPose.FIST[0], (v) => { GunPose.FIST[0] = v; GP.refit(); }, 0, 1.5, 0.01);
   row(k, '... к ладони, см', () => GunPose.FIST[1] * 100, (v) => { GunPose.FIST[1] = v / 100; GP.refit(); }, -3, 10, 0.1);
   row(k, '... к большому, см', () => GunPose.FIST[2] * 100, (v) => { GunPose.FIST[2] = v / 100; GP.refit(); }, -5, 5, 0.1);
@@ -196,11 +203,11 @@ function info() {
 let last = performance.now(), it = 0, frozen = null;
 function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (S.pause) { if (!frozen) frozen = [h.idleT, h.brT]; h.idleT = frozen[0] - dt; h.brT = frozen[1] - dt; } else frozen = null;
+  if (S.pause) { if (!frozen) frozen = [h.idleT || 0, h.brT || 0]; h.idleT = frozen[0] - dt; h.brT = frozen[1] - dt; } else frozen = null;
   h.move(S.speed, 0, S.aim, 0); h.update(dt);
   ctl.update(); R.render(sc, cam);
   if ((it++ & 7) === 0) info();
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
-window.__pose = { h, W, GunPose, S, exportJSON, applyJSON, setWeapon };
+window.__pose = { h, W, W0, GunPose, S, exportJSON, applyJSON, setWeapon };

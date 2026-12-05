@@ -89,3 +89,30 @@ window.__PC = function (fast) {
     elbowRtoTorso: r(elRtorso), elbowsBelowWrists: [r(wrR[1] - elR[1]), r(wrL[1] - elL[1])], elbowsOut: [r(elR[0] - shJ[0]), r(-elL[0] + loc(B.upperarm_l.getWorldPosition(new V3()))[0])],
     gunToGroin: r(gMin), leanDeg: Math.round(leanDeg), kneeL: Math.round(ckx.kneeL), kneeR: Math.round(ckx.kneeR), headPitch: Math.round(ckx.headPitch), useMW, nArm: grp.arm.length, nTorso: grp.torso.length, nLH: lh.length };
 };
+
+// 15.12: толщина рук (перекрут кожи): по сечениям, доля от позы привязки (__ARM('bind'))
+// толщина рук по сечениям (кожа против осей костей): доля от толщины в покое; < 0.8 - рука «худеет» (перекрут)
+window.__ARM = function (ref, hh) {
+  const h = hh || (window.__pose ? __pose.h : __G.RACE.person[__G.RACE.me.id].hero), m = h.mesh, B = h.bones, V3 = h.root.position.constructor; m.updateMatrixWorld(true);
+  const g = m.geometry, pa = g.attributes.position, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, bn = m.skeleton.bones.map(b => b.name);
+  if (!window.__ARMV) { // вершины рук: какие кости в весах
+    const L = { upperarm_l: [], lowerarm_l: [], upperarm_r: [], lowerarm_r: [] };
+    for (let i = 0; i < pa.count; i++) { let bi = 0, bw = -1; for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w > bw) { bw = w; bi = si.getComponent(i, k); } } const n = bn[bi].replace(/_tw\d/, ''); if (L[n] && i % 2 === 0) L[n].push(i); }
+    window.__ARMV = L;
+  }
+  const v = new V3(), out = {}, bind = ref === 'bind', S = m.skeleton, bix = (n) => S.bones.findIndex((x) => x.name === n);
+  const bpos = (n) => { const M = S.boneInverses[bix(n)].clone().invert(); return new V3().setFromMatrixPosition(M); }; // сустав в позе привязки
+  for (const seg of ['upperarm_l', 'lowerarm_l', 'upperarm_r', 'lowerarm_r']) {
+    const sd = seg.slice(-1), cn = seg.startsWith('upper') ? 'lowerarm_' + sd : 'hand_' + sd;
+    const a = bind ? bpos(seg) : B[seg].getWorldPosition(new V3()), b = bind ? bpos(cn) : B[cn].getWorldPosition(new V3());
+    const ax = b.clone().sub(a), L = ax.length(); ax.normalize();
+    const secs = [[], [], [], [], []];
+    for (const i of __ARMV[seg]) { if (bind) v.fromBufferAttribute(pa, i); else { m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld); } const d = v.clone().sub(a), t = d.dot(ax) / L; if (t < 0 || t >= 1) continue;
+      const r = d.addScaledVector(ax, -d.dot(ax)).length(); secs[Math.min(4, Math.floor(t * 5))].push(r); }
+    out[seg] = secs.map(s => s.length ? s.reduce((x, y) => x + y, 0) / s.length : 0);
+  }
+  if (!ref || bind) return out;
+  const res = {}; let worst = 9;
+  for (const k in out) { res[k] = out[k].map((x, i) => ref[k][i] ? +(x / ref[k][i]).toFixed(2) : 1); worst = Math.min(worst, ...res[k]); }
+  return { ratio: res, worst };
+};
