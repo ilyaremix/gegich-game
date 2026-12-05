@@ -17,7 +17,8 @@ const AIM = ['aimn', 'aimu', 'aimd'];
 const UPPER1 = ['jab', 'cross', 'hook', 'upper', 'slashA', 'slashB', 'reload', 'throw', 'shoot'];
 // дуло оружия в кисти hand_r (точка ствола через GUN_LOCAL build.py: (x, y, z) -> (-x - 0.02, z + 0.02, y + 0.042))
 const MUZ = { deagle: [-0.02, 0.2, 0.09], shotgun: [-0.02, 0.61, 0.068], rpg: [-0.02, 0.97, 0.072] };
-const _fw = new THREE.Vector3(), _pq = new THREE.Quaternion(), _q = new THREE.Quaternion(), _t = new THREE.Quaternion(), _ax = new THREE.Vector3(), UPY = new THREE.Vector3(0, 1, 0);
+const RELAX = [0.3, 0.38, 0.45, 0.5]; // 15.9
+const _fw = new THREE.Vector3(), _rt = new THREE.Vector3(), _va = new THREE.Vector3(), _vb = new THREE.Vector3(), _vc = new THREE.Vector3(), _vd = new THREE.Vector3(), _ve = new THREE.Vector3(), _pq = new THREE.Quaternion(), _q = new THREE.Quaternion(), _t = new THREE.Quaternion(), _ax = new THREE.Vector3(), UPY = new THREE.Vector3(0, 1, 0);
 /** повернуть кость вокруг оси в мире (ось и угол - в мировых координатах) */
 function rotWorld(b, ax, ang) { if (!b || !ang) return; b.parent.getWorldQuaternion(_pq); _q.setFromAxisAngle(ax, ang); _t.copy(_pq).invert().multiply(_q).multiply(_pq); b.quaternion.premultiply(_t); b.updateMatrixWorld(true); }
 
@@ -199,6 +200,23 @@ export class Hero {
     // ---- 15.8: плечи опущены (ключицы из клипов UAL на этих скелетах подняты - герой будто пожимает плечами); до хвата оружия (IK от плеч)
     if (this.shDrop && this.bones.clavicle_r) { const ay = this.root.rotation.y; this.root.updateMatrixWorld(true); _fw.set(-Math.sin(ay), 0, -Math.cos(ay));
       rotWorld(this.bones.clavicle_r, _fw, this.shDrop); rotWorld(this.bones.clavicle_l, _fw, -this.shDrop); }
+    // ---- 15.9: спокойная стойка без оружия: руки чуть отведены от тела (зазор), ладони к бёдрам (большой палец вперёд); дыхание
+    { const B = this.bones, ay = this.root.rotation.y, iw = (W.idle || 0) * rest * (1 - (this.gp ? this.gp.w : 0)) * (this.armRelax === undefined ? 1 : this.armRelax);
+      this.brT = ((this.brT || 0) + dt) % 4.2; const br = Math.sin(this.brT / 4.2 * Math.PI * 2) * rest;
+      _fw.set(-Math.sin(ay), 0, -Math.cos(ay)); _rt.set(Math.cos(ay), 0, -Math.sin(ay));
+      if (B.spine_03) { this.root.updateMatrixWorld(true); rotWorld(B.spine_03, _rt, -0.012 * br); if (B.clavicle_r) { rotWorld(B.clavicle_r, _fw, -0.012 * br); rotWorld(B.clavicle_l, _fw, 0.012 * br); } }
+      if (iw > 0.01 && B.upperarm_r && this.gp && this.gp.hf) {
+        rotWorld(B.upperarm_r, _fw, -0.13 * iw); rotWorld(B.upperarm_l, _fw, 0.13 * iw);
+        for (const sd of ['r', 'l']) { // предплечье вокруг своей оси: сторона большого пальца - вперёд
+          const lo = B['lowerarm_' + sd], hb = B['hand_' + sd], hf = this.gp.hf[sd]; if (!lo || !hb || !hf) continue;
+          lo.getWorldPosition(_va); hb.getWorldPosition(_vb); _vb.sub(_va).normalize();
+          hb.getWorldQuaternion(_q); _vc.copy(hf.s).applyQuaternion(_q); _vc.addScaledVector(_vb, -_vc.dot(_vb)).normalize();
+          _vd.copy(_fw).addScaledVector(_vb, -_fw.dot(_vb)).normalize();
+          let an = Math.acos(Math.max(-1, Math.min(1, _vc.dot(_vd)))); if (_ve.crossVectors(_vc, _vd).dot(_vb) < 0) an = -an;
+          rotWorld(lo, _vb, an * 0.85 * iw);
+        }
+        this.gp.curl('r', RELAX, iw * 0.8); this.gp.curl('l', RELAX, iw * 0.8); // пальцы расслаблены, чуть согнуты
+      } }
     // ---- поворот торса и головы к прицелу (мировые оси: вверх и вправо от тела)
     this.twW += ((this.twT || 0) - this.twW) * Math.min(1, dt * 10);
     const twk = this.twW * rest;
