@@ -255,7 +255,7 @@ export function tankGeo() {
   for (let k = 0; k < 5; k++) { const a = k / 5 * PI * 2; box(tur, m.black, 0, 0.6 + Math.sin(a) * 0.33, 0.86, 0.15 + Math.cos(a) * 0.33, 0.09, 0.07, 0.06, 0.01, 0, a, 0); }
   cylY(tur, O, -0.55, 0.76, 0.3, 0.34, 0.1, 18, 0.36); cylY(h2, O, 0, -0.025, -0.31, 0.3, 0.05, 18, 0.31); box(h2, m.steel, 0, 0, 0.01, -0.31, 0.12, 0.03, 0.03, 0);
   // 15: бортовой номер на башне (трафарет белой краской)
-  { const NW = mt('#d4d5c9', 0.6, 0, 0); digits(tur, NW, '214', -1.745, 0.4, 0.38, 0.27, -PI / 2 + 0.07); digits(tur, NW, '214', 1.745, 0.4, 0.38, 0.27, PI / 2 - 0.07); /* борт башни с фаской - 1,72 */ }
+  { const NW = mt('#d4d5c9', 0.6, 0, 0); digits(tur, NW, '235', -1.745, 0.4, 0.38, 0.27, -PI / 2 + 0.07); digits(tur, NW, '235', 1.745, 0.4, 0.38, 0.27, PI / 2 - 0.07); /* борт башни с фаской - 1,72 */ }
   // корма башни: корзина с брезентом, ящик, мачта ветра, антенны, шноркель
   top(tur, D, [[-1.2, 1.45], [1.2, 1.45], [1.15, 2.0], [-1.15, 2.0]], 0.04, 0.25, 0.01);
   for (const x of [-1.15, -0.6, 0, 0.6, 1.15]) box(tur, D, 0, x, 0.5, 1.98, 0.03, 0.5, 0.03, 0);
@@ -508,7 +508,7 @@ export function milModel(kind, MM, seed) {
   const meshes = [], smalls = [];
   G.parts.forEach(([nk, geo, mk]) => {
     const small = mk === 'em' || /^[mch]\d/.test(nk) || /^([aef][LR]|rd|nz)$/.test(nk), /* 15: рули самолёта и пламя - только вблизи, без тени */ ms = new THREE.Mesh(geo, mats[mk]); ms.castShadow = mk === 'paint' && !small; ms.receiveShadow = mk !== 'glass'; ms.userData.dyn = true; node(nk).add(ms); meshes.push(ms); if (small) smalls.push(ms);
-    if (mk === 'paint') U.push(milMeshU(ms, { seed: seed || 0, panel: G.panel, mud: G.mud, soot: (G.soot && G.soot[nk]) || null, crew: /^c\d/.test(nk), dust: G.nodust && G.nodust[nk] ? 0 : 1 }));
+    if (mk === 'paint') U.push(milMeshU(ms, { seed: seed || 0, panel: G.panel, mud: G.mud, soot: (G.soot && G.soot[nk]) || null, crew: /^c\d/.test(nk), dust: G.nodust && G.nodust[nk] ? 0 : 1, mud: G.nodust && G.nodust[nk] ? -5 : G.mud }));
   });
   const wheels = (G.wheels || []).map((w) => {
     const im = new THREE.InstancedMesh(w.geo, MM.paint, w.at.length); im.castShadow = false; im.receiveShadow = true; smalls.push(im); im.userData.dyn = true; im.frustumCulled = false;
