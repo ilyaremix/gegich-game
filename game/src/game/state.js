@@ -224,7 +224,7 @@ POST.pre = function (sc, cam) {
   if (!RW.mirror || sc !== RACE.scene || QL.Q.p.post < 2) { MIR.on.value = 0; return; } // пресет понизился - без отражений
   var t = performance.now(); if (t - RW.mirT > 3000) { RW.mirT = t; mirrorTag(sc); }
   // бюджет вызовов: кадры тяжёлые (погоня на 4-5 звёздах - много машин) больше секунды - отражения плавно гаснут, лёгкие две секунды - возвращаются
-  var heavy = (RW.mirLast || 0) - (MIR.k.value > 0.02 ? RW.mirror.calls : 0) > 230;
+  var heavy = (RW.mirLast || 0) - (MIR.k.value > 0.02 ? RW.mirror.calls : 0) > 220; // 14: было 230, но в счёт входили лишние проходы теней N8AO (~8-14 вызовов) - порог тот же по смыслу
   var dt = Math.min(0.25, (t - (RW.mirT0 || t)) / 1000); RW.mirT0 = t;
   RW.mirH = Math.max(-2, Math.min(1, (RW.mirH || 0) + (heavy ? dt : -dt))); // секунды: тяжело 1 с - гасим, легко 2 с - включаем
   MIR.k.value = Math.max(0, Math.min(1, MIR.k.value + (RW.mirH >= 1 ? -dt * 2 : (RW.mirH <= -2 ? dt * 1.5 : 0))));
