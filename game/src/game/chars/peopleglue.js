@@ -59,13 +59,15 @@ function pplNpcState(n) {
   else if (n.st === 'flee') pplNpcClip(n, 'sprint');
   else if (n.st === 'fly') pplNpcClip(n, 'airfall');
 }
+var NPC_P = { x: 0, y: 0, z: 0, yaw: 0, look: null, clip: null, t: 0, clip2: null, t2: 0, w2: 0 };
 export function racePeopleDraw(R) {
   var C = R.crowd; R.cam.updateMatrixWorld(); C.begin(R.cam);
   if (R.bq) bqPeople(R, C); // этап 7.5: бабушка Зина и Валя
   for (var i = 0; i < R.npcs.length; i++) {
     var n = R.npcs[i]; if (n.st === 'off' || !n.look) continue;
     pplNpcState(n);
-    C.add({ x: n.x, y: n.y, z: n.z, yaw: n.yaw || 0, look: n.look, clip: n.clip, t: n.at, clip2: n.clip2, t2: n.t2, w2: n.w2 });
+    var q = NPC_P; q.x = n.x; q.y = n.y; q.z = n.z; q.yaw = n.yaw || 0; q.look = n.look; q.clip = n.clip; q.t = n.at; q.clip2 = n.clip2; q.t2 = n.t2; q.w2 = n.w2;
+    C.add(q); /* 14: один объект на всех прохожих - Crowd.add сразу переписывает его в свои массивы */
   }
   if (R.sbx) sbxFoesDraw(R, C); // этап 8
   (R.sh || []).forEach(function (s) {

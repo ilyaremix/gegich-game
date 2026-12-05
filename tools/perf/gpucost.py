@@ -18,7 +18,7 @@ W, H = (int(x) for x in (sys.argv[4] if len(sys.argv) > 4 else "915x412").split(
 class S(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
 srv = socketserver.TCPServer(("127.0.0.1", 0), functools.partial(S, directory=str(SRC.parent))); threading.Thread(target=srv.serve_forever, daemon=True).start()
-url = f"http://127.0.0.1:{srv.server_address[1]}/{SRC.name}#debug&q={Q}"
+url = f"http://127.0.0.1:{srv.server_address[1]}/{SRC.name}#debug&q={Q}" + __import__("os").environ.get("XH", "")  # 14: XH="&nomir" - добавка к адресу
 GL = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=GL)
