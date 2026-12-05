@@ -103,8 +103,11 @@ export class Rider {
       if (this.t > 0.9) { this.mode = 'foot'; h.release(0.2); }
       return true;
     }
-    R.position.set(st.x, st.y, st.z); R.rotation.set(0, st.a, 0);
+    // 15.7: плавание - в движении тело ложится на воду (кроль - беговой цикл горизонтально), на месте - вертикально, «болтает ногами»
+    const sw = st.swim || 0, spd0 = hyp(st.vx, st.vz), lie = (this.lie = (this.lie || 0) + ((sw > 0.5 && spd0 > 0.6 ? 1 : 0) - (this.lie || 0)) * Math.min(1, dt * 4));
+    R.rotation.order = 'YXZ'; R.position.set(st.x, st.y + 1.42 * lie * sw, st.z); R.rotation.set(-1.32 * lie * sw, st.a, 0);
     if (st.wid) h.setWeapon(st.wid); else h.gun = st.gun !== false; // этап 8: оружие песочницы
+    if (sw > 0.5) { h.gun = false; h.aimTwist(0, 0, 0); h.move(lie > 0.5 ? Math.max(5.5, spd0 * 2.4) : 1.3, 0, 0, 0); h.update(dt); return false; }
     h.aimTwist(st.twY || 0, st.twP || 0, st.tw || 0);
     // падение: сбили - удар о землю и подъём; убит - лежит
     if (st.dead) { if (this.st !== 'dead') { this.st = 'dead'; h.play('death', { fade: 0.08, hold: true }); } }

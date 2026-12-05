@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { PPL, pplHero, Rider } from '../../chars/people.js';
 import { MENU_HERO, clamp } from '../state.js';
-import { rwBaseY, rwGroundH } from '../world/rwgraph.js';
+import { rwBaseY, rwGroundH, rwInWater } from '../world/rwgraph.js';
 import { CM } from '../vehicles/carmodel.js';
 import { bqPeople } from '../oldmodes/babushka.js';
 import { heroLook, palModel } from '../boot/boot.js';
@@ -115,7 +115,7 @@ export function racePersonTick(R, c, dt) {
   var sbTw = 0, sbTk = 0;
   if (R.sbx && c.foot) { if (c.sbAim) { sbTw = clamp(sbT, -0.8, 0.8); sbTk = 1; } else if (Math.abs(sbT) < 1.2) { sbTw = sbT * 0.45; sbP *= 0.5; sbTk = 0.6; } else sbP = 0; }
   var dnc = R.sbx && danceHero(R, c, P); if (dnc) { aim = 0; sbTw = 0; sbP = 0; sbTk = 0; }
-  var busy = P.rider.update(dt, { x: c.x, y: c.y, z: c.z, a: c.a, vx: dnc ? 0 : c.vx, vz: dnc ? 0 : c.vz, aim: aim, pitch: R.sbx ? clamp(sbP / 0.8, -1, 1) : (c === me ? clamp((R.footPitch || 0) / 0.8, -1, 1) : 0), down: c.down, dead: c.wasted, gun: true, wid: R.sbx ? (dnc ? 'fist' : (c.sbW || 'ak')) : null, twY: sbTw, twP: sbP, tw: sbTk }, function (x, z) { return rwGroundH(x, z, c.y); });
+  var busy = P.rider.update(dt, { x: c.x, y: c.y, z: c.z, a: c.a, vx: dnc ? 0 : c.vx, vz: dnc ? 0 : c.vz, aim: aim, pitch: R.sbx ? clamp(sbP / 0.8, -1, 1) : (c === me ? clamp((R.footPitch || 0) / 0.8, -1, 1) : 0), down: c.down, dead: c.wasted, swim: c.local !== false && c === me ? c.swim || 0 : (c.y < -1.6 && rwInWater(c.x, c.z) ? 1 : 0), gun: true, wid: R.sbx ? (dnc ? 'fist' : (c.sbW || 'ak')) : null, twY: sbTw, twP: sbP, tw: sbTk }, function (x, z) { return rwGroundH(x, z, c.y); });
   P.root.visible = (c.foot || busy) && !(c === me && R.camMode === 2) && P.rider.mode !== 'car';
   if (c.foot) P.last = { x: c.x, y: c.y, z: c.z, a: c.a };
   if (c.remote && c.M && c.pv && c.foot) { c.M.root.visible = true; c.M.root.position.set(c.pv[0], rwGroundH(c.pv[0], c.pv[1], 0), c.pv[1]); c.M.root.rotation.y = c.pv[2]; }

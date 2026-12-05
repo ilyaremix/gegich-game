@@ -68,6 +68,7 @@ export function sbxStart(R) {
   me.hpFoot = 100; me.armorF = 50; me.sbW = WEAPONS[R.ars.cur].id; me.sbEv = [];
   // выходим из машины: она остаётся рядом, на ней можно уехать
   R.parked.push({ M: me.M, spec: me.spec, key: me.vm, hp: me.hp, x: me.x, z: me.z, a: me.a, own: true });
+  if (me.M && me.M.root) { var oy = rwGroundH(me.x, me.z, (me.y || 0) + 1); me.M.root.position.set(me.x, oy, me.z); me.M.root.rotation.set(0, me.a, 0); me.M.root.visible = true; me.M.root.updateMatrixWorld(true); } // 15.7: своя машина на месте сразу (раньше модель стояла в начале координат, пока не сядешь)
   me.pv = [Math.round(me.x * 10) / 10, Math.round(me.z * 10) / 10, Math.round(me.a * 100) / 100];
   var rx = Math.cos(me.a), rz = -Math.sin(me.a), ex = me.x - rx * 2.4, ez = me.z - rz * 2.4;
   if (rwInWater(ex, ez) || rwInBuilding(ex, ez, 0.5)) { ex = me.x + rx * 2.4; ez = me.z + rz * 2.4; }

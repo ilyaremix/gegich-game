@@ -90,7 +90,7 @@ export function race3Camera(R, dt, rdt) {
   if (me.foot) {
     yaw = R.footYaw; pit = R.footPitch;
     // из-за плеча: пружинная стрела (у стены - ближе), при прицеливании - ближе и уже
-    if (R.camMode !== 2) { if (!R.camPos) R.frig.reset(); var f = R.frig.update(me, yaw, pit, R.sbx ? !!(R.aimHeld || (R.firing && R.ars && R.ars.w.kind !== 'melee')) : !!(R.firing || R.gunT > 0), rdt, R.sbx ? SBX_RIG : null); R.camPos = f.pos; if (SBX.vm) SBX.vm.root.visible = false; return f; }
+    if (R.camMode !== 2) { if (!R.camPos) R.frig.reset(); var yS = me.y; if (me.swim > 0) me.y = Math.max(me.y, -1.9); /* 15.7: в воде камера над водой */ var f = R.frig.update(me, yaw, pit, R.sbx ? !!(R.aimHeld || (R.firing && R.ars && R.ars.w.kind !== 'melee')) : !!(R.firing || R.gunT > 0), rdt, R.sbx ? SBX_RIG : null); me.y = yS; R.camPos = f.pos; if (SBX.vm) SBX.vm.root.visible = false; return f; }
     px = me.x; py = me.y + 1.62; pz = me.z;
     if (R.sbx) { var sbs = hyp(me.vx, me.vz), sbb = (R._bob = (R._bob || 0) + rdt * (me.sprint ? 13 : 9.5) * Math.min(1, sbs / 4)); if (!me.jmp && sbs > 0.4) { py += Math.abs(Math.sin(sbb)) * 0.045 * Math.min(1, sbs / 5) - 0.02; px += Math.cos(yaw) * Math.sin(sbb) * 0.02; pz -= Math.sin(yaw) * Math.sin(sbb) * 0.02; } if (me.down > 0 || me.wasted) py -= 1.1; var vm = sbxViewModel(R); if (vm) { vm.root.visible = !me.wasted && !(me.door > 0); vm.update(rdt, { speed: sbs, aim: R.aimHeld, reload: R.ars ? R.ars.relK : 0, relT: R.ars ? R.ars.w.reload : 1.6, sprint: me.sprint && sbs > 5.5, air: me.jmp }); } } // этап 8: покачивание головы и оружие в руках
   } else {

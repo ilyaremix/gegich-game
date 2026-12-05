@@ -2,6 +2,7 @@
 // Этап 13: перенесено из game.js без изменений логики (tools/modules/split.mjs). Описание системы - docs/modules/.
 import * as THREE from 'three';
 import { spbOnRoad } from '../../world/spb.js';
+import { spanGround } from '../../world/bridges.js';
 import { cityOffense } from '../../play/city.js';
 import { WEAPONS, WIDX } from '../../play/arsenal.js';
 import { foeDamage, foeKnock, foeHear } from '../../play/foes.js';
@@ -198,7 +199,9 @@ export function milStop(R) {
 function milWorld(kind) {
   if (kind === 'tank') return { ground: function (x, z, y) { return rwGroundH(x, z, y); },
     block: function (x, z, y, r) { if (rwInWater(x, z)) return true; for (var k = 0; k < 6; k++) { var a = k * Math.PI / 3; if (rwInBuilding(x + Math.cos(a) * r * 0.85, z + Math.sin(a) * r * 0.85, y + 1.2)) return true; } return false; } };
-  return { ground: function (x, z, y) { return rwGroundH(x, z, y); }, block: function (x, z, y, r) { return !!rwInBuilding(x, z, y + 0.5) || !!rwInBuilding(x + r, z, y + 1) || !!rwInBuilding(x - r, z, y + 1) || !!rwInBuilding(x, z + r, y + 1) || !!rwInBuilding(x, z - r, y + 1); },
+  // 15.7: поднятый пролёт разводного моста - «земля» только у самой его плоскости (±2,5 м); под ним и над ним - пролёт свободен
+  // (раньше вся наклонная плоскость пролёта над рекой считалась землёй - самолёт «взрывался об ничто» на высоте 30-40 м)
+  return { ground: function (x, z, y) { if (RW.spanOn && RW.spans) { var sg = spanGround(RW.spans, x, z); if (sg && !sg.gap && Math.abs(y - 2 - sg.h) > 2.5) return y - 2 > sg.h ? sg.h : -1.3; } return rwGroundH(x, z, y); }, block: function (x, z, y, r) { return !!rwInBuilding(x, z, y + 0.5) || !!rwInBuilding(x + r, z, y + 1) || !!rwInBuilding(x - r, z, y + 1) || !!rwInBuilding(x, z + r, y + 1) || !!rwInBuilding(x, z - r, y + 1); },
     water: function (x, z) { return rwInWater(x, z); } };
 }
 /** кто где сидит: [место] = id (водитель - V.by/V.remoteBy, стрелки - я, друзья по полю ms, боты) */
@@ -306,6 +309,7 @@ export var MIL_ARM = { tank: [0.12, 0.5], heli: [0.55, 1], plane: [0.55, 1] };
 export function milHurt(R, me, amt, why, net) {
   var V = R.milById && R.milById[me.mv]; if (!V || V.dead > 0) return;
   var A = MIL_ARM[V.kind], k = why === 'boom' ? A[1] : A[0], d = amt * k;
+  if (V.kind === 'plane' && !V.st.ground && why !== 'boom' && (V.st.sp || 0) > 40) d *= 0.3; // 15.7: по быстрому самолёту из автоматов с земли почти не попасть
   V.hitT = 0.25; R.shk.kick(Math.random() - 0.5, 0, Math.random() - 0.5, 0.015, { rp: 0.008, f: 8, d: 12, dur: 0.25 }); hap('light');
   if (SBX.hud) SBX.hud.hurt(d * 0.3);
   if (V.remoteBy && V.by !== me.id) { if (!net) netSend({ t: 'rmh', i: V.id, d: Math.round(d), to: V.remoteBy }); return; }
@@ -322,7 +326,7 @@ export function milDestroy(R, V, mine, why) {
   if (why === 'water' && R.fx) R.fx.emit('splash', s.x, 0, s.z, '#cfe8ff', 40, 9, 1.2, 3);
   (R.sbBots || []).forEach(function (b) { if (b.mv && b.mv.V === V) { milBotOut(R, b); sbxBotHurt(R, b, 999, null, 0, 0); } });
   if (why === 'water') V.m.root.visible = false; else milWreck(R, V); V.by = null; V.remoteBy = null;
-  R.toast(why === 'water' ? MIL[V.kind].n + ' - НА ДНЕ' : MIL[V.kind].n + ' - В КЛОЧЬЯ', '#ff7a1a');
+  R.toast(MIL[V.kind].n + ' - ' + (why === 'water' ? 'НА ДНЕ' : why === 'wall' ? 'ВРЕЗАЛСЯ В ДОМ' : why === 'ground' ? 'РАЗБИЛСЯ О ЗЕМЛЮ' : 'СБИЛИ'), '#ff7a1a'); // 15.7: видно, отчего взорвался
   if (!R.solo && mine) netSend({ t: 'rmv', i: V.id, d: 1 });
 }
 /** куда смотрит прицел: точка на стене/земле/цели (10 раз в секунду) */

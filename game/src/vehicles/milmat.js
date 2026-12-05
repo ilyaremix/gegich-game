@@ -93,7 +93,7 @@ export function milMats(pbr, carM) {
   const U = { uSeed: { value: 0 }, uTrk: { value: new THREE.Vector2() }, uDust: { value: 1 }, uMudH: { value: 1.0 }, uPanel: { value: 0 }, uSoot: { value: new THREE.Vector4() }, uBurn: { value: 0 } };
   const m = pbr ? new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: 1, metalness: 1, envMapIntensity: 1 })
     : new THREE.MeshLambertMaterial({ color: '#ffffff', vertexColors: true });
-  m.userData.U = U;
+  m.userData.U = U; m.side = THREE.DoubleSide; m.shadowSide = THREE.FrontSide; // 15.7: тонкие детали (корни крыльев, торцы) не просвечивают
   m.onBeforeCompile = function (sh) {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 pbr;\nvarying vec3 vMl;\nvarying vec3 vMo;\nvarying vec3 vMn;\nvarying vec2 vMuv;')

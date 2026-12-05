@@ -247,18 +247,21 @@ export function race3RemoteModel(R, o, vm) {
 
 /* ---------- пешком ---------- */
 var FOOT_Q = []; // 14: список для rwQuery в шаге пешком (результат читается сразу)
+var WATER_Y = -1.3, SWIM_Y = -2.75; // 15.7: вода (поверхность) и высота пловца (ноги; голова над водой)
 export function raceFootStep(R, p, inp, dt) {
+  var s0 = hyp(p.vx || 0, p.vz || 0);
   var yaw = p.local ? R.footYaw : p.a, fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
   var mx = inp.mx || 0, mz = inp.mz || 0, l = hyp(mx, mz); if (l > 1) { mx /= l; mz /= l; }
   if (p.local && p.dance && (l > 0.2 || inp.jump)) danceStop(R); // 10.1: пошёл - танец кончился
   if (p.down > 0) { p.down -= dt; mx = mz = 0; }
   if (p.door > 0) mx = mz = 0;
   var sp = 7;
-  if (R.sbx && p.local) { var aimS = R.aimHeld || (R.firing && R.ars && R.ars.w.kind !== 'melee'), spr = !!inp.nitro || (IS_TOUCH && l > 0.97 && !aimS); sp = aimS ? 3.1 : spr ? 7.3 : 4.6; if (R.ars && R.ars.mel) sp *= R.ars.mel.heavy ? 0.15 : 0.45; p.sprint = spr && !aimS; if (inp.jump) sbxJump(R, p); } // этап 8: шаг, бег, рывок, прыжок
-  var tvx = (fx * mz + rx * mx) * sp, tvz = (fz * mz + rz * mx) * sp, k = Math.min(1, dt * 10);
+  if (R.sbx && p.local) { var aimS = R.aimHeld || (R.firing && R.ars && R.ars.w.kind !== 'melee'), spr = !!inp.nitro || (IS_TOUCH && l > 0.97 && !aimS); sp = aimS ? 3.1 : spr ? 7.3 : 4.6; if (R.ars && R.ars.mel) sp *= R.ars.mel.heavy ? 0.15 : 0.45; p.sprint = spr && !aimS; if (inp.jump && !(p.swim > 0.3)) sbxJump(R, p); } // этап 8: шаг, бег, рывок, прыжок
+  if (p.swim > 0.3) sp *= p.sprint ? 0.55 : 0.5; // 15.7: в воде медленнее (кроль ~2,3 м/с, рывком ~4 м/с)
+  var tvx = (fx * mz + rx * mx) * sp, tvz = (fz * mz + rz * mx) * sp, k = Math.min(1, dt * (p.swim > 0.3 ? 3 : 10));
   p.vx += (tvx - p.vx) * k; p.vz += (tvz - p.vz) * k;
   var nx = p.x + p.vx * dt, nz = p.z + p.vz * dt, r = 0.45;
-  if (rwInWater(nx, nz)) { nx = p.x; nz = p.z; p.vx = p.vz = 0; }
+  var wet = rwInWater(nx, nz); /* 15.7: в воду можно - плывём (раньше вода не пускала) */
   var L = rwQuery(nx, nz, r + 1, FOOT_Q); /* 14: общий список, без мусора */
   for (var i = 0; i < L.length; i++) {
     var c = L[i]; if (p.y > (c.h || 99) - 0.4 || p.y + 1.7 < (c.y0 || 0) || c.plat && p.y >= c.h - 0.8) continue;
@@ -267,12 +270,17 @@ export function raceFootStep(R, p, inp, dt) {
     else { var ex = nx - c.x, ez = nz - c.z, e = hyp(ex, ez); if (e < c.r + r) { if (e < 1e-4) { ex = 1; e = 1; } nx = c.x + ex / e * (c.r + r); nz = c.z + ez / e * (c.r + r); } }
   }
   for (var mq = 0; mq < MILC.length; mq++) { var MQ = MILC[mq]; if (p.y > MQ.h - 0.3 || p.y + 1.7 < MQ.y0) continue; var mqx = nx - MQ.x, mqz = nz - MQ.z, mqd = hyp(mqx, mqz); if (mqd < MQ.r + r) { if (mqd < 1e-4) { mqx = 1; mqd = 1; } nx = MQ.x + mqx / mqd * (MQ.r + r); nz = MQ.z + mqz / mqd * (MQ.r + r); } } // 12: сквозь технику не пройти
-  var h = rwGroundH(nx, nz, p.y);
-  if (h - p.y > 0.7) { nx = p.x; nz = p.z; h = rwGroundH(nx, nz, p.y); }
+  var h = wet ? SWIM_Y : rwGroundH(nx, nz, p.y);
+  if (h - p.y > 0.7) { if (p.swim > 0.3 && !wet && h - p.y < 3.4) { p.y = h; p.vy = 0; p.climbT = 0.45; p.swim = 0; } else { nx = p.x; nz = p.z; wet = rwInWater(nx, nz); h = wet ? SWIM_Y : rwGroundH(nx, nz, p.y); } } // 15.7: из воды - на набережную
   p.x = nx; p.z = nz;
   if (h < p.y - 0.05 || (p.jmp && p.vy > 0)) { p.vy = (p.vy || 0) - 22 * dt; var ny = p.y + p.vy * dt; if (ny <= h) { var lv = p.vy; p.y = h; p.vy = 0; if (p.jmp && R.sbx) sbxLand(R, p, lv); } else p.y = ny; } else { if (p.jmp && R.sbx) sbxLand(R, p, p.vy || 0); p.y = h; p.vy = 0; }
-  if (p.y < -0.6 && rwInWater(p.x, p.z)) { p.y = 0; }
-  var s = hyp(p.vx, p.vz); p.vF = s; p.walk = (p.walk || 0) + s * dt * 1.7;
+  // 15.7: плавание - флаг p.swim (0..1, у друзей - по высоте), всплеск при входе в воду, брызги от гребков
+  if (wet && p.y < WATER_Y + 0.4) {
+    if (!(p.swim > 0) && R.fx) { R.fx.emit('splash', p.x, WATER_Y + 0.1, p.z, '#cfe8ff', 26, 6, 1.1, 2.5); if (RA.splash) RA.splash(); if (p.local) hap('medium'); }
+    p.swim = Math.min(1, (p.swim || 0) + dt * 4); p.jmp = false;
+    if (R.fx && s0 > 0.6) { p.strokeT = (p.strokeT || 0) - dt; if (p.strokeT <= 0) { p.strokeT = 0.22; var sd0 = (p.strokeS = -(p.strokeS || 1)); R.fx.gpu.one('spray', p.x - Math.sin(p.a) * 0.9 + Math.cos(p.a) * sd0 * 0.35, WATER_Y + 0.05, p.z - Math.cos(p.a) * 0.9 - Math.sin(p.a) * sd0 * 0.35, p.vx * 0.3, 2.2, p.vz * 0.3, 0.5, '#e6f0f5', 0.7, 0.75); } }
+  } else if (!wet) p.swim = 0;
+  var s = hyp(p.vx, p.vz); p.vF = s; p.walk = (p.walk || 0) + s * dt * 1.7; if (p.climbT > 0) p.climbT -= dt;
   if (p.local && R.sbx) { var comb = R.aimHeld || R.sbCombatT > 0; if (R.camMode === 2) p.a = yaw; else if (comb) { var dA = yaw - p.a; while (dA > Math.PI) dA -= Math.PI * 2; while (dA < -Math.PI) dA += Math.PI * 2; p.a += dA * Math.min(1, dt * 11); } else if (s > 0.5) { var wa2 = Math.atan2(-p.vx, -p.vz), da2 = wa2 - p.a; while (da2 > Math.PI) da2 -= Math.PI * 2; while (da2 < -Math.PI) da2 += Math.PI * 2; p.a += da2 * Math.min(1, dt * 10); } }
   else if (p.local) { if (R.firing || R.camMode === 2) p.a = yaw; else if (s > 0.5) { var wa = Math.atan2(-p.vx, -p.vz), da = wa - p.a; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2; p.a += da * Math.min(1, dt * 12); } }
 }
