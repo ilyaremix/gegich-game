@@ -8,7 +8,7 @@
 
 | файлы | проверки |
 |---|---|
-| `game/src/game/sbx/mil.js`<br>`game/src/game/sbx/milbots.js`<br>`game/src/vehicles/mil.js`<br>`game/src/vehicles/milmat.js`<br>`game/src/vehicles/milphys.js` | `node tools/test/mil.mjs`<br>`python3 -I tools/test/mil12.py next/index.html /tmp/m12 high`<br>`python3 -I tools/test/mil.py next/index.html /tmp/mil high`<br>`python3 -I tools/test/crew12.py next/index.html /tmp/crew low` |
+| `game/src/game/sbx/mil.js`<br>`game/src/game/sbx/milbots.js`<br>`game/src/vehicles/mil.js`<br>`game/src/vehicles/milmat.js`<br>`game/src/vehicles/milphys.js`<br>`game/src/audio/mil.js` | `node tools/test/mil.mjs`<br>`python3 -I tools/test/mil12.py next/index.html /tmp/m12 high`<br>`python3 -I tools/test/mil.py next/index.html /tmp/mil high`<br>`python3 -I tools/test/crew12.py next/index.html /tmp/crew low`<br>`python3 -I tools/test/milshots.py next/index.html /tmp/ms ultra tank,heli,plane ride` |
 | `game/src/game/sbx/dance.js`<br>`game/src/play/dances.js`<br>`game/src/audio/dance.js`<br>`game/src/ui/dancewheel.js` | `python3 -I tools/test/dance.py next/index.html /tmp/dt high` |
 | `game/src/game/net/share.js` | `python3 -I tools/test/share99.py next/index.html /tmp/share low`<br>`python3 -I tools/test/crew12.py next/index.html /tmp/crew low` |
 | `game/src/game/sbx/net.js` | `python3 -I tools/test/sbxnet.py next/index.html /tmp/sbxnet low`<br>`python3 -I tools/test/share99.py next/index.html /tmp/share low` |

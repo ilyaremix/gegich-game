@@ -14,8 +14,8 @@ ROOT = Path(__file__).resolve().parents[2]
 N = 'next/index.html'
 # (шаблоны путей, проверки) - шаблоны от корня репозитория
 MAP = [
-    (['game/src/game/sbx/mil.js', 'game/src/game/sbx/milbots.js', 'game/src/vehicles/mil.js', 'game/src/vehicles/milmat.js', 'game/src/vehicles/milphys.js'],
-     ['node tools/test/mil.mjs', f'python3 -I tools/test/mil12.py {N} /tmp/m12 high', f'python3 -I tools/test/mil.py {N} /tmp/mil high', f'python3 -I tools/test/crew12.py {N} /tmp/crew low']),
+    (['game/src/game/sbx/mil.js', 'game/src/game/sbx/milbots.js', 'game/src/vehicles/mil.js', 'game/src/vehicles/milmat.js', 'game/src/vehicles/milphys.js', 'game/src/audio/mil.js'],
+     ['node tools/test/mil.mjs', f'python3 -I tools/test/mil12.py {N} /tmp/m12 high', f'python3 -I tools/test/mil.py {N} /tmp/mil high', f'python3 -I tools/test/crew12.py {N} /tmp/crew low', f'python3 -I tools/test/milshots.py {N} /tmp/ms ultra tank,heli,plane ride']),
     (['game/src/game/sbx/dance.js', 'game/src/play/dances.js', 'game/src/audio/dance.js', 'game/src/ui/dancewheel.js'],
      [f'python3 -I tools/test/dance.py {N} /tmp/dt high']),
     (['game/src/game/net/share.js'], [f'python3 -I tools/test/share99.py {N} /tmp/share low', f'python3 -I tools/test/crew12.py {N} /tmp/crew low']),

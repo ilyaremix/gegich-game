@@ -5,7 +5,7 @@
 на GitHub Pages. Автор - новичок в разработке и просит не задавать ему вопросов: принимать решения самостоятельно и сообщать, что сделано.
 Юмор, фразы, Вася, Жига - характер игры, их не трогаем без причины.
 
-Журналы - в проекте claude.ai «GEGI4» (последний - `claude/gegich-journal-13.md`), история этапов - `docs/history.md`.
+Журналы - в проекте claude.ai «GEGI4» (последний - `claude/gegich-journal-15.md`), история этапов - `docs/history.md`.
 После каждого шага: коммит, запись в журнал проекта. Пуш и выкладка в прод - только когда автор написал «разрешаю пушить» и
 «разрешаю выкладывать в прод» (одно «разрешаю» в ответ на просьбу о том и другом - разрешение на оба).
 
@@ -53,7 +53,7 @@
 Песочница (sbx.py, arsenal.mjs; ai102.py):
 - `sbx/core.js` - старт, ввод, кадр; `sbx/shoot.js` - стрельба, РПГ, паника, урон игроку; `sbx/foes.js` - враги; `sbx/bots.js` - боты-игроки;
   `sbx/hud.js` - HUD боя; `sbx/net.js` - сеть песочницы (sbx; sbxnet.py)
-- `sbx/mil.js` + `sbx/milbots.js` - военная техника: места, вход/выход, шаг, урон, боты-стрелки, камера, звук, сеть (mil; mil.mjs, mil12.py, mil.py, crew12.py)
+- `sbx/mil.js` + `sbx/milbots.js` - военная техника: места, вход/выход, шаг, урон и остов, боты-стрелки, камера и прицел (V), HUD, звук, сеть (mil; mil.mjs, mil12.py, mil.py, crew12.py, milview.py, milshots.py)
 - `sbx/dance.js` - танцы (dance; dance.py)
 
 Онлайн (netroom.mjs, netsign.mjs, netinterp.mjs, share99.py, sbxnet.py):
@@ -78,7 +78,7 @@
 particles, nuke, skyline, neon, ornament, garage), `world/` (spb, landmarks, facadeKit, curbKit, trees, bridges), `vehicles/` (geo, models,
 mats, specs, drive, mil, milmat, milphys), `chars/` (kit, hero, crowd, people, models, skin, arms, fphand, gunpose, guns3d, weapons, rifle),
 `play/` (orders, style, race, city, wanted, director, police, roadnet, garage, street, stash, babushka, season, rally, arsenal, foes, dances),
-`net/` (interp, room, sign, wire), `audio/` (cars, guns, voices, dance), `ui/` (hud, notify, screens, profile, flavor, combat, dancewheel, modelstatus, ui.css).
+`net/` (interp, room, sign, wire), `audio/` (cars, guns, voices, dance, mil - звук техники), `ui/` (hud, notify, screens, profile, flavor, combat, dancewheel, modelstatus, ui.css).
 
 Прочее: `next/` - сборка-превью; `index.html` + `assets/` + `people/` в корне - прод (его открывает бот); `classic/index.html` - исходная версия
 одним файлом; `game/public/people/` - модели людей; `tools/` - тесты, замеры, ассеты, карта, перенос (`tools/modules/`); `docs/audit/` - замеры.
