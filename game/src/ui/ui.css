@@ -698,14 +698,54 @@ body.touch .sb-wp { top: auto; bottom: calc(var(--sb) + 8px); right: calc(var(--
 body.sbx-on.dancing #sbCross, body.sbx-on.dancing #rCross { display: none !important; }
 
 /* ---------- 10.3: военная техника ---------- */
-#milHud { display: none; position: absolute; left: 50%; bottom: calc(var(--sb) + 14px * var(--k)); transform: translateX(-50%); padding: calc(6px * var(--k)) calc(12px * var(--k));
-  font-size: calc(11px * var(--k)); color: #1b1d22; text-align: center; white-space: nowrap; pointer-events: none; font-weight: 600; }
-body.milon #milHud { display: block; }
-#milHud .n { display: block; font-size: calc(12px * var(--k)); letter-spacing: .08em; color: #2f5d12; font-weight: 800; }
-#milHud .mlbar { display: block; height: calc(5px * var(--k)); width: calc(220px * var(--k)); margin: calc(4px * var(--k)) auto; background: rgba(0,0,0,.14); border-radius: 3px; overflow: hidden; }
-#milHud .mlbar i { display: block; height: 100%; background: #4f9a1d; transition: width .15s; }
-#milHud.low .mlbar i { background: #ff4d4d; }
-#milHud .s { display: block; opacity: .9; }
-#milHud .w { display: block; opacity: .8; font-size: calc(10px * var(--k)); }
-#milHud .c { display: block; opacity: .62; font-size: calc(9px * var(--k)); margin-top: calc(2px * var(--k)); }
+/* 15: HUD техники - тёмная панель внизу по центру: значок (корпус и башня / авиагоризонт), прочность, скорость, оружие с перезарядкой, экипаж */
+#milHud { display: none; position: absolute; left: 50%; bottom: calc(var(--sb) + 10px * var(--k)); transform: translateX(-50%); pointer-events: none; white-space: nowrap;
+  padding: calc(6px * var(--k)) calc(10px * var(--k)); gap: calc(10px * var(--k)); align-items: center; border-radius: calc(8px * var(--k));
+  background: linear-gradient(180deg, rgba(20,24,16,.78), rgba(10,12,8,.82)); border: 1px solid rgba(155,229,100,.28); box-shadow: 0 2px 14px rgba(0,0,0,.35);
+  color: #dfe8d2; font-size: calc(10.5px * var(--k)); font-weight: 600; line-height: 1.3; }
+body.milon #milHud { display: flex; }
+#milHud .mi { width: calc(44px * var(--k)); height: calc(44px * var(--k)); flex: none; border-radius: 50%; background: rgba(0,0,0,.35); overflow: hidden; }
+#milHud .mi * { fill: none; stroke: #9be564; stroke-width: 1.6; }
+#milHud .mi .hz, #milHud .mi .pl { display: none; }
+#milHud.mk-heli .mi .hl, #milHud.mk-plane .mi .hl { display: none; }
+#milHud.mk-heli .mi .hz, #milHud.mk-plane .mi .hz, #milHud.mk-heli .mi .pl, #milHud.mk-plane .mi .pl { display: inline; }
+#milHud .mi .sky { fill: #3b6a8f; stroke: none; } #milHud .mi .gnd { fill: #5b4a32; stroke: none; } #milHud .mi .hz line { stroke: #fff; stroke-width: 1; }
+#milHud .mi .pl path, #milHud .mi .pl circle { stroke: #ffd23f; stroke-width: 2; }
+#milHud .mi .hl rect { fill: rgba(155,229,100,.12); } #milHud .mi .tu circle { fill: rgba(155,229,100,.3); } #milHud .mi .tu line { stroke-width: 2.4; }
+#milHud .mb { display: flex; flex-direction: column; min-width: calc(170px * var(--k)); }
+#milHud .n { font-size: calc(11px * var(--k)); letter-spacing: .08em; color: #9be564; font-weight: 800; }
+#milHud .mlbar { display: block; height: calc(4px * var(--k)); margin: calc(3px * var(--k)) 0; background: rgba(255,255,255,.12); border-radius: 2px; overflow: hidden; }
+#milHud .mlbar i { display: block; height: 100%; background: #7fd44a; transition: width .15s; }
+#milHud.low .mlbar i { background: #ff4d4d; } #milHud.low .n { color: #ff7a5a; }
+#milHud .s { opacity: .92; font-size: calc(10px * var(--k)); }
+#milHud > * { flex: none; }
+#milHud .w { display: flex; flex-direction: column; gap: calc(3px * var(--k)); min-width: calc(120px * var(--k)); }
+#milHud .w span { display: flex; align-items: center; gap: calc(5px * var(--k)); font-size: calc(9.5px * var(--k)); opacity: .75; }
+#milHud .w span.rd { opacity: 1; }
+#milHud .w em { font-style: normal; font-size: calc(8px * var(--k)); padding: 0 calc(4px * var(--k)); border-radius: 3px; background: rgba(155,229,100,.2); color: #b9f08c; }
+#milHud .w u { display: block; width: calc(46px * var(--k)); height: calc(3px * var(--k)); background: rgba(255,255,255,.12); border-radius: 2px; overflow: hidden; }
+#milHud .w u i { display: block; height: 100%; background: #ffb43c; } #milHud .w span.rd u i { background: #7fd44a; }
+#milHud .c { display: flex; flex-direction: column; gap: calc(1px * var(--k)); font-size: calc(8.5px * var(--k)); opacity: .8; }
+#milHud .c span { display: flex; gap: calc(4px * var(--k)); align-items: center; }
+#milHud .c b { display: inline-block; min-width: calc(11px * var(--k)); text-align: center; border-radius: 3px; background: rgba(255,255,255,.14); }
+#milHud .c span.me b { background: #9be564; color: #10160c; } #milHud .c span.busy b { background: #7bdff2; color: #0b1418; }
+#milHud .c em { font-style: normal; opacity: .65; }
+#milHud .c span { pointer-events: auto; } #milHud .c .vw { opacity: .7; margin-top: calc(2px * var(--k)); }
+/* 15: куда смотрит ствол танка; прицел/кабина (V) */
+#milGun { display: none; position: fixed; left: -9px; top: -9px; width: 18px; height: 18px; border-radius: 50%; border: 2px solid rgba(255,180,60,.9); box-sizing: border-box; pointer-events: none; z-index: 5; }
+#milGun.rd { border-color: rgba(155,229,100,.95); } body:not(.milon) #milGun, body.milsight #milGun { display: none !important; }
+#milSight { display: none; position: absolute; inset: 0; pointer-events: none; }
+body.milsight #milSight { display: block; } body.milsight #sbCross, body.milsight .sb-cross { display: none !important; }
+#milSight.ms-tank, #milSight.ms-mg, #milSight.ms-agl { background: radial-gradient(circle at 50% 50%, transparent 0 calc(165px * var(--k)), rgba(0,0,0,.9) calc(185px * var(--k))); }
+#milSight i { position: absolute; left: 50%; top: 50%; background: rgba(20,20,20,.85); }
+#milSight .ms-c { width: 0; height: 0; background: none; border-left: calc(9px * var(--k)) solid transparent; border-right: calc(9px * var(--k)) solid transparent; border-bottom: calc(12px * var(--k)) solid rgba(20,20,20,.9); transform: translate(-50%, 0); }
+#milSight .ms-l, #milSight .ms-r { width: calc(110px * var(--k)); height: 2px; transform: translate(calc(-100% - 22px * var(--k)), -1px); }
+#milSight .ms-r { transform: translate(calc(22px * var(--k)), -1px); }
+#milSight .ms-d { width: 2px; height: calc(70px * var(--k)); transform: translate(-1px, calc(24px * var(--k))); background: repeating-linear-gradient(180deg, rgba(20,20,20,.85) 0 2px, transparent 2px 12px); }
+#milSight.ms-mg .ms-c, #milSight.ms-agl .ms-c { border: 2px solid rgba(20,20,20,.85); border-radius: 50%; width: calc(26px * var(--k)); height: calc(26px * var(--k)); transform: translate(-50%, -50%); }
+#milSight.ms-cab i, #milSight.ms-hud i, #milSight.ms-bomb i { background: rgba(120,255,140,.85); }
+#milSight.ms-cab .ms-c, #milSight.ms-hud .ms-c, #milSight.ms-bomb .ms-c { border: 2px solid rgba(120,255,140,.85); border-radius: 50%; width: calc(16px * var(--k)); height: calc(16px * var(--k)); transform: translate(-50%, -50%); }
+#milSight.ms-cab .ms-d, #milSight.ms-cab .ms-l, #milSight.ms-cab .ms-r { display: none; }
+#milSight.ms-hud .ms-l, #milSight.ms-hud .ms-r { width: calc(60px * var(--k)); }
+#milSight .ms-z { position: absolute; left: 50%; top: calc(50% + 110px * var(--k)); transform: translateX(-50%); font-size: calc(11px * var(--k)); color: #ffd23f; text-shadow: 0 1px 2px #000; }
 body.milon #sbWp, body.milon #sbSel, body.milon #pDance, body.milon #pJump.hide-mil { display: none !important; }

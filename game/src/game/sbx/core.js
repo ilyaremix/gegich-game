@@ -24,6 +24,7 @@ import { sbxPhantoms, sbxSendFoes } from './net.js';
 import { DNC, danceStop, danceTick, danceWheel } from './dance.js';
 import { milInit, milSeat, milStop } from './mil.js';
 import { milTick } from './milbots.js';
+import { milSightSet } from './mil.js';
 import { hyp } from '../../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 
 /* ================= ЭТАП 8: ПЕСОЧНИЦА - открытый город пешком (уровня GTA) =================
@@ -94,7 +95,7 @@ export function sbxKey(R, c) {
   if (/^Digit[1-6]$/.test(c)) { if (R.me.mv) { milSeat(R, +c.slice(5) - 1); return true; } sbxSelect(R, +c.slice(5) - 1); return true; } // 12: в технике - место
   if (c === 'KeyR') { if (R.me.foot && R.ars && R.ars.reload()) sbxOnEvents(R, [{ e: 'reload', w: R.ars.w, t: R.ars.w.reload }]); return true; }
   if (c === 'KeyF') { if (!R.me.foot || R.me.pass || R.me.mv) raceDoor(R); return true; }
-  if (c === 'KeyC' || c === 'KeyV') { if (R.me.pass || R.me.mv) return true; if (R.me.foot) { R.camMode = R.camMode === 2 ? 0 : 2; R.camPos = null; R.frig.reset(); } else { R.camMode = (R.camMode + 1) % 3; R.camPos = null; } return true; }
+  if (c === 'KeyC' || c === 'KeyV') { if (R.me.mv) { milSightSet(R, !R.milSight); return true; } if (R.me.pass) return true; /* 15: в технике - прицел/кабина */ if (R.me.foot) { R.camMode = R.camMode === 2 ? 0 : 2; R.camPos = null; R.frig.reset(); } else { R.camMode = (R.camMode + 1) % 3; R.camPos = null; } return true; }
   if (c === 'KeyE' || c === 'KeyQ' || c === 'KeyX' || c === 'KeyU') return true; // способности погони в песочнице не нужны
   return false;
 }

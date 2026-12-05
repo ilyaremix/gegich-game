@@ -3,7 +3,10 @@
 // (дом, вода для танка), water(x, z). Ввод inp: mx/mz (-1..1: вбок/вперёд), up/down (0/1), yaw/pitch - куда смотрит камера (мышь).
 import { hyp, hyp3 } from '../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 export const MIL = {
-  tank: { n: 'ТАНК Т-90', hp: 1400, max: 17, back: 6, acc: 4.2, brake: 11, turn: 0.95, turT: 1.15, gunT: 0.7, gunMin: -0.12, gunMax: 0.32, r: 3.2, len: 6.6, wid: 3.2, step: 1.35 },
+  tank: { n: 'ТАНК Т-90', hp: 1400, max: 17, back: 6, acc: 4.2, brake: 11, turn: 0.95, turT: 1.15, gunT: 0.7, gunMin: -0.12, gunMax: 0.32, r: 3.2, len: 6.6, wid: 3.2, step: 1.35,
+    // 15: подвеска корпуса (пружина susK, затухание susC; клевок от ускорения pitchA, крен от поворота rollA), уклон (climb - доля потери скорости
+    // на подъёме на 1 рад, slopeG - тяжесть вдоль склона), башня с инерцией (turA - разгон поворота, рад/с²), откат корпуса от выстрела (kick)
+    susK: 70, susC: 8, pitchA: 0.011, rollA: 0.009, susMax: 0.07, climb: 1.6, slopeG: 0.55, turA: 3.2, kick: 0.9 },
   heli: { n: 'ВЕРТОЛЁТ МИ-24', hp: 520, max: 72, lift: 21, sink: 17, tilt: 0.42, bank: 0.5, yawR: 1.5, drag: 0.085, spin: 3.2, r: 6 },
   plane: { n: 'ШТУРМОВИК СУ-25', hp: 420, vMax: 150, vRot: 36, vStall: 30, thrA: 12, drag: 0.00055, pitchR: 1.9, rollR: 4.2, yawR: 1.15, r: 7, gear: 1.65 },
 };
@@ -36,9 +39,10 @@ function tankWall(nx, nz, v, W, S) {
 /* ---------- танк: гусеницы (разворот на месте), башня и пушка за прицелом ---------- */
 export function tankStep(v, inp, dt, W) {
   const S = MIL.tank, fwd = clamp(inp.mz || 0, -1, 1), turn = clamp(inp.mx || 0, -1, 1);
-  const want = fwd > 0 ? fwd * S.max : fwd * S.back;
+  // 15: на подъёме тише (мотор тянет, но тяжесть), под горку - разгоняется
+  const up = clamp(v.gP || 0, -0.45, 0.45), want = (fwd > 0 ? fwd * S.max : fwd * S.back) * (fwd !== 0 ? clamp(1 - Math.max(0, up * Math.sign(fwd)) * S.climb, 0.35, 1) : 1);
   const k = (Math.sign(want) !== Math.sign(v.vF) && Math.abs(v.vF) > 0.3) || Math.abs(want) < 0.1 ? S.brake : S.acc;
-  v.vF += clamp(want - v.vF, -k * dt, k * dt);
+  const vF0 = v.vF; v.vF += clamp(want - v.vF, -k * dt, k * dt); v.vF -= 9.8 * Math.sin(up) * S.slopeG * dt * (Math.abs(fwd) > 0.1 || Math.abs(v.vF) > 0.5 ? 1 : 0);
   // поворот: на месте быстрее, на ходу - медленнее; назад - руль наоборот (как у машины)
   const wT = -turn * S.turn * (1 - 0.35 * Math.min(1, Math.abs(v.vF) / S.max)) * (v.vF < -0.5 ? -1 : 1);
   v.w += (wT - v.w) * Math.min(1, dt * 5);
@@ -56,11 +60,15 @@ export function tankStep(v, inp, dt, W) {
     v.gP = (v.gP || 0) + (clamp(tp, -0.45, 0.45) - (v.gP || 0)) * Math.min(1, dt * 6); v.gR = (v.gR || 0) + (clamp(tr, -0.45, 0.45) - (v.gR || 0)) * Math.min(1, dt * 6);
   }
   // башня к прицелу (курс камеры), пушка - к наклону
-  if (inp.yaw !== undefined) { const d = normA(inp.yaw - v.a - v.tur); v.tur = normA(v.tur + clamp(d, -S.turT * dt, S.turT * dt)); }
+  // 15: башня с инерцией - разгоняется и тормозит перед целью (без рывка на полной скорости)
+  if (inp.yaw !== undefined) { const d = normA(inp.yaw - v.a - v.tur), wT = clamp(d * 4, -S.turT, S.turT); v.turW = (v.turW || 0) + clamp(wT - (v.turW || 0), -S.turA * dt, S.turA * dt);
+    if (Math.abs(d) < 0.004 && Math.abs(v.turW) < 0.05) v.turW = 0; v.tur = normA(v.tur + v.turW * dt); }
   if (inp.pitch !== undefined) { const p = clamp(inp.pitch, S.gunMin, S.gunMax); v.gun += clamp(p - v.gun, -S.gunT * dt, S.gunT * dt); }
   v.sp = Math.abs(v.vF); v.rpm += ((Math.abs(fwd) * 0.7 + Math.abs(turn) * 0.3 + 0.25) - v.rpm) * Math.min(1, dt * 2);
-  // крен и клевок от разгона и торможения
-  v.dP = (v.dP || 0) + (clamp((want - v.vF) * 0.006, -0.05, 0.05) - (v.dP || 0)) * Math.min(1, dt * 4); v.dR = (v.dR || 0) + (clamp(v.w * v.vF * 0.004, -0.05, 0.05) - (v.dR || 0)) * Math.min(1, dt * 4);
+  // 15: корпус на подвеске - пружина: приседает кормой при разгоне, клюёт носом при торможении, кренится в повороте, качается после
+  const acc = dt > 0 ? (v.vF - vF0) / dt : 0, tP = clamp(acc * S.pitchA, -S.susMax, S.susMax), tR = clamp(v.w * v.vF * S.rollA, -S.susMax, S.susMax);
+  v.dPv = (v.dPv || 0) + ((tP - (v.dP || 0)) * S.susK - (v.dPv || 0) * S.susC) * dt; v.dP = (v.dP || 0) + v.dPv * dt;
+  v.dRv = (v.dRv || 0) + ((tR - (v.dR || 0)) * S.susK - (v.dRv || 0) * S.susC) * dt; v.dR = (v.dR || 0) + v.dRv * dt;
   v.pitch = v.dP + (v.gP || 0); v.roll = v.dR + (v.gR || 0);
   return v;
 }

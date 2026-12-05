@@ -1,7 +1,7 @@
 // техника: боты-стрелки, кадр, HUD, камера, звук, сеть
 // Этап 13: перенесено из game.js без изменений логики (tools/modules/split.mjs). Описание системы - docs/modules/.
 import * as THREE from 'three';
-import { milLod } from '../../vehicles/mil.js';
+import { milLod, milCrew, milRecoil } from '../../vehicles/mil.js';
 import { MIL } from '../../vehicles/milphys.js';
 import { $, clamp, pick } from '../state.js';
 import { netSend } from '../net/transport.js';
@@ -9,7 +9,12 @@ import { IS_TOUCH } from '../net/lobby.js';
 import { rwInBuilding, rwLOS } from '../world/rw.js';
 import { rwGroundH, rwInWater } from '../world/rwgraph.js';
 import { sbxHurt } from './shoot.js';
-import { MIL_ARM, MIL_COL, MIL_DIST, MIL_ENG, MIL_LTR, MIL_SEATS, _mlV2, milAim, milDestroy, milExit, milFire, milFreeSeat, milMountAim, milMountPose, milNearest, milOcc, milPt, milReset, milTracks } from './mil.js';
+import { milSeat, milSightSet } from './mil.js';
+import { MilVoice } from '../../audio/mil.js';
+import { spatial } from '../../audio/cars.js';
+import { Snd } from '../audio/snd.js';
+import { RA } from '../core/racectl.js';
+import { MIL_EYE, MIL_ARM, MIL_COL, MIL_DIST, MIL_ENG, MIL_LTR, MIL_SEATS, _mlV2, milAim, milDestroy, milExit, milFire, milFreeSeat, milMountAim, milMountPose, milNearest, milOcc, milPt, milReset, milTracks } from './mil.js';
 import { hyp, hyp3 } from '../../core/fmath.js'; // 14: быстрый корень вместо Math.hypot
 
 /* ---------- боты-стрелки (одиночная игра): садятся к тебе в технику и стреляют по бандитам ---------- */
@@ -42,8 +47,28 @@ export function milBotCrew(R, b, dt) {
   if (b.burst > 0 && S.m !== 0) milFire(R, V, S.w[1] && S.w[1].guide && Math.random() < 0.02 ? 1 : 0, dt, seat, b.mvAim, b);
 }
 /* каждый кадр (из sbxTick): модели, чужие водители и стрелки, турели, стрельба, звук, HUD, столкновения, возврат брошенной техники */
+/** 15: звук техники - слои MilVoice (лязг гусениц, лопасти, реактивная струя) у своей и у ближних машин с водителем (друзья, боты):
+ * громкость по расстоянию, панорама, Доплер; в прицеле/кабине своя - тише и глуше. Обновление ~30 раз в секунду. */
+var MV = [], MV_BUS = null;
+function milAudio(R) {
+  if (!RA.on || !RA.bus || !Snd.ok() || !Snd.noise) return; var c = Snd.ctx, t = c.currentTime; if (t - (R.mlAuT || 0) < 1 / 30) return; R.mlAuT = t;
+  if (MV_BUS !== RA.bus) { MV.forEach(function (v) { v.stop(t); }); MV = []; MV_BUS = RA.bus; }
+  var me = R.me, e = R.cam.matrixWorld.elements, rl = hyp(e[0], e[2]) || 1, rx = e[0] / rl, rz = e[2] / rl, L = { x: R.cam.position.x, z: R.cam.position.z, vx: me.vx || 0, vz: me.vz || 0 }, cand = [];
+  R.mil.forEach(function (V) {
+    if (V.dead > 0) return; var s = V.st, own = me.mv === V.id; if (!own && !V.by && !V.remoteBy && !(s.rpm > 0.05)) return;
+    var sp = own ? { gain: 1, pan: 0, dop: 1 } : spatial(L, s, rx, rz); if (!own && sp.gain < 0.02) return; cand.push([V, sp, own ? 1 : 0]);
+  });
+  cand.sort(function (a, b) { return (b[2] - a[2]) || (b[1].gain - a[1].gain); });
+  for (var i = 0; i < 3; i++) {
+    var v = MV[i] || (MV[i] = new MilVoice(c, RA.bus, Snd.noise)), q = cand[i];
+    if (!q) { v.update(t, { kind: v.kind || 'tank', vol: 0 }); continue; }
+    var V = q[0], s = V.st, inside = q[2] && R.milSight;
+    v.update(t, { kind: V.kind, sp: V.kind === 'tank' ? (s.vF || s.sp || 0) : s.sp, rpm: s.rpm, thr: s.thr, turW: s.turW, w: s.w, vol: { tank: 0.11, heli: 0.16, plane: 0.14 }[V.kind] * q[1].gain * (inside ? 0.6 : 1), pan: q[1].pan, dop: q[1].dop, muffle: inside ? 0.85 : 0 });
+  }
+}
 export function milTick(R, dt) {
   if (!R.mil || !R.mil.length) return;
+  milAudio(R);
   var me = R.me, cp = R.cam.position;
   // чужие игроки в технике: водитель (mv) и стрелки (ms); спор за место - уступает больший id
   R.list.forEach(function (c) {
@@ -59,7 +84,10 @@ export function milTick(R, dt) {
       var c = R.byId[V.remoteBy];
       if (!c || !Array.isArray(c.mv) || c.mv[0] !== V.id) { V.remoteBy = null; s.y = rwGroundH(s.x, s.z, s.y + 2); s.pitch = s.roll = 0; s.vx = s.vz = 0; s.sp = 0; }
       else { s.x = c.x; s.z = c.z; s.y = c.y || 0; s.a = c.mv[1] / 100; s.pitch = c.mv[2] / 100; s.roll = c.mv[3] / 100; s.tur = c.mv[4] / 100; s.gun = c.mv[5] / 100; s.rpm = c.mv[6] / 100; s.thr = s.rpm; if (c.mv[7] !== undefined) s.hp = c.mv[7];
-        s.vx = c.vx || 0; s.vz = c.vz || 0; s.sp = hyp(s.vx, s.vz); s.vF = s.sp; var gh = rwGroundH(s.x, s.z, s.y + 1); s.alt = s.y - gh; s.ground = s.alt < 0.6; }
+        s.vx = c.vx || 0; s.vz = c.vz || 0; s.sp = hyp(s.vx, s.vz); s.vF = s.sp; var gh = rwGroundH(s.x, s.z, s.y + 1); s.alt = s.y - gh; s.ground = s.alt < 0.6;
+        // 15: хвост mv (старые версии его не шлют): счётчик выстрелов пушки -> откат у друга, качание корпуса на подвеске
+        if (c.mv[8] !== undefined) { if (V.shotSeen !== undefined && c.mv[8] !== V.shotSeen) V.recT = 0; V.shotSeen = c.mv[8]; }
+        s.dP = c.mv[9] !== undefined ? c.mv[9] / 1000 : 0; s.dR = c.mv[10] !== undefined ? c.mv[10] / 1000 : 0; }
     }
     if (V.by !== me.id && !V.remoteBy) {
       s.rpm = Math.max(0, s.rpm - dt * 0.25);
@@ -74,8 +102,14 @@ export function milTick(R, dt) {
     for (var q = 0; q < V.col.length; q++) { c0 = V.col[q]; var d = CC[q]; c0.x = s.x + fx * d[0] + rx * d[1]; c0.z = s.z + fz * d[0] + rz * d[1]; c0.r = d[2]; c0.y0 = s.y + d[3]; c0.h = s.y + d[4]; }
     milTracks(V, dt);
     var dcam = hyp(s.x - cp.x, s.z - cp.z), vis = dcam < (V.by || V.remoteBy ? 1100 : 700); m.root.visible = vis; if (!vis) return; milLod(m, dcam < 140);
-    m.root.position.set(s.x, s.y, s.z); m.root.rotation.set(s.pitch, s.a, -s.roll, 'YXZ');
+    // 15: корпус танка качается на подвеске (узел hb), ходовая с гусеницами - по земле; дрожь мотора; откат ствола; экипаж в люках; следы
+    var hP = m.hb ? (s.dP || 0) : 0, hR = m.hb ? (s.dR || 0) : 0;
+    m.root.position.set(s.x, s.y, s.z); m.root.rotation.set(s.pitch - hP, s.a, -(s.roll - hR), 'YXZ');
+    if (m.hb) { m.hb.rotation.set(hP, 0, -hR); m.hb.position.y = (s.rpm || 0) * 0.005 * Math.sin(R.t * 52 + V.spot.x); }
     if (m.tur) { m.tur.rotation.y = s.tur; m.gun.rotation.x = s.gun; }
+    if (m.brl) { V.recT = (V.recT === undefined ? 9 : V.recT) + dt; if (V.recT < 1) milRecoil(m, V.recT); else if (m.brl.position.z) m.brl.position.z = 0; }
+    if (m.G.crew && dcam < 140) milCrew(m, milOcc(R, V), dt, me.mv === V.id && R.milSight ? me.mseat || 0 : -1);
+    if (V.kind === 'tank' && dcam < 160) milTrackFx(R, V, dt);
     if (m.rot) { V.rotA += s.rpm * dt * 26; m.rot.rotation.y = V.rotA; V.tailA += s.rpm * dt * 70; m.tail.rotation.x = V.tailA; }
     milMountPose(V);
     if (V.by || V.remoteBy) {
@@ -97,19 +131,53 @@ export function milTick(R, dt) {
   if (!lock && (R.rmb || R.tc.aim)) milFire(R, V, 1, dt, seat);
   if (seat === 0) milBots(R, V, dt);
   R.milHudT = (R.milHudT || 0) - dt; if (R.milHudT <= 0) { R.milHudT = 0.1; milHud(R, V); }
+  milGunMark(R, V);
 }
+/** 15: следы гусениц (отпечаток каждые 0,62 м пути или при развороте на месте) и пыль из-под кормы на скорости */
+function milTrackFx(R, V, dt) {
+  var s = V.st, tm = V.tmk || (V.tmk = [s.x, s.z, s.a]), d = hyp(s.x - tm[0], s.z - tm[1]), da = s.a - tm[2]; da = Math.abs(Math.atan2(Math.sin(da), Math.cos(da)));
+  if (d > 0.62 || da > 0.14) {
+    if (d < 6) { var rx = Math.cos(s.a), rz = -Math.sin(s.a); for (var sd = -1; sd <= 1; sd += 2) R.fx.trk(s.x + rx * sd * 1.37, s.z + rz * sd * 1.37, s.a, s.y); }
+    tm[0] = s.x; tm[1] = s.z; tm[2] = s.a;
+  }
+  var sp = Math.abs(s.vF || 0); if (sp > 4 && Math.random() < dt * sp * 0.45) { var fx = -Math.sin(s.a), fz = -Math.cos(s.a), sd2 = Math.random() < 0.5 ? -1 : 1;
+    R.fx.emit('dust', s.x - fx * 3.4 + Math.cos(s.a) * sd2 * 1.4, s.y + 0.35, s.z - fz * 3.4 - Math.sin(s.a) * sd2 * 1.4, '#a2988a', 1, 1.1, 1.5, 0.7, -s.vx * 0.15, -s.vz * 0.15); }
+}
+/** 15: HUD техники: значок (танк - корпус и башня, авиация - авиагоризонт), прочность, скорость/высота/вертикальная, оружие с полосой
+ * перезарядки, экипаж по местам (нажать 1-4 - пересесть, на телефоне - кнопки) */
 function milHud(R, V) {
   var h = $('milHud'); if (!h) return; var s = V.st, S = MIL[V.kind], seat = R.me.mseat || 0, SE = MIL_SEATS[V.kind], W = SE[seat].w;
+  if (h.dataset.k !== V.kind + seat) { h.dataset.k = V.kind + seat; h.className = 'mk-' + V.kind; h._w = null; h._c = null; }
   h.querySelector('.n').textContent = S.n + (seat ? ' · ' + SE[seat].n : '');
   h.querySelector('.mlbar i').style.width = Math.max(0, s.hp / S.hp * 100).toFixed(0) + '%';
   h.classList.toggle('low', s.hp < S.hp * 0.35);
-  var kmh = Math.round(hyp3(s.vx || 0, s.vy || 0, s.vz || 0) * 3.6), alt = V.kind === 'tank' ? '' : ' · ВЫС ' + Math.max(0, Math.round(s.alt || 0)) + ' м';
-  h.querySelector('.s').textContent = kmh + ' км/ч' + alt + (V.kind === 'plane' && !seat ? ' · ГАЗ ' + Math.round(s.thr * 100) + '%' : '');
-  var ws = W.map(function (w, i) { if (i && w.n === W[0].n) return null; var rd = w.salvo && V.rest > 0 ? 'ПЕРЕЗАРЯДКА' : (V.mcd[seat + '_' + i] || 0) > 0.3 ? 'ПЕРЕЗАРЯДКА' : 'ГОТОВ'; return (i ? (IS_TOUCH ? 'ЦЕЛЬ' : 'ПКМ') : (IS_TOUCH ? 'ОГОНЬ' : 'ЛКМ')) + ': ' + w.n + (w.sh ? ' - ' + rd : ''); }).filter(Boolean);
-  h.querySelector('.w').textContent = ws.join(' · ');
-  var occ = milOcc(R, V), crew = SE.map(function (q, i) { var id = occ[i], nm = !id ? '-' : id === R.me.id ? 'ТЫ' : ((R.byId[id] && R.byId[id].nick) || ((R.sbBots || []).filter(function (b) { return b.id === id; })[0] || {}).nick || 'друг'); return (i + 1) + ' ' + q.n.toLowerCase() + ': ' + nm; });
-  h.querySelector('.c').textContent = crew.join(' · ');
-  if (V.kind === 'plane' && !s.ground && s.sp < MIL.plane.vStall * 1.15 && !seat) h.querySelector('.s').textContent += ' · СВАЛИВАНИЕ!';
+  var kmh = Math.round(hyp3(s.vx || 0, s.vy || 0, s.vz || 0) * 3.6), txt;
+  if (V.kind === 'tank') { txt = kmh + ' км/ч · ' + (Math.abs(s.vF || 0) < 0.3 ? 'СТОП' : s.vF > 0 ? 'ВПЕРЁД' : 'НАЗАД'); h.querySelector('.tu').setAttribute('transform', 'rotate(' + (-s.tur * 57.3).toFixed(1) + ')'); }
+  else {
+    var vy = Math.round(s.vy || 0), alt = Math.max(0, Math.round(s.alt || 0));
+    txt = kmh + ' км/ч · ВЫС ' + alt + ' м · ' + (vy > 0 ? '▲' : vy < 0 ? '▼' : '') + Math.abs(vy) + ' м/с';
+    if (V.kind === 'heli') txt += ' · ВИНТ ' + Math.round(s.rpm * 100) + '%';
+    else { var aoa = s.ground ? 0 : Math.round((s.pitch - Math.atan2(s.vy || 0, hyp(s.vx, s.vz) || 1)) * 57.3); txt += ' · ГАЗ ' + Math.round(s.thr * 100) + '% · α ' + aoa + '° · ШАССИ ' + (V.gearT === undefined || V.gearT > 0.5 ? 'ВЫП' : 'УБР'); }
+    h.querySelector('.hz').setAttribute('transform', 'rotate(' + (s.roll * 57.3).toFixed(1) + ') translate(0 ' + (clamp(s.pitch, -0.6, 0.6) * 30).toFixed(1) + ')');
+  }
+  if (V.kind === 'plane' && !s.ground && s.sp < MIL.plane.vStall * 1.15 && !seat) txt += ' · СВАЛИВАНИЕ!';
+  h.querySelector('.s').textContent = txt;
+  var wEl = h.querySelector('.w'); if (!h._w) { h._w = []; wEl.innerHTML = ''; W.forEach(function (w, i) { if (i && w.n === W[0].n) return; var d = document.createElement('span'); d.innerHTML = '<em>' + (i ? (IS_TOUCH ? 'ЦЕЛЬ' : 'ПКМ') : (IS_TOUCH ? 'ОГОНЬ' : 'ЛКМ')) + '</em>' + w.n + '<u><i></i></u>'; wEl.appendChild(d); h._w.push([i, d.querySelector('u i'), d]); }); }
+  h._w.forEach(function (q) { var w = W[q[0]], cd = V.mcd[seat + '_' + q[0]] || 0, k = w.salvo && V.rest > 0 ? 1 - V.rest / w.rest : cd > 0 ? 1 - cd / w.cd : 1; q[1].style.width = Math.round(clamp(k, 0, 1) * 100) + '%'; q[2].classList.toggle('rd', k >= 1); });
+  var occ = milOcc(R, V), cEl = h.querySelector('.c'); if (!h._c) { cEl.innerHTML = SE.map(function (q, i) { return '<span data-s="' + i + '"><b>' + (i + 1) + '</b>' + q.n.toLowerCase() + '<em></em></span>'; }).join('') + '<span class="vw"><b>V</b>прицел / кабина</span>'; h._c = [].slice.call(cEl.children, 0, SE.length);
+    // 15: на телефоне места и вид - кнопками (на ПК - клавиши 1-4 и V)
+    h._c.forEach(function (el, i) { el.onpointerdown = function (e) { e.stopPropagation(); milSeat(R, i); }; }); cEl.lastChild.onpointerdown = function (e) { e.stopPropagation(); milSightSet(R, !R.milSight); }; }
+  h._c.forEach(function (el, i) { var id = occ[i], nm = !id ? 'свободно' : id === R.me.id ? 'ты' : ((R.byId[id] && R.byId[id].nick) || ((R.sbBots || []).filter(function (b) { return b.id === id; })[0] || {}).nick || 'друг'); el.lastChild.textContent = nm; el.classList.toggle('me', id === R.me.id); el.classList.toggle('busy', !!id && id !== R.me.id); });
+}
+/** 15: куда смотрит ствол танка (кружок; отстаёт от прицела, пока башня доворачивает) - каждый кадр */
+function milGunMark(R, V) {
+  var el = $('milGun'); if (!el) return; var on = V.kind === 'tank' && !(R.me.mseat > 0) && !R.milSight && V.m.gun;
+  if (!on) { if (el.style.display !== 'none') el.style.display = 'none'; return; }
+  var a = V.aim, cp = R.cam.position, d = a ? hyp3(a[0] - cp.x, a[1] - cp.y, a[2] - cp.z) : 200; V.m.root.updateMatrixWorld(true);
+  var f = milPt(V, [0, 0, -5.3 - d], V.m.gun).project(R.cam);
+  if (f.z > 1) { el.style.display = 'none'; return; }
+  el.style.display = 'block'; el.style.transform = 'translate(' + ((f.x * 0.5 + 0.5) * innerWidth).toFixed(0) + 'px,' + ((-f.y * 0.5 + 0.5) * innerHeight).toFixed(0) + 'px)';
+  el.classList.toggle('rd', !((V.mcd['0_0'] || 0) > 0));
 }
 /* камера: за техникой по направлению взгляда (мышь), стрела не в дома и не под землю; у стрелков - своя дистанция */
 export function milCamera(R, rdt) {
@@ -117,6 +185,17 @@ export function milCamera(R, rdt) {
   var s = V.st, seat = me.mseat || 0, SC = MIL_SEATS[V.kind][seat], D = SC.cam || MIL_DIST[V.kind], yaw = R.footYaw, pit = R.footPitch, cpit = Math.cos(pit);
   var dx = -Math.sin(yaw) * cpit, dy = Math.sin(pit), dz = -Math.cos(yaw) * cpit;
   var o = R._mc || (R._mc = { pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 70, roll: 0 }), tx = s.x, ty = s.y + D[1] * 0.6, tz = s.z;
+  // 15: вид изнутри - глаз в узле модели (прицел наводчика, турель, кабина), увеличение - углом обзора, мышь медленнее
+  var E = R.milSight && MIL_EYE[V.kind][seat];
+  if (E && V.m.N[E[0]]) {
+    V.m.root.updateMatrixWorld(true); var ep = _mlV2.fromArray(E[1]); V.m.N[E[0]].localToWorld(ep);
+    o.pos.copy(ep); o.look.set(ep.x + dx * 60, ep.y + dy * 60, ep.z + dz * 60); R.milCam = null; R.milD = undefined;
+    var sh = E[3] === 'cab' || E[3] === 'hud' ? Math.min(1, (s.sp || 0) / 60) * 0.003 : (V.kind === 'tank' ? Math.min(1, Math.abs(s.vF || 0) / 15) * 0.0025 : 0);
+    if (sh) { o.look.x += (Math.random() - 0.5) * sh * 60; o.look.y += (Math.random() - 0.5) * sh * 60; }
+    o.fov += (E[2] - o.fov) * Math.min(1, rdt * 8); R.milSens = o.fov / 68;
+    o.roll = E[3] === 'cab' || E[3] === 'hud' || E[3] === 'bomb' ? -s.roll : 0; R.camPos = o.pos; milSightHud(R, V, E, o); return o;
+  }
+  R.milSens = 1;
   if (SC.m && V.m.N['m' + SC.m + 'y']) { V.m.root.updateMatrixWorld(true); var mp = V.m.N['m' + SC.m + 'y'].getWorldPosition(_mlV2); tx = mp.x; ty = mp.y + D[1] * 0.35; tz = mp.z; }
   var dist = D[0] * (1 + Math.min(0.35, (s.sp || 0) / 260)), dd = dist;
   for (var k = 1; k <= 10; k++) { var f = k / 10 * dist, px = tx - dx * f, py = ty - dy * f + D[1] * 0.4 * k / 10, pz = tz - dz * f; if (rwInBuilding(px, pz, py) || py < rwGroundH(px, pz, py) + 0.6) { dd = Math.max(3, f - 1); break; } }
@@ -129,11 +208,16 @@ export function milCamera(R, rdt) {
   o.roll = seat ? 0 : V.kind === 'plane' ? -s.roll * 0.25 : V.kind === 'heli' ? -s.roll * 0.12 : 0;
   R.camPos = o.pos; return o;
 }
+/** 15: марка прицела: дальность до точки прицела, у танка - куда смотрит ствол (отстаёт при повороте башни) */
+function milSightHud(R, V, E, o) {
+  var el = $('milSight'); if (!el) return; R.msT = (R.msT || 0) - 1; if (R.msT > 0) return; R.msT = 3;
+  var a = V.aim, z = el.querySelector('.ms-z'); if (z) z.textContent = (a ? Math.round(hyp3(a[0] - o.pos.x, a[1] - o.pos.y, a[2] - o.pos.z)) : '---') + ' м · ×' + (68 / o.fov).toFixed(1);
+}
 export function milSound(RAo, R, t, dt) {
   var me = R.me, V = R.milById[me.mv]; if (!V) return; var s = V.st, E = RAo.eng[0];
   E.profile(MIL_ENG[V.kind]);
   var thr = V.kind === 'tank' ? Math.min(1, Math.abs(s.vF || 0) / 10 + (s.rpm > 0.5 ? 0.3 : 0)) : V.kind === 'heli' ? 0.4 + 0.6 * s.rpm : s.thr;
-  E.update(t, { rpm: V.kind === 'tank' ? s.rpm : V.kind === 'heli' ? s.rpm * 0.9 : 0.15 + 0.85 * s.rpm, thr: thr, g: 1, standing: false, vol: V.kind === 'heli' ? 0.09 * (0.2 + 0.8 * s.rpm) : 0.075, pan: 0, dop: 1, hp: 100 }, dt);
+  E.update(t, { rpm: V.kind === 'tank' ? s.rpm : V.kind === 'heli' ? s.rpm * 0.9 : 0.15 + 0.85 * s.rpm, thr: thr, g: 1, standing: false, vol: (V.kind === 'heli' ? 0.09 * (0.2 + 0.8 * s.rpm) : 0.075) * (R.milSight ? 0.55 : 1), pan: 0, dop: 1, hp: 100 }, dt); // 15: в прицеле/кабине тише
 }
 /* миникарта: техника - буквы */
 export function milMinimap(R, x, X, Y) {

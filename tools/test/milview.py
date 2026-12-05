@@ -1,22 +1,31 @@
-"""Этап 10.3-10.4: витрина военной техники game/dev/milview.html через dev-сервер Vite.
+"""Этап 10.3-10.4 (15 - набор аудита): витрина военной техники game/dev/milview.html через dev-сервер Vite.
 
-python3 -I tools/test/chars.py /tmp/chars [вид ...]
-Вид - строка параметров витрины, например 'ids=gegich&anim=walk&speed=1.4&t=0.5'. Без видов - стандартный набор.
+python3 -I tools/test/milview.py /tmp/mv [вид ...]
+Вид - строка параметров витрины, например 'name=t_front&only=tank&ry=0&cam=0,2.5,-14,0,1.2,0'.
+Без видов - аудит: каждая машина с 6 сторон (перед, зад, лево, право, сверху, 3/4) и вблизи (люки, кабины, катки, винты, сопла).
+В ответе у каждого вида: вызовы отрисовки, треугольники (tri), у машины - треугольники вблизи/вдали (lod).
 """
 import json, os, socket, subprocess, sys, time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]; OUT = Path(sys.argv[1]); OUT.mkdir(parents=True, exist_ok=True)
-VIEWS = sys.argv[2:] or [
-    'name=front&ids=gegich,cop,vasya&t=0.3',
-    'name=back&ids=gegich,cop,vasya&ry=0&t=0.3',
-    'name=gegich_face&ids=gegich&cam=0,1.62,-1.3,0,1.6,0&fov=30&t=0.2',
-    'name=walk&ids=gegich,cop,vasya&speed=1.4&t=0.45',
-    'name=run&ids=gegich,cop,vasya&speed=6&t=0.3',
-    'name=aim&ids=gegich,cop&aim=1&gun=1&t=0.6&ry=2.4',
-    'name=crowd&ids=crowd_m0,crowd_f0,crowd_m1,crowd_f1&t=0.2',
-]
+SIDES = {'tank': (14, 2.6, 1.2), 'heli': (27, 4.5, 2.2), 'plane': (25, 5, 2.4)}
+CLOSE = {
+    'tank': ['hatch=4.2,4.6,-3.2,0.4,2.6,-0.4', 'wheels=-5.2,1.0,-2.6,-1.4,0.6,-0.6', 'front=-2.6,2.4,-6.6,0,1.4,-2.4', 'rear=-3,3.4,7.2,0,1.8,2.6'],
+    'heli': ['cockpit=-4.6,3.2,-11,0,2.2,-6', 'engines=4.2,5.6,-6.4,0.6,3.3,-2.2', 'gear=-5,1.3,-3.6,-1.4,0.6,-0.6', 'tail=3.6,5,15,0,3.6,10', 'rotor=0,9,-6,0,4,-0.8'],
+    'plane': ['cockpit=-3.6,4.4,-9,0,2.9,-4.4', 'pylons=-6,1.4,-5.4,-2.6,1.8,-1', 'nozzles=3.4,3.4,11,0.9,2.2,6', 'gear=-4.4,1.2,-1.4,-1.35,0.8,0.7'],
+}
+def audit():
+    out = []
+    for k, (d, h, c) in SIDES.items():
+        for nm, cam in [('front', f'0,{h},-{d}'), ('back', f'0,{h},{d}'), ('left', f'-{d},{h},0'), ('right', f'{d},{h},0'),
+                        ('top', f'0,{d * 1.3:.1f},0.01'), ('q34', f'-{d * 0.62:.1f},{h * 2.2:.1f},-{d * 0.78:.1f}')]:
+            out.append(f'name={k}_{nm}&only={k}&ry=0&cam={cam},0,{0 if nm == "top" else c},0&fov=40')
+        for cv in CLOSE[k]:
+            nm, cam = cv.split('='); out.append(f'name={k}_z_{nm}&only={k}&ry=0&cam={cam}&fov=45')
+    return out
+VIEWS = sys.argv[2:] or audit()
 s = socket.socket(); s.bind(('127.0.0.1', 0)); port = s.getsockname()[1]; s.close()
 log = open(OUT / 'vite.log', 'w')
 vite = subprocess.Popen(['npx', 'vite', '--port', str(port), '--strictPort', '--host', '127.0.0.1'], cwd=ROOT / 'game', stdout=log, stderr=subprocess.STDOUT, start_new_session=True)

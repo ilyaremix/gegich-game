@@ -71,13 +71,17 @@ const FRAG = `
     float mud = smoothstep( uMudH, uMudH - 0.7, p.y ) * smoothstep( 0.3, 0.7, mlF( p * vec3( 2.5, 5.0, 2.5 ) ) ) * uDust;
     base = mix( base, vec3( 0.48, 0.43, 0.36 ), dust * 0.3 );
     base = mix( base, vec3( 0.22, 0.18, 0.14 ), mud * 0.7 );
-    mlR = clamp( vMl.x + dust * 0.15 + mud * 0.1 - mlW * 0.35 + ( mlN( p * 5.0 ) - 0.5 ) * 0.12, 0.08, 1.0 );
+    // 15: копоть у выхлопа и дульного среза (uSoot: центр в координатах модели и радиус; x > 0 - зеркально на оба борта), вытянута вдоль z
+    float soot = 0.0;
+    if ( uSoot.w > 0.0 ) { vec3 sp = p; if ( uSoot.x > 0.0 ) sp.x = abs( sp.x ); vec3 dq = ( sp - uSoot.xyz ) / uSoot.w; dq.z *= 0.55;
+      soot = smoothstep( 1.0, 0.1, length( dq ) ) * ( 0.5 + 0.5 * mlF( p * 7.0 ) ); base = mix( base, vec3( 0.045, 0.04, 0.035 ), soot * 0.88 ); }
+    mlR = clamp( vMl.x + dust * 0.15 + mud * 0.1 + soot * 0.25 - mlW * 0.35 + ( mlN( p * 5.0 ) - 0.5 ) * 0.12, 0.08, 1.0 );
     diffuseColor.rgb = base;
   }`;
 
 /** материалы техники: paint - корпус (свой шейдер), остальное (огни, стёкла) - машинные */
 export function milMats(pbr, carM) {
-  const U = { uSeed: { value: 0 }, uTrk: { value: new THREE.Vector2() }, uDust: { value: 1 }, uMudH: { value: 1.0 }, uPanel: { value: 0 } };
+  const U = { uSeed: { value: 0 }, uTrk: { value: new THREE.Vector2() }, uDust: { value: 1 }, uMudH: { value: 1.0 }, uPanel: { value: 0 }, uSoot: { value: new THREE.Vector4() } };
   const m = pbr ? new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: 1, metalness: 1, envMapIntensity: 1 })
     : new THREE.MeshLambertMaterial({ color: '#ffffff', vertexColors: true });
   m.userData.U = U;
@@ -86,11 +90,11 @@ export function milMats(pbr, carM) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 pbr;\nvarying vec3 vMl;\nvarying vec3 vMo;\nvarying vec3 vMn;\nvarying vec2 vMuv;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMl = pbr; vMo = position; vMn = normal; vMuv = uv;');
     if (!pbr) {
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vMl;\nvarying vec3 vMo;\nvarying vec3 vMn;\nvarying vec2 vMuv;\nuniform float uSeed; uniform vec2 uTrk; uniform float uDust; uniform float uMudH; uniform float uPanel;\nfloat mlH0 = 0.0; float mlW = 0.0; float mlR = 0.8;\n#define FLAT_SHADED\n' + NOISE)
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vMl;\nvarying vec3 vMo;\nvarying vec3 vMn;\nvarying vec2 vMuv;\nuniform float uSeed; uniform vec2 uTrk; uniform float uDust; uniform float uMudH; uniform float uPanel; uniform vec4 uSoot;\nfloat mlH0 = 0.0; float mlW = 0.0; float mlR = 0.8;\n#define FLAT_SHADED\n' + NOISE)
         .replace('#include <color_fragment>', '#include <color_fragment>' + FRAG);
       return;
     }
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vMl;\nvarying vec3 vMo;\nvarying vec3 vMn;\nvarying vec2 vMuv;\nuniform float uSeed; uniform vec2 uTrk; uniform float uDust; uniform float uMudH; uniform float uPanel;\nfloat mlH0 = 0.0; float mlW = 0.0; float mlR = 0.8;\n' + NOISE)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vMl;\nvarying vec3 vMo;\nvarying vec3 vMn;\nvarying vec2 vMuv;\nuniform float uSeed; uniform vec2 uTrk; uniform float uDust; uniform float uMudH; uniform float uPanel; uniform vec4 uSoot;\nfloat mlH0 = 0.0; float mlW = 0.0; float mlR = 0.8;\n' + NOISE)
       .replace('#include <color_fragment>', '#include <color_fragment>' + FRAG)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   { vec3 sp = - vViewPosition, sx = dFdx( sp ), sy = dFdy( sp ), r1 = cross( sy, normal ), r2 = cross( normal, sx ); float det = dot( sx, r1 );
@@ -99,7 +103,7 @@ export function milMats(pbr, carM) {
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mlR;')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = clamp( vMl.y + mlW * 0.5, 0.0, 1.0 );');
   };
-  m.customProgramCacheKey = function () { return 'milpaint1' + (pbr ? 'p' : 'l'); };
+  m.customProgramCacheKey = function () { return 'milpaint2' + (pbr ? 'p' : 'l'); };
   // стёкла кабин светлее машинных (видно переплёты и кресла), с отражениями неба
   const glass = pbr ? new THREE.MeshPhysicalMaterial({ color: '#41525c', metalness: 0.1, roughness: 0.04, reflectivity: 0.6, transparent: true, opacity: 0.62, envMapIntensity: 1.2, depthWrite: false }) : carM.glass;
   return { paint: m, em: carM.em, glass: glass, U: U };
@@ -107,10 +111,12 @@ export function milMats(pbr, carM) {
 
 /** у каждого меша техники свои зерно камуфляжа, ход гусениц, грязь: перед отрисовкой кладём в общий материал */
 export function milMeshU(mesh, o) {
-  const own = mesh.userData.mlU = Object.assign({ seed: 0, panel: 0, dust: 1, mud: 1, trk: [0, 0] }, o || {});
+  const own = mesh.userData.mlU = Object.assign({ seed: 0, panel: 0, dust: 1, mud: 1, trk: [0, 0], soot: null }, o || {});
+  if (own.crew) { own.dust = 0.35; own.seed = 0; own.mud = -5; } // 15: экипаж - почти без пыли и без грязи
   mesh.onBeforeRender = function (r, s, c, g, mat) {
     const U = mat.userData && mat.userData.U; if (!U) return;
     U.uSeed.value = own.seed; U.uPanel.value = own.panel; U.uDust.value = own.dust; U.uMudH.value = own.mud; U.uTrk.value.set(own.trk[0], own.trk[1]);
+    if (own.soot) U.uSoot.value.fromArray(own.soot); else U.uSoot.value.set(0, 0, 0, 0);
     mat.uniformsNeedUpdate = true;
   };
   return own;

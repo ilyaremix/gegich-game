@@ -194,7 +194,7 @@ export function race3Key(c) {
 }
 function raceLook(dx, dy) {
   var R = RACE;
-  if (R.me && R.me.foot) { R.footYaw -= dx * 0.0032; R.footPitch = clamp(R.footPitch - dy * 0.0026, -0.9, 0.8); }
+  if (R.me && R.me.foot) { var sk = R.me.mv ? R.milSens || 1 : 1; R.footYaw -= dx * 0.0032 * sk; R.footPitch = clamp(R.footPitch - dy * 0.0026 * sk, -0.9, 0.8); } // 15: в прицеле техники - медленнее (по углу обзора)
   else if (R.camMode === 2) { R.camYaw -= dx * 0.003; R.fpPitch = clamp((R.fpPitch || 0) - dy * 0.0024, -0.6, 0.5); R.camIdle = 0; }
   else { R.camYaw -= dx * 0.005; R.camIdle = 0; }
 }

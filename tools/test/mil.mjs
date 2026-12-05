@@ -53,4 +53,15 @@ const flat = { ground: () => 0, block: () => false, water: () => false };
   const p = milState('plane', 0, 120, 0, 0); p.ground = false; p.sp = 90; p.thr = p.rpm = 1; let n = 0;
   for (; n < 300 && Math.abs(p.a - Math.PI / 2) > 0.1; n++) planeStep(p, { mz: 1, yaw: Math.PI / 2, pitch: 0 }, 1 / 30, flat);
   t(n / 30 < 2.5 && !p.crash, 'самолёт 90° за ' + (n / 30).toFixed(1) + ' с'); }
+// 15: подвеска - при разгоне корма приседает (нос вверх), при торможении клюёт и качается обратно; на подъёме медленнее; башня с инерцией
+{ const v = milState('tank', 0, 0, 0, 0); let pmax = 0, pmin = 0; for (let i = 0; i < 20; i++) { tankStep(v, { mz: 1 }, 1 / 30, flat); pmax = Math.max(pmax, v.dP); }
+  t(pmax > 0.02, 'разгон - нос вверх ' + pmax.toFixed(3)); for (let i = 0; i < 150; i++) tankStep(v, { mz: 1 }, 1 / 30, flat);
+  t(Math.abs(v.dP) < 0.01, 'на ходу корпус ровно ' + v.dP.toFixed(3)); let back = 0;
+  for (let i = 0; i < 60; i++) { tankStep(v, { mz: 0 }, 1 / 30, flat); pmin = Math.min(pmin, v.dP); if (pmin < -0.02 && v.dP > 0.003) back = 1; }
+  t(pmin < -0.04, 'тормоз - клевок ' + pmin.toFixed(3)); t(back === 1, 'качнулся обратно');
+  const hill = { ground: (x, z) => Math.max(0, -z - 10) * 0.25, block: () => false, water: () => false }, h = milState('tank', 0, 0, -40, 0);
+  for (let i = 0; i < 120; i++) tankStep(h, { mz: 1 }, 1 / 30, hill); const fl = milState('tank', 0, 0, 0, 0); for (let i = 0; i < 120; i++) tankStep(fl, { mz: 1 }, 1 / 30, flat);
+  t(h.sp < fl.sp * 0.8 && h.sp > 3, 'на подъёме 14° медленнее: ' + h.sp.toFixed(1) + ' против ' + fl.sp.toFixed(1));
+  const q = milState('tank', 0, 0, 0, 0); tankStep(q, { yaw: 1.5 }, 1 / 30, flat); const w1 = Math.abs(q.turW); for (let i = 0; i < 90; i++) tankStep(q, { yaw: 1.5 }, 1 / 30, flat);
+  t(w1 < 0.2 && Math.abs(q.tur - 1.5) < 0.02, 'башня разгоняется плавно (' + w1.toFixed(2) + ') и встаёт на цель ' + q.tur.toFixed(3)); }
 console.log(`мил: ${ok} ок, ${bad} ошибок`); process.exit(bad ? 1 : 0);
