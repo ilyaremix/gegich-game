@@ -22,7 +22,7 @@ export function RFx(sc) {
   for (var r = 0; r < 4; r++) { cx.fillStyle = 'rgba(255,255,255,0.95)'; cx.fillRect(2, r * 16 + 2, 28, 8); cx.fillStyle = 'rgba(255,255,255,0.45)'; cx.fillRect(0, r * 16 + 11, 32, 3); }
   var tt = new THREE.CanvasTexture(tc); tt.wrapT = THREE.RepeatWrapping; tt.anisotropy = 4;
   var tm = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.58, 0.64), new THREE.MeshBasicMaterial({ color: '#16130f', alphaMap: tt, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), 520);
-  for (var j = 0; j < 520; j++) tm.setMatrixAt(j, M); sc.add(tm); this.tm = tm; this.tmI = 0; tm.frustumCulled = false; tm.renderOrder = 1; tm.visible = false; // до первого следа - без вызова отрисовки
+  for (var j = 0; j < 520; j++) tm.setMatrixAt(j, M); sc.add(tm); this.tm = tm; this.tmI = 0; tm.frustumCulled = false; tm.renderOrder = 1; tm.count = 0; // до первого следа - пусто (шейдер собирается на загрузке, рисовать нечего)
   this.debris = []; this.sc = sc;
 }
 /* как раньше: облако частиц вида sys (spark, smoke, splash, fire, dark, ember, dust, steam, spray, flash) - теперь на GPU */
@@ -64,7 +64,7 @@ RFx.prototype.skid = function (x, z, a, y) {
 var _tkM = new THREE.Matrix4(), _tkR = new THREE.Matrix4();
 RFx.prototype.trk = function (x, z, a, y) {
   _tkM.makeRotationY(a); _tkR.makeRotationX(-Math.PI / 2); _tkM.multiply(_tkR); _tkM.setPosition(x, (y || 0) + 0.03, z);
-  this.tm.visible = true; this.tm.setMatrixAt(this.tmI, _tkM); this.tmI = (this.tmI + 1) % 520; this.tm.instanceMatrix.needsUpdate = true;
+  if (this.tm.count < 520) this.tm.count = this.tmI + 1; this.tm.setMatrixAt(this.tmI, _tkM); this.tmI = (this.tmI + 1) % 520; this.tm.instanceMatrix.needsUpdate = true;
 };
 RFx.prototype.update = function (dt) {
   this.gpu.update(dt);
