@@ -151,13 +151,13 @@ export function menuHeroTick(dt) {
 /* исполняемый код (по порядку исходного game.js; зовёт точка сборки) */
 export function init() {
 /** 7.17: мягкое пятно-тень под ногами прохожих, бандитов и пеших игроков (один вызов, ближе 45 м к камере) */
-PSH_M = new THREE.Matrix4(); PSH_S = new THREE.Vector3(0.95, 1, 0.95);
+PSH_M = new THREE.Matrix4(); PSH_S = new THREE.Vector3(1.25, 1, 1.25); // 15.8: круглая тень крупнее (края прозрачные)
 }
 /** 15.8: круглое мягкое пятно-тень человека: к краю прозрачно (без углов квадрата) */
 var PSH_MAT = null;
 function pplShdMat() {
   if (PSH_MAT) return PSH_MAT; var c = document.createElement('canvas'); c.width = c.height = 64; var x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 2, 32, 32, 31);
-  gr.addColorStop(0, 'rgba(0,0,0,0.62)'); gr.addColorStop(0.45, 'rgba(0,0,0,0.38)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+  gr.addColorStop(0, 'rgba(0,0,0,0.88)'); gr.addColorStop(0.4, 'rgba(0,0,0,0.7)'); gr.addColorStop(0.75, 'rgba(0,0,0,0.3)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
   var tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace;
   return (PSH_MAT = new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false }));
 }
