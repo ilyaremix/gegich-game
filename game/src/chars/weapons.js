@@ -14,16 +14,17 @@ export function weaponGeo(id) {
 }
 
 // 15.9: точки хвата (в осях держателя: z - ствол, y - верх): grip_R - середина пистолетной рукояти (правая кисть),
-// support_L - куда ложится ладонь левой (у пистолета - под низ рукояти, у длинных - под цевьё, у РПГ - передняя рукоять). Ставит кисти gunpose.js
+// stock - затыльник приклада (у автомата - в плечо), support_L - куда ложится ладонь левой (у пистолета - под низ рукояти, у длинных - под цевьё, у РПГ - передняя рукоять). Ставит кисти gunpose.js
 export const HOLD = {
-  deagle: { grip: [0, -0.08, -0.045], sup: [0, -0.13, -0.05] },
-  shotgun: { grip: [0, -0.075, -0.06], sup: [0, -0.035, 0.27] },
-  rpg: { grip: [0, -0.1, -0.09], sup: [0, -0.125, 0.11] },
-  ak: { grip: [0, -0.085, -0.07], sup: [0, -0.026, 0.235] },
+  deagle: { grip: [0, -0.08, -0.045], sup: [0, -0.13, -0.05], stock: [0, -0.02, -0.075] },
+  shotgun: { grip: [0, -0.075, -0.06], sup: [0, -0.035, 0.19], stock: [0, -0.02, -0.405] },
+  rpg: { grip: [0, -0.1, -0.09], sup: [0, -0.125, 0.11], stock: [0, 0.03, -0.57] },
+  ak: { grip: [0, -0.085, -0.07], sup: [0, -0.026, 0.235], stock: [0, -0.008, -0.36] },
 };
 export function addHoldPoints(holder, h) {
   const g = new THREE.Object3D(); g.name = 'grip_R'; g.position.fromArray(h.grip); holder.add(g);
   const s = new THREE.Object3D(); s.name = 'support_L'; s.position.fromArray(h.sup); holder.add(s);
+  if (h.stock) { const k = new THREE.Object3D(); k.name = 'stock'; k.position.fromArray(h.stock); holder.add(k); } // 15.10: затыльник приклада (у пистолета - задний край)
 }
 
 /** держатель оружия в кисти hand_r (матрица GUN_LOCAL из build.py, как у автомата) */

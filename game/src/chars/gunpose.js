@@ -8,15 +8,15 @@ import * as THREE from 'three';
 // по оружию (15.9): rdy / aim - где точка grip_R (рукоять) относительно груди: вправо, вверх, вперёд (м); rdyDn - ствол вниз, rdyIn - внутрь (рад)
 // в «наготове»; lean - корпус вперёд, clv - плечи вперёд (левое; правое - доля clvR) - иначе до цевья не дотянуться согнутой рукой;
 // tw - корпус вполоборота вправо (левое плечо вперёд); pistol - пальцы левой обхватом. Левая кисть всегда ставится на точку support_L модели (weapons.js HOLD)
-export const W = { // 15.9: подобрано перебором по проверке (локти 80-120°, ладонь левой на support_L, без пересечений, ствол не в ногу)
-  ak: { rdy: [0.18, -0.115, 0.21], rdyDn: 0.6, rdyIn: 0.8, aim: [0.13, 0.075, 0.13], lean: 0.115, clv: 0.25, clvR: 0.04, tw: 0.5 },
-  shotgun: { rdy: [0.15, -0.225, 0.14], rdyDn: 0.34, rdyIn: 0.8, aim: [0.13, 0.085, 0.12], lean: 0.18, clv: 0.37, clvR: 0.5, tw: 0.5 }, // длинный приклад - ствол ниже не опустить (приклад выше плеча)
-  rpg: { rdy: [0.19, -0.115, 0.185], rdyDn: 0.02, rdyIn: 0.7, palmN: 0.018, aim: [0.17, 0.02, -0.04], lean: 0.035, clv: 0.21, clvR: 0.53, tw: 0.3 }, // труба поперёк тела, назад длинная - вниз не опустить
-  deagle: { rdy: [0.035, -0.19, 0.34], rdyDn: 0.67, rdyIn: 0, palmN: 0.016, aim: [0.05, 0.04, 0.405], lean: 0.19, clv: 0.33, clvR: 0.68, pistol: true },
+export const W = { // 15.10: по схеме автора, подобрано перебором по tools/test/grip.py (цели схемы, ладонь левой на support_L, без пересечений)
+  ak: { sh: [0.06, -0.004, 0.04], rdy: [0.18, -0.115, 0.21], rdyDn: 0.54, rdyIn: 0.06, aim: [0.13, 0.075, 0.13], lean: 0.17, clv: 0.34, clvR: 0.43, tw: 0.44, knee: -0.008, head: 0.22, poleR: [0.14, -0.11] },
+  shotgun: { sh: [0.1, 0, 0.07], rdy: [0.15, -0.225, 0.14], rdyDn: 0.45, rdyIn: 0.06, aim: [0.13, 0.085, 0.12], lean: 0.17, clv: 0.4, clvR: 0.43, tw: 0.5, knee: -0.008, head: 0.22, poleR: [0.14, -0.11] }, // 15.10: тоже прикладом в плечо (ствол длиннее - ниже не опустить)
+  rpg: { rdy: [0.19, -0.115, 0.185], rdyDn: 0.02, rdyIn: 0.7, palmN: 0.018, aim: [0.17, 0.02, -0.04], lean: 0.035, clv: 0.21, clvR: 0.53, tw: 0.3, knee: -0.008, head: 0.22 }, // труба поперёк тела, назад длинная - вниз не опустить
+  deagle: { rdy: [-0.02, -0.083, 0.445], rdyDn: 0.66, rdyIn: 0.055, palmN: 0.016, aim: [0.05, 0.04, 0.405], lean: 0.12, clv: 0.26, clvR: 0.86, knee: -0.008, head: 0.22, pistol: true }, // 15.10: перед грудью
 };
 // 15.9: разведение локтей в стороны
 const POLE = 0.45;
-const _tA = new THREE.Vector3(), _tB = new THREE.Vector3(), _tC = new THREE.Vector3(), _tD = new THREE.Vector3(), _tE = new THREE.Vector3(), _tq = new THREE.Quaternion(), _tq2 = new THREE.Quaternion();
+const _t2 = new THREE.Vector3(), _kF = [new THREE.Vector3(), new THREE.Vector3()], _kQ = [new THREE.Quaternion(), new THREE.Quaternion()], _kP = new THREE.Vector3(), _tA = new THREE.Vector3(), _tB = new THREE.Vector3(), _tC = new THREE.Vector3(), _tD = new THREE.Vector3(), _tE = new THREE.Vector3(), _tq = new THREE.Quaternion(), _tq2 = new THREE.Quaternion();
 const FING = ['index', 'middle', 'ring', 'pinky'];
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3();
 const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), m1 = new THREE.Matrix4();
@@ -66,6 +66,7 @@ export class GunPose {
     if (!this.ok) return;
     // кисти в позе покоя: направление пальцев a, сторона большого пальца s (указательный - мизинец), ладонь n (в осях кисти)
     hero.root.updateMatrixWorld(true);
+    if (B.Head) this.headF = new THREE.Vector3(-Math.sin(hero.root.rotation.y), 0, -Math.cos(hero.root.rotation.y)).applyQuaternion(B.Head.getWorldQuaternion(new THREE.Quaternion()).invert()); // 15.10: взгляд в осях головы
     this.hf = {};
     for (const sd of ['r', 'l']) {
       const hb = B['hand_' + sd], mid = B['middle_01_' + sd], ix = B['index_01_' + sd], pk = B['pinky_01_' + sd];
@@ -105,7 +106,9 @@ export class GunPose {
       const R = this.hf.r, FS = GunPose.FIST, fist = new THREE.Vector3().copy(R.a).multiplyScalar(R.len * FS[0]).addScaledVector(R.n, FS[1]).addScaledVector(R.s, FS[2]); // кулак в осях кисти
       const gH = g.position.clone().applyMatrix4(hold.matrix), dl = fist.clone().sub(gH);
       hold.matrix.elements[12] += dl.x; hold.matrix.elements[13] += dl.y; hold.matrix.elements[14] += dl.z; hold.matrixWorldNeedsUpdate = true;
-      d = hold.userData.gp = { g, s, gH: fist, dl };
+      const k = hold.getObjectByName('stock'), m3 = new THREE.Matrix3().setFromMatrix4(hold.matrix);
+      const gs = k ? g.position.clone().sub(k.position).applyMatrix3(m3) : null; // 15.10: от затыльника до рукояти в осях кисти
+      d = hold.userData.gp = { g, s, k, gH: fist, dl, gs };
     }
     return d;
   }
@@ -122,20 +125,34 @@ export class GunPose {
     const yaw = o.yaw, pit = (o.pitch || 0) * aim;
     F.set(-Math.sin(yaw), 0, -Math.cos(yaw)); RT.crossVectors(F, UPW).normalize();
     const ch = B.spine_03.getWorldPosition(_ch);
-    // 15.9: «наготове» - корпус чуть вперёд, плечи вперёд (до IK: руки считаются от новых плеч)
-    const rk = w * (1 - aim);
-    if (rk > 0.01 && (c.lean || c.clv)) {
-      if (c.lean) { rotWorldG(B.spine_02, RT, -c.lean * 0.5 * rk); rotWorldG(B.spine_03, RT, -c.lean * 0.5 * rk); }
+    // 15.9: «наготове» - корпус чуть вперёд, плечи вперёд (до IK: руки считаются от новых плеч); голова остаётся прямо
+    const rk = w * (1 - aim), sk = rk * (o.still === undefined ? 1 : o.still);
+    if (sk > 0.01 && c.knee) this.knees(c.knee * sk);
+    if (rk > 0.01 && c.head) { rotWorldG(B.neck_01, RT, c.head * 0.5 * rk); rotWorldG(B.Head, RT, c.head * 0.5 * rk); } // 15.10: голова прямо (в клипе покоя опущена)
+    if (rk > 0.01 && (c.lean || c.clv || c.tw)) {
+      if (c.lean) { rotWorldG(B.spine_02, RT, -c.lean * 0.5 * rk); rotWorldG(B.spine_03, RT, -c.lean * 0.5 * rk); rotWorldG(B.neck_01, RT, c.lean * 0.9 * rk); }
       if (c.tw) { rotWorldG(B.spine_02, UPW, -c.tw * 0.5 * rk); rotWorldG(B.spine_03, UPW, -c.tw * 0.5 * rk); rotWorldG(B.neck_01, UPW, c.tw * 0.8 * rk); } // корпус вполоборота: левое плечо к цевью, голова прямо
       if (c.clv && B.clavicle_l) { rotWorldG(B.clavicle_l, UPW, -c.clv * rk); rotWorldG(B.clavicle_r, UPW, c.clv * (c.clvR === undefined ? 0.4 : c.clvR) * rk); }
     }
-    // положение оружия задаётся от груди: точка grip_R и направление ствола; руки подстраиваются под оружие
-    const r = c.rdy, a = c.aim;
-    const grip = _grip.copy(ch).addScaledVector(RT, r[0] + (a[0] - r[0]) * aim).addScaledVector(UPW, r[1] + (a[1] - r[1]) * aim).addScaledVector(F, r[2] + (a[2] - r[2]) * aim);
+    // направление ствола: «наготове» - вниз на rdyDn и внутрь на rdyIn, в прицеле - по взгляду
     const dn = c.rdyDn * (1 - aim), inw = c.rdyIn * (1 - aim);
-    _dir.copy(F).applyAxisAngle(UPW, inw); // 15.9: вниз - вокруг оси поперёк уже повёрнутого ствола (наклон ровно rdyDn, раньше при повороте внутрь выходил меньше)
+    _dir.copy(F).applyAxisAngle(UPW, inw); // 15.9: вниз - вокруг оси поперёк уже повёрнутого ствола (наклон ровно rdyDn)
     const dir = _dir.applyAxisAngle(_t1.crossVectors(UPW, _dir).normalize(), dn).applyAxisAngle(RT, pit);
     dir.normalize();
+    // положение оружия: в прицеле - рукоять от груди (aim); наготове - от груди (rdy) или, у автомата, затыльник приклада в плечо (sh:
+    // от плечевого сустава вправо, вверх, вперёд) - тогда рукоять там, куда её ставит сам автомат; руки подстраиваются под оружие
+    const r = c.rdy, a = c.aim;
+    const grip = _grip.copy(ch).addScaledVector(RT, a[0]).addScaledVector(UPW, a[1]).addScaledVector(F, a[2]);
+    if (aim < 0.999) {
+      const gup0 = _gup.copy(UPW).addScaledVector(dir, -dir.y).normalize();
+      if (c.sh && d.gs) {
+        B.upperarm_r.getWorldPosition(_t2).addScaledVector(RT, c.sh[0]).addScaledVector(UPW, c.sh[1]).addScaledVector(F, c.sh[2]); // затыльник
+        this.stockAt = _t2;
+        _qR.setFromRotationMatrix(_Rh.makeBasis(_bx.crossVectors(dir, gup0), dir, gup0));
+        _t2.add(_t1.copy(d.gs).applyQuaternion(_qR));
+      } else _t2.copy(ch).addScaledVector(RT, r[0]).addScaledVector(UPW, r[1]).addScaledVector(F, r[2]);
+      grip.lerp(_t2, 1 - aim);
+    }
     // отдача: рукоять назад и вверх, ствол вверх
     if (this.kick > 0) { grip.addScaledVector(dir, -0.05 * this.kick).addScaledVector(UPW, 0.015 * this.kick); dir.applyAxisAngle(RT, 0.12 * this.kick).normalize(); }
     const gup = _gup.copy(UPW).addScaledVector(dir, -dir.y).normalize(), grt = _grt.crossVectors(dir, gup).normalize();
@@ -144,7 +161,8 @@ export class GunPose {
     const qR = _qR.setFromRotationMatrix(Rh);
     const wristR = _wr.copy(grip).sub(_t1.copy(d.gH).applyQuaternion(qR));
     // 15.9: локти вниз и немного в стороны (не назад и не внутрь к телу)
-    const poleR = _poleR.set(0, 0, 0).addScaledVector(UPW, -1).addScaledVector(RT, POLE + 0.3 * aim).addScaledVector(F, 0.05).normalize();
+    const pr = c.poleR || [POLE, 0.05]; // 15.10: у автомата локоть к рёбрам (вниз, чуть назад)
+    const poleR = _poleR.set(0, 0, 0).addScaledVector(UPW, -1).addScaledVector(RT, pr[0] + (POLE + 0.3 - pr[0]) * aim).addScaledVector(F, pr[1] * (1 - aim) + 0.05 * aim).normalize();
     const poleL = _poleL.set(0, 0, 0).addScaledVector(UPW, -1).addScaledVector(RT, -POLE - 0.3 * aim).addScaledVector(F, 0.05).normalize();
     const hqR0 = B.hand_r.getWorldQuaternion(_hq);
     ik(B.upperarm_r, B.lowerarm_r, B.hand_r, wristR, poleR, w);
@@ -172,6 +190,19 @@ export class GunPose {
     if (lw > 0.01) this.curl('l', c.pistol ? CURL_LP : CURL_L, lw);
     return w;
   }
+  /** 15.10: колени чуть согнуты - таз ниже на d (м), стопы остаются на месте (IK ног) */
+  knees(d) {
+    const B = this.B; if (!B.pelvis || !B.thigh_l || !B.foot_l) return;
+    const S = ['l', 'r'];
+    for (let i = 0; i < 2; i++) { B['foot_' + S[i]].getWorldPosition(_kF[i]); B['foot_' + S[i]].getWorldQuaternion(_kQ[i]); }
+    const pv = B.pelvis; pv.getWorldPosition(_kP); _kP.y -= d; pv.parent.worldToLocal(_kP); pv.position.copy(_kP); pv.updateMatrixWorld(true);
+    for (let i = 0; i < 2; i++) {
+      const th = B['thigh_' + S[i]], ca = B['calf_' + S[i]], ft = B['foot_' + S[i]];
+      ca.getWorldPosition(_kP).sub(th.getWorldPosition(_tA)); // колено - куда смотрело (вперёд)
+      _tB.copy(F).multiplyScalar(0.6).addScaledVector(RT, i ? 0.25 : -0.25).addScaledVector(_kP.normalize(), 0.2).normalize();
+      ik(th, ca, ft, _kF[i], _tB, 1); setWorldQ(ft, _kQ[i]);
+    }
+  }
   /** 15.9: перекрут запястья - угол (рад) поворота кисти вокруг оси предплечья относительно позы покоя */
   wristTwist(sd) {
     const B = this.B, lo = B['lowerarm_' + sd], hb = B['hand_' + sd], f = this.hf[sd]; if (!lo || !f.rel) return 0;
@@ -187,6 +218,8 @@ export class GunPose {
     lo.getWorldPosition(_tA); hb.getWorldPosition(_tB); _tB.sub(_tA).normalize();
     rotWorldG(lo, _tB, an * k); setWorldQ(hb, _tq2);
   }
+  /** 15.10 (тесты): наклон взгляда головы, рад (+ вверх) */
+  headPitch() { const q = this.B.Head.getWorldQuaternion(new THREE.Quaternion()); return Math.asin(Math.max(-1, Math.min(1, this.headF.clone().applyQuaternion(q).y))); }
   /** 15.9: точка ладони на коже в осях кисти */
   palmPt(sd, pn) { const f = this.hf[sd]; return f.palm.copy(f.a).multiplyScalar(f.len * GunPose.PALMA).addScaledVector(f.n, pn === undefined ? GunPose.PALMN : pn); }
   /** 15.9 (тесты): ладонь левой до support_L и середина кулака правой до grip_R, м; углы в локтях, градусы */
@@ -197,7 +230,8 @@ export class GunPose {
     const ang = (u, l, hh) => { const s = u.getWorldPosition(new THREE.Vector3()), e = l.getWorldPosition(new THREE.Vector3()), k = hh.getWorldPosition(new THREE.Vector3());
       return Math.acos(Math.max(-1, Math.min(1, s.sub(e).normalize().dot(k.sub(e).normalize())))) * 180 / Math.PI; };
     return { left: pr('l').distanceTo(d.s.getWorldPosition(new THREE.Vector3())), right: pr('r').distanceTo(d.g.getWorldPosition(new THREE.Vector3())),
-      elbowR: ang(B.upperarm_r, B.lowerarm_r, B.hand_r), elbowL: ang(B.upperarm_l, B.lowerarm_l, B.hand_l), twistR: this.wristTwist('r') * 57.3, twistL: this.wristTwist('l') * 57.3 };
+      elbowR: ang(B.upperarm_r, B.lowerarm_r, B.hand_r), elbowL: ang(B.upperarm_l, B.lowerarm_l, B.hand_l), twistR: this.wristTwist('r') * 57.3, twistL: this.wristTwist('l') * 57.3,
+      kneeL: 180 - ang(B.thigh_l, B.calf_l, B.foot_l), kneeR: 180 - ang(B.thigh_r, B.calf_r, B.foot_r), headPitch: this.headPitch() * 57.3 };
   }
   curl(sd, amt, w) {
     for (const f of this.hf[sd].f) {

@@ -226,7 +226,9 @@ export class Hero {
     const tq = Math.min(1, dt * 12); this.twYs = (this.twYs || 0) + (this.twY - (this.twYs || 0)) * tq; this.twPs = (this.twPs || 0) + (this.twP - (this.twPs || 0)) * tq;
     if (twk > 0.01 && (Math.abs(this.twYs) > 0.005 || Math.abs(this.twPs) > 0.005)) {
       this.root.updateMatrixWorld(true);
-      const yw = Math.max(-1.05, Math.min(1.05, this.twYs)) * twk, pt = Math.max(-0.9, Math.min(0.9, this.twPs)) * twk, ay = this.root.rotation.y;
+      const p0 = Math.max(-0.9, Math.min(0.9, this.twPs)), yw = Math.max(-1.05, Math.min(1.05, this.twYs)) * twk, ay = this.root.rotation.y;
+      // 15.10: вне прицела голова и корпус почти не следят за наклоном камеры (камера сверху - герой смотрел в землю и сутулился)
+      const pt = (p0 * this.aimW + Math.max(-0.08, Math.min(0.3, p0)) * (1 - this.aimW)) * twk;
       _ax.set(Math.cos(ay), 0, -Math.sin(ay)); // вправо от тела - ось наклона
       const B = this.bones, aimK = this.aimW;
       // рыскание: по позвоночнику, остаток - шея и голова; наклон: при прицеле позы уже наклоняют руки, торс - добавка, голова - всегда
@@ -243,7 +245,7 @@ export class Hero {
     if (this.gp && !this.ikOff) {
       const w = this.wid, held = w === 'ak' ? !!this._gun : !!(this.hw[w] && this.hw[w].visible);
       gpw = this.gp.update(dt, { wid: w, aim: this.aimW, yaw: this.root.rotation.y + Math.max(-1.05, Math.min(1.05, this.twYs || 0)) * twk, pitch: (this.aimP || 0) * 0.8,
-        on: held ? rest : 0, left: 1 - u1 });
+        on: held ? rest : 0, left: 1 - u1, still: Math.max(0, 1 - this.speed / 0.4) });
     }
     // ---- процедурная отдача и вздрагивание от попадания
     if (this.recoil > 0.001 || this.hitK > 0.001) {

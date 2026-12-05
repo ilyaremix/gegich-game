@@ -6,6 +6,7 @@
 // 9.3: кисти Rocketbox у камеры не показываем (мало треугольников, ломаные суставы) - от модели остаются только предплечья
 // с рукавами, на кости кистей висят отдельные гладкие кисти (fphand.js) с хватом под оружие и кожей skin.js.
 import * as THREE from 'three';
+import { rifleGeo } from './rifle.js';
 import { loadHand, FpHand, handMat, HAND_GRIP } from './fphand.js';
 import { PPL } from './people.js';
 
@@ -20,6 +21,7 @@ const _M = new THREE.Matrix4(), _A = new THREE.Vector3(), _B = new THREE.Vector3
 export class ArmsView {
   constructor(hero) {
     this.h = hero; hero.ikOff = true; this.root = new THREE.Group(); this.root.name = 'arms-fp';
+    { const rm = hero.rifle && hero.rifle.getObjectByName('rifleMesh'); if (rm) rm.geometry = rifleGeo(false); } // 15.10: от первого лица приклад сложен (иначе лезет в камеру)
     this.root.add(hero.root);
     hero.root.rotation.set(0, 0, 0);
     hero.root.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = false; o.receiveShadow = false; o.renderOrder = 2; } });

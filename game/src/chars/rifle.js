@@ -8,8 +8,9 @@ import * as THREE from 'three';
 import { akGeo } from './guns3d.js';
 import { HOLD, addHoldPoints } from './weapons.js';
 
-let GEO = null;
-function rifleGeo() { return GEO || (GEO = akGeo()); } // этап 9: профили - guns3d.js
+const GEO = {};
+/** open - приклад разложен (от третьего лица), иначе сложен (от первого лица) */
+export function rifleGeo(open = true) { const k = open ? 'o' : 'f'; return GEO[k] || (GEO[k] = akGeo(open)); } // этап 9: профили - guns3d.js
 
 /** Держатель автомата в кисти (кость hand_r): матрица GUN_LOCAL из build.py. */
 export function makeRifle(mat) {

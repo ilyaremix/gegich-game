@@ -1,6 +1,7 @@
-"""15.9: хват оружия «наготове» - числа и снимки с 4 сторон.
+"""15.9-15.10: хват оружия «наготове» - числа и снимки с 4 сторон; цели - схема автора (15.10: автомат прикладом в плечо, дуло ~1 м;
+пистолет двумя руками перед грудью, кисти ~1,15 м; оружие не у паха; корпус вперёд 5-10°, колени 10-15°, голова прямо).
 python3 -I tools/test/grip.py next/index.html /tmp/grip
-Пистолет и автомат: левая кисть на support_L (кожа < 3 см, ладонь касается оружия), локти 80-120°, руки и оружие не в теле,
+Пистолет и автомат: левая кисть на support_L (кожа < 3 см, ладонь касается оружия), руки и оружие не в теле,
 кисти не внутри оружия (> 3 мм - не больше 15 вершин), запястья не перекручены (< 45°), ствол не в ногу, ствол вниз 30-45°. Выход 1 - если что-то не так."""
 import functools, http.server, socketserver, threading, json, sys, os
 from pathlib import Path
@@ -32,18 +33,31 @@ with sync_playwright() as p:
             step(1); pg.screenshot(path=f'{OUT}/{wn}_{side}.png', clip={'x': 200, 'y': 30, 'width': 300, 'height': 470})
         ev("() => { __G.RACE.dbgCam = null; }")
     b.close()
+def band(v, lo, hi): return v is not None and lo <= v <= hi
 for wn in ('pistol', 'ak'):
-    r = res[wn]
+    r = res[wn]; k = r['kS']; B = lambda name, v, lo, hi, u='': None if band(v, lo, hi) else bad.append(f'{wn}: {name} {v}{u} (надо {lo:.2f}-{hi:.2f})')
     if r['skinToSupport_cm'] >= 3: bad.append(f'{wn}: левая кисть далеко от support_L ({r["skinToSupport_cm"]} см)')
     if r['leftNear'][1] < 20: bad.append(f'{wn}: ладонь левой не касается оружия')
-    for k in ('elbowR', 'elbowL'):
-        if not 80 <= r[k] <= 120: bad.append(f'{wn}: {k} {r[k]}°')
     if r['armInTorso'][0] or r['gunInBody'][0]: bad.append(f'{wn}: пересечение с телом {r["armInTorso"]} {r["gunInBody"]}')
     if r['handInGun'][0] > 15 or r['rightInGun'][0] > 15: bad.append(f'{wn}: кисть внутри оружия {r["handInGun"][:2]} {r["rightInGun"][:2]}')
     if abs(r['twistL']) > 45 or abs(r['twistR']) > 45: bad.append(f'{wn}: запястье перекручено {r["twistR"]}° / {r["twistL"]}°')
     if r['muzzleLeg']: bad.append(f'{wn}: ствол в ногу {r["muzzleLeg"]}')
-    if not 30 <= r['barrelDown'] <= 45: bad.append(f'{wn}: ствол вниз {r["barrelDown"]}°')
-keys = ['skinToSupport_cm', 'leftNear', 'rightNear', 'elbowR', 'elbowL', 'twistR', 'twistL', 'armInTorso', 'gunInBody', 'handInGun', 'rightInGun', 'muzzleLeg', 'barrelDown', 'gunMidFwdChest', 'gripFromBelly']
+    # 15.10: цели схемы автора (человек 1,80 м; масштаб kS - по высоте плечевого сустава)
+    B('оружие до паха', r['gunToGroin'], 0.25, 9, ' м')
+    B('корпус вперёд', r['leanDeg'], 5, 10, '°'); B('колени', (r['kneeL'] + r['kneeR']) / 2, 8, 17, '°'); B('голова (наклон взгляда)', r['headPitch'], -7, 7, '°')
+    if wn == 'ak':
+        B('приклад по высоте', r['stockY'], 1.40 * k - 0.05, 1.40 * k + 0.04, ' м'); B('приклад до тела (грудь или плечо)', r['stockToBody'], 0, 0.05, ' м')
+        B('дуло', r['muzzleY'], 0.95 * k, 1.10 * k, ' м'); B('ствол вниз', r['barrelDown'], 29, 40, '°'); B('ствол вбок', abs(r['barrelYaw']), 0, 15, '°')
+        B('правая кисть', r['wristRY'], 1.22 * k - 0.07, 1.22 * k + 0.07, ' м'); B('правый локоть до рёбер', r['elbowRtoTorso'], -0.005, 0.08, ' м')
+        B('левая рука почти прямая', r['elbowL'], 140, 175, '°')
+    else:
+        hm = r['handsMid']
+        B('кисти по центру', hm[0], -0.05, 0.05, ' м'); B('кисти по высоте', hm[1], 1.12 * k - 0.02, 1.20 * k + 0.02, ' м'); B('кисти перед грудью', hm[2], 0.28, 0.42, ' м')
+        B('дуло', r['muzzleY'], 1.10 * k - 0.06, 1.10 * k + 0.06, ' м'); B('ствол вниз', r['barrelDown'], 35, 45, '°')
+        B('правый локоть', r['elbowR'], 108, 132, '°'); B('левый локоть', r['elbowL'], 108, 132, '°')
+        if min(r['elbowsBelowWrists']) < 0: bad.append(f'{wn}: локти выше кистей')
+        if min(r['elbowsOut']) < -0.01: bad.append(f'{wn}: локти внутрь')
+keys = ['kS', 'stockY', 'stockToBody', 'muzzleY', 'barrelYaw', 'wristRY', 'handsMid', 'elbowRtoTorso', 'gunToGroin', 'leanDeg', 'kneeL', 'kneeR', 'headPitch', 'skinToSupport_cm', 'leftNear', 'rightNear', 'elbowR', 'elbowL', 'twistR', 'twistL', 'armInTorso', 'gunInBody', 'handInGun', 'rightInGun', 'muzzleLeg', 'barrelDown', 'gunMidFwdChest', 'gripFromBelly']
 print(json.dumps({k: {x: v[x] for x in keys} for k, v in res.items()}, ensure_ascii=False, indent=1))
 print('grip:', 'всё ok' if not bad else 'ПЛОХО: ' + '; '.join(bad))
 sys.exit(1 if bad else 0)
