@@ -80,7 +80,7 @@ mats, specs, drive, mil, milmat, milphys), `chars/` (kit, hero, crowd, people, m
 `play/` (orders, style, race, city, wanted, director, police, roadnet, garage, street, stash, babushka, season, rally, arsenal, foes, dances),
 `net/` (interp, room, sign, wire), `audio/` (cars, guns, voices, dance, mil - звук техники), `ui/` (hud, notify, screens, profile, flavor, combat, dancewheel, modelstatus, ui.css).
 
-Прочее: `next/` - сборка-превью; `index.html` + `assets/` + `people/` в корне - прод (его открывает бот); `classic/index.html` - исходная версия
+Прочее: `pose.html` (game/pose.html, dev/pose.js) - стенд поз: автор ставит хват ползунками и присылает JSON для `W` в chars/gunpose.js; `next/` - сборка-превью; `index.html` + `assets/` + `people/` в корне - прод (его открывает бот); `classic/index.html` - исходная версия
 одним файлом; `game/public/people/` - модели людей; `tools/` - тесты, замеры, ассеты, карта, перенос (`tools/modules/`); `docs/audit/` - замеры.
 
 ## Команды

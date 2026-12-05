@@ -38,6 +38,7 @@ for f in (root / 'next' / 'assets').iterdir():
     shutil.copy2(f, root / 'assets' / f.name)
     keep.add(f.name)
 shutil.copy2(root / 'next' / 'index.html', root / 'index.html')
+if (root / 'next' / 'pose.html').exists(): shutil.copy2(root / 'next' / 'pose.html', root / 'pose.html')  # 15.11: стенд поз
 # 3D-модели людей (9.2): папки с версией (people/v1, v2...) - добавляем, старые не трогаем (их может ждать кэш)
 src = root / 'next' / 'people'
 if src.exists():

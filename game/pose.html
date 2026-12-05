@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Гегич - стенд поз</title>
+<style>
+html,body{margin:0;height:100%;background:#15161a;overflow:hidden;font:13px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#e8e8ea}
+canvas{display:block;width:100%;height:100%}
+#panel{position:fixed;left:0;top:0;bottom:0;width:330px;overflow-y:auto;background:rgba(20,21,26,.94);border-right:1px solid #2c2e36;padding:8px 10px 40px;box-sizing:border-box}
+#panel h1{font-size:16px;margin:2px 0 6px}
+#panel .hint{color:#9a9ca6;font-size:12px;margin:0 0 8px}
+details{border-top:1px solid #2c2e36;padding:4px 0}
+summary{cursor:pointer;font-weight:600;padding:3px 0;color:#ffd24a}
+.row{display:grid;grid-template-columns:118px 1fr 52px;gap:6px;align-items:center;margin:3px 0}
+.row label{color:#c9cad1;font-size:12px}
+.row input[type=range]{width:100%}
+.row input[type=number]{width:52px;background:#0e0f12;color:#fff;border:1px solid #3a3c46;border-radius:4px;padding:1px 3px;font-size:12px}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+button,select{background:#2a2c35;color:#fff;border:1px solid #444754;border-radius:6px;padding:5px 9px;font-size:13px;cursor:pointer}
+button.main{background:#ffd24a;color:#111;border-color:#ffd24a;font-weight:700}
+button:hover{filter:brightness(1.15)}
+#info{position:fixed;right:10px;top:10px;width:290px;background:rgba(20,21,26,.9);border:1px solid #2c2e36;border-radius:8px;padding:8px 10px;font-size:12px}
+#info b{color:#ffd24a}
+#info .ok{color:#6fdc8c}#info .bad{color:#ff7a7a}
+#views{position:fixed;right:10px;bottom:10px;display:flex;gap:6px}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center}
+#modal .box{background:#1d1e24;border:1px solid #3a3c46;border-radius:10px;padding:12px;width:min(720px,92vw)}
+#modal textarea{width:100%;height:320px;background:#0e0f12;color:#dfe;border:1px solid #3a3c46;border-radius:6px;font:12px/1.35 ui-monospace,Consolas,monospace;box-sizing:border-box}
+#load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#aaa;font-size:16px}
+</style></head>
+<body>
+<canvas id="c"></canvas>
+<div id="load">Загружаю героя...</div>
+<div id="panel"></div>
+<div id="info"></div>
+<div id="views"></div>
+<div id="modal"><div class="box"><div id="mtitle" style="font-weight:700;margin-bottom:6px"></div><textarea id="mtext"></textarea>
+<div class="btns"><button id="mok" class="main">Готово</button><button id="mcancel">Закрыть</button></div></div></div>
+<script type="module" src="./dev/pose.js"></script>
+</body></html>
