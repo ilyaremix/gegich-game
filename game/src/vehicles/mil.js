@@ -31,7 +31,7 @@ export function loft(mb, m, secs, seg, capA, capB) {
   }
   for (let i = 0; i < secs.length - 1; i++) for (let j = 0; j < seg; j++) {
     const a = base + i * seg + j, b = base + i * seg + (j + 1) % seg, c = base + (i + 1) * seg + (j + 1) % seg, d = base + (i + 1) * seg + j;
-    if (secs[i + 1][0] > secs[i][0]) mb.quad(a, d, c, b); else mb.quad(a, b, c, d);
+    if (secs[i + 1][0] > secs[i][0]) mb.quad(a, b, c, d); else mb.quad(a, d, c, b); // 15: наружу (раньше грани смотрели внутрь - корпус «прозрачный»)
   }
   // нормали боковой поверхности - среднее нормалей граней (гладко и без «штриховки»)
   { const n0 = base, n1 = base + secs.length * seg, acc = new Float32Array((n1 - n0) * 3), P = mb.pos, I = mb.idx;
