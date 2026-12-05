@@ -1,0 +1,195 @@
+"""Этап 16: общий код оснастки новых моделей героя (витрина models.html).
+
+Скелет: 65 костей игры (Quaternius UBC, имена UE, поза покоя - как у клипов Universal Animation Library) в том же порядке, плюс
+кости-скрутки и помощники (EXTRA). Сетка привязывается в СВОЕЙ позе (A-поза MakeHuman / T-поза UBC), а узлы скелета хранят
+позу покоя игры - поэтому на модели играют все клипы UAL без пересчёта, а кожа не мнётся двойной деформацией.
+
+Кости-скрутки (как у Manny/Quinn в Unreal Engine 5): плечо - upperarm_twist_01/02 (у плечевого сустава и в середине),
+предплечье - lowerarm_twist_03/02/01 (у локтя, в середине, у запястья). В клипах их нет - их крутит витрина (models.js twist):
+поворот кисти вокруг оси предплечья раскладывается по длине предплечья, поворот плеча вокруг своей оси гасится у сустава.
+Помощник плеча upperarm_helper (дочерний ключицы, в плечевом суставе) берёт половину поворота плеча - кожа дельты и подмышки
+идёт за ним, а не рвётся между ключицей и плечом.
+"""
+import json, struct, sys, os, tempfile
+from pathlib import Path
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / 'assets' / 'people')); sys.path.insert(0, str(HERE.parent / 'assets' / 'chars'))
+from retarget import rot_between, twist_to, mat_to_quat  # noqa: E402
+
+# кость-скрутка/помощник: (имя, родитель, доля длины родителя до его дочерней кости)
+EXTRA = []
+for s in ('l', 'r'):
+    EXTRA += [(f'upperarm_twist_01_{s}', f'upperarm_{s}', 0.12), (f'upperarm_twist_02_{s}', f'upperarm_{s}', 0.5),
+              (f'lowerarm_twist_03_{s}', f'lowerarm_{s}', 0.15), (f'lowerarm_twist_02_{s}', f'lowerarm_{s}', 0.5),
+              (f'lowerarm_twist_01_{s}', f'lowerarm_{s}', 0.85), (f'upperarm_helper_{s}', f'clavicle_{s}', 1.0)]
+CHILD = {'upperarm': 'lowerarm', 'lowerarm': 'hand', 'clavicle': 'upperarm'}
+# куда смотрит кость (имена UE): на какую дочернюю; вторичная ось - (кость a, кость b) - направление a-b у модели и у игры
+AIM = {'pelvis': 'spine_01', 'spine_01': 'spine_02', 'spine_02': 'spine_03', 'spine_03': 'neck_01', 'neck_01': 'Head'}
+SEC = {'pelvis': ('thigh_l', 'thigh_r'), 'spine_03': ('clavicle_l', 'clavicle_r'), 'spine_01': ('thigh_l', 'thigh_r'),
+       'spine_02': ('thigh_l', 'thigh_r')}
+for s in ('l', 'r'):
+    AIM.update({f'clavicle_{s}': f'upperarm_{s}', f'upperarm_{s}': f'lowerarm_{s}', f'lowerarm_{s}': f'hand_{s}', f'hand_{s}': f'middle_01_{s}',
+                f'thigh_{s}': f'calf_{s}', f'calf_{s}': f'foot_{s}', f'foot_{s}': f'ball_{s}', f'ball_{s}': f'ball_leaf_{s}'})
+    SEC[f'hand_{s}'] = (f'index_01_{s}', f'pinky_01_{s}'); SEC[f'lowerarm_{s}'] = SEC[f'hand_{s}']
+    for b in ('thigh', 'calf', 'foot', 'ball'): SEC[f'{b}_{s}'] = 'X'   # ось сгиба колена и стопы - поперёк тела (мировая x у модели и у игры)
+    for f in ('thumb', 'index', 'middle', 'ring', 'pinky'):
+        for k in (1, 2, 3): AIM[f'{f}_0{k}_{s}'] = f'{f}_0{k + 1}_{s}' if k < 3 else f'{f}_04_leaf_{s}'
+
+
+def base_skeleton():
+    """скелет игры: build.Body('m') из tools/assets/chars/build.py (UBC, плечи сужены как в игре)"""
+    av = sys.argv; sys.argv = ['build', os.environ.get('CHARS_SRC', '/tmp/chars_src'), tempfile.mkdtemp()]
+    try:
+        import build  # noqa
+    finally: sys.argv = av
+    return build, build.Body('m')
+
+
+def hinge_axes(build):
+    """ось сгиба локтя в системе плечевой кости (по всем клипам UAL1: главная ось поворотов lowerarm) - для каждой стороны"""
+    g = build.GLTF(Path(os.environ.get('CHARS_SRC', '/tmp/chars_src')) / 'ual' / 'UAL1.glb')
+    out = {}
+    for s in ('l', 'r'):
+        rv = []
+        for ch in g.animations().values():
+            for nm, path, t, v in ch:
+                if nm == f'lowerarm_{s}' and path == 'rotation':
+                    v = v / np.linalg.norm(v, axis=1, keepdims=True); v *= np.sign(v[:, 3:4] + 1e-9)
+                    ang = 2 * np.arccos(np.clip(v[:, 3], -1, 1)); ax = v[:, :3] / (np.linalg.norm(v[:, :3], axis=1, keepdims=True) + 1e-9)
+                    rv.append(ax * ang[:, None])
+        rv = np.concatenate(rv); rv = rv[np.linalg.norm(rv, axis=1) > 0.3]
+        _, _, vt = np.linalg.svd(rv, full_matrices=False); a = vt[0]
+        if np.dot(rv.mean(0), a) < 0: a = -a
+        out[s] = a   # в системе родителя lowerarm (upperarm) - так хранятся локальные повороты клипа
+    return out
+
+
+class Skel:
+    """скелет модели: names, parent, t/r (поза покоя игры, локально), bind (4x4 мира в позе привязки), rest (4x4 мира в позе игры)"""
+    pass
+
+
+def fit(B, M, hinge=None):
+    """B - скелет игры (Body), M - {имя UE: сустав модели в позе привязки (мир, м)}. Возвращает Skel (65 + EXTRA костей).
+    Повороты Rc (поза модели -> поза игры) - наведением кости на дочернюю и доворотом по вторичной оси (как rocketbox.rerig)."""
+    names, par, L = list(B.names), list(B.parent), B.L
+    n = len(names); idx = {k: i for i, k in enumerate(names)}
+    Wr = np.array([B.world[k][:3, :3] / np.linalg.norm(B.world[k][:3, :3], axis=0) for k in range(n)])   # поворот кости игры в мире
+    Rc = [np.eye(3)] * n; Pc = np.zeros((n, 3)); P0 = np.zeros((n, 3)); have = np.zeros(n, bool)
+    def depth(k):
+        d = 0
+        while par[k] >= 0: k = par[k]; d += 1
+        return d
+    order = sorted(range(n), key=depth)
+    # суставы модели; чего нет у модели (листья пальцев, ball_leaf) - продолжение по пропорции игры
+    for k in order:
+        nm = names[k]
+        if nm in M: P0[k] = M[nm]; have[k] = True
+    for k in order:
+        if have[k]: continue
+        nm = names[k]; p = par[k]
+        if p < 0: P0[k] = 0; continue
+        pp = par[p]; sc = 1.0
+        if pp >= 0 and have[p] and have[pp]: sc = np.linalg.norm(P0[p] - P0[pp]) / (np.linalg.norm(L[names[p]] - L[names[pp]]) + 1e-9)
+        # направление - как у родителя в модели (палец продолжает фалангу), длина - по игре
+        d = L[nm] - L[names[p]]
+        if pp >= 0: d = rot_between(L[names[p]] - L[names[pp]], P0[p] - P0[pp]) @ d
+        P0[k] = P0[p] + d * sc
+    for k in order:
+        nm = names[k]; p = par[k]; R = Rc[p] if p >= 0 else np.eye(3)
+        Pc[k] = (Pc[p] + R @ (P0[k] - P0[p])) if p >= 0 else P0[k]
+        c = AIM.get(nm)
+        if c in idx:
+            cur = R @ (P0[idx[c]] - P0[k]); tgt = L[c] - L[nm]; R2 = rot_between(cur, tgt) @ R
+            sec = SEC.get(nm)
+            if nm.startswith('upperarm') and hinge is not None:   # плечо: ось сгиба локтя модели -> ось сгиба игры
+                s = nm[-1]; u = P0[idx['lowerarm_' + s]] - P0[k]; f = P0[idx['hand_' + s]] - P0[idx['lowerarm_' + s]]
+                hm = np.cross(u, f)
+                if np.linalg.norm(hm) > 0.1 * np.linalg.norm(u) * np.linalg.norm(f):   # локоть согнут > ~6° - ось сгиба видна
+                    hg = Wr[k] @ hinge[s]
+                    R2 = twist_to(R2, tgt, R2 @ hm, hg)
+            elif sec == 'X':
+                R2 = twist_to(R2, tgt, R2 @ np.array([1.0, 0, 0]), np.array([1.0, 0, 0]))
+            elif sec and sec[0] in idx and sec[1] in idx:
+                R2 = twist_to(R2, tgt, R2 @ (P0[idx[sec[0]]] - P0[idx[sec[1]]]), L[sec[0]] - L[sec[1]])
+            R = R2
+        Rc[k] = R
+    Rc = np.array(Rc)
+    # мир в позе игры (поворот игры, сустав - модели после Rc) и в позе привязки (Rc^T * поворот игры, сустав модели)
+    rest = np.zeros((n, 4, 4)); bind = np.zeros((n, 4, 4))
+    for k in range(n):
+        rest[k] = np.eye(4); rest[k][:3, :3] = Wr[k]; rest[k][:3, 3] = Pc[k]
+        bind[k] = np.eye(4); bind[k][:3, :3] = Rc[k].T @ Wr[k]; bind[k][:3, 3] = P0[k]
+    # кости-скрутки и помощники
+    for nm, pn, frac in EXTRA:
+        p = idx[pn]; ch = idx[CHILD[pn.rsplit('_', 1)[0]] + '_' + pn[-1]]
+        R = np.eye(4); R[:3, :3] = Wr[p]; R[:3, 3] = Pc[p] + frac * (Pc[ch] - Pc[p])
+        Bm = np.eye(4); Bm[:3, :3] = Rc[p].T @ Wr[p]; Bm[:3, 3] = P0[p] + frac * (P0[ch] - P0[p])
+        names.append(nm); par.append(p); idx[nm] = len(names) - 1
+        rest = np.concatenate([rest, R[None]]); bind = np.concatenate([bind, Bm[None]])
+        Rc = np.concatenate([Rc, Rc[p][None]]); P0 = np.concatenate([P0, Bm[None, :3, 3]])
+    S = Skel(); S.names = names; S.parent = par; S.idx = idx; S.rest = rest; S.bind = bind; S.Rc = Rc; S.P0 = P0
+    S.t, S.r = [], []
+    for k in range(len(names)):
+        p = par[k]; Lm = np.linalg.inv(rest[p]) @ rest[k] if p >= 0 else rest[k]
+        q = mat_to_quat(Lm[:3, :3]); S.t.append(Lm[:3, 3].tolist()); S.r.append((q / np.linalg.norm(q)).tolist())
+    return S
+
+
+def seg_param(P, a, b):
+    """доля проекции точек P на отрезок a->b (0 у a, 1 у b)"""
+    d = b - a; return ((P - a) @ d) / (d @ d)
+
+
+def hat3(t, c):
+    """разбиение единицы по трём узлам c0 < c1 < c2 (кусочно-линейное): веса (3, N)"""
+    t = np.asarray(t); w0 = np.clip((c[1] - t) / (c[1] - c[0]), 0, 1); w2 = np.clip((t - c[1]) / (c[2] - c[1]), 0, 1)
+    return np.stack([w0, 1 - w0 - w2, w2])
+
+
+def split_arm_weights(S, P, J, W, helper=0.5):
+    """веса (N, k) по именам костей S -> + кости-скрутки. Вершины плеча: upperarm -> twist_01 (у сустава) / twist_02 / upperarm
+    (у локтя); предплечья: lowerarm -> twist_03 / twist_02 / twist_01 (к запястью), сама lowerarm без весов.
+    Помощник плеча: доля helper от веса плеча у сустава (t < 0.35) и доля helper*0.5 от веса ключицы у плечевого сустава
+    переходит на upperarm_helper. Возвращает плотную матрицу весов (N, кости)."""
+    nb = len(S.names); N = len(P); D = np.zeros((N, nb))
+    for c in range(J.shape[1]): np.add.at(D, (np.arange(N), J[:, c]), W[:, c])
+    D /= D.sum(1, keepdims=True) + 1e-12
+    i = S.idx
+    for s in ('l', 'r'):
+        u, lo, h = i['upperarm_' + s], i['lowerarm_' + s], i['hand_' + s]
+        a, b, c = S.P0[u], S.P0[lo], S.P0[h]
+        # плечо
+        t = seg_param(P, a, b); w = D[:, u].copy(); hw = hat3(t, (0.12, 0.5, 0.88))
+        D[:, i['upperarm_twist_01_' + s]] += w * hw[0]; D[:, i['upperarm_twist_02_' + s]] += w * hw[1]; D[:, u] = w * hw[2]
+        # предплечье
+        t = seg_param(P, b, c); w = D[:, lo].copy(); hw = hat3(t, (0.15, 0.5, 0.85))
+        D[:, i['lowerarm_twist_03_' + s]] += w * hw[0]; D[:, i['lowerarm_twist_02_' + s]] += w * hw[1]
+        D[:, i['lowerarm_twist_01_' + s]] += w * hw[2]; D[:, lo] = 0
+        # помощник плеча: у сустава часть веса скрутки_01 и ключицы
+        if helper > 0:
+            t = seg_param(P, a, b); near = np.clip(1 - t / 0.35, 0, 1) * (np.linalg.norm(P - a, axis=1) < 0.16)
+            k1 = i['upperarm_twist_01_' + s]; m1 = D[:, k1] * helper * near; D[:, k1] -= m1
+            kc = i['clavicle_' + s]; m2 = D[:, kc] * helper * 0.5 * near * (t > -0.4); D[:, kc] -= m2
+            D[:, i['upperarm_helper_' + s]] += m1 + m2
+    return D
+
+
+def smooth_weights(D, I, mask, it=2, k=0.5):
+    """сгладить веса по соседям сетки (I - треугольники) для вершин mask: снимает «ступеньки» весов на плече"""
+    N = len(D); nb = [set() for _ in range(N)]
+    for a, b, c in I: nb[a].update((b, c)); nb[b].update((a, c)); nb[c].update((a, b))
+    rows = np.where(mask)[0]
+    for _ in range(it):
+        E = D.copy()
+        for v in rows:
+            if nb[v]: E[v] = (1 - k) * D[v] + k * D[list(nb[v])].mean(0)
+        D = E
+    return D
+
+
+def top4(D):
+    J = np.argsort(-D, axis=1)[:, :4]; W = np.take_along_axis(D, J, 1); W /= W.sum(1, keepdims=True) + 1e-12
+    return J.astype(np.uint16), W.astype(np.float32)

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Гегич - новые модели героя (витрина)</title>
+<style>
+html,body{margin:0;height:100%;background:#15161a;overflow:hidden;font:13px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#e8e8ea}
+canvas{display:block;width:100%;height:100%}
+#panel{position:fixed;left:0;top:0;bottom:0;width:300px;overflow-y:auto;background:rgba(20,21,26,.93);border-right:1px solid #2c2e36;padding:8px 10px 40px;box-sizing:border-box}
+#panel h1{font-size:16px;margin:2px 0 4px}
+.hint{color:#9a9ca6;font-size:12px;margin:0 0 6px}
+h2{font-size:13px;color:#ffd24a;margin:10px 0 4px;border-top:1px solid #2c2e36;padding-top:6px}
+.btns{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0}
+button,select{background:#2a2c35;color:#fff;border:1px solid #444754;border-radius:6px;padding:4px 8px;font-size:12.5px;cursor:pointer}
+button.on{background:#ffd24a;color:#111;border-color:#ffd24a;font-weight:700}
+button:hover{filter:brightness(1.15)}
+.row{display:grid;grid-template-columns:92px 1fr 46px;gap:6px;align-items:center;margin:4px 0}
+.row input[type=range]{width:100%}
+#info{position:fixed;right:10px;top:10px;width:300px;background:rgba(20,21,26,.9);border:1px solid #2c2e36;border-radius:8px;padding:8px 10px;font-size:12px}
+#info b{color:#ffd24a}.ok{color:#6fdc8c}.bad{color:#ff7a7a}
+#views{position:fixed;right:10px;bottom:10px;display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-end;max-width:calc(100vw - 330px)}
+#label{position:fixed;left:310px;top:10px;font-size:15px;font-weight:700;text-shadow:0 1px 3px #000}
+#load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#aaa;font-size:16px;pointer-events:none}
+body.clean #panel,body.clean #info,body.clean #views{display:none}body.clean #label{left:10px}
+</style></head>
+<body>
+<canvas id="c"></canvas>
+<div id="load">Загружаю модели...</div>
+<div id="panel"></div>
+<div id="info"></div>
+<div id="views"></div>
+<div id="label"></div>
+<script type="module" src="./dev/models.js"></script>
+</body></html>
