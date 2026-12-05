@@ -20,7 +20,7 @@
 | `game/src/game/world/*.js`<br>`game/src/world/*.js`<br>`game/src/render/*.js`<br>`game/src/game/render/*.js`<br>`game/src/game/state.js`<br>`game/src/game/boot/pre.js` | `python3 -I tools/test/views.py next/index.html /tmp/v high sun`<br>`python3 -I tools/test/views.py next/index.html /tmp/v high cross`<br>`python3 -I tools/test/views.py next/index.html /tmp/v high street`<br>`python3 -I tools/perf/profile.py next/index.html /tmp/pf high` |
 | `game/src/game/world/rwbridges.js`<br>`game/src/world/bridges.js` | `node tools/test/bridges.mjs` |
 | `game/src/game/vehicles/*.js`<br>`game/src/vehicles/*.js`<br>`game/src/audio/cars.js` | `node tools/test/drive.mjs`<br>`python3 -I tools/test/cars.py next/index.html /tmp/cars high`<br>`python3 -I tools/test/carfunc.py next/index.html high` |
-| `game/src/game/chars/*.js`<br>`game/src/chars/*.js` | `python3 -I tools/test/people.py next/index.html /tmp/people high`<br>`python3 -I tools/test/pose98.py next/index.html /tmp/p98 high` |
+| `game/src/game/chars/*.js`<br>`game/src/chars/*.js` | `python3 -I tools/test/people.py next/index.html /tmp/people high`<br>`python3 -I tools/test/pose98.py next/index.html /tmp/p98 high`<br>`python3 -I tools/test/grip.py next/index.html /tmp/grip` |
 | `game/src/render/camera.js`<br>`game/src/game/render/frame.js` | `node tools/test/cam.mjs`<br>`python3 -I tools/test/sbx.py next/index.html /tmp/sbx high` |
 | `game/src/game/garage/*.js`<br>`game/src/play/garage.js`<br>`game/src/render/garage.js` | `node tools/test/garage.mjs`<br>`python3 -I tools/test/garage.py next/index.html /tmp/gar high` |
 | `game/src/game/ui/*.js`<br>`game/src/ui/*.js`<br>`game/src/ui/*.css`<br>`game/index.html` | `python3 -I tools/test/screens.py next/index.html /tmp/screens` |
@@ -84,6 +84,7 @@ node tools/test/arsenal.mjs                                       # 8: арсе�
 python3 -I tools/test/sbx.py next/index.html /tmp/sbx high [webkit] [nobots] [move,weapons,melee,fps,aim,rpg,ai,death,car]  # 8: песочница в игре
 python3 -I tools/test/sbxnet.py next/index.html /tmp/sbxnet low [old=index.html] [webkit]  # 8: песочница онлайн в двух браузерах
 python3 -I tools/test/pose98.py next/index.html /tmp/p98 high [drivers,poses]  # 9.8б: позы героя с оружием, водители в машинах
+python3 -I tools/test/grip.py next/index.html /tmp/grip  # 15.9: хват «наготове» - числа (локти, левая на support_L, пересечения, ствол в ногу) и снимки с 4 сторон
 python3 -I tools/test/share99.py next/index.html /tmp/share low  # 9.9: общий мир онлайн (машины, прохожие) и пассажир в машине друга
 python3 -I tools/test/dance.py next/index.html /tmp/dt high  # 10.1: танцы - колесо, клипы, песня, зрители, боты, отмена
 node tools/test/mil.mjs && python3 -I tools/test/mil.py next/index.html /tmp/mil high  # 10.3-10.4: танк, вертолёт, самолёт - физика, места, езда/полёт, оружие, урон, авария

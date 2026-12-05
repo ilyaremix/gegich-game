@@ -96,6 +96,8 @@ export class Hero {
     for (const k in this.hw) this.hw[k].visible = k === id;
     this.gun = id === 'ak';
     if (MUZ[id]) this.muzzle.position.fromArray(MUZ[id]); else this.muzzle.position.copy(this.muz0);
+    // 15.9: оружие сдвинуто в ладони (рукоять - в кулак, gunpose.holder) - дульный срез вместе с ним
+    if (this.gp && this.gp.ok && !this.ikOff) { const d = this.gp.holder(id); if (d) this.muzzle.position.add(d.dl); }
   }
   /** этап 8: разовый клип только на верх тела (ноги продолжают идти). o: {speed, fade} */
   playUpper(name, o) {

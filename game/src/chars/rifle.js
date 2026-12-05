@@ -6,6 +6,7 @@
 // рукоять - около начала координат (в ладони). Модель целиком лежит в держателе rifleHolder с матрицей GUN_LOCAL.
 import * as THREE from 'three';
 import { akGeo } from './guns3d.js';
+import { HOLD, addHoldPoints } from './weapons.js';
 
 let GEO = null;
 function rifleGeo() { return GEO || (GEO = akGeo()); } // этап 9: профили - guns3d.js
@@ -17,5 +18,6 @@ export function makeRifle(mat) {
   holder.matrix.set(-1, 0, 0, -0.02, 0, 0, 1, 0.02, 0, 1, 0, 0.042, 0, 0, 0, 1);
   const m = new THREE.Mesh(rifleGeo(), mat); m.castShadow = true; m.name = 'rifleMesh';
   holder.add(m);
+  addHoldPoints(holder, HOLD.ak); // 15.9: точки хвата правой и левой
   return holder;
 }

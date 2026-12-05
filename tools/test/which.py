@@ -36,7 +36,7 @@ MAP = [
     (['game/src/game/world/rwbridges.js', 'game/src/world/bridges.js'], ['node tools/test/bridges.mjs']),
     (['game/src/game/vehicles/*.js', 'game/src/vehicles/*.js', 'game/src/audio/cars.js'],
      ['node tools/test/drive.mjs', f'python3 -I tools/test/cars.py {N} /tmp/cars high', f'python3 -I tools/test/carfunc.py {N} high']),
-    (['game/src/game/chars/*.js', 'game/src/chars/*.js'], [f'python3 -I tools/test/people.py {N} /tmp/people high', f'python3 -I tools/test/pose98.py {N} /tmp/p98 high']),
+    (['game/src/game/chars/*.js', 'game/src/chars/*.js'], [f'python3 -I tools/test/people.py {N} /tmp/people high', f'python3 -I tools/test/pose98.py {N} /tmp/p98 high', f'python3 -I tools/test/grip.py {N} /tmp/grip']),
     (['game/src/render/camera.js', 'game/src/game/render/frame.js'], ['node tools/test/cam.mjs', f'python3 -I tools/test/sbx.py {N} /tmp/sbx high']),
     (['game/src/game/garage/*.js', 'game/src/play/garage.js', 'game/src/render/garage.js'], ['node tools/test/garage.mjs', f'python3 -I tools/test/garage.py {N} /tmp/gar high']),
     (['game/src/game/ui/*.js', 'game/src/ui/*.js', 'game/src/ui/*.css', 'game/index.html'], [f'python3 -I tools/test/screens.py {N} /tmp/screens']),

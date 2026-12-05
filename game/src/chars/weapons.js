@@ -13,6 +13,19 @@ export function weaponGeo(id) {
   return GEO[id];
 }
 
+// 15.9: точки хвата (в осях держателя: z - ствол, y - верх): grip_R - середина пистолетной рукояти (правая кисть),
+// support_L - куда ложится ладонь левой (у пистолета - под низ рукояти, у длинных - под цевьё, у РПГ - передняя рукоять). Ставит кисти gunpose.js
+export const HOLD = {
+  deagle: { grip: [0, -0.08, -0.045], sup: [0, -0.13, -0.05] },
+  shotgun: { grip: [0, -0.075, -0.06], sup: [0, -0.035, 0.27] },
+  rpg: { grip: [0, -0.1, -0.09], sup: [0, -0.125, 0.11] },
+  ak: { grip: [0, -0.085, -0.07], sup: [0, -0.026, 0.235] },
+};
+export function addHoldPoints(holder, h) {
+  const g = new THREE.Object3D(); g.name = 'grip_R'; g.position.fromArray(h.grip); holder.add(g);
+  const s = new THREE.Object3D(); s.name = 'support_L'; s.position.fromArray(h.sup); holder.add(s);
+}
+
 /** держатель оружия в кисти hand_r (матрица GUN_LOCAL из build.py, как у автомата) */
 export function makeHandWeapon(id, mat) {
   const holder = new THREE.Group(); holder.name = 'weapon:' + id;
@@ -23,6 +36,7 @@ export function makeHandWeapon(id, mat) {
   if (id === 'pistol' || id === 'deagle') m.position.set(0, -0.01, 0.0);
   if (id === 'knife') { m.rotation.x = 0; m.position.set(0, -0.01, 0.0); }
   if (id === 'rpg') m.position.set(0, -0.03, -0.05);
+  if (HOLD[id]) addHoldPoints(holder, HOLD[id]);
   return holder;
 }
 
