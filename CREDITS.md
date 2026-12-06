@@ -111,3 +111,16 @@ https://github.com/tilakpatell/tilakverse-assets - Universal Animation Library 1
 | «Коробейники» (народная песня, мелодия - общественное достояние) | свой синтез `tools/assets/music/folk.py` | - | Присядка, Медведь (`dance/korob.mp3`) |
 
 Песни обрезаны до 75 с с затуханием в конце (ffmpeg), mp3 80 кбит/с; грузятся, только когда кто-то танцует.
+
+## Этап 16: новые модели героя (витрина models.html, в игру пока не входят)
+
+| Ассет | Источник | Лицензия | Где |
+|---|---|---|---|
+| Universal Base Characters [Standard]: Superhero_Male (тело, глаза, брови), причёска Hair_Buzzed, борода Hair_Beard (обрезана до бородки) | Quaternius | CC0 | вариант 1 - `game/models16/ubc.glb` (`tools/hero16/build.py`); одежда нарисована своим скриптом |
+| MakeHuman: базовая сетка, цели формы, оснастка game_engine и её веса (MPFB2 data) | MakeHuman Community (github.com/makehumancommunity/mpfb2) | CC0 (ассеты MPFB2) | вариант 2 - `game/models16/mh.glb` (`tools/hero16/mpfb_gegich.py`) |
+| MakeHuman system assets: кожа young_caucasian_male, глаза low-poly, брови eyebrow001, ресницы eyelashes01, кроссовки shoes06 | MakeHuman Community (files.makehumancommunity.org, makehuman_system_assets_cc0) | CC0 | вариант 2 (кожа подкрашена, кроссовки перекрашены в чёрные) |
+| elvs_crude_t-shirt_male (пак shirts01), cortu_cargo_pants (пак pants01, обрезаны в шорты) | авторы elvs, cortu; MakeHuman Community asset packs | CC0 | вариант 2: футболка и шорты (перекрашены) |
+| Причёска «полубокс», бородка с усами, трикотаж (карта нормалей) | свои (процедурно, `tools/hero16/build.py`) | - | вариант 2 |
+| Позы с оружием, тяжёлые позы, проверочные движения | свои (`tools/hero16/poses.py`) | - | витрина, `game/models16/poses.json` |
+
+Сравнение со старой моделью в витрине - тот же `people/v5u/gegich.glb` (MetaHuman, см. выше).

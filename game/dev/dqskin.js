@@ -75,6 +75,7 @@ export const DQ = { value: 1 };
 /** доля кватернионов у вершины (атрибут dqw): 1 - рука, ноги, предплечье; 0 - где кожа делится между корпусом и рукой (плечо,
  *  подмышка): там у кватернионов известный «раздув» при больших углах (рукав торчит крыльями), обычный скиннинг с помощником
  *  плеча держит форму лучше. Переход плавный. */
+export const DQ_SHOULDER = 0.45;   // доля кватернионов на плече (корпус + рука): 0 - раздув уходит, но плечо тоньше; 0,45 - середина
 const ARM = /^(upperarm|lowerarm|hand|thumb|index|middle|ring|pinky)/;
 export function dqWeights(geo, bones) {
   if (geo.attributes.dqw) return;
@@ -82,7 +83,7 @@ export function dqWeights(geo, bones) {
   const arm = bones.map((b) => ARM.test(b.name));
   for (let v = 0; v < n; v++) {
     let a = 0, t = 0; for (let k = 0; k < 4; k++) { const w = W[v * 4 + k]; if (arm[J.getComponent(v, k)]) a += w; else t += w; }
-    const mix = Math.min(a, t) * 2; out[v] = 1 - Math.min(1, mix / 0.35) ** 2 * (3 - 2 * Math.min(1, mix / 0.35));
+    const mix = Math.min(a, t) * 2, sm = Math.min(1, mix / 0.35) ** 2 * (3 - 2 * Math.min(1, mix / 0.35)); out[v] = 1 - sm * (1 - DQ_SHOULDER);
   }
   geo.setAttribute('dqw', new THREE.BufferAttribute(out, 1));
 }

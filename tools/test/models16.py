@@ -83,7 +83,10 @@ with sync_playwright() as p:
     elif MODE == 'nums':
         res = {}
         for m in MODELS:
-            res[m] = {'poses': {}, 'jitter': {}}
+            ev("(o) => __M.set(o)", {'m': m, 'anim': 'idle', 't': 0.2, 'view': 'front', 'close': ''})
+            r0 = ev("() => { const r = __M.render(); const M = __M.models[%r]; return {calls: r.calls, tris: r.triangles, model_tris: M.tris, mats: M.mats, bones: M.skel.bones.length}; }" % m)
+            print(m, 'кадр:', r0, flush=True)
+            res[m] = {'poses': {}, 'jitter': {}, 'frame': r0}
             for it in POSES + [a for a, _ in ANIMS]:
                 ts = [0.4] if it in POSES else [i / 10 for i in range(0, 12)]
                 worst = None
