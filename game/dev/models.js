@@ -165,7 +165,7 @@ function layout() {
   const L = shown();
   for (const k in MODELS) MODELS[k].root.visible = L.includes(k);
   L.forEach((k, i) => { MODELS[k].root.position.set((i - (L.length - 1) / 2) * 1.9, 0, 0); });
-  $('label').textContent = L.map((k) => LABEL[k]).join('   |   ');
+  $('label').textContent = L.length > 1 ? 'Слева направо: вариант 1 (UBC), вариант 2 (MakeHuman), старая модель' : LABEL[L[0]];
 }
 function clipOf(M, name) { return M.clips[name] || null; }
 function gunFor(name) { return /^ak/.test(name) ? 'ak' : /^pistol/.test(name) ? 'deagle' : null; }
@@ -208,7 +208,7 @@ function step(dt) {
 // ---------- камера: ракурсы и «вблизи» ----------
 const VIEWS = { front: ['Спереди', [0, 1.05, 4.6]], back: ['Сзади', [0, 1.05, -4.6]], left: ['Слева', [4.6, 1.05, 0]], right: ['Справа', [-4.6, 1.05, 0]], 34: ['3/4', [3.0, 1.5, 3.4]], top: ['Сверху', [0.01, 5.0, 0.4]] };
 function view(n) {
-  ST.close = null; const v = VIEWS[n][1], w = ST.m === 'all' ? 2.4 : 1;
+  ST.close = null; const v = VIEWS[n][1], w = ST.m === 'all' ? 2.0 : 1;
   cam.position.set(v[0] * w, v[1], v[2] * w); ctl.target.set(0, 0.95, 0); cam.fov = 30; cam.updateProjectionMatrix(); ctl.update();
 }
 // вблизи: [кость, смещение камеры в осях героя (x влево, y вверх, z вперёд)]
