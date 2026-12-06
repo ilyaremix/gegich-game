@@ -214,8 +214,8 @@ function view(n) {
 // вблизи: [кость, смещение камеры в осях героя (x влево, y вверх, z вперёд)]
 const CLOSE = { shoulder_r: ['upperarm_r', [-0.62, 0.16, 0.5]], shoulder_l: ['upperarm_l', [0.62, 0.16, 0.5]], elbow_r: ['lowerarm_r', [-0.6, 0.12, 0.45]],
   elbow_l: ['lowerarm_l', [0.6, 0.12, 0.45]], wrist_r: ['hand_r', [-0.5, 0.15, 0.42]], wrist_l: ['hand_l', [0.5, 0.15, 0.42]],
-  shoulder_rb: ['upperarm_r', [-0.55, 0.25, -0.55]], shoulder_lb: ['upperarm_l', [0.55, 0.25, -0.55]], torso: ['spine_03', [0.0, 0.15, 1.6]], hip: ['pelvis', [0.3, 0.05, 0.85]], hip_r: ['pelvis', [-0.85, 0.05, 0.1]], hip_rb: ['pelvis', [-0.55, 0.1, -0.65]], hip_lb: ['pelvis', [0.55, 0.1, -0.65]], foot_r: ['foot_r', [-0.45, 0.3, 0.75]], head: ['Head', [0.0, 0.05, 0.75]] };
-const CLOSEL = { shoulder_r: 'Плечо П', shoulder_l: 'Плечо Л', shoulder_rb: 'Плечо П сзади', shoulder_lb: 'Плечо Л сзади', elbow_r: 'Локоть П', elbow_l: 'Локоть Л', wrist_r: 'Запястье П', wrist_l: 'Запястье Л', foot_r: 'Стопа', head: 'Голова', torso: 'Корпус', hip: 'Пояс' };
+  shoulder_rb: ['upperarm_r', [-0.55, 0.25, -0.55]], shoulder_lb: ['upperarm_l', [0.55, 0.25, -0.55]], torso: ['spine_03', [0.0, 0.15, 1.6]], chest: ['spine_03', [0.0, 0.12, 1.0]], hip: ['pelvis', [0.3, 0.05, 0.85]], hip_r: ['pelvis', [-0.85, 0.05, 0.1]], hip_rb: ['pelvis', [-0.55, 0.1, -0.65]], hip_lb: ['pelvis', [0.55, 0.1, -0.65]], foot_r: ['foot_r', [-0.45, 0.3, 0.75]], head: ['Head', [0.0, 0.05, 0.75]] };
+const CLOSEL = { shoulder_r: 'Плечо П', shoulder_l: 'Плечо Л', shoulder_rb: 'Плечо П сзади', shoulder_lb: 'Плечо Л сзади', elbow_r: 'Локоть П', elbow_l: 'Локоть Л', wrist_r: 'Запястье П', wrist_l: 'Запястье Л', foot_r: 'Стопа', head: 'Голова', torso: 'Корпус', chest: 'Плечи спереди', hip: 'Пояс' };
 const _v = new THREE.Vector3();
 function closeCam() {
   if (!ST.close) return; const M = MODELS[shown()[0]]; if (!M) return;

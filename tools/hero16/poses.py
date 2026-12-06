@@ -233,7 +233,7 @@ COMFORT = dict(elbow=(-2, 140), psi=(-65, 80), pron=(-75, 85), wflex=(-50, 60), 
 WEIGHT = dict(elbow=3.0, psi=1.0, pron=1.5, wflex=1.0, wdev=1.5)
 
 
-def arm_solve(rig, s, hand, pole, clav=(0, 0), phi0=None, span=np.pi, step=np.radians(10), clav_free=0.12, extra=None, free=0.0, rot0=None, clav_hi=18):
+def arm_solve(rig, s, hand, pole, clav=(0, 0), phi0=None, span=np.pi, step=np.radians(10), clav_free=0.06, extra=None, free=0.0, rot0=None, clav_hi=8):
     """hand: ('world', палец-центр ладони P, Rh) или ('rel', запястье W, pron, flex, dev). Возвращает (цена, phi, промах м, анатомия)"""
     I = rig.idx; ks = [I[b + '_' + s] for b in ('clavicle', 'upperarm', 'lowerarm', 'hand')]
     base = {k: rig.Rl[k].copy() for k in ks}; sg = 1 if s == 'l' else -1
@@ -267,11 +267,12 @@ def arm_solve(rig, s, hand, pole, clav=(0, 0), phi0=None, span=np.pi, step=np.ra
         for k, (lo, hi) in COMFORT.items():
             x = m[k]; c += WEIGHT[k] * psi_fade(m, k) * ((max(0, lo - x) + max(0, x - hi)) / 10) ** 2
         cu, cf = clav_angles(rig, s)
-        c += 2.0 * (((max(0, -10 - cu) + max(0, cu - clav_hi)) / 10) ** 2 + ((max(0, -22 - cf) + max(0, cf - 30)) / 10) ** 2)
+        # 16.8: ключица почти не гуляет - иначе плечи на разной высоте (автор: «плечи на разной высоте, плечо уезжает»)
+        c += 8.0 * (((max(0, -14 - cu) + max(0, cu - clav_hi)) / 10) ** 2 + ((max(0, -14 - cf) + max(0, cf - 20)) / 10) ** 2)
         pts = [E] + [E + (W - E) * t for t in (0.33, 0.66, 1.0)] + [S_ + (E - S_) * 0.8]
         c += 400 * torso_pen(rig, pts) + 2000 * miss ** 2
-        c += 0.05 * (phi / np.pi) ** 2 + 2 * ((ce - clav[0]) ** 2 + (cp - clav[1]) ** 2)
-        if phi0 is not None: c += 10 * (phi - phi0) ** 2   # 16.7: в движении локоть не перескакивает (у руки вверх локоть «крутился» 60°/кадр)
+        c += 0.05 * (phi / np.pi) ** 2 + 25 * ((ce - clav[0]) ** 2 + (cp - clav[1]) ** 2)
+        if phi0 is not None: c += 60 * (phi - phi0) ** 2   # 16.7: в движении локоть не перескакивает (у руки вверх локоть «крутился» 60°/кадр)
         if free: c += 0.4 * sum((x / free) ** 2 for x in rv)
         if extra: c += extra(rig, s, m)
         return c, m, miss
@@ -297,6 +298,19 @@ def arm_solve(rig, s, hand, pole, clav=(0, 0), phi0=None, span=np.pi, step=np.ra
         if not imp: st /= 2
     c, m, miss = cost(x[0], x[1], x[2], x[3:])
     return c, x[0], miss, m, x[3:]
+
+
+ARMB = ('clavicle', 'upperarm', 'lowerarm', 'hand') + tuple(f'{F}_0{j}' for F in ('thumb', 'index', 'middle', 'ring', 'pinky') for j in (1, 2, 3))
+
+
+def mirror_arm(rig, src='l'):
+    """16.8: другая рука - зеркалом этой (в системе груди): у симметричных поз плечи на одной высоте, руки одинаковые"""
+    dst = 'r' if src == 'l' else 'l'; REST = rig_rest_world(rig); k3 = rig.idx['spine_03']; Mx = np.diag([-1.0, 1, 1])
+    rig.fk(); C = rig.Rw[k3] @ REST[k3].T
+    D = {b: (C.T @ rig.Rw[rig.idx[f'{b}_{src}']]) @ REST[rig.idx[f'{b}_{src}']].T for b in ARMB if f'{b}_{src}' in rig.idx}
+    for b in ARMB:   # по порядку от ключицы к пальцам (родитель раньше)
+        if b not in D or f'{b}_{dst}' not in rig.idx: continue
+        k = rig.idx[f'{b}_{dst}']; rig.setw(f'{b}_{dst}', C @ (Mx @ D[b] @ Mx) @ REST[k])
 
 
 def curl(rig, s, k1, k2, k3, thumb=(0.3, 0.2, 0.2), index=None, spread=0.0):
@@ -337,8 +351,11 @@ def body(rig, lean=7.0, knees=0.0, twist=0.0, head_down=0.0):
                 k = rig.idx[b]; cur_d = rig.Rw[k] @ norm(rig.t0[rig.idx[('calf_' if b.startswith('thigh') else 'foot_') + s]])
                 rig.rotw(b, rot_between(cur_d, c_ - a_))
             rig.setw('foot_' + s, feet[s][1])
+    # 16.8: наклон вперёд - вокруг поперечной оси самой груди (у стойки UAL корпус повёрнут на 13°: наклон вокруг мировой оси x
+    # заваливал корпус вбок - плечи на разной высоте)
+    k3 = rig.idx['spine_03']; lat = (rig.Rw[k3] @ rig_rest_world(rig)[k3].T) @ np.array([1.0, 0, 0]); lat[1] = 0; lat = norm(lat)
     for b, k in (('spine_01', 0.3), ('spine_02', 0.35), ('spine_03', 0.35)):
-        rig.rotw(b, axang([0, 1, 0], -twist * k * D2R) @ axang([1, 0, 0], lean * k * D2R))
+        rig.rotw(b, axang([0, 1, 0], -twist * k * D2R) @ axang(lat, lean * k * D2R))
     # голова прямо: шея гасит наклон, взгляд вперёд
     rig.fk(); Rn = rig.Rw[rig.idx['neck_01']]
     rig.setw('Head', axang([1, 0, 0], head_down * D2R) @ axang([0, 1, 0], -twist * 0.0 * D2R) @ head0)
@@ -381,6 +398,7 @@ def place_gun(rig, gid, M, sup='rifle', extra_r=None, free_r=0.12):
     fl, nl, palm = hand_axes(rig, 'r')
     Rh = Hw[:3, :3]; palm_w = Hw[:3, :3] @ palm + Hw[:3, 3]
     x, y, z = M[:3, 0], M[:3, 1], M[:3, 2]
+    if sup == 'pistol' and extra_r is None: extra_r = lambda r_, s_, m_: 300 * max(0.0, r_.P('lowerarm_r')[1] - (r_.P('hand_r')[1] - 0.04)) ** 2
     miss_r = arm(rig, 'gun' + gid + sup, 'r', ('world', palm_w, Rh), ELB_R, CLAV_R, free=free_r, extra=extra_r)[2]
     # оружие висит на правой кисти (витрина и игра): после доворота кисти - оружие по фактической кисти
     kh = rig.idx['hand_r']; Hn = np.eye(4); Hn[:3, :3] = rig.Rw[kh]; Hn[:3, 3] = rig.Pw[kh]
@@ -392,7 +410,9 @@ def place_gun(rig, gid, M, sup='rifle', extra_r=None, free_r=0.12):
         sp = pt(M, g['sup']) + x * 0.01
         f = norm(z * 0.7 - x * 0.35 - y * 0.6); n = -x - f * np.dot(-x, f); n = norm(n)
     fl_, nl_, _ = hand_axes(rig, 'l'); RhL = aim(fl_, nl_, f, n)
-    wrist = lambda r_, s_, m_: 1.5 * (max(0.0, -m_['wflex'] - 20) / 10) ** 2 + 1.0 * (max(0.0, -m_['wdev'] - 12) / 10) ** 2   # 16.7: запястье опоры - ровнее
+    # 16.7: запястье опоры - ровнее; 16.8: локоть опорной руки ниже запястья (у пистолета левая задиралась локтем к плечу)
+    elb_low = lambda r_, s_: 300 * max(0.0, r_.P('lowerarm_' + s_)[1] - (r_.P('hand_' + s_)[1] - 0.04)) ** 2
+    wrist = lambda r_, s_, m_: 1.5 * (max(0.0, -m_['wflex'] - 20) / 10) ** 2 + 1.0 * (max(0.0, -m_['wdev'] - 12) / 10) ** 2 + (elb_low(r_, s_) if sup == 'pistol' else 0.0)
     miss_l = arm(rig, 'gun' + gid + sup, 'l', ('world', sp, RhL), ELB_L, CLAV_L, free=0.8, extra=wrist)[2]   # левая кисть подстраивается на опоре
     return H, miss_r, miss_l
 
@@ -437,18 +457,21 @@ CUR = None
 def make_all(key, path):
     global CUR, ELB_R, ELB_L, CLAV_R, CLAV_L
     rig = Rig(path); CUR = rig; out = {'clips': {}, 'gun': {}, 'pts': {}, 'report': {}}; SOL.clear()
-    def base(r, ph=0.0, lean=0.0, knees=0.0, twist=0.0):
-        r.Rl = r.R0.copy(); r.tl = r.t0.copy(); idle_frame(r, 0.0)
+    def base(r, ph=0.0, lean=0.0, knees=0.0, twist=0.0, sym=False):
+        # 16.8: sym - ровная симметричная стойка (поза покоя: корпус прямо, стопы рядом) для симметричных поз; иначе - кадр стойки UAL
+        r.Rl = r.R0.copy(); r.tl = r.t0.copy()
+        if not sym: idle_frame(r, 0.0)
         body(r, lean=lean, knees=knees, twist=twist)
         if ph: r.rotw('spine_03', axang([1, 0, 0], -0.008 * ph)); r.rotw('clavicle_l', axang([0, 0, 1], 0.006 * ph)); r.rotw('clavicle_r', axang([0, 0, 1], -0.006 * ph))
     # ---- тяжёлые позы рук
     def p_forward(r, ph):   # руки вперёд на высоте плеч, ладони вниз-внутрь
-        base(r, ph)
-        for s_, sg in (('r', -1), ('l', 1)):
+        base(r, ph, sym=True)
+        for s_, sg in (('l', 1),):   # 16.8: левая расчётом, правая - зеркалом (плечи на одной высоте)
             L_ = np.linalg.norm(r.t0[r.idx['lowerarm_' + s_]]) + np.linalg.norm(r.t0[r.idx['hand_' + s_]])
             arm(r, 'fwd', s_, ('dir', norm(np.array([-sg * 0.03, -0.04, 1.0])), L_ * 0.996, 60, 0, 0), np.array([0, -1.0, -0.2]), (0.04, 0.15)); curl(r, s_, 0.25, 0.3, 0.25)
+        mirror_arm(r, 'l')
     def p_cross(r, ph):     # руки скрещены на груди: правое предплечье поверх левого, кулаки у чужого локтя
-        base(r, ph); ch = r.P('spine_03')
+        base(r, ph, sym=True); ch = r.P('spine_03')
         for k_ in [k_ for k_ in SOL if k_[0] == 'cross']: del SOL[k_]   # каждый кадр - одинаково с нуля (без дрейфа между кадрами)
         def apart(o):   # 16.7: предплечье и кулак не входят в другое предплечье (оси дальше 8,5 см, костяшки - дальше 5 см)
             def f(r_, s_, m_):
@@ -461,18 +484,20 @@ def make_all(key, path):
         for it in range(2):
             for s_, sg, dz, dy, o in (('l', 1, 0.19, -0.06, 'r'), ('r', -1, 0.24, 0.0, 'l')):
                 W = ch + np.array([-sg * (0.08 if s_ == 'l' else 0.07), -0.03 + dy, dz])
-                arm(r, 'cross', s_, ('rel', W, 75, 10, 0), np.array([sg * 0.5, -1.0, 0.1]), (0.0, 0.2), extra=apart(o) if it else None)
+                arm(r, 'cross', s_, ('rel', W, 75, 10, 0), np.array([sg * 0.5, -1.0, 0.1]), (0.0, 0.2), clav_free=0.0, extra=apart(o) if it else None)
         for s_ in 'lr': curl(r, s_, 0.5, 0.5, 0.35)
     def p_up(r, ph):        # руки вверх, ладони друг к другу
-        base(r, ph)
-        for s_, sg in (('r', -1), ('l', 1)):
+        base(r, ph, sym=True)
+        for s_, sg in (('l', 1),):   # 16.8: левая расчётом, правая - зеркалом
             L_ = np.linalg.norm(r.t0[r.idx['lowerarm_' + s_]]) + np.linalg.norm(r.t0[r.idx['hand_' + s_]])
             arm(r, 'up', s_, ('dir', norm(np.array([sg * 0.04, 1.0, 0.04])), L_ * 0.99, 0, 0, 0), np.array([sg * 1.0, 0, -0.3]), (0.38, 0.0), clav_hi=40); curl(r, s_, 0.2, 0.25, 0.2)
+        mirror_arm(r, 'l')
     def p_back(r, ph):      # кисти сцеплены за спиной на пояснице
-        base(r, ph); pel = r.P('pelvis')
-        for s_, sg in (('r', -1), ('l', 1)):
+        base(r, ph, sym=True); pel = r.P('pelvis')
+        for s_, sg in (('l', 1),):
             W = pel + np.array([sg * 0.06, 0.06, -0.2])
             arm(r, 'back', s_, ('rel', W, 20, 0, 0), np.array([sg * 0.8, -0.3, -0.6]), (0.06, -0.12)); curl(r, s_, 0.6, 0.6, 0.4)
+        mirror_arm(r, 'l')
     for name, fn in (('p_forward', p_forward), ('p_cross', p_cross), ('p_up', p_up), ('p_back', p_back)):
         out['clips'][name] = pack(breathe(rig, fn), 2)
     # ---- оружие
@@ -486,7 +511,7 @@ def make_all(key, path):
           'pistol_ready': dict(cant=0.0, twist=0.0, hy=1.16, fwd=0.40, pitch=40.0, hx=0.0),
           'pistol_aim': dict(cant=0.0, twist=0.0, hy=0.0, fwd=0.5, pitch=0.0, hx=0.0)}
     RANGE = {'ak_ready': dict(yaw=(-15, 0), cant=(-5, 5), twist=(0, 35), sx=(0.03, 0.06), fwd=(0.04, 0.08), pitch=(30, 40)),
-             'ak_aim': dict(cant=(-5, 5), twist=(15, 45), sx=(0.03, 0.06), fwd=(0.04, 0.08), roll=(0, 15), nod=(0, 12), shrug=(0, 0.2), yaw=(-2, 2), pitch=(-1.5, 1.5)),
+             'ak_aim': dict(cant=(-5, 5), twist=(25, 45), sx=(0.03, 0.06), fwd=(0.04, 0.08), roll=(0, 15), nod=(0, 12), shrug=(0, 0.2), yaw=(-2, 2), pitch=(-1.5, 1.5)),
              'pistol_ready': dict(cant=(-5, 5), twist=(-10, 20), hy=(1.12, 1.20), fwd=(0.30, 0.40), pitch=(35, 45), hx=(-0.04, 0.04)),
              'pistol_aim': dict(cant=(-5, 5), twist=(-10, 25), fwd=(0.40, 0.62), hx=(-0.05, 0.05))}
     def ak_pose(r, ph, aim=False):
@@ -499,9 +524,9 @@ def make_all(key, path):
         k3 = r.idx['spine_03']; Rc = r.Rw[k3] @ rig_rest_world(r)[k3].T
         if aim:
             r.rotw('Head', axang([0, 0, 1], -q['roll'] * D2R) @ axang([1, 0, 0], q['nod'] * D2R))
-            ELB_R = np.array([-0.7, -1, -0.2]); ELB_L = np.array([0.5, -1, 0.1]); CLAV_R = (q['shrug'], 0.05); CLAV_L = (0.0, 0.25)
+            ELB_R = np.array([-0.7, -1, -0.2]); ELB_L = np.array([0.5, -1, 0.1]); CLAV_R = (q['shrug'], 0.05); CLAV_L = (0.0, 0.12)
         else:
-            ELB_R = np.array([-0.2, -1, -0.4]); ELB_L = np.array([0.6, -1, 0.0]); CLAV_R = (-0.03, 0.05); CLAV_L = (0.0, 0.2)
+            ELB_R = np.array([-0.2, -1, -0.4]); ELB_L = np.array([0.6, -1, 0.0]); CLAV_R = (-0.03, 0.05); CLAV_L = (0.0, 0.1)
         # ключица правой (плечевой карман поднимается/выходит вперёд вместе с ней) - ставится до расчёта кармана
         r.rotw('clavicle_r', axang([0, 1, 0], CLAV_R[1]) @ axang([0, 0, 1], -CLAV_R[0]))
         pocket = r.P('upperarm_r') + Rc @ np.array([q['sx'], -0.02, q['fwd']])
@@ -582,7 +607,7 @@ def make_all(key, path):
     # ---- проверочные движения: подъём рук на 180° (вперёд, потом в сторону) и пронация-супинация предплечья
     frames = []; fps = 20; T = 8.0
     for i in range(int(T * fps) + 1):
-        t = i / fps; base(rig)
+        t = i / fps; base(rig, sym=True)
         for s, sg in (('r', -1), ('l', 1)):
             ph = t / T * 2; k = (1 - np.cos(np.pi * (ph % 1) * 2)) / 2; el = k * np.pi * 0.97
             S_ = rig.P('upperarm_' + s); a_ = np.linalg.norm(rig.t0[rig.idx['lowerarm_' + s]]) + np.linalg.norm(rig.t0[rig.idx['hand_' + s]])
@@ -599,7 +624,7 @@ def make_all(key, path):
     out['clips']['arm180'] = pack(frames, fps)
     frames = []; T = 6.0
     for i in range(int(T * fps) + 1):
-        t = i / fps; base(rig); pr = 78 * np.sin(2 * np.pi * t / T)
+        t = i / fps; base(rig, sym=True); pr = 78 * np.sin(2 * np.pi * t / T)
         for s, sg in (('r', -1), ('l', 1)):
             S_ = rig.P('upperarm_' + s); W = S_ + np.array([-sg * 0.06, -0.27, 0.28])
             arm(rig, 'twist90', s, ('rel', W, pr, 0, 0), np.array([-sg * 0.3, -1.0, -0.4]), (0.0, 0.05), clav_free=0.0)

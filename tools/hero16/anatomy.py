@@ -27,8 +27,9 @@ POSES = json.loads((ROOT / 'game/models16/poses.json').read_text())[KEY]['clips'
 UAL2 = PZ.build.GLTF(Path(os.environ.get('CHARS_SRC', '/tmp/chars_src')) / 'ual' / 'UAL2.glb').animations()
 UALC = {'idle': ('Idle_Loop', PZ.ANIM), 'walk': ('Walk_Loop', PZ.ANIM), 'jog': ('Jog_Fwd_Loop', PZ.ANIM), 'aim': ('Pistol_Idle_Loop', PZ.ANIM),
         'jab': ('Punch_Jab', PZ.ANIM), 'cross': ('Punch_Cross', PZ.ANIM), 'hook': ('Melee_Hook', UAL2), 'upper': ('Melee_Uppercut', UAL2),
-        'guard': ('Idle_Loop', PZ.ANIM)}
-LIM = dict(elbow=(-5, 150), plane=18, psi=(-92, 95), wflex=(-65, 75), wdev=(-35, 22), pron=(-90, 95), clav_up=(-20, 40), clav_fwd=(-25, 35))
+        'guard': ('PunchKick_Enter', PZ.ANIM), 'sprint': ('Sprint_Loop', PZ.ANIM), 'shoot': ('Pistol_Shoot', PZ.ANIM), 'reload': ('Pistol_Reload', PZ.ANIM)}
+LIM = dict(elbow=(-5, 150), plane=18, psi=(-92, 100), wflex=(-65, 75), wdev=(-35, 22), pron=(-90, 95), clav_up=(-20, 40), clav_fwd=(-25, 35))
+SHOULDER_DY = 0.03   # 16.8: плечевые суставы по высоте (в системе груди) - разница больше 3 см заметна
 REST = PZ.rig_rest_world(rig)
 
 
@@ -99,13 +100,25 @@ def check(name):
     return viol, ext, len(fs)
 
 
+def shoulders(name):
+    """наибольшая разница высоты плечевых суставов (в системе груди, м) по кадрам"""
+    k3 = rig.idx['spine_03']; worst = 0.0
+    for put in frames_of(name):
+        put(); Rt = rig.Rw[k3] @ REST[k3].T; c = rig.P('spine_03')
+        yl = (Rt.T @ (rig.P('upperarm_l') - c))[1]; yr = (Rt.T @ (rig.P('upperarm_r') - c))[1]; worst = max(worst, abs(yl - yr))
+    return worst
+
+
 if __name__ == '__main__':
     names = sys.argv[2].split(',') if len(sys.argv) > 2 else list(POSES) + ['idle', 'walk', 'jog', 'aim', 'jab', 'cross', 'hook', 'upper']
     total = 0
     for nm in names:
-        v, ext, n = check(nm); total += len(v)
+        v, ext, n = check(nm)
         e = '  '.join(f"{k}[{lo:.0f},{hi:.0f}]" for k, (lo, hi) in sorted(ext.items()) if k.split(':')[1] in ('elbow', 'psi', 'wflex', 'wdev', 'pron'))
-        print(f'{nm}: кадров {n}, нарушений {len(v)}   {e}')
+        dy = shoulders(nm)
+        if dy > SHOULDER_DY and nm in POSES and nm not in UALC: v.append((0, '-', f'плечи на разной высоте: {dy * 100:.1f} см'))   # у клипов UAL (удары, стойка боксёра) плечи разные по движению
+        total += len(v)
+        print(f'{nm}: кадров {n}, нарушений {len(v)}, плечи по высоте {dy * 100:.1f} см   {e}')
         seen = set()
         for fi, s, msg in v:
             key = (s, msg.split(' ')[0])
