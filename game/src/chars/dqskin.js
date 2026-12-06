@@ -92,7 +92,7 @@ export function dqWeights(geo, bones) {
 export function dqPatch(mat) {
   const prev = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, r) => {
-    if (prev) prev(sh, r);
+    if (prev) prev.call(mat, sh, r);
     sh.uniforms.uDQ = DQ;
     sh.vertexShader = sh.vertexShader
       .replace('#include <skinning_pars_vertex>', '#include <skinning_pars_vertex>\n#ifdef USE_SKINNING\nuniform float uDQ;\nattribute float dqw;\n' + GLSL_FN + '#endif\n')

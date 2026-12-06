@@ -14,6 +14,14 @@ export const W = { // 15.10: по схеме автора, подобрано п
   rpg: { rdy: [0.19, -0.115, 0.185], rdyDn: 0.02, rdyIn: 0.7, palmN: 0.018, aim: [0.17, 0.02, -0.04], lean: 0.035, clv: 0.21, clvR: 0.53, tw: 0.3, knee: -0.008, head: 0.22 }, // труба поперёк тела, назад длинная - вниз не опустить
   deagle: { rdy: [-0.02, -0.115, 0.445], rdyDn: 0.66, rdyIn: 0.055, palmN: 0.016, aim: [0.05, 0.04, 0.405], lean: 0.12, clv: 0.26, clvR: 0.86, knee: -0.008, head: 0.22, pistol: true , lc: [0, -0.08, -0.045], lr: 0.1, palmUp: 0.3, wstr: 1, curlL: 0.4 }, // 15.10: перед грудью
 };
+// 16.9: новая модель Гегича (tools/hero16): другие длины рук и кистей - свои числа, подобраны перебором по tools/test/grip.py (tools/hero16/gripfit.py);
+// thR / thL - большой палец (GunPose.thumb). Оружие без записи здесь - по W. Поправить хват: стенд поз (pose.html) или gripfit.py
+export const W16 = {
+  ak: { sh: [0.0175, -0.024, 0.02], rdy: [0.18, -0.115, 0.21], rdyDn: 0.5, rdyIn: 0.06, aim: [0.13, 0.075, 0.13], lean: 0.09, clv: 0.34, clvR: 0.43, tw: 0.38, knee: -0.008, head: 0.22, poleR: [0.08, -0.07], lc: [0, 0, 0.235], lr: 0.034, palmUp: 0.3, palmMin: 0.6, wstr: 1, curlL: 0.5, thR: [0.375, -0.9, -0.8625, -0.9], thL: [-0.3, 0.6, 0, -0.3], poleL: [0.45, 0.05], palmN: 0.03 },
+  shotgun: { sh: [0.1, 0, 0.07], rdy: [0.15, -0.225, 0.14], rdyDn: 0.45, rdyIn: 0.06, aim: [0.13, 0.085, 0.12], lean: 0.17, clv: 0.4, clvR: 0.43, tw: 0.5, knee: -0.008, head: 0.22, poleR: [0.14, -0.11], lc: [0, 0.005, 0.19], lr: 0.028, palmUp: 0.3, palmMin: 0.6, wstr: 1, curlL: 0.5, thR: [-0.825, -0.6, 0.0375, -0.3], thL: [0, 0.6, 0, -0.3], poleL: [0.45, 0.05], palmN: 0.024 },
+  rpg: { rdy: [0.19, -0.115, 0.185], rdyDn: 0.02, rdyIn: 0.7, palmN: 0.018, aim: [0.17, 0.02, -0.04], lean: 0.035, clv: 0.21, clvR: 0.53, tw: 0.3, knee: -0.008, head: 0.22, thR: [-0.825, -0.6, 0.0375, -0.3] },
+  deagle: { rdy: [0.02, -0.095, 0.465], rdyDn: 0.66, rdyIn: 0.055, palmN: 0.016, aim: [0.05, 0.04, 0.405], lean: 0.1, clv: 0.26, clvR: 0.76, knee: -0.008, head: 0.22, pistol: true, lc: [0, -0.08, -0.045], lr: 0.094, palmUp: 0.3, wstr: 1, curlL: 0.4, thR: [0.3, -0.6, -0.6, -1.05], thL: [0.3, -0.3, -0.3, 0], poleL: [0.35, 0.05], poleR: [0.45, -0.3], bones: {"clavicle_r": [0, 0, 6]} },
+};
 // 15.9: разведение локтей в стороны
 const POLE = 0.45;
 const _t2 = new THREE.Vector3(), _kF = [new THREE.Vector3(), new THREE.Vector3()], _kQ = [new THREE.Quaternion(), new THREE.Quaternion()], _kP = new THREE.Vector3(), _tA = new THREE.Vector3(), _tB = new THREE.Vector3(), _tC = new THREE.Vector3(), _tD = new THREE.Vector3(), _tE = new THREE.Vector3(), _tq = new THREE.Quaternion(), _tq2 = new THREE.Quaternion();
@@ -107,6 +115,13 @@ export class GunPose {
         const ax = sW.applyQuaternion(fq.clone().invert()).normalize();
         this.hf[sd].f.push({ b: fb, ax, sign, i, r0: fb.quaternion.clone(), fi: FING.indexOf(fb.name.split('_')[0]) });
       }
+      // 16.9: большой палец - поворот целиком в осях кисти (a, s, n) и сгиб фаланг 02-03 к ладони (у новой модели он иначе торчит в рукоять)
+      const t1 = B['thumb_01_' + sd], t2 = B['thumb_02_' + sd], t3 = B['thumb_03_' + sd];
+      if (t1 && t2 && t3) {
+        const hw = hb.getWorldQuaternion(new THREE.Quaternion()), nW = n.clone().applyQuaternion(hw), td = t3.getWorldPosition(new THREE.Vector3()).sub(t2.getWorldPosition(new THREE.Vector3())).normalize();
+        const fx = new THREE.Vector3().crossVectors(td, nW).normalize(), sign = td.clone().applyAxisAngle(fx, 0.3).dot(nW) > 0 ? 1 : -1;
+        this.hf[sd].th = { b: t1, r0: t1.quaternion.clone(), ph: [t2, t3].map((b) => ({ b, r0: b.quaternion.clone(), ax: fx.clone().applyQuaternion(b.getWorldQuaternion(new THREE.Quaternion()).invert()).normalize(), sign })) };
+      }
     }
   }
   shot() { this.kick = Math.min(1, this.kick + 0.7); }
@@ -119,7 +134,7 @@ export class GunPose {
     let d = hold.userData.gp;
     if (!d) {
       const g = hold.getObjectByName('grip_R'), s = hold.getObjectByName('support_L'); if (!g || !s) return null;
-      const R = this.hf.r, FS = GunPose.FIST, fist = new THREE.Vector3().copy(R.a).multiplyScalar(R.len * FS[0]).addScaledVector(R.n, FS[1]).addScaledVector(R.s, FS[2]); // кулак в осях кисти
+      const R = this.hf.r, FS = (this.h.own16 && GunPose.FIST16) || GunPose.FIST, fist = new THREE.Vector3().copy(R.a).multiplyScalar(R.len * FS[0]).addScaledVector(R.n, FS[1]).addScaledVector(R.s, FS[2]); // кулак в осях кисти
       const gH = g.position.clone().applyMatrix4(hold.matrix), dl = fist.clone().sub(gH);
       hold.matrix.elements[12] += dl.x; hold.matrix.elements[13] += dl.y; hold.matrix.elements[14] += dl.z; hold.matrixWorldNeedsUpdate = true;
       const k = hold.getObjectByName('stock'), m3 = new THREE.Matrix3().setFromMatrix4(hold.matrix);
@@ -132,7 +147,7 @@ export class GunPose {
   update(dt, o) {
     if (!this.ok) return 0;
     if (!this.nat) this.capture();
-    const cfg = W[o.wid], hd = cfg ? this.holder(o.wid) : null, want = hd ? o.on : 0;
+    const cfg = (this.h.own16 && W16[o.wid]) || W[o.wid], hd = cfg ? this.holder(o.wid) : null, want = hd ? o.on : 0; // 16.9: у новой модели - свои числа
     this.w += (want - this.w) * Math.min(1, dt * 10);
     if (this.w < 0.01) return 0;
     const h = this.h, B = this.B, w = this.w, aim = Math.max(0, Math.min(1, o.aim));
@@ -232,6 +247,7 @@ export class GunPose {
     _cr[0] = 0.06 + 0.3 * aim; for (let i = 1; i < 4; i++) _cr[i] = CURL_R[i] * GunPose.CURLK; // 15.9: наготове указательный вдоль ствольной коробки, не на спуске
     this.curl('r', _cr, w);
     if (lw > 0.01) { const cl = c.pistol ? CURL_LP : CURL_L, ck = c.curlL === undefined ? 1 : c.curlL; for (let i = 0; i < 4; i++) _cl[i] = cl[i] * ck; this.curl('l', _cl, lw); }
+    if (c.thR) this.thumb('r', c.thR, w); if (c.thL && lw > 0.01) this.thumb('l', c.thL, lw);
     return w;
   }
   /** 15.12: «живая» поза руки из клипа: оси костей, ось локтевого сгиба (шарнир), кисть относительно предплечья - снимается один раз,
@@ -329,7 +345,7 @@ export class GunPose {
   /** 15.10 (тесты): наклон взгляда головы, рад (+ вверх) */
   headPitch() { const q = this.B.Head.getWorldQuaternion(new THREE.Quaternion()); return Math.asin(Math.max(-1, Math.min(1, this.headF.clone().applyQuaternion(q).y))); }
   /** 15.9: точка ладони на коже в осях кисти */
-  palmPt(sd, pn) { const f = this.hf[sd]; return f.palm.copy(f.a).multiplyScalar(f.len * GunPose.PALMA).addScaledVector(f.n, pn === undefined ? GunPose.PALMN : pn); }
+  palmPt(sd, pn) { const f = this.hf[sd], o16 = this.h.own16 && GunPose.PALM16; return f.palm.copy(f.a).multiplyScalar(f.len * (o16 ? o16[0] : GunPose.PALMA)).addScaledVector(f.n, pn === undefined ? (o16 ? o16[1] : GunPose.PALMN) : pn); }
   /** 15.9 (тесты): ладонь левой до support_L и середина кулака правой до grip_R, м; углы в локтях, градусы */
   check() {
     const d = this.lastD, B = this.B; if (!d) return null;
@@ -341,6 +357,14 @@ export class GunPose {
       elbowR: ang(B.upperarm_r, B.lowerarm_r, B.hand_r), elbowL: ang(B.upperarm_l, B.lowerarm_l, B.hand_l), twistR: this.wristTwist('r') * 57.3, twistL: this.wristTwist('l') * 57.3,
       kneeL: 180 - ang(B.thigh_l, B.calf_l, B.foot_l), kneeR: 180 - ang(B.thigh_r, B.calf_r, B.foot_r), headPitch: this.headPitch() * 57.3 };
   }
+  /** 16.9: большой палец: t = [поворот вокруг a, s, n кисти, сгиб фаланг] (рад), w - вес */
+  thumb(sd, t, w) {
+    const T = this.hf[sd].th; if (!T || !t) return; const f = this.hf[sd];
+    q1.setFromAxisAngle(f.a, t[0]); q2.setFromAxisAngle(f.s, t[1]); q1.multiply(q2); q2.setFromAxisAngle(f.n, t[2]); q1.multiply(q2).multiply(T.r0);
+    T.b.quaternion.slerp(q1, w);
+    for (const p of T.ph) { q1.copy(p.r0).multiply(q2.setFromAxisAngle(p.ax, p.sign * t[3])); p.b.quaternion.slerp(q1, w); }
+    this.B['hand_' + sd].updateMatrixWorld(true);
+  }
   curl(sd, amt, w) {
     for (const f of this.hf[sd].f) {
       const k = amt[f.fi] * (f.i === 1 ? 0.75 : f.i === 2 ? 1 : 0.7);
@@ -351,6 +375,7 @@ export class GunPose {
   }
 }
 GunPose.limits = (p, w) => { if (p !== undefined) PRON = p; if (w !== undefined) WRT = w; return [PRON, WRT]; };
+GunPose.W16 = W16; GunPose.FIST16 = null; GunPose.PALM16 = null; // 16.9: у новой модели (null - как у старой)
 GunPose.W = W; // 15.9: для подбора поз в тестах и стенде поз (pose.html)
 GunPose.FIST = [0.6, 0.065, 0.022]; // 15.9: середина кулака правой в осях кисти: доля длины кисти к пальцам, к ладони, к большому пальцу (м)
 GunPose.LAX = [0.85, 0, 0.35]; // 15.9: куда смотрят пальцы левой (вправо, вперёд по стволу, вверх)

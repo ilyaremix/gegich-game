@@ -76,7 +76,7 @@
 
 Библиотеки без зависимостей от игры (`game/src/`): `core/` (quality, prefs, cloud, assetlog), `render/` (post, ground, hdri, mirror, camera,
 particles, nuke, skyline, neon, ornament, garage), `world/` (spb, landmarks, facadeKit, curbKit, trees, bridges), `vehicles/` (geo, models,
-mats, specs, drive, mil, milmat, milphys), `chars/` (kit, hero, crowd, people, models, skin, arms, fphand, gunpose, guns3d, weapons, rifle),
+mats, specs, drive, mil, milmat, milphys), `chars/` (kit, hero, crowd, people, models, skin, arms, fphand, gunpose, guns3d, weapons, rifle, twist16, dqskin),
 `play/` (orders, style, race, city, wanted, director, police, roadnet, garage, street, stash, babushka, season, rally, arsenal, foes, dances),
 `net/` (interp, room, sign, wire), `audio/` (cars, guns, voices, dance, mil - звук техники), `ui/` (hud, notify, screens, profile, flavor, combat, dancewheel, modelstatus, ui.css).
 

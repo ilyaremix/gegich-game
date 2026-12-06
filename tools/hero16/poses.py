@@ -681,6 +681,27 @@ def despike(q, fps, loop):
 POLE = {}
 
 
+def fix_frames(rig, name, rot, tra):
+    """кадры клипа (rot: 65 x кадры x xyzw - локальные повороты, tra: смещение таза) -> кадры с локтем-петлёй (snapshot)"""
+    frames = []; nf = rot.shape[1]
+    for key in [k for k in SOL if k[0] == ('ual', name)]: del SOL[key]
+    for fi in range(nf):
+        rig.Rl = rig.R0.copy(); rig.tl = rig.t0.copy()
+        for b in range(65): rig.Rl[b] = qmat(rot[b, fi])
+        rig.tl[rig.idx['pelvis']] = rig.t0[rig.idx['pelvis']] + tra[fi]; rig.fk()
+        for s in ('r', 'l'):
+            fl, nl, palm = hand_axes(rig, s); Rh = rig.Rw[rig.idx['hand_' + s]].copy()
+            E0 = rig.P('lowerarm_' + s); S0 = rig.P('upperarm_' + s); Pp = rig.P('hand_' + s) + Rh @ palm
+            near = lambda r_, s_, m_, E0=E0: 100 * float(np.sum((r_.P('lowerarm_' + s_) - E0) ** 2))
+            # сторона локтя: от исходного локтя; у почти прямой руки (удар) - из оси сгиба исходного плеча, без переворота
+            W0 = rig.P('hand_' + s); dd = norm(W0 - S0); pp = (E0 - S0) - dd * np.dot(E0 - S0, dd)
+            hw = rig.Rw[rig.idx['upperarm_' + s]] @ HINGE[s]; pk = -np.cross(hw, dd)
+            pole = pp + 0.04 * norm(pk)   # плавно: у согнутой руки решает исходный локоть, у прямой - ось сгиба
+            arm(rig, ('ual', name), s, ('world', Pp, Rh), pole, (0, 0), clav_free=0.08, free=0.5, extra=near, clav_hi=45)
+        frames.append(snapshot(rig))
+    return frames
+
+
 def ual_fixed(rig):
     files = {'UAL1': ANIM, 'UAL2': build.GLTF(Path(os.environ.get('CHARS_SRC', '/tmp/chars_src')) / 'ual' / 'UAL2.glb').animations()}
     out = {}
@@ -692,22 +713,7 @@ def ual_fixed(rig):
             b = rig.idx[node]
             if path == 'rotation': rot[b] = despike(_sample(t, v, ts, True), fps, loop)
             elif path == 'translation' and node == 'pelvis': tra = _sample(t, v, ts, False) - UAL_REST['pelvis'][0]
-        frames = []
-        for key in [k for k in SOL if k[0] == ('ual', name)]: del SOL[key]
-        for fi in range(nf):
-            rig.Rl = rig.R0.copy(); rig.tl = rig.t0.copy()
-            for b in range(65): rig.Rl[b] = qmat(rot[b, fi])
-            rig.tl[rig.idx['pelvis']] = rig.t0[rig.idx['pelvis']] + tra[fi]; rig.fk()
-            for s in ('r', 'l'):
-                fl, nl, palm = hand_axes(rig, s); Rh = rig.Rw[rig.idx['hand_' + s]].copy()
-                E0 = rig.P('lowerarm_' + s); S0 = rig.P('upperarm_' + s); Pp = rig.P('hand_' + s) + Rh @ palm
-                near = lambda r_, s_, m_, E0=E0: 100 * float(np.sum((r_.P('lowerarm_' + s_) - E0) ** 2))
-                # сторона локтя: от исходного локтя; у почти прямой руки (удар) - из оси сгиба исходного плеча, без переворота
-                W0 = rig.P('hand_' + s); dd = norm(W0 - S0); pp = (E0 - S0) - dd * np.dot(E0 - S0, dd)
-                hw = rig.Rw[rig.idx['upperarm_' + s]] @ HINGE[s]; pk = -np.cross(hw, dd)
-                pole = pp + 0.04 * norm(pk)   # плавно: у согнутой руки решает исходный локоть, у прямой - ось сгиба
-                arm(rig, ('ual', name), s, ('world', Pp, Rh), pole, (0, 0), clav_free=0.08, free=0.5, extra=near, clav_hi=45)
-            frames.append(snapshot(rig))
+        frames = fix_frames(rig, name, rot, tra)
         out[name] = pack(frames, fps, bool(loop))
         print('  клип', name, cname, nf, 'кадров', flush=True)
     return out

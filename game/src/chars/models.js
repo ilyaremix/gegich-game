@@ -24,11 +24,19 @@ export const ROSTER = {
 };
 export const MODELS = { status: {}, loaded: {}, onChange: null, done: false, t0: 0, dir: PEOPLE_VER };
 
+/** 16.9: новая модель Гегича (Quaternius UBC, этап 16: кости-скрутки и помощник плеча, руки по анатомии) - people/v6 (v6u - ПК).
+ *  Прежняя (MetaHuman, v5/v5u) - по настройке «новая модель Гегича» (выкл) или #hero=old. Остальные люди - как были. */
+export const HERO16 = { on: true, dir: 'v6', dirPC: 'v6u' };
+try { const p = JSON.parse(localStorage.getItem('gegich_prefs') || '{}'); if (p.hero16 === false) HERO16.on = false; } catch (e) { /* приватный режим */ }
+if (/hero=old/.test(location.hash)) HERO16.on = false; else if (/hero=new/.test(location.hash)) HERO16.on = true;
+function dirFor(key) { return key === 'gegich' && HERO16.on ? (DIR === PEOPLE_PC ? HERO16.dirPC : HERO16.dir) : DIR; }
+
 /** папка с моделями: рядом с игрой (GitHub Pages / локальный сервер) и на CDN */
-function bases() {
-  const local = new URL((/\/dev\//.test(location.pathname) ? '../' : '') + 'people/' + DIR + '/', document.baseURI).href; // dev/ - витрины без игры
+function bases(key) {
+  const D = dirFor(key);
+  const local = new URL((/\/dev\//.test(location.pathname) ? '../' : '') + 'people/' + D + '/', document.baseURI).href; // dev/ - витрины без игры
   const m = location.hostname.endsWith('github.io') ? location.pathname.match(/^\/[^/]+\/(.*?)[^/]*$/) : null;
-  const cdn = m || /cdn/.test(location.hash) ? 'https://cdn.jsdelivr.net/gh/' + REPO + '@main/' + (m ? m[1] : '') + 'people/' + DIR + '/' : null;
+  const cdn = m || /cdn/.test(location.hash) ? 'https://cdn.jsdelivr.net/gh/' + REPO + '@main/' + (m ? m[1] : '') + 'people/' + D + '/' : null;
   return { local, cdn };
 }
 
@@ -36,7 +44,7 @@ export function set(key, o) { MODELS.status[key] = Object.assign(MODELS.status[k
 
 /** скачать файл: CDN, через 2,5 с (или сразу после его ошибки) - ещё и с GitHub Pages; первый целый ответ выигрывает */
 function fetchModel(key, file) {
-  const B = bases(), errs = [];
+  const B = bases(key), errs = [];
   return new Promise((resolve, reject) => {
     let done = false, left = 0, localStarted = false; const ctrls = [];
     const go = (url, src) => {
@@ -67,6 +75,10 @@ export async function loadModels(keys, ready) {
       const r = await fetchModel(key, file);
       const sp = splitGlb(r.buf), [g, tex] = await Promise.all([loader.parseAsync(sp.glb, ''), Promise.all(sp.images.map(decodeImage))]);
       const d = parseModel(key, g, tex);
+      if (d.hero16) { // 16.9: руки в клипах с локтем-петлёй для новой модели (tools/hero16/clips16.py); нет файла - клипы как у всех
+        try { const c = await fetchModel(key, key + '.clips.bin'); d.clipFix = parseClipFix(c.buf); }
+        catch (e) { assetLog('клипы', key + '.clips.bin', 'этап 16', false, { note: String(e && e.message || e) }); }
+      }
       set(key, { state: 'ok', src: r.src, kb: Math.round(r.buf.byteLength / 1024), ms: Math.round(r.ms), tris: d.tris, name: (g.parser.json.extras || {}).source });
       assetLog('модель', file + ' (' + (ROSTER[key] || {}).label + ')', ((g.parser.json.extras || {}).source || 'Microsoft Rocketbox') + ', ' + ((g.parser.json.extras || {}).license || 'MIT') + '; ' + r.src, true, { ms: r.ms, bytes: r.buf.byteLength, url: r.url });
       MODELS.loaded[key] = d; if (ready) ready(key, d);
@@ -128,7 +140,15 @@ function parseModel(key, g, tex) {
   out.skel = { names, parent: bones.map((b) => (b.parent && b.parent.isBone ? idx[b.parent.name] : -1)), t: bones.map((b) => b.position.toArray()),
     r: bones.map((b) => b.quaternion.toArray()), ibm, idx };
   out.map = tex[0]; out.nmap = tex[1]; // 0 - цвет (sRGB), 1 - «RG нормаль, B шероховатость» (линейная)
+  out.hero16 = !!(g.parser.json.extras || {}).hero16; // 16.9: модель этапа 16 (свои кости-скрутки, двойные кватернионы)
   return out;
+}
+
+/** 16.9: gegich.clips.bin - 'GC16' | версия | длина JSON | JSON {names, clips: {имя: {n, b, o}}} | int16 кватернионы по кадрам */
+function parseClipFix(buf) {
+  const dv = new DataView(buf); if (dv.getUint32(0, true) !== 0x36314347) throw new Error('не GC16');
+  const jl = dv.getUint32(8, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 12, jl)));
+  return { names: head.names, clips: head.clips, q: new Int16Array(buf, 12 + jl) };
 }
 
 /** оружие в кисти hand_r для толпы: та же матрица держателя, что у героя (rifle.js) */

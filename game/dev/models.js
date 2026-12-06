@@ -15,8 +15,8 @@ import { realMat } from '../src/chars/mats.js';
 import { skinDetail } from '../src/chars/skin.js';
 import { weaponGeo } from '../src/chars/weapons.js';
 import { rifleGeo } from '../src/chars/rifle.js';
-import { dqPatch, DQ, skinCPU, attrF, dqWeights } from './dqskin.js';
-import { Twist } from './twist16.js';
+import { dqPatch, DQ, skinCPU, attrF, dqWeights } from '../src/chars/dqskin.js';
+import { Twist } from '../src/chars/twist16.js';
 
 const $ = (id) => document.getElementById(id);
 const P = Object.fromEntries(location.hash.slice(1).split('&').filter(Boolean).map((s) => s.split('=')));

@@ -8,6 +8,8 @@ import { makeHandWeapon } from './weapons.js';
 import { makeBones, makeSkeleton } from './kit.js';
 import { cloneHeroMat } from './mats.js';
 import { GunPose } from './gunpose.js';
+import { Twist } from './twist16.js';
+import { dqPatch, dqWeights } from './dqskin.js';
 
 const LOWER = new Set(['root', 'pelvis', 'thigh_l', 'calf_l', 'foot_l', 'ball_l', 'ball_leaf_l', 'thigh_r', 'calf_r', 'foot_r', 'ball_r', 'ball_leaf_r']);
 // скорость (м/с), при которой клип идёт с обычной скоростью; ходьба переходит в бег и рывок
@@ -83,14 +85,16 @@ function twistGeo(geo, S) {
 export class Hero {
   /** kit - loadKit(), id - наряд (gegich|cop|vasya), mat - материал наряда (у героя будет своя копия) */
   constructor(kit, id, mat) {
-    const geo0 = kit.geo[id], sx = geo0.userData.sex, S = kit.skel[sx], geo = twistGeo(geo0, S);
+    // 16.9: модель этапа 16 (новый Гегич) - свои кости-скрутки плеча и предплечья и помощник плеча (Twist), скиннинг двойными
+    // кватернионами; у остальных - прежние скрутки предплечья копией геометрии (15.12)
+    const geo0 = kit.geo[id], sx = geo0.userData.sex, S = kit.skel[sx], own = this.own16 = S.names.indexOf('upperarm_twist_01_l') >= 0, geo = own ? geo0 : twistGeo(geo0, S);
     this.id = id; this.clips = kit.clips[sx]; this.sub = splitClips(this.clips);
     this.root = new THREE.Group(); this.root.name = 'hero:' + id;
     this.inner = new THREE.Group(); this.inner.rotation.y = Math.PI; this.root.add(this.inner);
     const bones = makeBones(S); this.bones = Object.fromEntries(bones.map((b) => [b.name, b]));
     // 15.12: скрутки предплечий - дети предплечья в той же точке (поворот - только вокруг оси предплечья), обратная матрица - как у предплечья
-    const skel = makeSkeleton(S, bones), tw = this.tw = {};
-    for (const sd of ['l', 'r']) {
+    const skel = makeSkeleton(S, bones), tw = this.tw = own ? null : {};
+    if (!own) for (const sd of ['l', 'r']) {
       const lo = this.bones['lowerarm_' + sd], li = S.names.indexOf('lowerarm_' + sd); tw[sd] = [];
       for (let k = 0; k < TWN; k++) { const b = new THREE.Bone(); b.name = 'lowerarm_tw' + (k + 1) + '_' + sd; if (lo) lo.add(b); tw[sd].push(b); skel.bones.push(b); skel.boneInverses.push(skel.boneInverses[li].clone()); }
       tw[sd].axis = this.bones['hand_' + sd] ? this.bones['hand_' + sd].position.clone().normalize() : new THREE.Vector3(1, 0, 0);
@@ -98,8 +102,10 @@ export class Hero {
     skel.boneMatrices = null; skel.init();
     this.inner.add(bones[0]);
     this.mat = cloneHeroMat(mat);
+    if (own) { dqWeights(geo, bones); dqPatch(this.mat); }
     const mesh = this.mesh = new THREE.SkinnedMesh(geo, this.mat);
     mesh.bind(skel, new THREE.Matrix4());
+    if (own) this.twist = new Twist(mesh); // кости в позе покоя - отсюда отсчёт скруток
     mesh.castShadow = true; mesh.receiveShadow = true;
     mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.6);
     this.inner.add(mesh);
@@ -305,5 +311,7 @@ export class Hero {
       this.bones.Head.rotateX(-0.15 * h);
       this.recoil = Math.max(0, this.recoil - dt * 9); this.hitK = Math.max(0, this.hitK - dt * 4);
     }
+    // ---- 16.9: кости-скрутки и помощник плеча - по итоговой позе (клипы, хват оружия, отдача)
+    if (this.twist && this.twist.ok) { this.root.updateMatrixWorld(true); this.twist.update(); }
   }
 }

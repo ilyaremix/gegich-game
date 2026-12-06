@@ -63,8 +63,24 @@ export function clipsFor(kit, S) {
 /** этап 9.2: добавить в набор настоящую модель (models.js): скелет, клипы, геометрии key (герой), key0/key1 (толпа) */
 export function kitAdd(kit, key, d) {
   kit.skel[key] = d.skel; kit.clips[key] = clipsFor(kit, d.skel);
+  if (d.clipFix) clipFix(kit.clips[key], d.clipFix);
   const put = (id, g) => { if (!g) return; g.userData.sex = key; kit.geo[id] = g; };
   put(key, d.geo.body); put(key + '0', d.geo.lod0); put(key + '1', d.geo.lod1);
+}
+
+/** 16.9: заменить дорожки клипов (руки с локтем-петлёй, без рывков - tools/hero16/clips16.py): кадры те же, что у клипа в kit.bin */
+export function clipFix(clips, F) {
+  for (const name in F.clips) {
+    const clip = clips[name], c = F.clips[name]; if (!clip || clip.userData.n !== c.n) continue;
+    const times = new Float32Array(c.n); for (let i = 0; i < c.n; i++) times[i] = i / clip.userData.fps;
+    c.b.forEach((b, k) => {
+      const tn = F.names[b] + '.quaternion', o = (c.o + k * c.n) * 4, v = new Float32Array(c.n * 4);
+      for (let i = 0; i < c.n * 4; i++) v[i] = F.q[o + i] / 32767;
+      const tr = new THREE.QuaternionKeyframeTrack(tn, times, v), j = clip.tracks.findIndex((t) => t.name === tn);
+      if (j >= 0) clip.tracks[j] = tr; else clip.tracks.push(tr);
+    });
+    clip.userData.fix16 = true;
+  }
 }
 
 /** Кости по скелету набора: [корень, кости[]] - корень добавляется в объект персонажа */
