@@ -48,21 +48,35 @@ def base_skeleton():
 
 
 def hinge_axes(build):
-    """ось сгиба локтя в системе плечевой кости (по всем клипам UAL1: главная ось поворотов lowerarm) - для каждой стороны"""
+    """ось сгиба локтя в системе плечевой кости - для каждой стороны. По всем клипам UAL1: поворот предплечья ОТ ПОКОЯ, из него
+    убрана скрутка вокруг оси предплечья (пронация в клипах UAL лежит на той же кости), главная ось оставшихся поворотов,
+    без составляющей вдоль предплечья. (До 16.7 бралась ось полного поворота - в неё попадала пронация, ось сгиба была
+    наклонена к руке на 25° и локоть гнулся вбок.)"""
     g = build.GLTF(Path(os.environ.get('CHARS_SRC', '/tmp/chars_src')) / 'ual' / 'UAL1.glb')
+    J, _ = g.skin(); names = [g.nodes[i]['name'] for i in J]
     out = {}
     for s in ('l', 'r'):
+        kl = g.nodes[J[names.index('lowerarm_' + s)]]; kh = g.nodes[J[names.index('hand_' + s)]]
+        q0 = np.array(kl.get('rotation', [0, 0, 0, 1]), float); R0 = build.qmat(q0)
+        ax = np.array(kh.get('translation'), float); ax /= np.linalg.norm(ax)      # ось предплечья в его системе
         rv = []
         for ch in g.animations().values():
             for nm, path, t, v in ch:
-                if nm == f'lowerarm_{s}' and path == 'rotation':
-                    v = v / np.linalg.norm(v, axis=1, keepdims=True); v *= np.sign(v[:, 3:4] + 1e-9)
-                    ang = 2 * np.arccos(np.clip(v[:, 3], -1, 1)); ax = v[:, :3] / (np.linalg.norm(v[:, :3], axis=1, keepdims=True) + 1e-9)
-                    rv.append(ax * ang[:, None])
-        rv = np.concatenate(rv); rv = rv[np.linalg.norm(rv, axis=1) > 0.3]
-        _, _, vt = np.linalg.svd(rv, full_matrices=False); a = vt[0]
+                if nm != 'lowerarm_' + s or path != 'rotation': continue
+                for q in v:
+                    q = q / np.linalg.norm(q); Rr = R0.T @ build.qmat(q)
+                    w = np.sqrt(max(0.0, 1 + np.trace(Rr))) / 2
+                    if w < 1e-6: continue
+                    xyz = np.array([Rr[2, 1] - Rr[1, 2], Rr[0, 2] - Rr[2, 0], Rr[1, 0] - Rr[0, 1]]) / (4 * w)
+                    qq = np.r_[xyz, w]; tw = np.r_[ax * np.dot(xyz, ax), w]; tw /= np.linalg.norm(tw)
+                    # качание = q * twist^-1
+                    sx, sy, sz, sw = (lambda a, b: np.r_[a[3] * b[:3] + b[3] * a[:3] + np.cross(a[:3], b[:3]), a[3] * b[3] - np.dot(a[:3], b[:3])])(qq, np.r_[-tw[:3], tw[3]])
+                    ang = 2 * np.arccos(np.clip(abs(sw), -1, 1)); vec = np.array([sx, sy, sz]) * np.sign(sw)
+                    if ang > 0.3: rv.append(vec / (np.linalg.norm(vec) + 1e-12) * ang)
+        rv = np.array(rv); _, _, vt = np.linalg.svd(rv, full_matrices=False); a = vt[0]
         if np.dot(rv.mean(0), a) < 0: a = -a
-        out[s] = a   # в системе родителя lowerarm (upperarm) - так хранятся локальные повороты клипа
+        a = a - ax * np.dot(a, ax); a /= np.linalg.norm(a)
+        out[s] = R0 @ a   # в системе родителя (плеча)
     return out
 
 

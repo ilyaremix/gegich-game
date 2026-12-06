@@ -174,7 +174,7 @@ function playOn(M, name, fade) {
   for (const id in M.guns) M.guns[id].visible = gunFor(name) === id;
   if (name === 'bind' || !clip) { M.mixer.stopAllAction(); M.cur = null; restBind(M); return; }
   const a = M.mixer.clipAction(clip); a.reset(); a.setLoop(clip.userData.loop || clip.userData.own ? THREE.LoopRepeat : THREE.LoopOnce, Infinity); a.clampWhenFinished = true;
-  if (M.cur && M.cur !== a && fade) { a.play(); M.cur.crossFadeTo(a, fade, false); } else { M.mixer.stopAllAction(); a.play(); }
+  if (M.cur && M.cur !== a && fade) { a.play(); M.cur.crossFadeTo(a, fade, false); } else { M.mixer.stopAllAction(); a.play(); if (M.twist.reset) M.twist.reset(); }
   M.cur = a;
 }
 /** поза привязки: кости так, чтобы деформация была нулевой (для новых - своя A/T-поза модели) */
@@ -214,8 +214,8 @@ function view(n) {
 // вблизи: [кость, смещение камеры в осях героя (x влево, y вверх, z вперёд)]
 const CLOSE = { shoulder_r: ['upperarm_r', [-0.62, 0.16, 0.5]], shoulder_l: ['upperarm_l', [0.62, 0.16, 0.5]], elbow_r: ['lowerarm_r', [-0.6, 0.12, 0.45]],
   elbow_l: ['lowerarm_l', [0.6, 0.12, 0.45]], wrist_r: ['hand_r', [-0.5, 0.15, 0.42]], wrist_l: ['hand_l', [0.5, 0.15, 0.42]],
-  shoulder_rb: ['upperarm_r', [-0.55, 0.25, -0.55]], shoulder_lb: ['upperarm_l', [0.55, 0.25, -0.55]], torso: ['spine_03', [0.0, 0.15, 1.6]], foot_r: ['foot_r', [-0.45, 0.3, 0.75]], head: ['Head', [0.0, 0.05, 0.75]] };
-const CLOSEL = { shoulder_r: 'Плечо П', shoulder_l: 'Плечо Л', shoulder_rb: 'Плечо П сзади', shoulder_lb: 'Плечо Л сзади', elbow_r: 'Локоть П', elbow_l: 'Локоть Л', wrist_r: 'Запястье П', wrist_l: 'Запястье Л', foot_r: 'Стопа', head: 'Голова', torso: 'Корпус' };
+  shoulder_rb: ['upperarm_r', [-0.55, 0.25, -0.55]], shoulder_lb: ['upperarm_l', [0.55, 0.25, -0.55]], torso: ['spine_03', [0.0, 0.15, 1.6]], hip: ['pelvis', [0.3, 0.05, 0.85]], hip_r: ['pelvis', [-0.85, 0.05, 0.1]], hip_rb: ['pelvis', [-0.55, 0.1, -0.65]], hip_lb: ['pelvis', [0.55, 0.1, -0.65]], foot_r: ['foot_r', [-0.45, 0.3, 0.75]], head: ['Head', [0.0, 0.05, 0.75]] };
+const CLOSEL = { shoulder_r: 'Плечо П', shoulder_l: 'Плечо Л', shoulder_rb: 'Плечо П сзади', shoulder_lb: 'Плечо Л сзади', elbow_r: 'Локоть П', elbow_l: 'Локоть Л', wrist_r: 'Запястье П', wrist_l: 'Запястье Л', foot_r: 'Стопа', head: 'Голова', torso: 'Корпус', hip: 'Пояс' };
 const _v = new THREE.Vector3();
 function closeCam() {
   if (!ST.close) return; const M = MODELS[shown()[0]]; if (!M) return;
@@ -250,6 +250,11 @@ function prepMetrics(M) {
         }
         if (vs.length < 6) continue;
         const pts = vs.map((v) => new THREE.Vector3(Pb[v * 3], Pb[v * 3 + 1], Pb[v * 3 + 2]));
+        { // 16.7: только полное сечение вокруг руки (иначе это клочок кожи подмышки под рукавом, а не толщина руки)
+          const u = new THREE.Vector3(1, 0, 0); if (Math.abs(u.dot(ax)) > 0.8) u.set(0, 1, 0); u.sub(ax.clone().multiplyScalar(u.dot(ax))).normalize(); const w = ax.clone().cross(u);
+          const an = pts.map((p) => { const d = p.clone().sub(A); return Math.atan2(d.dot(w), d.dot(u)); }).sort((a, b) => a - b);
+          let gap = an[0] + 2 * Math.PI - an[an.length - 1]; for (let i = 1; i < an.length; i++) gap = Math.max(gap, an[i] - an[i - 1]);
+          if (gap > Math.PI / 2) continue; }
         sections.push({ name: (seg === 'upper' ? 'плечо ' : 'предпл. ') + s.toUpperCase() + ' ' + Math.round(f * 100) + '%', ia, ib, vs, ref: shape2d(pts, ax) });
       }
     }

@@ -25,7 +25,7 @@ threading.Thread(target=srv.serve_forever, daemon=True).start()
 URL = f"http://127.0.0.1:{srv.server_address[1]}/models.html"
 MODELS = (sys.argv[3] if len(sys.argv) > 3 and sys.argv[3] else 'ubc,mh,old').split(',')
 POSES = ['p_forward', 'p_cross', 'p_up', 'p_back', 'ak_ready', 'ak_aim', 'pistol_ready', 'pistol_aim']
-ANIMS = [('idle', 0.6), ('walk', 0.4), ('jog', 0.3), ('aim', 0.5), ('jab', 0.35), ('cross', 0.45), ('hook', 0.25), ('upper', 0.5)]
+ANIMS = [('idle', 0.6), ('walk', 0.4), ('jog', 0.3), ('sprint', 0.3), ('aim', 0.5), ('shoot', 0.3), ('reload', 0.5), ('guard', 0.9), ('jab', 0.35), ('cross', 0.45), ('hook', 0.25), ('upper', 0.5)]
 
 
 def page(p, w=520, h=720):
@@ -50,7 +50,7 @@ def sheet(files, out, cols, label=None):
 
 
 SIDES = [('front', 'спереди'), ('right', 'справа'), ('back', 'сзади'), ('left', 'слева')]
-CLOSE = ['shoulder_r', 'shoulder_l', 'shoulder_rb', 'elbow_r', 'elbow_l', 'wrist_r', 'wrist_l', 'head']
+CLOSE = ['shoulder_r', 'shoulder_l', 'shoulder_rb', 'elbow_r', 'elbow_l', 'wrist_r', 'wrist_l', 'head', 'foot_r']
 if os.environ.get('CLOSE'): CLOSE = os.environ['CLOSE'].split(',')
 with sync_playwright() as p:
     b, pg, logs = page(p, *((1100, 600) if MODE == 'video' and len(sys.argv) > 4 and sys.argv[4] == 'all' else (520, 720)))

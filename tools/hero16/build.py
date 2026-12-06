@@ -292,9 +292,85 @@ P_SKIN = (0.97, 0.88, 0.80)
 P_HAIRLINE = [0.055, 0.05, 0.04, 0.032, 0.03, 0.0, -0.035, -0.06, -0.068]
 P_MOUTH = -0.074
 P_GOAT_UBC = 0.027
-P_UBC_WIDE = 1.6   # у UBC (привязка в T-позе, крупная дельта) переход плечо-рука шире
+P_UBC_WIDE = 1.6
+P_UBC_SUBDIV = True   # 16.7: тело UBC делится один раз (Loop) - плечи, локти и кисти без граней
+P_MOUTH_UBC = -0.068   # рот ниже уровня глаз у головы UBC (м)   # у UBC (привязка в T-позе, крупная дельта) переход плечо-рука шире
 P_HAIRTOP = 0.007
 P_HELPER = 0.5
+
+
+def subdivide(P, UV, J, W, I, nb, keep):
+    """16.7: одно деление Loop (каждый треугольник -> 4): у низкополигонального UBC (12,5 тыс. треуг.) края плеч, локтей и кистей были
+    гранёными. Положения - по правилам Loop на сшитой сетке (вершины в одной точке, разрезанные швом UV, - одна), UV и веса -
+    середина ребра; keep - вершины без сглаживания (лицо: веки должны остаться у глаз). Нормали - заново, гладкие."""
+    n = len(P); key = np.round(P / 2e-4).astype(np.int64); _, wid = np.unique(key, axis=0, return_inverse=True); wid = wid.reshape(-1)
+    G = wid.max() + 1; Pg = np.zeros((G, 3)); cnt = np.zeros(G); np.add.at(Pg, wid, P); np.add.at(cnt, wid, 1); Pg /= cnt[:, None]
+    kg = np.zeros(G, bool); kg[wid[keep]] = True
+    # рёбра сшитой сетки: противолежащие вершины
+    opp = {}
+    for a, b, c in wid[I]:
+        for u, v, w in ((a, b, c), (b, c, a), (c, a, b)):
+            opp.setdefault((min(u, v), max(u, v)), []).append(w)
+    nbr = [set() for _ in range(G)]; bnd = [[] for _ in range(G)]
+    for (u, v), ws in opp.items():
+        nbr[u].add(v); nbr[v].add(u)
+        if len(ws) == 1: bnd[u].append(v); bnd[v].append(u)
+    # старые вершины
+    Pn = Pg.copy()
+    for v in range(G):
+        if kg[v]: continue
+        if bnd[v]:
+            if len(bnd[v]) == 2: Pn[v] = 0.75 * Pg[v] + 0.125 * (Pg[bnd[v][0]] + Pg[bnd[v][1]])
+            continue
+        k = len(nbr[v])
+        if k < 3: continue
+        be = (5 / 8 - (3 / 8 + np.cos(2 * np.pi / k) / 4) ** 2) / k
+        Pn[v] = (1 - k * be) * Pg[v] + be * Pg[list(nbr[v])].sum(0)
+    # новые вершины: по ребру в пространстве вершин (шов UV - своя середина), положение - по сшитому ребру
+    Dn = np.zeros((n, nb)); np.add.at(Dn, (np.repeat(np.arange(n), 4), J.reshape(-1).astype(np.int64)), W.reshape(-1))
+    mid = {}; P2 = [Pn[wid]]; UV2 = [UV]; D2 = [Dn]; nxt = n; newP = []; newUV = []; newD = []
+    def m(a, b):
+        nonlocal nxt
+        k_ = (min(a, b), max(a, b))
+        if k_ in mid: return mid[k_]
+        u, v = wid[a], wid[b]; ws = opp[(min(u, v), max(u, v))]
+        if kg[u] and kg[v] or len(ws) != 2: pp = (Pg[u] + Pg[v]) / 2
+        else: pp = 0.375 * (Pg[u] + Pg[v]) + 0.125 * (Pg[ws[0]] + Pg[ws[1]])
+        newP.append(pp); newUV.append((UV[a] + UV[b]) / 2); newD.append((Dn[a] + Dn[b]) / 2); mid[k_] = nxt; nxt += 1; return mid[k_]
+    I2 = []
+    for a, b, c in I:
+        ab, bc, ca = m(a, b), m(b, c), m(c, a)
+        I2 += [(a, ab, ca), (ab, b, bc), (ca, bc, c), (ab, bc, ca)]
+    P2 = np.vstack([P2[0], np.array(newP)]); UV2 = np.vstack([UV, np.array(newUV)]); D2 = np.vstack([Dn, np.array(newD)]); I2 = np.array(I2, np.int64)
+    # гладкие нормали (по сшитым вершинам)
+    key = np.round(P2 / 2e-4).astype(np.int64); _, w2 = np.unique(key, axis=0, return_inverse=True); w2 = w2.reshape(-1)
+    fn = np.cross(P2[I2[:, 1]] - P2[I2[:, 0]], P2[I2[:, 2]] - P2[I2[:, 0]]); Ng = np.zeros((w2.max() + 1, 3))
+    for k in range(3): np.add.at(Ng, w2[I2[:, k]], fn)
+    N2 = Ng[w2]; N2 /= np.linalg.norm(N2, axis=1, keepdims=True) + 1e-12
+    J2, W2 = rig16.top4(D2)
+    return P2, N2, UV2, J2, W2, I2
+
+
+def beard_shell(P, N, UV, I, eye, mouth, aa, T=2048):
+    """бородка (клин на подбородке) и усы - часть сетки лица, поднятая на 2,2 мм, с прядями (процедурно) в правой половине атласа aa"""
+    from scipy.ndimage import gaussian_filter
+    N = N / np.linalg.norm(N, axis=1, keepdims=True); rel = P - np.array([0, eye[1] + 0.01, eye[2] - 0.085])
+    near = (P[:, 1] > eye[1] - 0.16) & (np.linalg.norm(rel * [1, 0.75, 1], axis=1) < 0.15)
+    ax = np.abs(P[:, 0] - eye[0]); y = P[:, 1]; my = eye[1] + mouth; front = (N[:, 2] > 0.15) & near & (rel[:, 2] > 0.04)
+    sd_must = np.minimum.reduce([0.027 - ax, (eye[1] - 0.05) - y, y - (my + 0.0055), 0.0045 - np.abs(y - (my + 0.0105))])
+    sd_goat = np.minimum.reduce([0.017 - ax + 0.2 * np.clip(y - (my - 0.03), -0.02, 0), (my - 0.009) - y, y - (my - 0.055)])
+    sd_link = np.minimum.reduce([0.0035 - np.abs(ax - 0.0225), (my + 0.007) - y, y - (my - 0.02)])
+    sd = np.where(front, np.maximum.reduce([sd_must, sd_goat, sd_link]), -1.0)
+    G = raster_fields(UV, I, sd[:, None].astype(np.float32), T)[..., 0]
+    rng = np.random.default_rng(11)
+    fine = gaussian_filter(rng.standard_normal((T, T)), 0.7); fine = (fine - fine.min()) / (fine.max() - fine.min())
+    clump = gaussian_filter(rng.standard_normal((T, T)), 6); clump = (clump - clump.min()) / (clump.max() - clump.min())
+    g = G + (clump - 0.5) * 0.006; base = np.clip((g + 0.0035) / 0.007, 0, 1)
+    al = np.clip(base * 0.72 * 1.6 - (fine * 0.75 + clump * 0.35) + 0.15, 0, 1)
+    col = np.stack([30 + 22 * fine, 23 + 16 * fine, 19 + 12 * fine], -1) * (0.8 + 0.4 * clump[..., None])
+    f = aa.put(Image.fromarray(np.dstack([np.clip(col, 0, 255), al * 255]).astype(np.uint8)), (2048, 0, 2048, 2048))
+    keep = sd > -0.004; tri = I[keep[I].all(1)]; used = np.unique(tri); rm = -np.ones(len(P), np.int64); rm[used] = np.arange(len(used))
+    return used, rm[tri], P[used] + N[used] * 0.0022, f
 
 
 # ------------------------------------------------------------------ вариант 1: Quaternius UBC
@@ -304,7 +380,17 @@ def ubc():
     def png(n): return Image.open(UBC / n)
     body = B.body; P = body['POSITION'].astype(np.float64); Nn = body['NORMAL'].astype(np.float64); UV = body['TEXCOORD_0'].astype(np.float64)
     J = body['JOINTS_0']; W = body['WEIGHTS_0'].astype(np.float64); I = body['INDICES'].astype(np.int64)
+    if P_UBC_SUBDIV:
+        hd = [B.names.index(n) for n in ('Head', 'neck_02') if n in B.names]
+        face = np.isin(J[np.arange(len(J)), np.argmax(W, 1)], hd) & (P[:, 2] > B.L['Head'][2] - 0.02)   # лицо - как было (веки у глаз)
+        P, Nn, UV, J, W, I = subdivide(P, UV, J, W, I, len(B.names), face)
     D = rig16.arm_weights(S, P, J, W, wide=P_UBC_WIDE, I=I)
+    # 16.7: у UBC бёдра тянут кожу поясницы и боков до 11 см над тазом (вес 0,25-0,5) - в выпаде и беге низ футболки уезжал вниз
+    # на ягодицу. Выше линии шорт вес бедра плавно отдаётся тазу (к 3,5 см над тазом - ноль).
+    pel = B.L['pelvis'][1]; fth = 1 - rig16.smoothstep(pel - 0.012, pel + 0.035, P[:, 1])
+    ip = S.names.index('pelvis')
+    for tn in ('thigh_l', 'thigh_r'):
+        it = S.names.index(tn); mv = D[:, it] * (1 - fth); D[:, it] -= mv; D[:, ip] += mv
     # одежда: поля «расстояние до края» (м, > 0 - внутри) у каждой вершины, край - ровная линия по сетке (растр с интерполяцией)
     L = B.L; y = P[:, 1]; names = S.names
     def grp(*bn): return D[:, [names.index(n) for n in bn]].sum(1)
@@ -321,9 +407,28 @@ def ubc():
     sd_short = np.minimum((L['pelvis'][1] + 0.03) - y, y - (knee + 0.12))
     sd_short = np.where(np.abs(P[:, 0]) > 0.32, -1, sd_short)
     sd_shoe = 0.105 - y + 0.03 * np.clip((P[:, 2] - L['foot_l'][2]) / 0.12, 0, 1)
-    F = np.stack([sd_shirt, sd_short, sd_shoe], 1).astype(np.float32)
+    # 16.7: кроссовки - без пальцев ног (было похоже на носки с пальцами): форма стопы сглаживается по соседям (вершины в одной
+    # точке - как одна), потом объём кроссовка; подошва - светлая полоса снизу
+    shoe = sd_shoe > -0.004
+    key = np.round(P / 2e-4).astype(np.int64); _, wid = np.unique(key, axis=0, return_inverse=True); wid = wid.reshape(-1)
+    G_ = wid.max() + 1; Pg = np.zeros((G_, 3)); cnt = np.zeros(G_); np.add.at(Pg, wid, P); np.add.at(cnt, wid, 1); Pg /= cnt[:, None]
+    nbr = [set() for _ in range(G_)]
+    for a_, b_, c_ in wid[I]: nbr[a_].update((b_, c_)); nbr[b_].update((a_, c_)); nbr[c_].update((a_, b_))
+    mg = np.zeros(G_, bool); mg[wid[shoe]] = True; rows = np.where(mg)[0]
+    wg = np.zeros(G_); np.maximum.at(wg, wid, np.clip(sd_shoe / 0.03, 0, 1))   # 16.7: у края кроссовка сглаживание сходит на нет (край был рваным)
+    for _ in range(12):
+        Pn = Pg.copy()
+        for v_ in rows:
+            nn_ = list(nbr[v_] - {v_})
+            if nn_: Pn[v_] = Pg[v_] + 0.5 * wg[v_] * (Pg[nn_].mean(0) - Pg[v_])
+        Pn[rows, 1] = np.maximum(Pn[rows, 1], np.minimum(Pg[rows, 1], 0.004))   # подошва не уходит в пол
+        Pg = Pn
+    P = np.where(shoe[:, None], Pg[wid], P)
+    sd_sole = np.where(shoe, 0.024 - P[:, 1], -1.0)
+    F = np.stack([sd_shirt, sd_short, sd_shoe, sd_sole], 1).astype(np.float32)
     # отступ ткани по нормали (футболка 4 мм, шорты 5 мм, кроссовки 7 мм), плавно у края
-    off = np.max(np.stack([np.clip(sd_shirt / 0.01, 0, 1) * 0.004, np.clip(sd_short / 0.01, 0, 1) * 0.005, np.clip(sd_shoe / 0.01, 0, 1) * 0.007]), 0)
+    # 16.7: подъём ткани - на 2-3 см от края (было 1 см: у края кроссовка и подола край сетки рвался зубцами)
+    off = np.max(np.stack([np.clip(sd_shirt / 0.02, 0, 1) * 0.004, np.clip(sd_short / 0.02, 0, 1) * 0.005, np.clip(sd_shoe / 0.03, 0, 1) * 0.006]), 0)
     P = P + Nn / (np.linalg.norm(Nn, axis=1, keepdims=True) + 1e-9) * off[:, None]
     T = 2048
     col = tint(png('T_Superhero_Male_Dark.png').resize((T, T)), (1.06, 0.98, 0.93), 0.95)
@@ -333,7 +438,7 @@ def ubc():
     knit = np.asarray(knit_normal(T, 2.6, 0.5, 0.8)).astype(np.float32)
     a = np.asarray(col).astype(np.float32); nn = np.asarray(nrm).astype(np.float32)
     flatn = np.array([128, 128, 255, 255.])
-    fab = [(0, np.array([232, 232, 228.]), 235, knit), (1, np.array([24, 24, 27.]), 215, knit), (2, np.array([30, 30, 33.]), 120, None)]
+    fab = [(0, np.array([232, 232, 228.]), 235, knit), (1, np.array([24, 24, 27.]), 215, knit), (2, np.array([30, 30, 33.]), 120, None), (3, np.array([205, 205, 200.]), 200, None)]
     lum = np.asarray(Image.fromarray(knit.astype(np.uint8)).convert('L')).astype(np.float32) / 255
     for c, rgb, rr, kn in fab:
         al = np.clip(G[..., c] / 0.0025 + 0.5, 0, 1)[..., None]          # мягкий край ~ 2-3 мм
@@ -352,19 +457,19 @@ def ubc():
     ao.put(Image.new('RGBA', (8, 8), FLATN), (2048, 0, 1024, 1024), ('n', FLATN))
     parts.append((e['POSITION'].astype(np.float64), e['NORMAL'].astype(np.float64), fe(e['TEXCOORD_0']), rig16.split_arm_weights(S, e['POSITION'], e['JOINTS_0'], e['WEIGHTS_0'], 0), e['INDICES'].astype(np.int64), False))
     # волосы, борода, брови (Hair_1, альфа)
-    aa = Atlas(2048, 2048, (30, 24, 20, 0))
+    aa = Atlas(4096, 2048, (30, 24, 20, 0))
     hair = tint(png('T_Hair_1_BaseColor.png'), (0.35, 0.3, 0.28), 1.0)
     fh = aa.put(hair, (0, 0, 2048, 2048))
     def hpart(name):
         g = build.GLTF(UBC / 'hair' / (name + '.gltf')); (_, d), = g.mesh_nodes()
         jn = [g.nodes[i]['name'] for i in g.skin()[0]]; bones = np.array([S.idx[n] for n in jn])
         return d['POSITION'].astype(np.float64), d['NORMAL'].astype(np.float64), d['TEXCOORD_0'], bones[d['JOINTS_0']], d['WEIGHTS_0'], d['INDICES'].astype(np.int64)
-    for name in ('Hair_Buzzed', 'Hair_Beard'):
+    for name in ('Hair_Buzzed',):
         Ph, Nh, UVh, Jh, Wh, Ih = hpart(name)
-        if name == 'Hair_Beard':   # борода -> бородка с усами (как у Гегича): только средняя полоса лица
-            c = Ph[Ih].mean(1); Ih = Ih[np.abs(c[:, 0]) < P_GOAT_UBC]
-        Ph = Ph.copy(); Ph[:, 0] -= 0.0   # сетки волос сделаны на голове UBC - она та же
         parts.append((Ph, Nh, fh(UVh), rig16.split_arm_weights(S, Ph, Jh, Wh, 0), Ih, True))
+    # 16.7: бородка с усами - оболочка над кожей лица (как у варианта 2): у обрезанной бороды Quaternius торчали карточки
+    used, tri, Ps, bimg = beard_shell(P, Nn, UV, I, B.eyes['POSITION'].astype(np.float64).mean(0), P_MOUTH_UBC, aa)
+    parts.append((Ps, Nn[used], bimg(UV[used]), D[used], tri, True))
     bw = B.brows
     parts.append((bw['POSITION'].astype(np.float64), bw['NORMAL'].astype(np.float64), fh(bw['TEXCOORD_0']), rig16.split_arm_weights(S, bw['POSITION'], bw['JOINTS_0'], bw['WEIGHTS_0'], 0), bw['INDICES'].astype(np.int64), True))
     finish('ubc', S, parts, ao, aa, dict(source='Quaternius Universal Base Characters (Superhero_Male) - Гегич', license='CC0', height=float(P[:, 1].max()), variant=1))

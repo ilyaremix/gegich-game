@@ -46,6 +46,8 @@ export class Twist {
     }
     this.k = { helper: 0.5, on: true };
   }
+  /** 16.7: поза сменилась скачком (другой клип без перехода) - непрерывность углов начинается заново */
+  reset() { if (this.ok) for (const S of this.sides) S.prev = S.b0.slice(); }
   /** скрутки плеча, предплечья (локоть) и кисти по локальным поворотам */
   angles(S, qu, ql, qh) {
     const tu = twistAngle(qa.copy(this.rest[S.u]).invert().multiply(qu), S.au);
@@ -68,7 +70,10 @@ export class Twist {
       const Ru = Dc.clone().invert().multiply(Du);                                   // плечо относительно ключицы, в позе привязки
       const ab = va.copy(S.au).applyQuaternion(this.bindQ[S.u]);                     // ось плеча в позе привязки (мир)
       a[0] = twistAngle(Ru, ab);
-      for (let k = 0; k < 3; k++) { a[k] = S.prev[k] + wrap(a[k] - S.prev[k]); S.prev[k] = a[k]; }   // без скачка через ±180°
+      // без скачка через ±180°; 16.7: но только рядом с ±180° - после резкой смены позы (другой клип, телепорт) развёрнутый угол
+      // уходил за ±200° от настоящего, мягкий предел плеча давал скрутку не в ту сторону и плечо рвалось (поза «руки за спину»
+      // после «рук вверх» в снимках). Дальше 1,2π от нуля - берётся главное значение.
+      for (let k = 0; k < 3; k++) { let x = S.prev[k] + wrap(a[k] - S.prev[k]); if (Math.abs(x) > 1.2 * Math.PI) x = wrap(x); a[k] = x; S.prev[k] = x; }
       const lim = (x, L) => L * Math.tanh(x / L);
       const du = lim(a[0], 1.65), de = a[1] - S.b0[1], dw = a[2] - S.b0[2];
       // скрутки плеча: дочерние upperarm, гасят (1 - c) скрутки плеча
