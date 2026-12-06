@@ -129,6 +129,20 @@ def hidden(bm, mw):
             inside = all(any(t.ray_cast(p + d * 0.002, d, HIDE)[0] is not None for t in trees)
                          for d in (n, (n + Vector((0, 0, 0.5))).normalized(), (n - Vector((0, 0, 0.5))).normalized()))
         if inside: hid.add(v.index)
+    # у краёв ткани (ворот, рукава, низ футболки и шорт) тело оставляем полосой MARGIN: ткань на сгибах отходит - не будет дыр насквозь
+    from mathutils.kdtree import KDTree
+    edge_pts = []
+    for k in ('elvs_crude_t-shirt_male', 'cortu_cargo_pants'):
+        o = parts[k]; ob = bmesh.new(); ob.from_mesh(o.data)
+        edge_pts += [o.matrix_world @ v.co for v in ob.verts if any(e.is_boundary for e in v.link_edges)]; ob.free()
+    kd = KDTree(len(edge_pts))
+    for i, q in enumerate(edge_pts): kd.insert(q, i)
+    kd.balance()
+    MARGIN = P.get('margin', 0.03)
+    keep_edge = {i for i in hid if kd.find(mw @ bm.verts[i].co)[2] <= MARGIN}
+    hid -= keep_edge
+    for i in keep_edge:   # оставленная у края кожа - на 4 мм внутрь: не проступает сквозь ткань на сгибах
+        v = bm.verts[i]; v.co -= v.normal * P.get('sink', 0.004)
     bad = [f for f in bm.faces if all(v.index in hid for v in f.verts)]
     print('тело: скрыто', len(hid), 'вершин,', len(bad), 'граней удалено')
     bmesh.ops.delete(bm, geom=bad, context='FACES'); bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')

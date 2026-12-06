@@ -117,10 +117,11 @@ def write_glb(path, S, V, groups, mats, images, extras):
     aP = add(V['P'].astype(np.float32), 5126, 'VEC3', 34962, True); aN = add(V['N'].astype(np.float32), 5126, 'VEC3', 34962)
     aUV = add(V['UV'].astype(np.float32), 5126, 'VEC2', 34962)
     aJ = add(V['J'].astype(np.uint16), 5123, 'VEC4', 34962); aW = add(V['W'].astype(np.float32), 5126, 'VEC4', 34962)
+    aPt = add(V['PART'].astype(np.uint8).reshape(-1, 1).repeat(4, 1), 5121, 'VEC4', 34962)   # часть сетки: 0 кожа, 1 ткань, 2 прочее (для замеров)
     prims = []
     for I, m in groups:
         ai = add(np.asarray(I, np.uint32).reshape(-1), 5125, 'SCALAR', 34963)
-        prims.append({'attributes': {'POSITION': aP, 'NORMAL': aN, 'TEXCOORD_0': aUV, 'JOINTS_0': aJ, 'WEIGHTS_0': aW}, 'indices': ai, 'material': m})
+        prims.append({'attributes': {'POSITION': aP, 'NORMAL': aN, 'TEXCOORD_0': aUV, 'JOINTS_0': aJ, 'WEIGHTS_0': aW, '_PART': aPt}, 'indices': ai, 'material': m})
     ibm = np.linalg.inv(S.bind).transpose(0, 2, 1).reshape(-1, 16).astype(np.float32)
     aI = add(ibm, 5126, 'MAT4')
     nodes = [{'name': 'model', 'children': []}]
@@ -152,7 +153,7 @@ def write_glb(path, S, V, groups, mats, images, extras):
 
 
 def finish(key, S, parts, atl_o, atl_a, extras, smooth_mask=None):
-    """parts: [(P, N, UV в атласе, D веса (N, кости), I, прозрачная?)] -> glb"""
+    """parts: [(P, N, UV в атласе, D веса (N, кости), I, прозрачная?[, часть 0 кожа / 1 ткань / 2 прочее])] -> glb"""
     P = np.concatenate([p[0] for p in parts]); N = np.concatenate([p[1] for p in parts]); UV = np.concatenate([p[2] for p in parts])
     D = np.concatenate([p[3] for p in parts])
     base = np.cumsum([0] + [len(p[0]) for p in parts])
@@ -160,6 +161,7 @@ def finish(key, S, parts, atl_o, atl_a, extras, smooth_mask=None):
     if smooth_mask is not None:
         D = rig16.smooth_weights(D, np.concatenate([Io, Ia]), smooth_mask(P, D), it=2, k=0.5)
     J, W = rig16.top4(D)
+    PART = np.concatenate([np.full(len(p[0]), p[6] if len(p) > 6 else (2 if p[5] else 0), np.uint8) for p in parts])
     N = N / (np.linalg.norm(N, axis=1, keepdims=True) + 1e-9)
     imgs = [webp(atl_o.im, 90), webp(atl_o.layers['n'], 92), webp(atl_o.layers['r'], 90), webp(atl_a.im, 92, alpha=True)]
     mats = [{'name': 'opaque', 'pbrMetallicRoughness': {'baseColorTexture': {'index': 0}, 'metallicRoughnessTexture': {'index': 2}, 'metallicFactor': 0, 'roughnessFactor': 1},
@@ -167,7 +169,7 @@ def finish(key, S, parts, atl_o, atl_a, extras, smooth_mask=None):
             {'name': 'alpha', 'alphaMode': 'MASK', 'alphaCutoff': 0.35, 'doubleSided': True,
              'pbrMetallicRoughness': {'baseColorTexture': {'index': 3}, 'metallicFactor': 0, 'roughnessFactor': 0.65}}]
     extras = dict(extras, tris=int(len(Io) + len(Ia)), bones=len(S.names))
-    n = write_glb(OUT / (key + '.glb'), S, dict(P=P, N=N, UV=UV, J=J, W=W), [(Io, 0), (Ia, 1)], mats, imgs, extras)
+    n = write_glb(OUT / (key + '.glb'), S, dict(P=P, N=N, UV=UV, J=J, W=W, PART=PART), [(Io, 0), (Ia, 1)], mats, imgs, extras)
     print(key, 'вершин', len(P), 'треугольников', extras['tris'], 'костей', len(S.names), 'файл', n // 1024, 'КБ')
 
 
@@ -266,8 +268,8 @@ def mh():
             img, box = ATILES[k]; f = aa.put(img, box); alpha = True
         else: continue   # short02, борода MakeHuman - заменены оболочками
         bones = np.array([S.idx.get('Head' if nm == 'head' else nm, S.idx['pelvis']) for nm in jn])
-        Dk = rig16.split_arm_weights(S, d['P'], bones[d['J']], d['W'], helper=P_HELPER)
-        parts.append((d['P'], d['N'], f(d['UV']), Dk, d['I'], alpha))
+        Dk = rig16.arm_weights(S, d['P'], bones[d['J']], d['W'], cloth=k in ('elvs_crude_t-shirt_male',))
+        parts.append((d['P'], d['N'], f(d['UV']), Dk, d['I'], alpha, 0 if k == 'Human' else 1 if k in ('elvs_crude_t-shirt_male', 'cortu_cargo_pants') else 2))
         if k == 'Human': Dbody = Dk
     for used, tri, Ps in (hair_shell, beard_shell):
         parts.append((Ps, Nb[used], fhair(UVb[used]), Dbody[used], tri, True))
@@ -279,6 +281,7 @@ P_SKIN = (0.97, 0.88, 0.80)
 P_HAIRLINE = [0.055, 0.05, 0.04, 0.032, 0.03, 0.0, -0.035, -0.06, -0.068]
 P_MOUTH = -0.074
 P_GOAT_UBC = 0.027
+P_UBC_WIDE = 1.6   # у UBC (привязка в T-позе, крупная дельта) переход плечо-рука шире
 P_HAIRTOP = 0.007
 P_HELPER = 0.5
 
@@ -290,12 +293,14 @@ def ubc():
     def png(n): return Image.open(UBC / n)
     body = B.body; P = body['POSITION'].astype(np.float64); Nn = body['NORMAL'].astype(np.float64); UV = body['TEXCOORD_0'].astype(np.float64)
     J = body['JOINTS_0']; W = body['WEIGHTS_0'].astype(np.float64); I = body['INDICES'].astype(np.int64)
-    D = rig16.split_arm_weights(S, P, J, W, helper=P_HELPER)
+    D = rig16.arm_weights(S, P, J, W, wide=P_UBC_WIDE)
     # одежда: поля «расстояние до края» (м, > 0 - внутри) у каждой вершины, край - ровная линия по сетке (растр с интерполяцией)
     L = B.L; y = P[:, 1]; names = S.names
     def grp(*bn): return D[:, [names.index(n) for n in bn]].sum(1)
-    neck = L['neck_01'][1] - 0.03 - 0.035 * np.clip(P[:, 2] / 0.1, 0, 1)            # вырез спереди глубже
-    sd_shirt = np.minimum(neck - y, y - (L['pelvis'][1] - 0.035))
+    # ворот: круг вокруг шеи (спереди глубже), ниже плеч - всё футболка
+    nk = L['neck_01']; rxz = np.hypot(P[:, 0] - nk[0], (P[:, 2] - nk[2]) * 1.15)
+    sd_collar = np.maximum(rxz - (0.072 + 0.02 * np.clip(P[:, 2] - nk[2], 0, 0.1) / 0.1), (nk[1] - 0.075 - 0.03 * np.clip((P[:, 2] - nk[2]) / 0.1, 0, 1)) - y)
+    sd_shirt = np.minimum.reduce([sd_collar, (nk[1] + 0.03) - y, y - (L['pelvis'][1] - 0.035)])
     for s_ in ('l', 'r'):
         warm = grp('upperarm_' + s_, 'upperarm_twist_01_' + s_, 'upperarm_twist_02_' + s_, 'lowerarm_twist_03_' + s_, 'lowerarm_twist_02_' + s_, 'lowerarm_twist_01_' + s_, 'hand_' + s_,
                    *[n for n in names if n.endswith('_' + s_) and n.split('_')[0] in ('index', 'middle', 'ring', 'pinky', 'thumb')])

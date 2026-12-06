@@ -1,16 +1,16 @@
 // Этап 16: кости-скрутки и помощник плеча (как AnimBP-узлы Twist Corrective у Manny/Quinn в Unreal Engine 5) - витрина models.html.
 // В клипах UAL этих костей нет: каждый кадр ПОСЛЕ микшера их ставим заново (абсолютно, без накопления):
-//   upperarm_twist_01/02 - поворот плеча вокруг своей оси гасится у сустава (доля 0,12 и 0,5 от полного), кожа дельты не «скручивается»;
-//   lowerarm_twist_03/02/01 - поворот кисти вокруг оси предплечья (пронация) раскладывается по длине: у локтя 0,15, середина 0,5,
-//     у запястья 0,85 - вместо «фантика» у запястья кожа закручивается плавно по всему предплечью;
-//   upperarm_helper - половина поворота плеча (без скрутки) - кожа дельты и подмышки идёт за ним, а не за ключицей или плечом.
-// Всё считается в позе привязки сетки (D = мир кости * обратная матрица привязки) - поэтому одинаково работает и у модели,
-// привязанной в своей A-позе (MakeHuman), и у привязанной в T-позе (UBC).
+//   upperarm_twist_01/02 - поворот плеча вокруг своей оси гасится у сустава (остаётся 0,12 и 0,5 от полного) - кожа дельты не «скручивается»;
+//   lowerarm_twist_03/02/01 - скрутка предплечья и кисти вокруг оси предплечья (пронация) раскладывается по длине: у локтя 0,15,
+//     середина 0,5, у запястья 0,85 - вместо «фантика» у запястья кожа закручивается плавно по всему предплечью;
+//   upperarm_helper - половина качания плеча от ключицы (без скрутки) - кожа дельты и подмышки идёт за ним.
+// Скрутка берётся из ЛОКАЛЬНОГО поворота кости относительно позы покоя игры (T-поза UAL): так разложение «качание + скрутка»
+// устойчиво во всех позах (особая точка - рука, повёрнутая на 180° от T-позы, чего у человека не бывает), угол непрерывен (без
+// скачка через ±180°). Ноль скрутки - поза привязки сетки (у MakeHuman - своя A-поза).
 import * as THREE from 'three';
 
-const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), qc = new THREE.Quaternion(), qt = new THREE.Quaternion(), qs = new THREE.Quaternion();
-const m4 = new THREE.Matrix4(), v3 = new THREE.Vector3(), s3 = new THREE.Vector3();
-const ID = new THREE.Quaternion();
+const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), qc = new THREE.Quaternion();
+const m4 = new THREE.Matrix4(), v3 = new THREE.Vector3(), s3 = new THREE.Vector3(), va = new THREE.Vector3();
 
 /** скрутка q вокруг оси a (единичной): угол (рад, -π..π) */
 function twistAngle(q, a) {
@@ -18,52 +18,64 @@ function twistAngle(q, a) {
   if (ang > Math.PI) ang -= 2 * Math.PI; if (ang < -Math.PI) ang += 2 * Math.PI;
   return ang;
 }
+const wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 
 export class Twist {
-  /** mesh - SkinnedMesh модели с костями *_twist_* и upperarm_helper_* (tools/assets/hero16/rig16.py) */
+  /** mesh - SkinnedMesh модели с костями *_twist_* и upperarm_helper_* (tools/hero16/rig16.py) */
   constructor(mesh) {
     const sk = mesh.skeleton; this.sk = sk; this.ok = false;
     const idx = {}; sk.bones.forEach((b, i) => { idx[b.name] = i; });
     if (idx.upperarm_twist_01_l === undefined) return;
-    this.idx = idx; this.ok = true;
-    // привязка: мировой поворот кости в позе привязки (обратная к boneInverse) и суставы
+    this.idx = idx; this.ok = true; const B = sk.bones;
+    this.rest = B.map((b) => b.quaternion.clone());               // поза покоя игры (локально)
     this.bindQ = sk.boneInverses.map((m) => { m4.copy(m).invert(); m4.decompose(v3, qa, s3); return qa.clone(); });
-    this.bindP = sk.boneInverses.map((m) => { m4.copy(m).invert(); return new THREE.Vector3().setFromMatrixPosition(m4); });
     this.sides = ['l', 'r'].map((s) => {
       const I = (n) => idx[n + '_' + s];
-      const au = this.bindP[I('lowerarm')].clone().sub(this.bindP[I('upperarm')]).normalize();
-      const af = this.bindP[I('hand')].clone().sub(this.bindP[I('lowerarm')]).normalize();
-      return { c: I('clavicle'), u: I('upperarm'), lo: I('lowerarm'), h: I('hand'), au, af,
+      const S = { c: I('clavicle'), u: I('upperarm'), lo: I('lowerarm'), h: I('hand'),
+        au: B[I('lowerarm')].position.clone().normalize(), af: B[I('hand')].position.clone().normalize(),
         ut: [[I('upperarm_twist_01'), 0.12], [I('upperarm_twist_02'), 0.5]],
-        ft: [[I('lowerarm_twist_03'), 0.15], [I('lowerarm_twist_02'), 0.5], [I('lowerarm_twist_01'), 0.85]], hp: I('upperarm_helper') };
+        ft: [[I('lowerarm_twist_03'), 0.15], [I('lowerarm_twist_02'), 0.5], [I('lowerarm_twist_01'), 0.85]], hp: I('upperarm_helper'), prev: [0, 0, 0] };
+      S.afh = S.af.clone().applyQuaternion(qa.copy(this.rest[S.h]).invert());   // ось предплечья в системе кисти (покой)
+      return S;
     });
-    this.D = sk.bones.map(() => new THREE.Quaternion()); this.W = sk.bones.map(() => new THREE.Quaternion());
+    // скрутки в позе привязки (ноль деформации): локальные повороты костей в этой позе
+    const loc = (i) => { const p = sk.boneInverses[sk.bones.indexOf(B[i].parent)]; if (!p) return this.bindQ[i].clone(); m4.copy(p).invert(); m4.decompose(v3, qb, s3); return qb.invert().multiply(this.bindQ[i]); };
+    for (const S of this.sides) {
+      S.b0 = this.angles(S, loc(S.u), loc(S.lo), loc(S.h));
+      S.prev = S.b0.slice();
+    }
     this.k = { helper: 0.5, on: true };
   }
-  /** D кости: поворот деформации (мир сейчас * поворот привязки^-1) */
-  def(i) { const b = this.sk.bones[i]; b.matrixWorld.decompose(v3, this.W[i], s3); return this.D[i].copy(this.W[i]).multiply(qa.copy(this.bindQ[i]).invert()); }
-  /** поставить кость i так, чтобы её деформация была Dt */
-  set(i, Dt) {
-    const b = this.sk.bones[i]; const Wt = qb.copy(Dt).multiply(this.bindQ[i]);
-    b.parent.matrixWorld.decompose(v3, qc, s3); b.quaternion.copy(qc.invert().multiply(Wt)); b.updateMatrixWorld(true);
+  /** скрутки плеча, предплечья (локоть) и кисти по локальным поворотам */
+  angles(S, qu, ql, qh) {
+    const tu = twistAngle(qa.copy(this.rest[S.u]).invert().multiply(qu), S.au);
+    const te = twistAngle(qa.copy(this.rest[S.lo]).invert().multiply(ql), S.af);
+    const tw = twistAngle(qa.copy(this.rest[S.h]).invert().multiply(qh), S.afh);
+    return [tu, te, tw];
   }
   /** после микшера и updateMatrixWorld корня */
   update() {
     if (!this.ok) return;
+    const B = this.sk.bones;
     for (const S of this.sides) {
-      if (!this.k.on) { for (const [i] of [...S.ut, ...S.ft, [S.hp]]) { this.sk.bones[i].quaternion.identity(); this.sk.bones[i].updateMatrixWorld(true); } continue; }
-      const Dc = this.def(S.c).clone(), Du = this.def(S.u).clone(), Dl = this.def(S.lo).clone(), Dh = this.def(S.h).clone();
-      // плечо относительно ключицы: качание и скрутка вокруг оси плеча (в позе привязки)
-      const Ru = Dc.clone().invert().multiply(Du); const th = twistAngle(Ru, S.au);
-      const Tu = new THREE.Quaternion().setFromAxisAngle(S.au, th); const Su = Ru.clone().multiply(Tu.clone().invert());
-      for (const [i, c] of S.ut) this.set(i, Dc.clone().multiply(Su).multiply(qt.setFromAxisAngle(S.au, th * c)));
-      // помощник: половина качания плеча
-      this.set(S.hp, Dc.clone().multiply(qs.copy(ID).slerp(Su, this.k.helper)));
-      // предплечье: скрутка локтя (предплечье к плечу) + скрутка кисти (к предплечью) вокруг оси предплечья
-      const Re = Du.clone().invert().multiply(Dl); const te = twistAngle(Re, S.af);
-      const Se = Re.clone().multiply(qt.setFromAxisAngle(S.af, -te));
-      const Rw = Dl.clone().invert().multiply(Dh); const tw = twistAngle(Rw, S.af);
-      for (const [i, c] of S.ft) this.set(i, Du.clone().multiply(Se).multiply(qt.setFromAxisAngle(S.af, (te + tw) * c)));
+      const tw = [S.ut, S.ft].flat();
+      if (!this.k.on) { for (const [i] of tw) B[i].quaternion.identity(); B[S.hp].quaternion.identity(); for (const [i] of tw) B[i].updateMatrixWorld(true); B[S.hp].updateMatrixWorld(true); continue; }
+      const a = this.angles(S, B[S.u].quaternion, B[S.lo].quaternion, B[S.h].quaternion);
+      for (let k = 0; k < 3; k++) { a[k] = S.prev[k] + wrap(a[k] - S.prev[k]); S.prev[k] = a[k]; }   // без скачка через ±180°
+      const du = a[0] - S.b0[0], de = a[1] - S.b0[1], dw = a[2] - S.b0[2];
+      // скрутки плеча: дочерние upperarm, гасят (1 - c) скрутки плеча
+      for (const [i, c] of S.ut) { B[i].quaternion.setFromAxisAngle(S.au, -(1 - c) * du); B[i].updateMatrixWorld(true); }
+      // скрутки предплечья: дочерние lowerarm, от «без скрутки у локтя» до почти всей скрутки кисти у запястья
+      for (const [i, c] of S.ft) { B[i].quaternion.setFromAxisAngle(S.af, c * (de + dw) - de); B[i].updateMatrixWorld(true); }
+      // помощник (дочерний ключицы): половина качания плеча от позы привязки - кратчайший поворот оси плеча, без скрутки
+      const Wc = qa, Wu = qb; B[S.c].matrixWorld.decompose(v3, Wc, s3); B[S.u].matrixWorld.decompose(v3, Wu, s3);
+      const Dc = Wc.clone().multiply(qc.copy(this.bindQ[S.c]).invert()), Du = Wu.clone().multiply(qc.copy(this.bindQ[S.u]).invert());
+      const Ru = Dc.clone().invert().multiply(Du);                                   // плечо относительно ключицы, в позе привязки
+      const ab = va.copy(S.au).applyQuaternion(this.bindQ[S.u]);                     // ось плеча в позе привязки (мир)
+      const sw = new THREE.Quaternion().setFromUnitVectors(ab, ab.clone().applyQuaternion(Ru));
+      const Dh = Dc.clone().multiply(new THREE.Quaternion().slerp(sw, this.k.helper));
+      const Wh = Dh.multiply(this.bindQ[S.hp]); B[S.c].matrixWorld.decompose(v3, qc, s3);
+      B[S.hp].quaternion.copy(qc.invert().multiply(Wh)); B[S.hp].updateMatrixWorld(true);
     }
   }
 }

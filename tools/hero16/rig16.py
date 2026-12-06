@@ -149,14 +149,57 @@ def hat3(t, c):
     return np.stack([w0, 1 - w0 - w2, w2])
 
 
+def smoothstep(a, b, x):
+    t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
+
+
+def reweight_shoulder(S, P, D, cloth=False, wide=1.0):
+    """плечо заново (как правят веса руками): у плечевого сустава вершина делится между рукой и корпусом по положению вдоль оси
+    плеча t (м от сустава, в позе привязки) - рукав и дельта идут за рукой, а не остаются «мешком» на ключице и груди; со стороны
+    подмышки (к корпусу) корпус держит дольше. Доля руки у самого сустава - на помощник плеча (половина качания плеча).
+    Дальше 13-19 см от сустава - прежние веса (плавно)."""
+    i = S.idx; D = D.copy()
+    for s in ('l', 'r'):
+        Sj, Ej = S.P0[i['upperarm_' + s]], S.P0[i['lowerarm_' + s]]; a = (Ej - Sj) / np.linalg.norm(Ej - Sj)
+        c = S.P0[i['spine_03']] - Sj; c -= a * np.dot(c, a); c /= np.linalg.norm(c)        # к корпусу, поперёк плеча
+        d = P - Sj; t = d @ a; rv = d - np.outer(t, a); r = np.linalg.norm(rv, axis=1); cph = (rv @ c) / (r + 1e-9)
+        t0, t1 = (-0.035, 0.045) if cloth else (-0.04 * wide, 0.06 * wide)
+        A = smoothstep(t0, t1, t)
+        A *= 1 - 0.65 * np.clip(cph, 0, 1) * (1 - smoothstep(0.03, 0.13, t))                 # подмышка: корпус держит дольше
+        A *= 1 - smoothstep(0.09, 0.14, r - np.clip(t, 0, None) * 0.15)                      # далеко от оси руки (грудь, лопатка) - корпус
+        h = A * (1 - smoothstep(-0.01, 0.10, t)) * 0.75                                     # у сустава - помощник
+        arm = A - h
+        ka = [i[n + '_' + s] for n in ('upperarm', 'upperarm_twist_01', 'upperarm_twist_02', 'upperarm_helper')]
+        kt = [i['clavicle_' + s], i['spine_03'], i['spine_02']]
+        tor = D[:, kt]; ts = tor.sum(1, keepdims=True); tor = np.where(ts > 1e-6, tor / np.maximum(ts, 1e-9), np.array([0.6, 0.4, 0.0]))
+        new = np.zeros_like(D); new[:, i['upperarm_' + s]] = arm; new[:, i['upperarm_helper_' + s]] = h; new[:, kt] = tor * (1 - A)[:, None]
+        # только вершины, которые и раньше были за плечо, ключицу или корпус рядом с плечом
+        own = D[:, ka + kt].sum(1); f = (1 - smoothstep(0.13, 0.19, np.linalg.norm(d, axis=1))) * (own > 0.5)
+        rest = D.copy(); rest[:, ka + kt] = 0
+        D = D * (1 - f[:, None]) + (new * own[:, None] + rest) * f[:, None]
+    return D
+
+
+def arm_weights(S, P, J, W, cloth=False, wide=1.0):
+    """веса из сетки (J, W) -> плотные по костям S: плечо заново, затем раскладка по скруткам"""
+    nb = len(S.names); N = len(P); D = np.zeros((N, nb))
+    for c in range(J.shape[1]): np.add.at(D, (np.arange(N), J[:, c]), W[:, c])
+    D /= D.sum(1, keepdims=True) + 1e-12
+    D = reweight_shoulder(S, P, D, cloth, wide)
+    return split_arm_weights(S, P, D, None, helper=0)
+
+
 def split_arm_weights(S, P, J, W, helper=0.5):
     """веса (N, k) по именам костей S -> + кости-скрутки. Вершины плеча: upperarm -> twist_01 (у сустава) / twist_02 / upperarm
     (у локтя); предплечья: lowerarm -> twist_03 / twist_02 / twist_01 (к запястью), сама lowerarm без весов.
     Помощник плеча: доля helper от веса плеча у сустава (t < 0.35) и доля helper*0.5 от веса ключицы у плечевого сустава
     переходит на upperarm_helper. Возвращает плотную матрицу весов (N, кости)."""
-    nb = len(S.names); N = len(P); D = np.zeros((N, nb))
-    for c in range(J.shape[1]): np.add.at(D, (np.arange(N), J[:, c]), W[:, c])
-    D /= D.sum(1, keepdims=True) + 1e-12
+    nb = len(S.names); N = len(P)
+    if W is None: D = J.copy()
+    else:
+        D = np.zeros((N, nb))
+        for c in range(J.shape[1]): np.add.at(D, (np.arange(N), J[:, c]), W[:, c])
+        D /= D.sum(1, keepdims=True) + 1e-12
     i = S.idx
     for s in ('l', 'r'):
         u, lo, h = i['upperarm_' + s], i['lowerarm_' + s], i['hand_' + s]

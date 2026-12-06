@@ -78,6 +78,33 @@ function hairPatch(mt) {
   };
   mt.customProgramCacheKey = () => 'hair16';
 }
+/** 16: у исходных клипов UAL есть рывки: у удара на 1 кадр кость поворачивается на 60-95° (Melee_Hook, Punch_Jab), у бега
+ *  первый кадр не совпадает с петлёй (Jog_Fwd_Loop: голень 61° за кадр). Чистка: шаг больше 26° за кадр (30 к/с), или больше 18°
+ *  и втрое больше обычного шага клипа, или резкая смена скорости (> 18°) - кадры вокруг сглаживаются [1 2 1] по соседям (до 6 проходов);
+ *  у петли первый кадр-выброс заменяется последним. Удар остаётся быстрым, но без рывка в один кадр. */
+const CLEAN = {};
+function cleanClips(clips) {
+  for (const k in clips) {
+    const c = clips[k]; if (c.userData.own || c.userData.clean) continue; c.userData.clean = true; let fixed = 0;
+    for (const tr of c.tracks) {
+      if (!(tr instanceof THREE.QuaternionKeyframeTrack) || tr.times.length < 5) continue;
+      const v = tr.values, n = tr.times.length, q = (i) => new THREE.Quaternion().fromArray(v, i * 4), ang = (i, j) => q(i).angleTo(q(j)) * R2D;
+      const steps = []; for (let i = 1; i < n; i++) steps.push(ang(i - 1, i)); const med = steps.slice().sort((a, b) => a - b)[n >> 1] || 1;
+      if (c.userData.loop && steps[0] > 20 && steps[0] > 3 * med && ang(n - 1, 1) < steps[0] * 0.6) { q(n - 1).toArray(v, 0); fixed++; }
+      for (let pass = 0; pass < 6; pass++) {
+        const bad = []; let pa = 0;
+        for (let i = 1; i < n; i++) { const a = ang(i - 1, i), fps = (n - 1) / c.duration, a30 = a * fps / 30; if ((a30 > 26) || (a30 > 18 && a > 3 * med) || (i > 1 && Math.abs(a - pa) * fps / 30 > 18)) bad.push(i); pa = a; }
+        if (!bad.length) break;
+        const old = Float32Array.from(v);
+        const sm = new Set(); for (const i of bad) for (const j of [i - 2, i - 1, i, i + 1]) if (j > 0 && j < n - 1) sm.add(j);
+        for (const j of sm) { const a = new THREE.Quaternion().fromArray(old, (j - 1) * 4), b = new THREE.Quaternion().fromArray(old, j * 4), d = new THREE.Quaternion().fromArray(old, (j + 1) * 4);
+          const m = a.clone().slerp(d, 0.5); b.slerp(m, 0.5).normalize().toArray(v, j * 4); fixed++; }
+      }
+    }
+    CLEAN[k] = (CLEAN[k] || 0) + fixed;
+  }
+  return clips;
+}
 async function loadNew(key) {
   const g = await loader.loadAsync('./models16/' + key + '.glb');
   const meshes = []; g.scene.traverse((o) => { if (o.isSkinnedMesh) meshes.push(o); });
@@ -89,7 +116,7 @@ async function loadNew(key) {
     m.customDepthMaterial = dqPatch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: hair ? mt.map : null, alphaTest: hair ? 0.45 : 0 }));
   }
   const ex = g.parser.json.extras || {};
-  const clips = Object.assign(clipsFor(kit, S), poseClips(key));
+  const clips = Object.assign(cleanClips(clipsFor(kit, S)), poseClips(key));
   return { key, root: g.scene, meshes, body: meshes[0], skel: meshes[0].skeleton, bones: Object.fromEntries(bones.map((b) => [b.name, b])), S, clips, twist: new Twist(meshes[0]), ex,
     tris: meshes.reduce((s, m) => s + m.geometry.index.count / 3, 0), mats: meshes.length, gun: POSES[key] && POSES[key].gun };
 }
@@ -101,7 +128,7 @@ async function loadOld() {
   const root = new THREE.Group(); root.add(bones[0]);
   const mesh = new THREE.SkinnedMesh(kit.geo.gegich, realMat(true, d.map, d.nmap)); mesh.bind(skel, new THREE.Matrix4());
   mesh.frustumCulled = false; mesh.castShadow = true; root.add(mesh);
-  const clips = Object.assign(clipsFor(kit, S), poseClips('old'));
+  const clips = Object.assign(cleanClips(clipsFor(kit, S)), poseClips('old'));
   return { key: 'old', root, meshes: [mesh], body: mesh, skel, bones: Object.fromEntries(bones.map((b) => [b.name, b])), S: Object.assign({}, S), clips, twist: { update() {}, ok: false, k: {} }, ex: {},
     tris: mesh.geometry.index.count / 3, mats: 1, gun: POSES.old && POSES.old.gun };
 }
@@ -200,18 +227,25 @@ function closeCam() {
 const SEGS = { upper: ['upperarm', 'upperarm_twist_01', 'upperarm_twist_02', 'upperarm_helper'], fore: ['lowerarm', 'lowerarm_twist_01', 'lowerarm_twist_02', 'lowerarm_twist_03'] };
 function prepMetrics(M) {
   const g = M.body.geometry, n = g.attributes.position.count, J = g.attributes.skinIndex.array, W = attrF(g.attributes.skinWeight), Pb = attrF(g.attributes.position);
+  const PT = g.attributes._part ? g.attributes._part.array : null, isz = g.attributes._part ? g.attributes._part.itemSize : 1; // 0 кожа, 1 ткань, 2 прочее
   const names = M.skel.bones.map((b) => b.name), bindP = M.skel.boneInverses.map((m) => new THREE.Vector3().setFromMatrixPosition(m.clone().invert()));
   const dom = new Int16Array(n); for (let v = 0; v < n; v++) { let bi = 0, bw = -1; for (let i = 0; i < 4; i++) if (W[v * 4 + i] > bw) { bw = W[v * 4 + i]; bi = J[v * 4 + i]; } dom[v] = bi; }
   const sections = [];
   for (const s of ['l', 'r']) {
-    for (const [seg, a, b, fr] of [['upper', 'upperarm', 'lowerarm', [0.08, 0.2, 0.35, 0.5, 0.65, 0.8]], ['fore', 'lowerarm', 'hand', [0.15, 0.3, 0.45, 0.6, 0.75, 0.88]]]) {
+    // дельта (верх плеча): вершины шапки плеча снаружи от корпуса - среднее расстояние до плечевого сустава (провал плеча = меньше)
+    { const iu = names.indexOf('upperarm_' + s), il = names.indexOf('lowerarm_' + s), ic = names.indexOf('spine_03');
+      const S0 = bindP[iu], ax = bindP[il].clone().sub(S0).normalize(), c = bindP[ic].clone().sub(S0); c.sub(ax.clone().multiplyScalar(c.dot(ax))).normalize();
+      const vs = [];
+      for (let v = 0; v < n; v++) { _v.set(Pb[v * 3], Pb[v * 3 + 1], Pb[v * 3 + 2]).sub(S0); const t = _v.dot(ax); if (t < -0.025 || t > 0.06) continue;
+        const rv = _v.clone().sub(ax.clone().multiplyScalar(t)), r = rv.length(); if (r < 0.03 || r > 0.11) continue; if (rv.dot(c) / r > -0.2) continue; vs.push(v); }
+      if (vs.length > 6) { let m = 0; for (const v of vs) m += _v.set(Pb[v * 3], Pb[v * 3 + 1], Pb[v * 3 + 2]).distanceTo(S0); sections.push({ name: 'дельта ' + s.toUpperCase(), delt: true, ia: iu, vs, ref: m / vs.length }); } }
+    for (const [seg, a, b, fr] of [['upper', 'upperarm', 'lowerarm', [0.2, 0.35, 0.5, 0.65, 0.8]], ['fore', 'lowerarm', 'hand', [0.15, 0.3, 0.45, 0.6, 0.75, 0.88]]]) {
       const grp = new Set(SEGS[seg].map((x) => names.indexOf(x + '_' + s)).filter((i) => i >= 0));
-      if (seg === 'upper') grp.add(names.indexOf('clavicle_' + s));
       const ia = names.indexOf(a + '_' + s), ib = names.indexOf(b + '_' + s), A = bindP[ia], B = bindP[ib], ax = B.clone().sub(A), L = ax.length(); ax.normalize();
       for (const f of fr) {
         const vs = [];
         for (let v = 0; v < n; v++) {
-          if (!grp.has(dom[v])) continue; _v.set(Pb[v * 3], Pb[v * 3 + 1], Pb[v * 3 + 2]).sub(A); const t = _v.dot(ax) / L;
+          if (!grp.has(dom[v]) || (PT && PT[v * isz] !== 0)) continue; _v.set(Pb[v * 3], Pb[v * 3 + 1], Pb[v * 3 + 2]).sub(A); const t = _v.dot(ax) / L;
           if (Math.abs(t - f) > 0.03) continue; const r = _v.clone().sub(ax.clone().multiplyScalar(t * L)).length(); if (r > 0.085) continue; vs.push(v);
         }
         if (vs.length < 6) continue;
@@ -242,6 +276,7 @@ function metrics(key) {
   _inv.copy(M.body.matrixWorld).invert(); const bp = (i) => M.skel.bones[i].getWorldPosition(new THREE.Vector3()).applyMatrix4(_inv);
   const res = [];
   for (const s of M.metric.sections) {
+    if (s.delt) { const S0 = bp(s.ia); let m = 0; for (const v of s.vs) m += _v.set(buf[v * 3], buf[v * 3 + 1], buf[v * 3 + 2]).distanceTo(S0); const k = m / s.vs.length / s.ref; res.push({ name: s.name, w: k, a: k }); continue; }
     const A = bp(s.ia), ax = bp(s.ib).sub(A).normalize();
     const cur = shape2d(s.vs.map((v) => new THREE.Vector3(buf[v * 3], buf[v * 3 + 1], buf[v * 3 + 2])), ax);
     res.push({ name: s.name, w: cur.minw / s.ref.minw, a: Math.sqrt(cur.area / s.ref.area) });
@@ -257,10 +292,11 @@ function metrics(key) {
   if (gid && M.guns[gid]) {
     const g = M.guns[gid]; g.updateMatrixWorld(true); const pose = (POSES[M.key] || {}).pts || {}; const pt = (pose[gid] || {});
     const toW = (p) => new THREE.Vector3().fromArray(p).applyMatrix4(g.matrixWorld);
-    if (pt.muzzle) { const mz = toW(pt.muzzle), st = toW(pt.stock), sp = toW(pt.sup), dir = mz.clone().sub(st).normalize();
+    if (pt.muzzle) { const mz = toW(pt.muzzle), st = toW(pt.stock), sp = toW(pt.sup), dir = new THREE.Vector3(0, 0, 1).transformDirection(g.matrixWorld);
+      const palmL = wp('hand_l').add(wp('middle_01_l')).multiplyScalar(0.5);
       const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(M.root.quaternion);
       out.gun = { muzzle: mz.y - M.root.position.y, stock: st.y - M.root.position.y, pitch: Math.asin(-dir.y) * R2D, yaw: Math.atan2(dir.x * fwd.z - dir.z * fwd.x, dir.x * fwd.x + dir.z * fwd.z) * R2D,
-        supL: sp.distanceTo(wp('hand_l')) }; }
+        supL: sp.distanceTo(palmL), handsY: (wp('hand_l').y + wp('hand_r').y) / 2 - M.root.position.y }; }
   }
   return out;
 }
@@ -339,7 +375,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 window.__M = {
-  ready: true, models: MODELS, metrics, jitter, step: (dt) => { step(dt); return true; },
+  ready: true, models: MODELS, metrics, jitter, clean: CLEAN, step: (dt) => { step(dt); return true; },
   set(o) {
     if (o.m) { ST.m = o.m; layout(); }
     if (o.dq !== undefined) DQ.value = o.dq; if (o.tw !== undefined) for (const k in MODELS) if (MODELS[k].twist.k) MODELS[k].twist.k.on = !!o.tw;

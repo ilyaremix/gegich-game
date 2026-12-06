@@ -55,7 +55,15 @@ if os.environ.get('CLOSE'): CLOSE = os.environ['CLOSE'].split(',')
 with sync_playwright() as p:
     b, pg, logs = page(p)
     ev = pg.evaluate
-    if MODE == 'shots':
+    if MODE == 'diag':   # одна поза: обычный скиннинг / кватернионы, скрутки вкл/выкл - вблизи плеча
+        it = sys.argv[4]; cl = sys.argv[5] if len(sys.argv) > 5 else 'shoulder_r'; fs = []
+        for dq, tw in ((0, 0), (0, 1), (1, 0), (1, 1)):
+            for m in MODELS:
+                ev("(o) => __M.set(o)", {'m': m, 'anim': it, 't': 0.4, 'dq': dq, 'tw': tw, 'close': cl})
+                f = OUT / f'd_{m}_{it}_{dq}{tw}.png'; pg.screenshot(path=str(f), clip={'x': 60, 'y': 160, 'width': 400, 'height': 400}); fs.append(f)
+                met = ev("() => __M.metrics()"); print(m, it, 'dq', dq, 'tw', tw, f"{met['min']*100:.0f}%", met['worst'][0]['name'])
+        sheet(fs, OUT / f'D_{it}_{cl}.png', len(MODELS), f'{it} {cl}: столбцы - модели; строки: LBS без скруток, LBS со скрутками, DQ без, DQ со скрутками')
+    elif MODE == 'shots':
         items = (sys.argv[4].split(',') if len(sys.argv) > 4 else POSES + [a for a, _ in ANIMS])
         for m in MODELS:
             for it in items:
