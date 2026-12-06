@@ -53,7 +53,7 @@ SIDES = [('front', 'спереди'), ('right', 'справа'), ('back', 'сз�
 CLOSE = ['shoulder_r', 'shoulder_l', 'shoulder_rb', 'elbow_r', 'elbow_l', 'wrist_r', 'wrist_l', 'head']
 if os.environ.get('CLOSE'): CLOSE = os.environ['CLOSE'].split(',')
 with sync_playwright() as p:
-    b, pg, logs = page(p)
+    b, pg, logs = page(p, *((1100, 600) if MODE == 'video' and len(sys.argv) > 4 and sys.argv[4] == 'all' else (520, 720)))
     ev = pg.evaluate
     if MODE == 'diag':   # одна поза: обычный скиннинг / кватернионы, скрутки вкл/выкл - вблизи плеча
         it = sys.argv[4]; cl = sys.argv[5] if len(sys.argv) > 5 else 'shoulder_r'; fs = []
