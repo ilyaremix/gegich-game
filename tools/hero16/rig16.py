@@ -167,7 +167,10 @@ def reweight_shoulder(S, P, D, cloth=False, wide=1.0):
         A = smoothstep(t0, t1, t)
         A *= 1 - 0.65 * np.clip(cph, 0, 1) * (1 - smoothstep(0.03, 0.13, t))                 # подмышка: корпус держит дольше
         A *= 1 - smoothstep(0.09, 0.14, r - np.clip(t, 0, None) * 0.15)                      # далеко от оси руки (грудь, лопатка) - корпус
-        h = A * (1 - smoothstep(-0.01, 0.10, t)) * 0.75                                     # у сустава - помощник
+        if cloth:   # рукав ткани целиком за рукой: вершины, которые MakeHuman уже отдал плечу больше чем наполовину
+            wa = D[:, [i[n + '_' + s] for n in ('upperarm', 'lowerarm')]].sum(1)
+            A = np.maximum(A, smoothstep(0.3, 0.6, wa) * smoothstep(t0, t0 + 0.03, t))
+        h = A * (1 - smoothstep(-0.02, 0.06, t)) * (0.6 if cloth else 0.75)                 # у самого сустава - помощник
         arm = A - h
         ka = [i[n + '_' + s] for n in ('upperarm', 'upperarm_twist_01', 'upperarm_twist_02', 'upperarm_helper')]
         kt = [i['clavicle_' + s], i['spine_03'], i['spine_02']]
@@ -175,6 +178,7 @@ def reweight_shoulder(S, P, D, cloth=False, wide=1.0):
         new = np.zeros_like(D); new[:, i['upperarm_' + s]] = arm; new[:, i['upperarm_helper_' + s]] = h; new[:, kt] = tor * (1 - A)[:, None]
         # только вершины, которые и раньше были за плечо, ключицу или корпус рядом с плечом
         own = D[:, ka + kt].sum(1); f = (1 - smoothstep(0.13, 0.19, np.linalg.norm(d, axis=1))) * (own > 0.5)
+        if cloth: f = np.maximum(f, smoothstep(0.3, 0.6, wa) * (t > 0.02))   # рукав - до самого края, без «хвоста» веса корпуса
         rest = D.copy(); rest[:, ka + kt] = 0
         D = D * (1 - f[:, None]) + (new * own[:, None] + rest) * f[:, None]
     return D

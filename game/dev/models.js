@@ -15,7 +15,7 @@ import { realMat } from '../src/chars/mats.js';
 import { skinDetail } from '../src/chars/skin.js';
 import { weaponGeo } from '../src/chars/weapons.js';
 import { rifleGeo } from '../src/chars/rifle.js';
-import { dqPatch, DQ, skinCPU, attrF } from './dqskin.js';
+import { dqPatch, DQ, skinCPU, attrF, dqWeights } from './dqskin.js';
 import { Twist } from './twist16.js';
 
 const $ = (id) => document.getElementById(id);
@@ -110,7 +110,7 @@ async function loadNew(key) {
   const meshes = []; g.scene.traverse((o) => { if (o.isSkinnedMesh) meshes.push(o); });
   const bones = meshes[0].skeleton.bones, S = skelOf(bones);
   for (const m of meshes) {
-    m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true;
+    m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; dqWeights(m.geometry, bones);
     const mt = m.material; dqPatch(mt);
     const hair = mt.alphaTest > 0; if (hair) hairPatch(mt);
     m.customDepthMaterial = dqPatch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: hair ? mt.map : null, alphaTest: hair ? 0.45 : 0 }));
@@ -164,7 +164,7 @@ function shown() { return ST.m === 'all' ? ORDER.filter((k) => MODELS[k]) : [ST.
 function layout() {
   const L = shown();
   for (const k in MODELS) MODELS[k].root.visible = L.includes(k);
-  L.forEach((k, i) => { MODELS[k].root.position.set((i - (L.length - 1) / 2) * 1.15, 0, 0); });
+  L.forEach((k, i) => { MODELS[k].root.position.set((i - (L.length - 1) / 2) * 1.9, 0, 0); });
   $('label').textContent = L.map((k) => LABEL[k]).join('   |   ');
 }
 function clipOf(M, name) { return M.clips[name] || null; }
@@ -208,14 +208,14 @@ function step(dt) {
 // ---------- камера: ракурсы и «вблизи» ----------
 const VIEWS = { front: ['Спереди', [0, 1.05, 4.6]], back: ['Сзади', [0, 1.05, -4.6]], left: ['Слева', [4.6, 1.05, 0]], right: ['Справа', [-4.6, 1.05, 0]], 34: ['3/4', [3.0, 1.5, 3.4]], top: ['Сверху', [0.01, 5.0, 0.4]] };
 function view(n) {
-  ST.close = null; const v = VIEWS[n][1], w = ST.m === 'all' ? 1.9 : 1;
+  ST.close = null; const v = VIEWS[n][1], w = ST.m === 'all' ? 2.4 : 1;
   cam.position.set(v[0] * w, v[1], v[2] * w); ctl.target.set(0, 0.95, 0); cam.fov = 30; cam.updateProjectionMatrix(); ctl.update();
 }
 // вблизи: [кость, смещение камеры в осях героя (x влево, y вверх, z вперёд)]
 const CLOSE = { shoulder_r: ['upperarm_r', [-0.62, 0.16, 0.5]], shoulder_l: ['upperarm_l', [0.62, 0.16, 0.5]], elbow_r: ['lowerarm_r', [-0.6, 0.12, 0.45]],
   elbow_l: ['lowerarm_l', [0.6, 0.12, 0.45]], wrist_r: ['hand_r', [-0.5, 0.15, 0.42]], wrist_l: ['hand_l', [0.5, 0.15, 0.42]],
-  shoulder_rb: ['upperarm_r', [-0.55, 0.25, -0.55]], shoulder_lb: ['upperarm_l', [0.55, 0.25, -0.55]], foot_r: ['foot_r', [-0.45, 0.3, 0.75]], head: ['Head', [0.0, 0.05, 0.75]] };
-const CLOSEL = { shoulder_r: 'Плечо П', shoulder_l: 'Плечо Л', shoulder_rb: 'Плечо П сзади', shoulder_lb: 'Плечо Л сзади', elbow_r: 'Локоть П', elbow_l: 'Локоть Л', wrist_r: 'Запястье П', wrist_l: 'Запястье Л', foot_r: 'Стопа', head: 'Голова' };
+  shoulder_rb: ['upperarm_r', [-0.55, 0.25, -0.55]], shoulder_lb: ['upperarm_l', [0.55, 0.25, -0.55]], torso: ['spine_03', [0.0, 0.15, 1.6]], foot_r: ['foot_r', [-0.45, 0.3, 0.75]], head: ['Head', [0.0, 0.05, 0.75]] };
+const CLOSEL = { shoulder_r: 'Плечо П', shoulder_l: 'Плечо Л', shoulder_rb: 'Плечо П сзади', shoulder_lb: 'Плечо Л сзади', elbow_r: 'Локоть П', elbow_l: 'Локоть Л', wrist_r: 'Запястье П', wrist_l: 'Запястье Л', foot_r: 'Стопа', head: 'Голова', torso: 'Корпус' };
 const _v = new THREE.Vector3();
 function closeCam() {
   if (!ST.close) return; const M = MODELS[shown()[0]]; if (!M) return;

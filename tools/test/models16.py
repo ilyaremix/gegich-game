@@ -67,7 +67,7 @@ with sync_playwright() as p:
         items = (sys.argv[4].split(',') if len(sys.argv) > 4 else POSES + [a for a, _ in ANIMS])
         for m in MODELS:
             for it in items:
-                t = dict(ANIMS).get(it, 0.4)
+                t = float(os.environ['T']) if os.environ.get('T') else dict(ANIMS).get(it, 0.4)
                 ev("(o) => __M.set(o)", {'m': m, 'anim': it, 't': t, 'view': 'front', 'close': ''})
                 fs = []
                 for v, _ in SIDES:

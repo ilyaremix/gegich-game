@@ -48,13 +48,16 @@ const NORMAL = /* glsl */`
   skinMatrix = bindMatrixInverse * skinMatrix * bindMatrix;
   vec3 nLBS = vec4( skinMatrix * vec4( objectNormal, 0.0 ) ).xyz;
   vec3 nDQ = mat3(bindMatrixInverse) * dqRot(dq0, mat3(bindMatrix) * objectNormal);
-  objectNormal = mix(nLBS, nDQ, uDQ);
+  objectNormal = mix(nLBS, nDQ, uDQ * dqw);
   #ifdef USE_TANGENT
-    objectTangent = mix(vec4( skinMatrix * vec4( objectTangent, 0.0 ) ).xyz, mat3(bindMatrixInverse) * dqRot(dq0, mat3(bindMatrix) * objectTangent), uDQ);
+    objectTangent = mix(vec4( skinMatrix * vec4( objectTangent, 0.0 ) ).xyz, mat3(bindMatrixInverse) * dqRot(dq0, mat3(bindMatrix) * objectTangent), uDQ * dqw);
   #endif
 #endif
 `;
 const SKIN = /* glsl */`
+#ifdef USE_SKINNING
+  float kDQ = uDQ * dqw;
+#endif
 #ifdef USE_SKINNING
   vec4 skinVertex = bindMatrix * vec4( transformed, 1.0 );
   vec4 skinned = vec4( 0.0 );
@@ -63,11 +66,26 @@ const SKIN = /* glsl */`
   skinned += boneMatZ * skinVertex * skinWeight.z;
   skinned += boneMatW * skinVertex * skinWeight.w;
   vec3 pDQ = dqRot(dq0, skinVertex.xyz) + 2.0 * (dq0.w * dqE.xyz - dqE.w * dq0.xyz + cross(dq0.xyz, dqE.xyz));
-  transformed = mix(( bindMatrixInverse * skinned ).xyz, ( bindMatrixInverse * vec4(pDQ, 1.0) ).xyz, uDQ);
+  transformed = mix(( bindMatrixInverse * skinned ).xyz, ( bindMatrixInverse * vec4(pDQ, 1.0) ).xyz, kDQ);
 #endif
 `;
 
 export const DQ = { value: 1 };
+
+/** доля кватернионов у вершины (атрибут dqw): 1 - рука, ноги, предплечье; 0 - где кожа делится между корпусом и рукой (плечо,
+ *  подмышка): там у кватернионов известный «раздув» при больших углах (рукав торчит крыльями), обычный скиннинг с помощником
+ *  плеча держит форму лучше. Переход плавный. */
+const ARM = /^(upperarm|lowerarm|hand|thumb|index|middle|ring|pinky)/;
+export function dqWeights(geo, bones) {
+  if (geo.attributes.dqw) return;
+  const J = geo.attributes.skinIndex, W = attrF(geo.attributes.skinWeight), n = J.count, out = new Float32Array(n);
+  const arm = bones.map((b) => ARM.test(b.name));
+  for (let v = 0; v < n; v++) {
+    let a = 0, t = 0; for (let k = 0; k < 4; k++) { const w = W[v * 4 + k]; if (arm[J.getComponent(v, k)]) a += w; else t += w; }
+    const mix = Math.min(a, t) * 2; out[v] = 1 - Math.min(1, mix / 0.35) ** 2 * (3 - 2 * Math.min(1, mix / 0.35));
+  }
+  geo.setAttribute('dqw', new THREE.BufferAttribute(out, 1));
+}
 
 /** подменить скиннинг материала на двойные кватернионы (общая uniform DQ - переключатель для всей витрины) */
 export function dqPatch(mat) {
@@ -76,7 +94,7 @@ export function dqPatch(mat) {
     if (prev) prev(sh, r);
     sh.uniforms.uDQ = DQ;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <skinning_pars_vertex>', '#include <skinning_pars_vertex>\n#ifdef USE_SKINNING\nuniform float uDQ;\n' + GLSL_FN + '#endif\n')
+      .replace('#include <skinning_pars_vertex>', '#include <skinning_pars_vertex>\n#ifdef USE_SKINNING\nuniform float uDQ;\nattribute float dqw;\n' + GLSL_FN + '#endif\n')
       .replace('#include <skinbase_vertex>', BASE).replace('#include <skinnormal_vertex>', NORMAL).replace('#include <skinning_vertex>', SKIN);
   };
   const ck = mat.customProgramCacheKey ? mat.customProgramCacheKey.call(mat) : ''; mat.customProgramCacheKey = () => 'dq16' + ck;
@@ -108,12 +126,16 @@ export function skinCPU(mesh, out, dq) {
     // 0.5 * (t, 0) * r
     D[b * 4] = 0.5 * (tx * w + ty * z - tz * y); D[b * 4 + 1] = 0.5 * (ty * w + tz * x - tx * z); D[b * 4 + 2] = 0.5 * (tz * w + tx * y - ty * x); D[b * 4 + 3] = -0.5 * (tx * x + ty * y + tz * z);
   }
-  const bmx = mesh.bindMatrix.elements, bmi = mesh.bindMatrixInverse.elements, n = P.length / 3;
+  const bmx = mesh.bindMatrix.elements, bmi = mesh.bindMatrixInverse.elements, n = P.length / 3, DW = g.attributes.dqw ? g.attributes.dqw.array : null;
   for (let v = 0; v < n; v++) {
     const px0 = P[v * 3], py0 = P[v * 3 + 1], pz0 = P[v * 3 + 2];
     const px = bmx[0] * px0 + bmx[4] * py0 + bmx[8] * pz0 + bmx[12], py = bmx[1] * px0 + bmx[5] * py0 + bmx[9] * pz0 + bmx[13], pz = bmx[2] * px0 + bmx[6] * py0 + bmx[10] * pz0 + bmx[14];
-    let ox = 0, oy = 0, oz = 0;
-    if (dq) {
+    let ox = 0, oy = 0, oz = 0, lx = 0, ly = 0, lz = 0; const kq = dq ? (DW ? DW[v] : 1) : 0;
+    for (let i = 0; i < 4; i++) {
+      const w = W[v * 4 + i]; if (!w) continue; const o = J[v * 4 + i] * 16;
+      lx += w * (bm[o] * px + bm[o + 4] * py + bm[o + 8] * pz + bm[o + 12]); ly += w * (bm[o + 1] * px + bm[o + 5] * py + bm[o + 9] * pz + bm[o + 13]); lz += w * (bm[o + 2] * px + bm[o + 6] * py + bm[o + 10] * pz + bm[o + 14]);
+    }
+    if (kq > 0) {
       let a0 = 0, a1 = 0, a2 = 0, a3 = 0, e0 = 0, e1 = 0, e2 = 0, e3 = 0; const b0 = J[v * 4] * 4;
       for (let i = 0; i < 4; i++) {
         let w = W[v * 4 + i]; if (!w) continue; const b = J[v * 4 + i] * 4;
@@ -126,12 +148,8 @@ export function skinCPU(mesh, out, dq) {
       ox = px + 2 * (a1 * cz - a2 * cy); oy = py + 2 * (a2 * cx - a0 * cz); oz = pz + 2 * (a0 * cy - a1 * cx);
       // перенос: 2 (w e.xyz - e.w q.xyz + q x e)
       ox += 2 * (a3 * e0 - e3 * a0 + a1 * e2 - a2 * e1); oy += 2 * (a3 * e1 - e3 * a1 + a2 * e0 - a0 * e2); oz += 2 * (a3 * e2 - e3 * a2 + a0 * e1 - a1 * e0);
-    } else {
-      for (let i = 0; i < 4; i++) {
-        const w = W[v * 4 + i]; if (!w) continue; const o = J[v * 4 + i] * 16;
-        ox += w * (bm[o] * px + bm[o + 4] * py + bm[o + 8] * pz + bm[o + 12]); oy += w * (bm[o + 1] * px + bm[o + 5] * py + bm[o + 9] * pz + bm[o + 13]); oz += w * (bm[o + 2] * px + bm[o + 6] * py + bm[o + 10] * pz + bm[o + 14]);
-      }
-    }
+      ox = lx + (ox - lx) * kq; oy = ly + (oy - ly) * kq; oz = lz + (oz - lz) * kq;
+    } else { ox = lx; oy = ly; oz = lz; }
     out[v * 3] = bmi[0] * ox + bmi[4] * oy + bmi[8] * oz + bmi[12]; out[v * 3 + 1] = bmi[1] * ox + bmi[5] * oy + bmi[9] * oz + bmi[13]; out[v * 3 + 2] = bmi[2] * ox + bmi[6] * oy + bmi[10] * oz + bmi[14];
   }
   return out;

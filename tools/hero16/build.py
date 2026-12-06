@@ -255,6 +255,10 @@ def mh():
              'low-poly': (raw['low-poly']['img'], (3072, 1024, 1024, 1024), 0.12)}
     ATILES = {'eyebrow001': (tint(raw['eyebrow001']['img'], (0.7, 0.6, 0.55), 1.0), (2048, 0, 1024, 1024)), 'eyelashes01': (raw['eyelashes01']['img'], (3072, 0, 1024, 1024))}
     fhair = aa.put(hair_img, (0, 0, 2048, 2048))
+    # пояс шорт под футболкой: верх шорт (выше низа футболки - 2 см) на 8 мм внутрь - не выглядывает из-под края футболки
+    sh = raw['elvs_crude_t-shirt_male']['P']; hem = np.percentile(sh[np.abs(sh[:, 0]) < 0.15, 1], 1.5)
+    pa = raw['cortu_cargo_pants']; up = np.clip((pa['P'][:, 1] - (hem - 0.03)) / 0.03, 0, 1)
+    pa['P'] = pa['P'] - pa['N'] / np.linalg.norm(pa['N'], axis=1, keepdims=True) * (0.008 * up)[:, None]
     KNIT = {'elvs_crude_t-shirt_male': (knit_normal(1024, 2.6, 0.55, 0.9), 1.0), 'cortu_cargo_pants': (knit_normal(1024, 2.2, 0.35, 0.6, 5), 0.6)}
     parts = []; Dbody = None
     for k, d in raw.items():
