@@ -178,18 +178,26 @@ def reweight_shoulder(S, P, D, cloth=False, wide=1.0):
         new = np.zeros_like(D); new[:, i['upperarm_' + s]] = arm; new[:, i['upperarm_helper_' + s]] = h; new[:, kt] = tor * (1 - A)[:, None]
         # только вершины, которые и раньше были за плечо, ключицу или корпус рядом с плечом
         own = D[:, ka + kt].sum(1); f = (1 - smoothstep(0.13, 0.19, np.linalg.norm(d, axis=1))) * (own > 0.5)
-        if cloth: f = np.maximum(f, smoothstep(0.3, 0.6, wa) * (t > 0.02))   # рукав - до самого края, без «хвоста» веса корпуса
+        if cloth: f = np.maximum(f, smoothstep(0.3, 0.6, wa) * smoothstep(-0.01, 0.05, t))   # рукав - до самого края, без «хвоста» веса корпуса
         rest = D.copy(); rest[:, ka + kt] = 0
         D = D * (1 - f[:, None]) + (new * own[:, None] + rest) * f[:, None]
     return D
 
 
-def arm_weights(S, P, J, W, cloth=False, wide=1.0):
-    """веса из сетки (J, W) -> плотные по костям S: плечо заново, затем раскладка по скруткам"""
+def arm_weights(S, P, J, W, cloth=False, wide=1.0, I=None):
+    """веса из сетки (J, W) -> плотные по костям S: плечо заново, сглаживание по соседям у плеч (без ступенек и складок),
+    затем раскладка по скруткам"""
     nb = len(S.names); N = len(P); D = np.zeros((N, nb))
     for c in range(J.shape[1]): np.add.at(D, (np.arange(N), J[:, c]), W[:, c])
     D /= D.sum(1, keepdims=True) + 1e-12
     D = reweight_shoulder(S, P, D, cloth, wide)
+    # вершины в одной точке (швы UV, сшитые края деталей ткани) - один вес на всех, иначе шов расходится щелью
+    key = np.round(np.asarray(P) / 2e-4).astype(np.int64); _, wid = np.unique(key, axis=0, return_inverse=True); wid = wid.reshape(-1)
+    G = wid.max() + 1; Dg = np.zeros((G, D.shape[1])); cnt = np.zeros(G); np.add.at(Dg, wid, D); np.add.at(cnt, wid, 1); D = Dg[wid] / cnt[wid, None]
+    if I is not None:
+        near = np.zeros(N, bool)
+        for s in ('l', 'r'): near |= np.linalg.norm(P - S.P0[S.idx['upperarm_' + s]], axis=1) < 0.2
+        D = smooth_weights(D, I, near, it=4, k=0.5, P=P)
     return split_arm_weights(S, P, D, None, helper=0)
 
 
@@ -224,17 +232,27 @@ def split_arm_weights(S, P, J, W, helper=0.5):
     return D
 
 
-def smooth_weights(D, I, mask, it=2, k=0.5):
-    """сгладить веса по соседям сетки (I - треугольники) для вершин mask: снимает «ступеньки» весов на плече"""
-    N = len(D); nb = [set() for _ in range(N)]
-    for a, b, c in I: nb[a].update((b, c)); nb[b].update((a, c)); nb[c].update((a, b))
-    rows = np.where(mask)[0]
+def smooth_weights(D, I, mask, it=2, k=0.5, P=None):
+    """сгладить веса по соседям сетки (I - треугольники) для вершин mask: снимает «ступеньки» весов на плече.
+    Вершины в одной точке (швы UV - копии вершины) сглаживаются как одна - иначе сетка рвётся по шву."""
+    N = len(D)
+    if P is not None:
+        key = np.round(P / 1e-5).astype(np.int64); _, wid = np.unique(key, axis=0, return_inverse=True); wid = wid.reshape(-1)
+    else: wid = np.arange(N)
+    G = wid.max() + 1; Dg = np.zeros((G, D.shape[1])); cnt = np.zeros(G); np.add.at(Dg, wid, D); np.add.at(cnt, wid, 1); Dg /= cnt[:, None]
+    mg = np.zeros(G, bool); mg[wid[mask]] = True
+    nb = [set() for _ in range(G)]
+    for a, b, c in wid[I]:
+        nb[a].update((b, c)); nb[b].update((a, c)); nb[c].update((a, b))
+    rows = np.where(mg)[0]
     for _ in range(it):
-        E = D.copy()
+        E = Dg.copy()
         for v in rows:
-            if nb[v]: E[v] = (1 - k) * D[v] + k * D[list(nb[v])].mean(0)
-        D = E
-    return D
+            n_ = list(nb[v] - {v})
+            if n_: E[v] = (1 - k) * Dg[v] + k * Dg[n_].mean(0)
+        Dg = E
+    out = D.copy(); out[mask] = Dg[wid[mask]]
+    return out
 
 
 def top4(D):

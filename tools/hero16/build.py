@@ -272,9 +272,16 @@ def mh():
             img, box = ATILES[k]; f = aa.put(img, box); alpha = True
         else: continue   # short02, борода MakeHuman - заменены оболочками
         bones = np.array([S.idx.get('Head' if nm == 'head' else nm, S.idx['pelvis']) for nm in jn])
-        Dk = rig16.arm_weights(S, d['P'], bones[d['J']], d['W'], cloth=k in ('elvs_crude_t-shirt_male',))
+        Dk = rig16.arm_weights(S, d['P'], bones[d['J']], d['W'], cloth=k in ('elvs_crude_t-shirt_male',), I=d['I'] if k in ('Human', 'elvs_crude_t-shirt_male') else None)
         parts.append((d['P'], d['N'], f(d['UV']), Dk, d['I'], alpha, 0 if k == 'Human' else 1 if k in ('elvs_crude_t-shirt_male', 'cortu_cargo_pants') else 2))
         if k == 'Human': Dbody = Dk
+    # кожа у края ткани (оставлена полосой под футболкой) движется как ткань над ней: веса ближайшей вершины футболки
+    from scipy.spatial import cKDTree
+    ib = [i for i, p_ in enumerate(parts) if p_[6] == 0][0]; isht = [i for i, p_ in enumerate(parts) if p_[6] == 1 and len(p_[0]) == len(raw['elvs_crude_t-shirt_male']['P'])][0]
+    dist, nn = cKDTree(parts[isht][0]).query(parts[ib][0])
+    k = np.clip((0.035 - dist) / 0.015, 0, 1)[:, None]
+    Db = parts[ib][3] * (1 - k) + parts[isht][3][nn] * k; Dbody = Db
+    parts[ib] = (parts[ib][0], parts[ib][1], parts[ib][2], Db, parts[ib][4], parts[ib][5], parts[ib][6])
     for used, tri, Ps in (hair_shell, beard_shell):
         parts.append((Ps, Nb[used], fhair(UVb[used]), Dbody[used], tri, True))
     finish('mh', S, parts, ao, aa, dict(source='MakeHuman (MPFB2) - Гегич', license='CC0', height=HEIGHT, variant=2))
@@ -297,7 +304,7 @@ def ubc():
     def png(n): return Image.open(UBC / n)
     body = B.body; P = body['POSITION'].astype(np.float64); Nn = body['NORMAL'].astype(np.float64); UV = body['TEXCOORD_0'].astype(np.float64)
     J = body['JOINTS_0']; W = body['WEIGHTS_0'].astype(np.float64); I = body['INDICES'].astype(np.int64)
-    D = rig16.arm_weights(S, P, J, W, wide=P_UBC_WIDE)
+    D = rig16.arm_weights(S, P, J, W, wide=P_UBC_WIDE, I=I)
     # одежда: поля «расстояние до края» (м, > 0 - внутри) у каждой вершины, край - ровная линия по сетке (растр с интерполяцией)
     L = B.L; y = P[:, 1]; names = S.names
     def grp(*bn): return D[:, [names.index(n) for n in bn]].sum(1)
